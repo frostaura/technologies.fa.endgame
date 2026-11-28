@@ -262,6 +262,8 @@ export const layout = {
     "dock-wide": "34rem",
     "dock-rail": "3.5rem",
     form: "40rem",
+    /** A page that is one message (`Welcome`: a first run, no role yet), centred at a reading width. */
+    welcome: "42rem",
     prose: "45rem",
     bubble: "85%",
     reply: "92%",
@@ -269,7 +271,7 @@ export const layout = {
     popover: "24rem",
     /** An attachment chip's name before it is cut short. */
     chip: "11rem",
-    /** The same, waiting in the composer: short enough that two sit side by side in the docked pane. */
+    /** A chip waiting in the composer: each one's least width (`min-w-chip-draft`), small enough that two sit side by side in the docked pane. */
     "chip-draft": "6.5rem",
     /** A picture sent in the thread, at its own shape, at its widest. */
     sent: "15rem",

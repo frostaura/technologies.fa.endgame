@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
  * - {@link SideCard}: a card in the side panel. The side panel is a column of these; each ends with its
  *   content, and the column stays in view while the page scrolls when it fits the screen.
  * - {@link useShowAll}: a list longer than a screen shows its first few and "Show all".
+ * - {@link Welcome}: a page that is one message (a first run, a person with no role): a centred composition.
  */
 
 /** The one heading scale. `TITLE` is the page's h1; `SECTION` a section's h2. */
@@ -72,6 +73,23 @@ export function ContentGrid({ className, masonry = false, equal = false, label, 
     <div aria-label={label} role={label ? "group" : undefined} className={cn("grid grid-cols-1 gap-6 3xl:grid-cols-2", equal ? "items-stretch [&>*]:h-full" : "items-start", className)}>
       {children}
     </div>
+  );
+}
+
+/**
+ * A page that is one message — a first run, a person who holds no role — as a centred composition rather than a
+ * full-width card with its words in the left 800 px: a card at a reading width in the middle of the page column (and of
+ * its height, where the page has nothing else), its mark or icon, a balanced title (no word left alone on its last
+ * line), the words, and the one thing to do.
+ */
+export function Welcome({ label, mark, title, action, state, className, children }: { label: string; mark?: ReactNode; title: ReactNode; action?: ReactNode; state?: string; className?: string; children?: ReactNode }) {
+  return (
+    <section aria-label={label} data-state={state} className={cn("mx-auto my-auto flex w-full max-w-welcome flex-col items-center gap-4 rounded-lg border bg-surface px-6 py-10 text-center shadow-card sm:px-12 sm:py-12", className)}>
+      {mark}
+      <h1 className={cn(TITLE, "text-balance")}>{title}</h1>
+      {children && <div className="flex max-w-prose flex-col gap-3 text-pretty text-base text-ink-body">{children}</div>}
+      {action && <div className="flex flex-wrap justify-center gap-3 pt-1">{action}</div>}
+    </section>
   );
 }
 

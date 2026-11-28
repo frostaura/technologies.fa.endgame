@@ -10,7 +10,7 @@ import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { PersonChip } from "@/components/ui/chip";
 import { ACTION_LINK } from "@/components/ui/layout";
-import { ContentGrid, TITLE } from "@/components/ui/page";
+import { ContentGrid, TITLE, Welcome } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { RISE, stagger } from "@/lib/motion";
@@ -494,29 +494,31 @@ function ChartViews({ tree, selection, onSelect }: { tree: Tree; selection: Sele
 /** Signed in, with no role anywhere, after the first organisation exists: organisations are FrostAura's to set up (ORG-03). */
 function NotInvited({ email }: { email: string | null }) {
   return (
-    <section aria-label="No organisation yet" className={cn("flex flex-col items-start gap-4 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10", RISE)}>
-      <Icon name="organisation" tinted className="size-8" />
-      <h1 className={cn(TITLE, "max-w-prose")}>Organisations are set up by FrostAura</h1>
-      <p className="max-w-prose text-ink-body">
+    <Welcome label="No organisation yet" className={RISE} mark={<Icon name="organisation" tinted className="size-8" />} title="Organisations are set up by FrostAura">
+      <p>
         {email ? `You are signed in as ${email}, ` : "You are signed in, "}but you hold no role in any organisation yet, and an organisation cannot be started here. FrostAura sets one up for each
-        person it invites. If you were invited, sign in with the invitation code you were sent; if someone already works here, ask them to give you a role.
+        person it invites.
       </p>
-    </section>
+      <p>If you were invited, sign in with the invitation code you were sent; if someone already works here, ask them to give you a role.</p>
+    </Welcome>
   );
 }
 
 function FirstRun() {
   return (
-    <section aria-label="Get started" className={cn("flex flex-col items-start gap-5 rounded-lg border bg-surface px-6 py-10 shadow-card sm:px-10", RISE)}>
-      <img src="/brand/endgame-mark.svg" alt="" width={56} height={56} className="size-14 rounded-sm" />
-      <h1 className={cn(TITLE, "max-w-prose text-balance")}>Name your organisation, then describe your first idea.</h1>
-      <p className="max-w-prose text-base text-ink-body">
-        Everything you make lives under it. Endgame researches the idea first, tells you plainly whether it is worth building, then builds and runs it.
-      </p>
-      <Link href={paths.start()} className={buttonVariants()}>
-        Start
-      </Link>
-    </section>
+    <Welcome
+      label="Get started"
+      className={RISE}
+      mark={<img src="/brand/endgame-mark.svg" alt="" width={56} height={56} className="size-14 rounded-sm" />}
+      title="Name your organisation, then describe your first idea."
+      action={
+        <Link href={paths.start()} className={buttonVariants()}>
+          Start
+        </Link>
+      }
+    >
+      <p>Everything you make lives under it. Endgame researches the idea first, tells you plainly whether it is worth building, then builds and runs it.</p>
+    </Welcome>
   );
 }
 
