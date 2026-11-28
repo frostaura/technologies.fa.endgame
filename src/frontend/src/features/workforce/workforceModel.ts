@@ -2,6 +2,7 @@ import type { BadgeTone } from "@/components/ui/badge";
 import { formatDate, formatNumber } from "@/lib/format";
 import type { Mode } from "@/features/runs/runModel";
 import type { EmployeePatch, EmployeeStatus, Hire, HireEdit, HireTrigger, JobDescription, MemoryChange, MemoryEntry, MemoryKind, PersonRef, RecurringRole, TrackRecord, Tree } from "@/store/types";
+import { joinCut } from "./memoryText";
 
 /**
  * The workforce in plain words. Normal mode never names a model, a tool's internal name or the
@@ -115,7 +116,7 @@ export function serviceLabel(service: string, mode: Mode): string {
 }
 
 export const STATUS: Record<EmployeeStatus, { label: string; tone: BadgeTone }> = {
-  idle: { label: "Free", tone: "neutral" },
+  idle: { label: "Available", tone: "neutral" },
   working: { label: "Working", tone: "info" },
   paused: { label: "Paused", tone: "warn" },
   released: { label: "Let go", tone: "neutral" },
@@ -292,8 +293,9 @@ export function memoryChangeLine(change: MemoryChange): string {
  */
 export function memoryChangeTitle(change: MemoryChange, entries: MemoryEntry[]): string | null {
   const detail = change.detail as { title?: unknown; after?: { title?: unknown } | null; before?: { title?: unknown } | null } | null;
-  for (const title of [detail?.after?.title, detail?.title, detail?.before?.title]) if (typeof title === "string" && title.trim()) return title.trim();
-  return entries.find((e) => e.id === change.memoryId)?.title ?? null;
+  for (const title of [detail?.after?.title, detail?.title, detail?.before?.title]) if (typeof title === "string" && title.trim()) return joinCut(title.trim());
+  const own = entries.find((e) => e.id === change.memoryId)?.title;
+  return own ? joinCut(own) : null;
 }
 
 /** Words the log once stored in place of a reason; they are not one. */
