@@ -92,8 +92,8 @@ for (const width of [375, 768, 1024, 1512, 1920, 2560]) {
     if (width <= 1512) expect(split).toBe(0);
     if (split) {
       // The plan and the steps share the main column, at its width; how it ended and the figures stand beside them (desktop 32).
-      const steps = await page.getByRole("heading", { name: "Step by step" }).boundingBox();
-      const plan = await page.locator("#plan-title").boundingBox();
+      const steps = await page.locator("ol[aria-label='Steps']").boundingBox();
+      const plan = await page.locator("section[aria-labelledby='plan-title']").boundingBox();
       const ended = await page.getByRole("region", { name: "How it ended" }).boundingBox();
       const cost = await page.getByRole("region", { name: "Cost" }).boundingBox();
       expect(plan && steps && Math.abs(plan.x - steps.x) <= 2 && plan.y < steps.y, "the plan is above the steps, in one column").toBe(true);
