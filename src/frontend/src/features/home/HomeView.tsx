@@ -508,7 +508,7 @@ function FirstRun() {
   return (
     <section aria-label="Get started" className={cn("flex flex-col items-start gap-5 rounded-lg border bg-surface px-6 py-10 shadow-card sm:px-10", RISE)}>
       <img src="/brand/endgame-mark.svg" alt="" width={56} height={56} className="size-14 rounded-sm" />
-      <h1 className={cn(TITLE, "max-w-prose")}>Name your organisation, then describe your first idea.</h1>
+      <h1 className={cn(TITLE, "max-w-prose text-balance")}>Name your organisation, then describe your first idea.</h1>
       <p className="max-w-prose text-base text-ink-body">
         Everything you make lives under it. Endgame researches the idea first, tells you plainly whether it is worth building, then builds and runs it.
       </p>

@@ -503,7 +503,9 @@ export function Workers({ workers, scope, trail, selection, onSelect }: { worker
 }
 
 function WorkerChip({ worker, selected, onSelect }: { worker: Worker; selected: boolean; onSelect: () => void }) {
-  return (
+  // Their state beside the chip, not inside it, so it never cuts their role short ("Ruth · Software e…", console-desktop 58).
+  const tags = (worker.status === "paused" ? 1 : 0) + (worker.idle ? 1 : 0);
+  const chip = (
     <PersonChip
       name={worker.name}
       id={worker.id}
@@ -511,13 +513,15 @@ function WorkerChip({ worker, selected, onSelect }: { worker: Worker; selected: 
       selected={selected}
       onSelect={onSelect}
       title={worker.activity ?? workerLabel(worker)}
-      after={
-        <>
-          {worker.status === "paused" && <Badge tone="warn">Paused</Badge>}
-          {worker.idle && <Badge tone="neutral">Nothing to do</Badge>}
-          {worker.activity && <span className="sr-only">, working: {worker.activity}</span>}
-        </>
-      }
+      after={worker.activity ? <span className="sr-only">, working: {worker.activity}</span> : undefined}
     />
+  );
+  if (tags === 0) return chip;
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5">
+      {chip}
+      {worker.status === "paused" && <Badge tone="warn">Paused</Badge>}
+      {worker.idle && <Badge tone="neutral">Nothing to do</Badge>}
+    </span>
   );
 }

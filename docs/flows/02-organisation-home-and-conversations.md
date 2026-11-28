@@ -189,10 +189,10 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
      The selected card gains a blue ring; so does a selected employee chip.
   3. The breadcrumb becomes the trail, for example "Northwind / Technologies / Court booking". Every step except the last is a button that selects that level in place.
   4. The conversation re-scopes and fetches that level's history (TALK-01 to TALK-05). The shortcut row rebuilds (ORG-06).
-  5. To return to everything, the person selects the organisation name in the band or the first breadcrumb step. The conversation's hint says "Select the organisation band to talk to everything again."
+  5. The band names the level selected with its own figures (ORG-04). To return to everything, the person selects **"Back to {organisation}"** beside the band's eyebrow, or the first breadcrumb step. The conversation's hint says "Select the organisation band to talk to everything again."
 - **You know it worked when:** the breadcrumb's last step and the conversation heading "Talking to {name}" both show what you selected.
 - **Variations and refusals:**
-  - **An app cannot be selected.** App rows are links to the app page (ORG-10), so the conversation is never scoped to an app from home. **Spec mismatch:** the spec says the conversation can be scoped to "an app" and that "Selecting a node opens it". Selecting a division or project only re-scopes; each has its "Manage" link instead (TREE-13).
+  - **An app cannot be selected.** An app's name (or, on a card that is one app, its "Manage") opens the app page and "Open the app" the app itself (ORG-10), so the conversation is never scoped to an app from home. **Spec mismatch:** the spec says the conversation can be scoped to "an app" and that "Selecting a node opens it". Selecting a division or project only re-scopes; each has its "Manage" link instead (TREE-13).
   - On a phone the header names the level above the one selected while the page's title is in view, then the level selected once the title scrolls under it; **"Up to {level}"** selects the level above, and tapping the name lists every level (SHL-03). Each division on the chart opens folded, the first one open: its header says how many projects and apps it holds, and its chevron shows or folds them.
   - A selection that no longer exists in the tree resets to where home starts.
   - An employee chip shown on a project card can belong to one of its apps, but the selection made is the project plus that employee.

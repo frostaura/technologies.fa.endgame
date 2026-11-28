@@ -141,7 +141,7 @@ function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected
               aria-current={n.scope === selected ? "true" : undefined}
               onClick={() => onSelect(n.scope)}
               className={cn(
-                "relative flex min-h-touch w-full items-center gap-2.5 py-2 pr-3 text-left transition-colors hover:bg-primary-tint",
+                "relative flex min-h-touch w-full items-start gap-2.5 py-2.5 pr-3 text-left transition-colors hover:bg-primary-tint",
                 INDENT[n.depth] ?? INDENT[3],
                 n.scope === selected && "bg-primary-tint font-semibold",
                 n.archived && "text-ink-muted",
@@ -151,13 +151,14 @@ function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected
               {Array.from({ length: Math.min(n.depth, 3) }, (_, g) => (
                 <span key={g} aria-hidden data-guide="" className={cn("absolute top-0 w-px bg-border", (nodes[i + 1]?.depth ?? 0) > g ? "bottom-0" : "h-1/2", GUIDE[g + 1])} />
               ))}
-              <Icon name={ICON[n.level]} className={cn("size-4 shrink-0", n.archived ? "text-ink-muted" : "text-ink-body")} />
+              {/* The icon keeps to the name's first line when a long name wraps (console-desktop 12). */}
+              <Icon name={ICON[n.level]} className={cn("mt-0.5 size-4 shrink-0", n.archived ? "text-ink-muted" : "text-ink-body")} />
               {/* Names are never cut: a long one wraps under itself. */}
               <span className="min-w-0 flex-1 break-words">{n.name}</span>
               {/* An app usually shares its project's name: the row says which of the two it is (console-desktop 12, real-stack 52). */}
-              {n.level === "app" && !n.archived && <span className="shrink-0 text-xs text-ink-muted">App</span>}
+              {n.level === "app" && !n.archived && <span className="shrink-0 pt-0.5 text-xs text-ink-muted">App</span>}
               {n.archived && <Badge tone="neutral">Archived</Badge>}
-              <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted sm:hidden" />
+              <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted sm:hidden" />
             </button>
           </li>
         ))}

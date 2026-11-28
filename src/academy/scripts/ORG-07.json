@@ -24,8 +24,8 @@
         }
       ],
       "highlight": {
-        "text": "Technologies",
-        "note": "Select a division header, a project's name or an employee chip. The selected card gains a blue ring."
+        "selector": "section[aria-label='Organisation chart'] [data-division-header]",
+        "note": "Select a division header, a project's name or an employee chip. The selected card gains a blue ring, and the band above names it."
       }
     },
     {
@@ -57,19 +57,19 @@
       "act": [
         {
           "click": {
-            "selector": "section[aria-label='Organisation'] h1 button"
+            "label": "Back to Northwind"
           }
         }
       ],
       "highlight": {
         "text": "Whole organisation",
-        "note": "The organisation's name in the band selects everything again."
+        "note": "Back to Northwind, in the band, selects everything again."
       }
     }
   ],
   "variations": [
     {
-      "title": "An app cannot be selected: its name opens its page",
+      "title": "An app cannot be selected: Manage opens its page",
       "persona": "owner",
       "scenario": "quiet",
       "start": "/",
@@ -78,8 +78,8 @@
           "step": 1,
           "kind": "demo",
           "highlight": {
-            "selector": "ul[aria-label='Apps in Court booking'] a",
-            "note": "An app row is a link to the app's page, not a selection: the conversation is never scoped to an app from home."
+            "selector": "article[aria-label='Court booking'] a[aria-label='Manage Court booking']",
+            "note": "An app is not a selection: on a card that is one app, Manage opens the app's page and Open the app the app itself. The conversation is never scoped to an app from home."
           }
         }
       ]
