@@ -150,7 +150,10 @@ test("the academy works from the keyboard alone", async ({ page }) => {
   }
   expect(found).toBe(true);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Mark as not done" })).toHaveAttribute("aria-pressed", "true");
+  // The one done toggle: the same control, now pressed and saying so.
+  await expect(page.getByRole("button", { name: "Done", pressed: true })).toBeVisible();
+  // And the way on takes the focus, one key from the next flow.
+  await expect(page.getByTestId("next-flow").first()).toBeFocused();
 });
 
 test("progress is remembered, and the cover offers to resume", async ({ page }) => {
@@ -256,7 +259,8 @@ test("a flow opened from the end of another starts at its top, on its first step
   await withDemo(page);
   await page.goto("./#/flow/ID-02/step/4");
   await expect.poll(() => columnTop(page)).toBeGreaterThan(100);
-  await page.getByRole("link", { name: /^Next:/ }).click();
+  // The way on, pinned under the steps column.
+  await page.getByTestId("side-footer").getByRole("link", { name: /^Next flow:/ }).click();
   await expect(page).toHaveURL(/#\/flow\/(?!ID-02)[A-Z]+-\d+\/step\/1$/);
   await expect.poll(() => columnTop(page)).toBe(0);
   // It stays there: the reading line does not carry the step on once the page has come to rest.
