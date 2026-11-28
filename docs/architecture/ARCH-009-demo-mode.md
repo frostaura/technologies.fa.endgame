@@ -154,6 +154,7 @@ and what `{idea}`, `{run}`, `{app}`, `{employee}` and `{hire}` in a route stand 
 | `talk-part-states` | Two changes from the conversation: one whose last part did not pass, one stopped because a part's check needs a look | |
 | `talk-over-estimate` | A change estimated at about 10, re-estimated after planning at about 15 with why, that cost more than that | |
 | `talk-many-parts` | A change planned in six parts, under way | |
+| `talk-text-only-employee` | Kasper thinking on `build-t2`, whose only model reads text only, so a picture attached in his conversation is refused before sending while Endgame's own assistant takes one (TALK-19's variation) | |
 | `talk-retry-carried` | The reading list's failed build tried again from the conversation, the parts built before carried over, finished | |
 | `talk-not-sent` | The first message cannot be sent (one 503), then can | |
 | `talk-budget-stopped` | Northwind's own budget spent: the conversation's budget notice already in the thread, and on every new message | |
@@ -399,7 +400,7 @@ The conversation's files (ARCH-012) are checked by their bytes as the control pl
 (`server/conversationKit.ts`: the same limits, refusals and words); a file of 512 KB or less is kept
 with the world as a data URL, so it still opens after a reload, and a larger one is held only by the
 page. "What it can use here" is read from the world as the control plane reads it: the answerer's
-tier (`chat` reads text only and cannot search; `research` can do both), the stage rule sets for
+tier (`chat` can look at pictures and cannot search; `research` can do both; `build-t2` reads text only), the stage rule sets for
 `web_search`, the apps and stopped work beneath the scope, the secrets on its chain and the
 organisation's keys. Approving work a conversation asked for appends `work.started` to the
 conversation's run, and its history lists each turn's run with its tool count, that work, and

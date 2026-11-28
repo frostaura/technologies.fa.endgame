@@ -72,13 +72,19 @@ gateway is not built yet; this is the design it must follow.
 14. **Images are what the catalogue says a model reads, and they are reserved by count, not by size (ARCH-012).** Each
     catalogue entry carries `InputModalities`, OpenRouter's `architecture.input_modalities` limited to what Endgame sends
     (`text`, `image`; empty means text only; anything else, or a list without `text`, stops the host). A route takes images
-    only when **every** model on it does, since any of them may serve the call (`ModelGatewayOptions.AcceptsImages`); a
-    call carrying an `image_url` content part on any other route is refused before it is sent (`422
-    images_not_accepted`). Read from OpenRouter's public listing on 2026-11-27: `qwen/qwen3.7-flash`,
-    `qwen/qwen3.7-plus`, `deepseek/deepseek-v4.1-flash` and `anthropic/claude-sonnet-5.5` read images;
-    `openai/gpt-oss-20b` and `z-ai/glm-5.2` read text only. So `research`, `build`, `build-t1` and `build-t3` take
-    images, and `chat` (Endgame's own assistant), `classify`, `summarise`, `ask`, `plan`, `architecture`, `code`,
-    `evaluate`, `build-t2` and the `app.*` routes do not. An image is billed by its pixels, never by the length of its
+    when **at least one** model on it does (`ModelGatewayOptions.AcceptsImages`), and a call that carries an `image_url`
+    content part is sent **only to the route's models that read images** (`ModelGatewayOptions.ModelsFor`), in the
+    route's order: the text-only fallbacks are left out of that call's `model`/`models`, so OpenRouter can never fall
+    back to a model that cannot see the picture. Everything else about the route is unchanged for that call — its price
+    ceiling, sort, reasoning, `max_tokens` and `MaxCallUsd` — and the output clamp, the optional parameters (sent only
+    where every model the call may go to takes them) and the reservation are worked out on the models it can actually go
+    to (`PreparedCall.Models`, which the reservation's model list and `model.requested` also name). A call with an image
+    on a route none of whose models reads one is refused before it is sent (`422 images_not_accepted`). Read from
+    OpenRouter's public listing on 2026-11-27: `qwen/qwen3.7-flash`, `qwen/qwen3.7-plus`, `deepseek/deepseek-v4.1-flash`
+    and `anthropic/claude-sonnet-5.5` read images; `openai/gpt-oss-20b` and `z-ai/glm-5.2` read text only. So every
+    route takes images except `build-t2` (`z-ai/glm-5.2` alone); on `chat` (Endgame's own assistant), `classify`,
+    `summarise`, `ask` and the `app.*` routes a picture goes to `qwen/qwen3.7-flash` alone, and on `plan`,
+    `architecture`, `code` and `evaluate` to `qwen/qwen3.7-plus` alone. An image is billed by its pixels, never by the length of its
     base64, so the reservation leaves image data out of the byte count (`PromptMeasure`) and adds
     `ReservationFormula.ImageTokens` (16,384, the most any vision model in the catalogue bills one image at: Qwen's
     dynamic resolution stops there) for each image part; a prompt with no image is measured exactly as before. Content

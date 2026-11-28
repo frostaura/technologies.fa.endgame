@@ -437,8 +437,9 @@ export function Composer(p: ComposerProps) {
   );
 }
 
+/** A PDF is read for its words alone (PdfPig), so it is never offered as a way to send a picture. */
 function imageRefusal(caps: ConversationCapabilities | null, name: string): string {
-  return `${caps?.answerer.kind === "employee" ? (caps.answerer.name ?? name) : "Endgame’s assistant"} reads text only, so an image cannot be sent here. Take the image off, or put it in a PDF${caps?.answerer.kind === "assistant" ? ", or ask an employee who can look at pictures" : ""}.`;
+  return `${caps?.answerer.kind === "employee" ? (caps.answerer.name ?? name) : "Endgame’s assistant"} reads text only, so an image cannot be sent here, and a picture inside a PDF is not seen either. Take the image off and describe what it shows in words${caps?.answerer.kind === "assistant" ? ", or ask an employee who can look at pictures" : ""}.`;
 }
 
 function ToolButton({ label, text, showText, onClick, children, pressed, disabled }: { label: string; text: string; showText: boolean; onClick: () => void; children: ReactNode; pressed?: boolean; disabled?: boolean }) {

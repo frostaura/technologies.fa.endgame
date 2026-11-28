@@ -158,8 +158,10 @@ uploader's alone and is cleared after a day.
 Accepted: PNG, JPEG, WebP, GIF (checked by their bytes, not their names); PDF (text extracted with
 PdfPig); text-like files (`.txt .md .csv .json` and code) that are valid UTF-8 with no NUL bytes.
 Not accepted: SVG, archives, executables, anything whose bytes contradict its name. To the model:
-images as `image_url` parts when every model on the answering route accepts images
-(`ModelEntry.InputModalities`), otherwise refused before sending; text as fenced blocks.
+images as `image_url` parts when at least one model on the answering route accepts images
+(`ModelEntry.InputModalities`) — the call then goes only to those models (ARCH-003, rule 14) — otherwise refused
+before sending; text as fenced blocks. A PDF is read for its text alone, so a picture inside one is never seen, and
+the refusal does not offer a PDF as a way round.
 
 ## Interfaces
 

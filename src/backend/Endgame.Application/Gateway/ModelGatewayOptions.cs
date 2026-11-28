@@ -42,11 +42,27 @@ public sealed partial class ModelGatewayOptions
     /// <summary>What a model may be given, as OpenRouter's <c>architecture.input_modalities</c> names it, of the kinds Endgame sends.</summary>
     public static readonly IReadOnlyList<string> Modalities = ["text", "image"];
 
-    /// <summary>Whether a route takes images: only when every model on it does, since any of them may serve the call.</summary>
-    public bool AcceptsImages(ModelRoute route)
+    /// <summary>
+    /// Whether a route takes images: when at least one model on it does. A call that carries an image is sent only to
+    /// those models (<see cref="ModelsFor"/>), so a text-only fallback can never be the one to serve it.
+    /// </summary>
+    public bool AcceptsImages(ModelRoute route) => ImageModels(route).Count > 0;
+
+    /// <summary>The route's models that read images, in the route's order (preferred first).</summary>
+    public IReadOnlyList<string> ImageModels(ModelRoute route)
     {
         ArgumentNullException.ThrowIfNull(route);
-        return route.Models.Count > 0 && route.Models.All(m => Models.TryGetValue(m, out var model) && model.Accepts("image"));
+        return route.Models.Where(m => Models.TryGetValue(m, out var model) && model.Accepts("image")).ToList();
+    }
+
+    /// <summary>
+    /// The models one call may go to: every model on the route, or — for a call that carries an image — only those that
+    /// read images, in the same order. Empty when the call carries an image and no model on the route reads one.
+    /// </summary>
+    public IReadOnlyList<string> ModelsFor(ModelRoute route, bool images)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        return images ? ImageModels(route) : route.Models;
     }
 
     /// <summary>Whether the route for a task type takes images; false for a task type with no route.</summary>
@@ -159,7 +175,7 @@ public sealed class ModelEntry
     /// <summary>
     /// OpenRouter's <c>supported_parameters</c> for the model. The gateway sends an optional
     /// parameter (reasoning, temperature, tool choice, parallel tool calls, response format) only
-    /// when every model on the route lists it: with <c>require_parameters</c> on, a parameter a model
+    /// when every model the call may go to lists it: with <c>require_parameters</c> on, a parameter a model
     /// lacks makes the call fail (ARCH-006).
     /// </summary>
     public List<string> SupportedParameters { get; set; } = [];
@@ -178,7 +194,10 @@ public sealed class ModelEntry
 
 public sealed class ModelRoute
 {
-    /// <summary>Ordered: the first is preferred; the rest are fallbacks within the same ceiling.</summary>
+    /// <summary>
+    /// Ordered: the first is preferred; the rest are fallbacks within the same ceiling. A call carrying an image goes only to
+    /// the ones that read images (<see cref="ModelGatewayOptions.ModelsFor"/>).
+    /// </summary>
     public List<string> Models { get; set; } = [];
 
     /// <summary>The provider price ceiling sent as <c>provider.max_price</c>, in US$ per million tokens.</summary>

@@ -14,8 +14,10 @@
 1. The Runner posts `{ taskType, scope, runId?, employeeId?, messages, tools?, toolChoice?, responseFormat?, limits { maxTokens? }, stream, repair, idempotencyKey?, providerOrder? }` with the service token. `providerOrder` (the provider the run pinned) goes upstream as `provider.order`.
 2. The route for the task type fixes the models (validated catalogue only), the price ceiling, sort, explicit
    reasoning, the output clamp, parallel tool calls, any web search, and the most one call may cost. Reasoning,
-   temperature, tool choice, parallel tool calls and a response format are sent only when every model on the route
-   lists them (the catalogue's `SupportedParameters`; Sonnet takes no temperature). Building runs on `build`,
+   temperature, tool choice, parallel tool calls and a response format are sent only when every model the call may go
+   to lists them (the catalogue's `SupportedParameters`; Sonnet takes no temperature). A call that carries an image may
+   go only to the route's models that read images (ARCH-003, rule 14): the others are left out of its model list, and
+   a route with none refuses it before sending. Building runs on `build`,
    escalating to `build-t1`, `build-t2`, `build-t3` (DeepSeek V4.1 Flash, Qwen 3.7 Plus, GLM 5.2, Claude Sonnet 5.5).
 3. The worst case is reserved under lock (UC-103) and the same ceiling is sent as `provider.max_price`, with
    `require_parameters`, `usage.include` and the clamped `max_tokens`. `model.requested { callId, model, reservedCredits, ... }` is logged.

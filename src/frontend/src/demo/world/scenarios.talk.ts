@@ -124,6 +124,17 @@ defineScenario({
   route: "/employees/{employee}",
 });
 
+defineScenario({
+  name: "talk-text-only-employee",
+  title: "Kasper thinking on build-t2, whose only model reads text only, so a picture cannot be sent to him",
+  apply: (w) => {
+    quiet(w);
+    const k = kasper(w);
+    if (k) k.jobDescription.modelTier = "build-t2";
+  },
+  route: "/",
+});
+
 // ---------------------------------------------------------------------------------------------
 // Approvals inside a work card
 // ---------------------------------------------------------------------------------------------

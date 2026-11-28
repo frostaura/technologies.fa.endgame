@@ -268,24 +268,25 @@ public sealed class ConversationAttachmentsTests(PostgresServer postgres) : IAsy
     }
 
     [Fact]
-    public async Task An_image_is_refused_where_whoever_answers_reads_text_only_and_sent_where_it_can_look()
+    public async Task An_image_is_sent_where_any_model_whoever_answers_thinks_on_can_look_and_refused_where_none_can()
     {
-        var photo = await UploadAsync(owner, "frostaura/labs", "court.png", AttachmentChecksTests.Png(64, 64));
-        // Endgame's own assistant answers on the chat route, one of whose models reads text only.
-        var refused = await ControlPlaneApp.Expect(await owner.PostAsJsonAsync("/api/conversations", new { scope = "frostaura/labs", message = "What is this?", attachmentIds = new[] { Id(photo) } }), (HttpStatusCode)422);
+        // An employee who thinks on build-t2, whose only model reads text only, cannot be sent one.
+        var glen = await EmployeeAsync("build-t2");
+        var photo = await UploadAsync(owner, "frostaura/labs", "court.png", AttachmentChecksTests.Png(64, 64), glen);
+        var refused = await ControlPlaneApp.Expect(await owner.PostAsJsonAsync("/api/conversations", new { scope = "frostaura/labs", employeeId = glen, message = "What is this?", attachmentIds = new[] { Id(photo) } }), (HttpStatusCode)422);
         Assert.Equal("images_not_accepted", refused["code"]!.GetValue<string>());
         Assert.Contains("reads text only", refused["detail"]!.GetValue<string>(), StringComparison.Ordinal);
-        await ControlPlaneApp.Expect(await owner.PostAsJsonAsync("/api/conversations/estimate", new { scope = "frostaura/labs", attachmentIds = new[] { Id(photo) } }), (HttpStatusCode)422);
+        await ControlPlaneApp.Expect(await owner.PostAsJsonAsync("/api/conversations/estimate", new { scope = "frostaura/labs", employeeId = glen, attachmentIds = new[] { Id(photo) } }), (HttpStatusCode)422);
 
-        // An employee who thinks on the research route can look at it.
-        var iris = await EmployeeAsync("research");
-        var hers = await UploadAsync(owner, "frostaura/labs", "court.png", AttachmentChecksTests.Png(64, 64), iris);
-        var run = await ControlPlaneApp.Created(owner.PostAsJsonAsync("/api/conversations", new { scope = "frostaura/labs", employeeId = iris, message = "What is this?", attachmentIds = new[] { Id(hers) } }));
-        var files = await ControlPlaneApp.Ok(service.GetAsync($"/internal/runs/{Id(run)}/attachments?taskType=research"));
+        // Endgame's own assistant answers on the chat route, one of whose models reads pictures: the picture is sent.
+        var mine = await UploadAsync(owner, "frostaura/labs", "court.png", AttachmentChecksTests.Png(64, 64));
+        await ControlPlaneApp.Ok(owner.PostAsJsonAsync("/api/conversations/estimate", new { scope = "frostaura/labs", attachmentIds = new[] { Id(mine) } }));
+        var run = await ControlPlaneApp.Created(owner.PostAsJsonAsync("/api/conversations", new { scope = "frostaura/labs", message = "What is this?", attachmentIds = new[] { Id(mine) } }));
+        var files = await ControlPlaneApp.Ok(service.GetAsync($"/internal/runs/{Id(run)}/attachments?taskType=chat"));
         Assert.True(files["imagesAccepted"]!.GetValue<bool>());
         var image = Assert.Single(files["attachments"]!.AsArray())!;
         Assert.Equal(AttachmentChecksTests.Png(64, 64), Convert.FromBase64String(image["data"]!.GetValue<string>()));
-        Assert.False((await ControlPlaneApp.Ok(service.GetAsync($"/internal/runs/{Id(run)}/attachments?taskType=chat")))["imagesAccepted"]!.GetValue<bool>());
+        Assert.False((await ControlPlaneApp.Ok(service.GetAsync($"/internal/runs/{Id(run)}/attachments?taskType=build-t2")))["imagesAccepted"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -401,7 +402,8 @@ public sealed class ConversationAttachmentsTests(PostgresServer postgres) : IAsy
         Assert.False(empty["webSearch"]!["available"]!.GetValue<bool>());
         Assert.False(empty["narrowing"]!["noWebSearch"]!.GetValue<bool>());
         Assert.True(empty["narrowing"]!["answerOnly"]!.GetValue<bool>());
-        Assert.False(empty["attachments"]!["images"]!.GetValue<bool>());
+        // The chat route carries a model that reads pictures, so Endgame's own assistant takes them.
+        Assert.True(empty["attachments"]!["images"]!.GetValue<bool>());
         Assert.Equal(ConversationAttachments.MaxFiles, empty["attachments"]!["maxFiles"]!.GetValue<int>());
         Assert.Contains(".pdf", empty["attachments"]!["extensions"]!.AsArray().Select(e => e!.GetValue<string>()));
         var skills = empty["skills"]!.AsArray();
@@ -446,7 +448,7 @@ public sealed class ConversationAttachmentsTests(PostgresServer postgres) : IAsy
     }
 
     [Fact]
-    public async Task An_image_part_reaches_the_provider_whole_and_a_text_only_route_refuses_it()
+    public async Task An_image_part_reaches_only_the_route_s_picture_reading_models_whole_and_a_text_only_route_refuses_it()
     {
         var operatorClient = await app.SignInAsync("dean@frostaura.net");
         await operatorClient.TopUpAsync("frostaura", 50m);
@@ -468,14 +470,24 @@ public sealed class ConversationAttachmentsTests(PostgresServer postgres) : IAsy
                 },
             },
         };
-        await ControlPlaneApp.Ok(service.PostAsJsonAsync("/internal/model/chat", Call("research")));
-        var sent = Assert.Single(openRouter.Requests)["messages"]![0]!["content"]!.AsArray();
+        // chat is qwen/qwen3.7-flash (text and pictures) with openai/gpt-oss-20b (text only) behind it: the picture goes to
+        // the first alone, with no fallback list, so OpenRouter can never hand it to the model that cannot see it.
+        await ControlPlaneApp.Ok(service.PostAsJsonAsync("/internal/model/chat", Call("chat")));
+        var request = Assert.Single(openRouter.Requests);
+        Assert.Equal("qwen/qwen3.7-flash", request["model"]!.GetValue<string>());
+        Assert.Null(request["models"]);
+        Assert.Equal(0.2m, request["provider"]!["max_price"]!["prompt"]!.GetValue<decimal>());
+        var sent = request["messages"]![0]!["content"]!.AsArray();
         Assert.Equal("What is in this picture?", sent[0]!["text"]!.GetValue<string>());
         Assert.Equal($"data:image/png;base64,{data}", sent[1]!["image_url"]!["url"]!.GetValue<string>());
 
-        var refused = await ControlPlaneApp.Expect(await service.PostAsJsonAsync("/internal/model/chat", Call("chat")), (HttpStatusCode)422);
+        // The same route without a picture still lists every model.
+        await ControlPlaneApp.Ok(service.PostAsJsonAsync("/internal/model/chat", new { taskType = "chat", scope = "frostaura/labs", messages = new object[] { new { role = "user", content = "Hello" } } }));
+        Assert.Equal(["qwen/qwen3.7-flash", "openai/gpt-oss-20b"], openRouter.Requests.Last()["models"]!.AsArray().Select(m => m!.GetValue<string>()));
+
+        var refused = await ControlPlaneApp.Expect(await service.PostAsJsonAsync("/internal/model/chat", Call("build-t2")), (HttpStatusCode)422);
         Assert.Equal("images_not_accepted", refused["code"]!.GetValue<string>());
-        Assert.Single(openRouter.Requests);
+        Assert.Equal(2, openRouter.Requests.Count);
     }
 
     private async Task<long> CountAsync(Guid organisation, string sql)

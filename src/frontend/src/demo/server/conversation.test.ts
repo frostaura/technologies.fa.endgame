@@ -73,12 +73,25 @@ describe("files on a message", () => {
     expect(content.body).toBeInstanceOf(Blob);
   });
 
-  it("refuses an image where whoever answers reads text only, before anything is started", async () => {
+  it("sends a picture to Endgame's assistant, one of whose models looks at pictures", async () => {
     const w = as();
     const up = await call(w, "POST", "conversations/attachments", { scope: ORG, file: new File([png(2, 2)], "shot.png") });
     const r = await call(w, "POST", "conversations", { scope: ORG, message: "What is this?", attachmentIds: [(up.body as { id: string }).id] });
+    expect(r.status).toBe(201);
+  });
+
+  it("refuses an image where none of the models whoever answers thinks on reads one, before anything is started", async () => {
+    const w = as();
+    const wren = w.employees.find((e) => e.name === "Wren");
+    if (!wren) throw new Error("Wren is missing from the demo world.");
+    // build-t2 is z-ai/glm-5.2 alone, which reads text only.
+    wren.jobDescription.modelTier = "build-t2";
+    const up = await call(w, "POST", "conversations/attachments", { scope: ORG, employeeId: wren.id, file: new File([png(2, 2)], "shot.png") });
+    const r = await call(w, "POST", "conversations", { scope: ORG, employeeId: wren.id, message: "What is this?", attachmentIds: [(up.body as { id: string }).id] });
     expect(r.status).toBe(422);
-    expect(detail(r)).toMatch(/reads text only/);
+    expect(detail(r)).toBe("shot.png is an image, and whoever answers here reads text only. Remove it, or describe what it shows in words.");
+    const caps = await call(w, "GET", `conversations/capabilities?scope=${ORG}&employeeId=${wren.id}`);
+    expect((caps.body as { attachments: { images: boolean } }).attachments.images).toBe(false);
   });
 
   it("refuses a Viewer an upload", async () => {
@@ -95,7 +108,7 @@ describe("what it can use here", () => {
     expect(caps.tools).toContain("read_organisation");
     expect(caps.actions).toContain("change_app");
     expect(caps.webSearch.available).toBe(false);
-    expect(caps.attachments).toMatchObject({ images: false, maxFiles: 10 });
+    expect(caps.attachments).toMatchObject({ images: true, maxFiles: 10 });
     expect(caps.skills).toHaveLength(6);
   });
 

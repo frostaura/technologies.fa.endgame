@@ -63,6 +63,18 @@ describe("talk-rich-replies", () => {
   });
 });
 
+describe("talk-text-only-employee", () => {
+  it("has Kasper on a route with no model that reads pictures, so his conversation takes none while the assistant's does", async () => {
+    const w = built("talk-text-only-employee").world;
+    const kasper = w.employees.find((e) => e.name === "Kasper");
+    expect(kasper?.jobDescription.modelTier).toBe("build-t2");
+    const his = (await call(w, "GET", `conversations/capabilities?scope=${kasper?.scope}&employeeId=${kasper?.id}`)).body as { attachments: { images: boolean } };
+    expect(his.attachments.images).toBe(false);
+    const assistant = (await call(w, "GET", `conversations/capabilities?scope=${ORG}`)).body as { attachments: { images: boolean } };
+    expect(assistant.attachments.images).toBe(true);
+  });
+});
+
 describe("the conversation's approvals, in the owner's words (C-1)", () => {
   it("quote the owner's words, name the app by its name, say what approving does, and are answered by name", async () => {
     const w = built("talk-plan-approval").world;
