@@ -370,14 +370,16 @@ test("on a phone, the player keeps the step and its controls in reach: buttons, 
   await next.click();
   await expect(page).toHaveURL(/\/step\/2$/);
   await expect(controls.getByText("Step 2 of 5")).toBeVisible();
-  // The frame is on screen above the controls, and the caption under it carries the step's own words.
+  // The frame is on screen above the controls, and the caption under it carries the step's short note; "More" opens the step's own words.
   await expect
     .poll(async () => {
       const [f, p] = [await frame.boundingBox(), await controls.boundingBox()];
       return !!(f && p && f.y >= 0 && f.y + f.height <= p.y);
     })
     .toBe(true);
-  await expect(page.getByTestId("caption")).toContainText("Where it goes");
+  await page.getByTestId("caption-strip").getByRole("button", { name: "More" }).click();
+  await expect(page.getByTestId("caption-strip")).toContainText("Where it goes");
+  await page.getByTestId("caption-strip").getByRole("button", { name: "Less" }).click();
   // A swipe left over the stage moves on; a swipe right goes back.
   await page.waitForTimeout(1200);
   await swipe(page, 320, 80, 300);
@@ -567,7 +569,7 @@ test("the frame has an accessible name and no title, so no browser tooltip cover
   await expect(page.getByText("Tap to try it yourself")).toHaveCount(0);
 });
 
-test("on a phone held upright the phone frame is the hero, on a tablet the laptop's console spans the page, and the caption sits under it, never in it", async ({ browser }) => {
+test("on a phone held upright the phone frame is the hero, on a tablet the phone's console reads beside its caption, and the caption is never in the frame", async ({ browser }) => {
   for (const viewport of [{ width: 375, height: 812 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
     const context = await browser.newContext({ viewport, isMobile: viewport.width < 768, hasTouch: true });
     const page = await context.newPage();
@@ -576,9 +578,11 @@ test("on a phone held upright the phone frame is the hero, on a tablet the lapto
     await expect(page.getByTestId("demo-frame")).toBeVisible();
     const box = await page.getByTestId("frame").boundingBox();
     if (viewport.width < 640) expect((box?.height ?? 0) / viewport.height, `${viewport.width}×${viewport.height}`).toBeGreaterThanOrEqual(0.6);
-    else expect((box?.width ?? 0) / viewport.width, `${viewport.width}×${viewport.height}`).toBeGreaterThanOrEqual(0.9);
+    // Never a console too small to read (ARCH-010: the laptop's at 0.8 or more, else the phone's).
+    const scale = await page.getByTestId("demo-frame").evaluate((f) => f.getBoundingClientRect().width / (f as HTMLElement).offsetWidth);
+    expect(scale, `${viewport.width}×${viewport.height}`).toBeGreaterThanOrEqual(0.75);
     const caption = await page.getByTestId("caption-strip").boundingBox();
-    expect(caption && box && caption.y >= box.y + box.height).toBe(true);
+    expect(caption && box && (caption.y >= box.y + box.height || caption.x >= box.x + box.width)).toBe(true);
     await expect.poll(async () => (await received(page)).filter((l) => l.startsWith("highlight")).length).toBeGreaterThan(0);
     for (const l of (await received(page)).filter((x) => x.startsWith("highlight"))) expect(l).not.toContain('"note"');
     expect(await fitsWidth(page)).toBe(true);
@@ -659,7 +663,7 @@ test("nothing is written over the console: the ring carries the step's number, t
       size ??= now;
       expect(now, `ORG-01 step ${n} at ${viewport.width}`).toBe(size);
       const strip = await page.getByTestId("caption-strip").boundingBox();
-      expect(strip && fb && strip.y >= fb.y + fb.height, `ORG-01 step ${n}: the caption is under the frame`).toBe(true);
+      expect(strip && fb && (strip.y >= fb.y + fb.height || strip.x >= fb.x + fb.width), `ORG-01 step ${n}: the caption is under or beside the frame`).toBe(true);
     }
     for (const address of ["./#/flow/ORG-08/step/1", "./#/flow/IDEA-02/step/1", "./#/flow/CRED-01/step/2"]) {
       await page.goto(address);
@@ -668,7 +672,7 @@ test("nothing is written over the console: the ring carries the step's number, t
       await expect(frame.locator("[data-demo-note]")).toHaveCount(0);
       expect((await frame.locator("[data-demo-marker]").textContent())?.trim()).toBe(address.split("/").at(-1));
       const [fb, strip] = [await page.getByTestId("frame").boundingBox(), await page.getByTestId("caption-strip").boundingBox()];
-      expect(strip && fb && strip.y >= fb.y + fb.height, `${address}: the caption is under the frame`).toBe(true);
+      expect(strip && fb && (strip.y >= fb.y + fb.height || strip.x >= fb.x + fb.width), `${address}: the caption is under or beside the frame`).toBe(true);
     }
     await context.close();
   }

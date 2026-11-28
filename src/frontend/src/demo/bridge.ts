@@ -316,11 +316,21 @@ let openedSheet: HTMLElement | null = null;
 /** Closes the sheet opened to act in, if what was pressed left it open (the mode switch does). */
 async function closeOpenedSheet() {
   const sheet = openedSheet;
+  const label = openedSheetClose;
   openedSheet = null;
-  if (!sheet || !sheet.isConnected || !visible(sheet)) return;
-  sheet.querySelector<HTMLElement>("[aria-label^='Close']")?.click();
+  openedSheetClose = null;
+  if (!sheet) return;
+  // What was pressed may have drawn the sheet again (the mode switch re-renders the shell): the sheet
+  // is then found again by its own Close.
+  const close = sheet.isConnected && visible(sheet)
+    ? sheet.querySelector<HTMLElement>("[aria-label^='Close']")
+    : label ? [...document.querySelectorAll<HTMLElement>("[role=dialog] [aria-label]")].find((b) => b.getAttribute("aria-label") === label && visible(b)) ?? null : null;
+  if (!close) return;
+  close.click();
   await sleep(instantNow ? 60 : 250);
 }
+/** The sheet's own Close, by its name: found again when the sheet is drawn anew. */
+let openedSheetClose: string | null = null;
 
 /** Opens each sheet in turn and finds what the words name outright in it; closes it again when it holds nothing. */
 async function lookInSheets(target: Target | string, field: boolean, show: boolean): Promise<HTMLElement | null> {
@@ -344,6 +354,7 @@ async function lookInSheets(target: Target | string, field: boolean, show: boole
     const found = find(target, field, true, show, true) ?? (sheet && near && sheet.contains(near) ? near : null);
     if (found) {
       openedSheet = found.closest<HTMLElement>("[role=dialog]");
+      openedSheetClose = openedSheet?.querySelector<HTMLElement>("[aria-label^='Close: ']")?.getAttribute("aria-label") ?? null;
       return found;
     }
     // Closed by its own Close, and only it.
@@ -684,13 +695,15 @@ export const endgameDemo = {
     // On a phone, a page's conversation or More is a sheet over it: a step about the page closes the
     // sheet first (its own "Close: …"), as the laptop's docked pane never hides the page. A prompt
     // that asks something (the device, a confirmation) is never closed for it.
-    const layer = coveringLayer(el);
+    // The sheet may stand over only the card round it (the More sheet over the foot of a list).
+    const around = subjectOf(el, !!args.region);
+    const layer = coveringLayer(el) ?? (around !== el ? coveringLayer(around) : null);
     const close = layer?.querySelector<HTMLElement>("[aria-label^='Close: ']");
     if (close) {
       close.click();
       await sleep(300);
     }
-    const subject = subjectOf(el, !!args.region);
+    const subject = close ? subjectOf(el, !!args.region) : around;
     reveal(el, !reduced(), subject);
     showSpotlight(el, { marker: typeof args.marker === "number" ? args.marker : null, region: !!args.region, keep: () => reveal(el, false, subject) }, () => find(target, false, false, true));
     await scrolledToRest(el);

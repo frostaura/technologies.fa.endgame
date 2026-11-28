@@ -24,14 +24,14 @@ export function RequestPanel({ step }: { step: RequestStep }) {
             ))}
           </dl>
         )}
-        {step.body !== undefined && <pre className="mt-3 overflow-x-auto rounded-xs bg-ground p-3 font-mono text-xs text-ink">{json(step.body)}</pre>}
+        {step.body !== undefined && <pre className="mt-3 whitespace-pre-wrap break-words rounded-xs bg-ground p-3 font-mono text-xs text-ink">{json(step.body)}</pre>}
       </div>
       <div className="animate-rise animate-delay-2">
         <p className="text-eyebrow font-semibold uppercase text-ink-muted">Response</p>
         <p className="mt-2 font-mono text-sm">
           <span className={`rounded-xxs px-2 py-0.5 font-semibold ${ok ? "bg-success-tint text-success-text" : "bg-attention-tint text-attention-text"}`}>{step.response.status}</span>
         </p>
-        {step.response.body !== undefined && <pre className="mt-3 overflow-x-auto rounded-xs bg-ground p-3 font-mono text-xs text-ink">{json(step.response.body)}</pre>}
+        {step.response.body !== undefined && <pre className="mt-3 whitespace-pre-wrap break-words rounded-xs bg-ground p-3 font-mono text-xs text-ink">{json(step.response.body)}</pre>}
       </div>
     </div>
     </ScrollPane>

@@ -1,4 +1,4 @@
-import { chooseSubject, intersect, keepInside, markerAt, ringBox, ringInsets, shownFraction, type Box, type Rung } from "./placement";
+import { absorbNeighbours, chooseSubject, holds, intersect, keepInside, markerAt, ringBox, ringInsets, shownFraction, union, type Box, type Rung } from "./placement";
 
 /**
  * The academy's marks on the page: a spotlight ring around what a step is about, with the step's
@@ -137,6 +137,8 @@ export function subjectOf(el: HTMLElement, region = false): HTMLElement {
   const avoid = rung.filter((r) => r.named !== el && r.subject !== el && r.subject.isConnected && r.subject.contains(el)).map((r) => r.subject);
   const rungs: { el: HTMLElement; rung: Rung }[] = [];
   for (let p = el.parentElement; p && p !== el.ownerDocument.body && p !== el.ownerDocument.documentElement && !avoid.includes(p); p = p.parentElement) {
+    // A box drawn as `display: contents` (a row of a grid) has no box of its own to ring.
+    if ((p.ownerDocument.defaultView ?? window).getComputedStyle(p).display === "contents") continue;
     rungs.push({ el: p, rung: { box: boxOf(p), card: isCard(p) } });
   }
   const chosen = chooseSubject(named, rungs.map((r) => r.rung), { width: window.innerWidth, height: window.innerHeight });
@@ -193,7 +195,10 @@ export function clipFor(el: Element): Box {
       continue;
     }
     const s = (doc.defaultView ?? window).getComputedStyle(node);
-    if (/(auto|scroll|hidden|clip)/.test(`${s.overflowX} ${s.overflowY}`)) {
+    // A line cut short with an ellipsis, or a few lines clamped, hides its overflow to end its words
+    // neatly: it is not a scroll area, and a ring round it is not cut to it.
+    const endsWords = s.textOverflow === "ellipsis" || (s.getPropertyValue("-webkit-line-clamp") || "none") !== "none";
+    if (!endsWords && /(auto|scroll|hidden|clip)/.test(`${s.overflowX} ${s.overflowY}`)) {
       const r = boxOf(node);
       const html = node as HTMLElement;
       // The box's inside: its scrollbars and borders are not where the page is drawn.
@@ -218,7 +223,7 @@ function onPage(el: Element): boolean {
   return win === window || (win.frameElement !== null && onPage(win.frameElement));
 }
 
-let placed: { key: string; at: number; ring: Box } | null = null;
+let placed: { key: string; at: number; ring: Box; marker: { left: number; top: number } | null } | null = null;
 /** What the ring showed last, for the academy's checks (`endgameDemo.ring()`). */
 let last: { shown: boolean; ring: Box | null; visible: Box | null; clip: Box | null; named: Box | null } = { shown: false, ring: null, visible: null, clip: null, named: null };
 
@@ -240,9 +245,21 @@ export function coveringLayer(el: HTMLElement): HTMLElement | null {
   const x = Math.min(Math.max(r.left + r.width / 2, 0), (doc.defaultView?.innerWidth ?? 1) - 1);
   const y = Math.min(Math.max(r.top + r.height / 2, 0), (doc.defaultView?.innerHeight ?? 1) - 1);
   const hit = doc.elementFromPoint(x, y);
-  if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return null;
-  const over = hit.closest<HTMLElement>(MODAL);
-  return over && !over.contains(el) ? over : null;
+  if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) {
+    const over = hit.closest<HTMLElement>(MODAL);
+    if (over && !over.contains(el)) return over;
+  }
+  // A sheet over only part of it (the More sheet risen over the foot of a card): where the two
+  // meet, the sheet is what shows.
+  for (const layer of doc.querySelectorAll<HTMLElement>(MODAL)) {
+    if (layer.contains(el) || el.contains(layer) || layer.closest("[data-demo-chrome]")) continue;
+    const l = layer.getBoundingClientRect();
+    const meet = { left: Math.max(l.left, r.left), top: Math.max(l.top, r.top), right: Math.min(l.right, r.right), bottom: Math.min(l.bottom, r.bottom) };
+    if (meet.right - meet.left < 2 || meet.bottom - meet.top < 2) continue;
+    const at = doc.elementFromPoint((meet.left + meet.right) / 2, (meet.top + meet.bottom) / 2);
+    if (at && layer.contains(at)) return layer;
+  }
+  return null;
 }
 
 function hide() {
@@ -276,7 +293,7 @@ function place() {
   }
   lostSince = 0;
   // A dialog opened over the control: the ring waits, hidden, until it closes.
-  if (covered(tracked)) {
+  if (covered(tracked) || (subjectEl && subjectEl !== tracked && onPage(subjectEl) && covered(subjectEl))) {
     hide();
     frame = requestAnimationFrame(place);
     return;
@@ -289,18 +306,33 @@ function place() {
   // Measured again when the control moves, and every so often while it stays (the page may still be filling in).
   if (!placed || placed.key !== key || now - placed.at > 400) {
     let subject = boxOf(subjectEl && onPage(subjectEl) ? subjectEl : tracked);
+    // The ring always holds every line of what was named: a subject that came out shorter than its
+    // words (a row that collapsed, a line box under a taller label) is grown to them.
+    if (!holds(subject, named)) subject = union(subject, named);
     const inside = (b: Box) => b.left >= clip.left - 2 && b.right <= clip.right + 2 && b.top >= clip.top - 2 && b.bottom <= clip.bottom + 2;
     // A card its scroll area cuts (a long reply in a pane), when what was named in it shows whole: the
     // ring goes round what was named, whole, rather than round a card shown in part.
     if (!inside(subject) && subject.bottom - subject.top <= clip.bottom - clip.top && inside(named)) subject = named;
-    const around = ringBox(subject, ringInsets(subject, contentBoxes()));
+    const content = contentBoxes();
+    // Words standing so close that the ring's line would cross them (the label over a title, the hint
+    // under it) are taken in, so a stacked header is ringed as one block.
+    if (!asRegion) {
+      const grown = absorbNeighbours(subject, content, view);
+      if (inside(grown) || !inside(subject)) subject = grown;
+    }
+    const around = ringBox(subject, ringInsets(subject, content));
     // A subject that shows whole is ringed whole: where its room around would run past the edge of
-    // its scroll area (a card the width of a phone, a pane's last row), the ring is drawn just
-    // inside that edge. One cut by the edge is left cut, and so shown for what it is.
+    // its scroll area (a card the width of a phone, a pane's last row), the ring is drawn inside that
+    // edge, clear of it where the subject leaves room. One cut by the edge is left cut, and so shown
+    // for what it is.
     const whole = inside(subject);
     // A subject bigger than its scroll area (a whole app's page, a long list) is ringed where it shows.
     const bigger = subject.bottom - subject.top > clip.bottom - clip.top;
-    placed = { key, at: now, ring: whole || bigger ? keepInside(bigger ? intersect(around, clip) : around, clip) : keepInside(around, { left: 0, top: -Infinity, right: view.width, bottom: Infinity }) };
+    const drawn = whole || bigger ? keepInside(bigger ? intersect(around, clip) : around, clip, 1, bigger ? undefined : subject) : keepInside(around, { left: 0, top: -Infinity, right: view.width, bottom: Infinity });
+    // The number hangs outside the ring's corner, off the words around it (`markerAt`).
+    const shown = intersect(drawn, clip);
+    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, content);
+    placed = { key, at: now, ring: drawn, marker: markerBox };
   }
   const box = placed.ring;
   // Out of view (scrolled past, under a bar): no ring at all until what it marks is back.
@@ -319,6 +351,14 @@ function place() {
     return;
   }
   const visible = intersect(box, clip);
+  // A ring with nothing left to show (cut to a sliver, or no box at all) carries no number either: a number never floats alone.
+  const degenerate = visible.right - visible.left < 8 || visible.bottom - visible.top < 8;
+  if (degenerate) {
+    hide();
+    last = { shown: false, ring: box, visible: null, clip, named };
+    frame = requestAnimationFrame(place);
+    return;
+  }
   // Shown, but cut by its scroll area's edge although it would fit (the page moved under it after
   // it was scrolled to: a list folding its older rows): brought whole into view again, a few times at most.
   const cut = (visible.bottom - visible.top) * (visible.right - visible.left) < 0.85 * (box.bottom - box.top) * (box.right - box.left);
@@ -337,9 +377,9 @@ function place() {
     clipPath: `inset(${Math.max(0, visible.top - box.top - 1)}px ${Math.max(0, box.right - visible.right - 1)}px ${Math.max(0, box.bottom - visible.bottom - 1)}px ${Math.max(0, visible.left - box.left - 1)}px)`,
   });
   if (marker) {
-    marker.hidden = false;
-    const at = markerAt(visible, clip);
-    Object.assign(marker.style, { left: `${at.left}px`, top: `${at.top}px` });
+    const at = placed.marker;
+    marker.hidden = !at;
+    if (at) Object.assign(marker.style, { left: `${at.left}px`, top: `${at.top}px` });
   }
   last = { shown: true, ring: box, visible, clip, named };
   frame = requestAnimationFrame(place);

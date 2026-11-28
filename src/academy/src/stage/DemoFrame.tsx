@@ -25,7 +25,7 @@ export function DemoFrame({
   onState,
   onTry,
   name,
-  onSpotlight,
+  onPlayed,
   fit,
   onRoute,
   onBusy,
@@ -36,8 +36,12 @@ export function DemoFrame({
   onTry: () => void;
   /** The frame's accessible name. Never a `title`: a browser shows that as a tooltip over the page. */
   name: string;
-  /** Told, per request, whether the console drew the step's spotlight or found nothing to ring. */
-  onSpotlight?: (key: string, found: boolean) => void;
+  /**
+   * Told, once a step has played, whether the console found what its spotlight names (`found`) and
+   * whether any of its actions could not be done (`failed`): on the phone's console, a part of a
+   * lesson only the laptop's has.
+   */
+  onPlayed?: (key: string, result: { found: boolean; failed: boolean }) => void;
   fit: FrameFit;
   /** The console's address, whenever it changes: shown in the frame's bar. */
   onRoute?: (route: string | null) => void;
@@ -49,7 +53,7 @@ export function DemoFrame({
   const [state, setState] = useState<BridgeState>("loading");
   const [busy, setBusy] = useState(false);
   const stateRef = useRef(onState);
-  const spotRef = useRef(onSpotlight);
+  const spotRef = useRef(onPlayed);
   const routeRef = useRef(onRoute);
   const busyRef = useRef(onBusy);
   // Ops play one at a time, in order. A newer request supersedes an older one between ops.
@@ -58,10 +62,10 @@ export function DemoFrame({
 
   useEffect(() => {
     stateRef.current = onState;
-    spotRef.current = onSpotlight;
+    spotRef.current = onPlayed;
     routeRef.current = onRoute;
     busyRef.current = onBusy;
-  }, [onState, onSpotlight, onRoute, onBusy]);
+  }, [onState, onPlayed, onRoute, onBusy]);
 
   useEffect(() => {
     busyRef.current?.(state === "ready" && busy);
@@ -88,6 +92,8 @@ export function DemoFrame({
     const gen = ++generation.current;
     queue.current = queue.current.then(async () => {
       setBusy(true);
+      let found = true;
+      let failed = false;
       for (const op of request.ops) {
         // A newer step is waiting: still bring the console to this step's state, but instantly
         // and without its spotlight, so the next step starts from the state it expects.
@@ -96,12 +102,16 @@ export function DemoFrame({
         const args = superseded && op.op === "act" ? { ...op.args, instant: true } : op.args;
         try {
           const reply = await b.send(op.op, args);
-          if (op.op === "highlight" && !superseded && !op.catchUp) spotRef.current?.(request.key, reply.args?.found !== false);
+          if (op.op === "highlight" && !superseded && !op.catchUp && reply.args?.found === false) found = false;
         } catch {
           // A refused or unanswered op leaves the frame where it is; the step's text still teaches it.
+          if (!superseded && op.op !== "highlight") failed = true;
         }
       }
-      if (gen === generation.current) setBusy(false);
+      if (gen === generation.current) {
+        setBusy(false);
+        spotRef.current?.(request.key, { found, failed });
+      }
     });
   }, [request, state]);
 
@@ -136,7 +146,7 @@ export function DemoFrame({
       {/* While a lesson plays, a clear shield keeps a stray click from derailing it; on hover or focus it says it can be taken over. */}
       {state === "ready" && !interactive && (
         <button type="button" onClick={onTry} className="group absolute inset-0 cursor-pointer bg-transparent focus-visible:ring-inset" aria-label="Try it yourself: hand the live console to me" data-testid="frame-shield">
-          <span className="pointer-events-none absolute inset-0 bg-ink/0 transition-colors duration-200 group-hover:bg-ink/5 group-focus-visible:bg-ink/5" aria-hidden="true" />
+          <span className="pointer-events-none absolute inset-0 bg-ink/0 transition-colors duration-200 group-hover:bg-ink/25 group-focus-visible:bg-ink/25" aria-hidden="true" />
           <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-primary-ink opacity-0 shadow-raised transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
             Try it yourself
           </span>
@@ -159,13 +169,13 @@ export function DemoFrame({
  * (`fit`), fixed for the window: never changed by a step. `accent` marks a console the learner is
  * driving.
  */
-export function FrameChrome({ fit, address, status, busy = false, on = true, accent = false, children }: { fit: FrameFit; address?: string; status?: string; busy?: boolean; on?: boolean; accent?: boolean; children: ReactNode }) {
+export function FrameChrome({ fit, address, status, busy = false, on = true, accent = false, align = "center", children }: { fit: FrameFit; address?: string; status?: string; busy?: boolean; on?: boolean; accent?: boolean; align?: "start" | "center"; children: ReactNode }) {
   const phone = fit.device === "phone";
   const size: CSSProperties = { width: `${fit.width}px`, height: `${fit.height}px` };
   return (
     <div
       style={size}
-      className={`relative mx-auto flex shrink-0 flex-col overflow-hidden bg-surface shadow-raised ${phone ? "rounded-xl border-4" : "rounded-lg border"} ${accent ? "border-primary ring-2 ring-primary/40" : phone ? "border-ink" : ""}`}
+      className={`relative ${align === "start" ? "mr-auto" : "mx-auto"} flex shrink-0 flex-col overflow-hidden bg-surface shadow-raised ${phone ? "rounded-xl border-4" : "rounded-lg border"} ${accent ? "border-primary ring-2 ring-primary/40" : phone ? "border-ink" : ""}`}
       data-testid="frame"
       data-device={fit.device}
     >

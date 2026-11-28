@@ -10,7 +10,7 @@
       "kind": "demo",
       "highlight": {
         "text": "What do you want to build?",
-        "note": "The start screen. The breadcrumb reads Start: there is no organisation yet."
+        "note": "The start screen: there is no organisation yet, so it is named here."
       }
     },
     {
