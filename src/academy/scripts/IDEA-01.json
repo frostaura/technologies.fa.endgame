@@ -74,15 +74,20 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "Research this idea"
           }
         }
       ],
       "highlight": {
-        "none": "“Starting research…” shows only while the organisation and the idea are made, which is over before a ring could be drawn; the next step rings the research it starts."
-      },
-      "note": "Pressed: the organisation is created first, then the idea."
+        "text": "Starting research…",
+        "note": "Pressed: “Starting research…” while the organisation is created first, then the idea."
+      }
     },
     {
       "step": 6,

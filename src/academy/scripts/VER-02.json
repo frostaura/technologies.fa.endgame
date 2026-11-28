@@ -41,15 +41,20 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "Bring it back"
           }
         }
       ],
       "highlight": {
-        "none": "“Bringing it back” shows only while the version is restored, which is over before a ring could be drawn; the next step rings the version it leaves."
-      },
-      "note": "It becomes the newest version, then it is rebuilt and restarted."
+        "text": "Bringing it back",
+        "note": "It becomes the newest version, then it is rebuilt and restarted."
+      }
     },
     {
       "step": 5,
@@ -57,7 +62,19 @@
       "highlight": {
         "text": "Brought back an earlier version",
         "note": "A new version, made by Lena, is live now."
-      }
+      },
+      "act": [
+        {
+          "clock": {
+            "release": true
+          }
+        },
+        {
+          "wait": {
+            "text": "Brought back an earlier version"
+          }
+        }
+      ]
     },
     {
       "step": 6,

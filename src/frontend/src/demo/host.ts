@@ -93,6 +93,27 @@ export function answering(): boolean {
   return inFlight > 0;
 }
 
+/**
+ * Held answers: while set, every request the console makes waits unanswered, so a passing moment
+ * a step teaches ("Starting research…", "Signing in…", a skeleton) stays on screen for it. Set by
+ * the academy's `clock { hold: true }`; let go by `clock { release: true }` and by the next step
+ * (`bridge.ts`), when every held request is answered in order.
+ */
+let held: { promise: Promise<void>; release: () => void } | null = null;
+export function holdAnswers(on: boolean) {
+  if (on && !held) {
+    let release = () => undefined as void;
+    const promise = new Promise<void>((r) => (release = r));
+    held = { promise, release };
+  } else if (!on && held) {
+    held.release();
+    held = null;
+  }
+}
+export function holdingAnswers(): boolean {
+  return held !== null;
+}
+
 let pending = new Set<string>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -158,6 +179,7 @@ export function startHost(params: URLSearchParams): AppStore {
     fetch: async (input, init) => {
       inFlight += 1;
       try {
+        if (held) await held.promise;
         return await cp.fetch(input, init);
       } finally {
         inFlight -= 1;

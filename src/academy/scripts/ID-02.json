@@ -10,13 +10,18 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "Sign in with a passkey"
           }
         }
       ],
       "highlight": {
-        "text": "Sign in to endgame.example with a passkey?",
+        "text": "Waiting for your device…",
         "note": "The button waits while your device asks you to approve."
       }
     },
@@ -26,7 +31,14 @@
       "highlight": {
         "text": "Sign in to endgame.example with a passkey?",
         "note": "No e-mail is asked for, so the device offers any Endgame passkey it holds."
-      }
+      },
+      "act": [
+        {
+          "clock": {
+            "release": true
+          }
+        }
+      ]
     },
     {
       "step": 3,
