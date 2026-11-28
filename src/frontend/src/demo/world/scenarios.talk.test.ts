@@ -36,7 +36,9 @@ describe("talk-rich-replies", () => {
     expect(all).toMatch(/\*\*[^*]+\*\*/);
     const kasper = w.employees.find((e) => e.name === "Kasper");
     expect(all).toContain(`[Kasper](/employees/${kasper?.id})`);
-    expect(all).toMatch(/\[the idea\]\(\/ideas\/[0-9a-f-]{36}\)/);
+    // Each idea's chip carries its own title, never four alike "the idea" (conversation 30).
+    expect(all).toMatch(/\[[^\]]{4,}\]\(\/ideas\/[0-9a-f-]{36}\)/);
+    expect(all).not.toMatch(/\[the idea\]\(/);
     expect(all).toMatch(/\[the build\]\(\/runs\/[0-9a-f-]{36}\)/);
     // A long path in inline code, so the bubble is shown to wrap it.
     expect(all).toMatch(/`[^`\s]{120,}`/);
