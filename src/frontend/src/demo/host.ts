@@ -102,8 +102,10 @@ export function answering(): boolean {
 let held: { promise: Promise<void>; release: () => void } | null = null;
 export function holdAnswers(on: boolean) {
   if (on && !held) {
-    let release = () => undefined as void;
-    const promise = new Promise<void>((r) => (release = r));
+    let release: () => void = () => undefined;
+    const promise = new Promise<void>((r) => {
+      release = r;
+    });
     held = { promise, release };
   } else if (!on && held) {
     held.release();
