@@ -48,7 +48,8 @@ export function About() {
           <p className="mt-6 text-sm text-ink-muted">Step scripts follow <a className={ui.textLink} href="./schema/step-script.schema.json">the step-script schema</a>.</p>
         </div>
 
-        <aside className="min-w-0 max-w-site space-y-4" aria-labelledby="coverage-h">
+        {/* The coverage stays in view beside the longer reading column, so neither column ends in a void. */}
+        <aside className="min-w-0 max-w-site space-y-4 lg:sticky lg:top-header lg:self-start lg:pt-4" aria-labelledby="coverage-h">
           <h2 id="coverage-h" className="font-display text-2xl font-semibold text-ink">Coverage</h2>
           <p className="text-sm text-ink-muted">Across all {c.flows} flows, the operator handbook's included: a step script tells the live console, a terminal, a request panel or an e-mail what to show beside each step.</p>
           <dl className="grid gap-4 sm:grid-cols-2" data-testid="coverage">
@@ -64,10 +65,11 @@ export function About() {
             </div>
           </dl>
           <p className="text-sm text-ink-muted">By kind: {Object.entries(c.byKind).map(([k, n]) => `${k} ${n}`).join(" · ")}. Branches that play under “What else can happen”: {c.variations}.</p>
-          <details className={`${ui.card} group p-5`}>
-            <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-3 font-medium text-ink">
-              The {c.scripted.length} scripted flows
-              <span className="text-sm font-normal text-ink-muted group-open:hidden">Show all</span>
+          {/* One line that opens the list, not a card around one line of text. */}
+          <details className="group border-t pt-1">
+            <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-primary-link">
+              <span><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span> the {c.scripted.length} scripted flows</span>
+              <svg viewBox="0 0 16 16" className="size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </summary>
             <ul className="mt-3 grid grid-cols-ids gap-1.5">{c.scripted.map((id) => <li key={id}><IdChip id={id} /></li>)}</ul>
           </details>

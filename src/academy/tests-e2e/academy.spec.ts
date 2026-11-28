@@ -733,3 +733,74 @@ test("search results mark the words searched for, and the live-demo bar on a pho
   await expect(p.getByText("Sample data", { exact: true })).toBeVisible();
   await context.close();
 });
+
+test("on a wide screen the frame starts on the title's edge with no dead strip beside it, the steps column takes the rest, and a step's table hides no column", async ({ browser }) => {
+  for (const viewport of [...DESKTOPS, { width: 2560, height: 1300 }]) {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    await withDemo(page);
+    await page.goto("./#/flow/ORG-05");
+    const frame = page.getByTestId("demo-frame");
+    await expect(frame).toBeVisible();
+    const at = `${viewport.width}×${viewport.height}`;
+    const [title, column, f, side] = await Promise.all([page.getByRole("heading", { level: 1 }).boundingBox(), page.getByTestId("frame-column").boundingBox(), frame.boundingBox(), page.getByTestId("side-column").boundingBox()]);
+    if (!title || !column || !f || !side) throw new Error(`no layout at ${at}`);
+    // The console's column starts where the title does, and the frame fills it: no strip either side.
+    expect(Math.abs(column.x - title.x), at).toBeLessThanOrEqual(1);
+    expect(column.width - f.width, at).toBeLessThanOrEqual(4);
+    // The steps column is never squeezed: at least 22 rem.
+    expect(side.width, at).toBeGreaterThanOrEqual(350);
+    // The done toggle and the way on are pinned under the steps, in view without scrolling.
+    const footer = page.getByTestId("side-footer");
+    expect(inside(await footer.boundingBox(), viewport.width, viewport.height), at).toBe(true);
+    await expect(footer.getByTestId("done-toggle")).toHaveText("Mark as done");
+    // The step's table keeps all five columns: nothing runs past its box.
+    const table = page.getByTestId("flow-table").first();
+    expect(await table.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), at).toBe(true);
+    await expect(table).toContainText("Goes to");
+    expect(await fitsWidth(page)).toBe(true);
+    await context.close();
+  }
+});
+
+test("marking a flow done is one toggle: a tick by the title, the toggle pressed, and taking it back undoes both", async ({ page }) => {
+  await withDemo(page);
+  await page.goto("./#/flow/ORG-05/step/1");
+  const toggle = page.getByTestId("side-footer").getByTestId("done-toggle");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveText("Done");
+  await expect(page.getByRole("heading", { level: 1 }).getByRole("img", { name: "Done" })).toBeVisible();
+  await expect(page.getByTestId("flow-done")).toContainText("Done");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("heading", { level: 1 }).getByRole("img", { name: "Done" })).toHaveCount(0);
+});
+
+test("finishing the first flow is a milestone: its badge rises in, and the progress page shows it in colour", async ({ page }) => {
+  await withDemo(page);
+  await page.goto("./#/flow/ORG-05/step/1");
+  await page.getByTestId("side-footer").getByTestId("done-toggle").click();
+  const toast = page.getByTestId("milestone-toast");
+  await expect(toast).toContainText("First flow");
+  await expect(page.getByTestId("milestone-earned")).toContainText("Milestone earned");
+  await page.goto("./#/progress");
+  await expect(page.getByRole("img", { name: "First flow: earned" })).toBeVisible();
+  // A badge still to come is the same emblem in grey, saying what is left.
+  await expect(page.getByRole("img", { name: /^Ten flows: not yet, 9 flows to go$/ })).toBeVisible();
+});
+
+test("the progress page's three move-or-reset cards line their buttons up, and Browse fills its rows", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await page.goto("./#/progress");
+  const actions = await page.getByTestId("card-actions").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
+  expect(new Set(actions).size).toBe(1);
+  await page.goto("./#/browse");
+  // Each row of choice cards: every card in a row one height, and no row leaves a column empty beside a shorter last row.
+  const rows = await page.locator("main ul").evaluateAll((uls) => uls.map((ul) => [...ul.children].map((li) => { const r = li.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })));
+  for (const cards of rows.filter((r) => r.length > 1)) {
+    const byTop = new Map<number, number[]>();
+    for (const [top, h] of cards) byTop.set(top ?? 0, [...(byTop.get(top ?? 0) ?? []), h ?? 0]);
+    for (const hs of byTop.values()) expect(Math.max(...hs) - Math.min(...hs)).toBeLessThanOrEqual(1);
+  }
+});

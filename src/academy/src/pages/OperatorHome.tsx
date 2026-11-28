@@ -6,9 +6,8 @@ import { href } from "../lib/router.ts";
 import { catalogue, useProgress } from "../lib/progress.ts";
 import { nextUp } from "../progress/derive.ts";
 import { FlowList } from "../components/FlowList.tsx";
-import { PageHeader } from "../components/PageHeader.tsx";
+import { ListLayout } from "../components/ListLayout.tsx";
 import { ProgressRing } from "../components/ProgressMarks.tsx";
-import { Page } from "../components/Shell.tsx";
 import { ui } from "../components/ui.ts";
 
 /**
@@ -26,26 +25,32 @@ export function OperatorHome() {
   const [only, setOnly] = useState<Reach | null>(null);
   const shown = only ? flows.filter((f) => f.reach === only) : flows;
   const choices: [Reach | null, string, number][] = [[null, "All", flows.length], ...reaches.map((r): [Reach, string, number] => [r, REACH_LABEL[r], flows.filter((f) => f.reach === r).length])];
+  // The same layout as every path page: the header and its progress in a column beside the list.
   return (
-    <Page>
-      <PageHeader
-        tag="FrostAura only"
-        title="The operator handbook"
-        lede={`${LEVEL_BLURB.Operator} Every God-mode entry into an organisation is logged, and that organisation's Owner can read the log.`}
-      >
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-          <div className="flex items-center gap-4" data-testid="operator-progress">
+    <ListLayout
+      crumbs={[]}
+      tag="FrostAura only"
+      title="The operator handbook"
+      lede={`${LEVEL_BLURB.Operator} Every God-mode entry into an organisation is logged, and that organisation's Owner can read the log.`}
+      aside={
+        <>
+          <div className="mt-6 flex items-center gap-4" data-testid="operator-progress">
             <ProgressRing done={done} total={flows.length} label={`Operator handbook: ${done} of ${flows.length} flows done`} />
-            <div>
+            <div className="min-w-0">
               <p className="font-display text-2xl font-semibold tabular-nums text-ink">{done} of {flows.length}</p>
               <p className="text-sm text-ink-muted">flows done, counted apart from the client paths</p>
             </div>
           </div>
-          {next && <a href={href(`/flow/${next.flow.id}`)} className={`${ui.primary} px-6`}>{done ? "Continue" : "Begin"} with {next.flow.id}</a>}
-        </div>
-      </PageHeader>
-
-      <div className="mt-12 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          {next && (
+            <div className="mt-6">
+              <a href={href(`/flow/${next.flow.id}`)} className={`${ui.primary} whitespace-nowrap px-6`}>{done ? "Continue" : "Begin"} with {next.flow.id}</a>
+              <p className="mt-2 text-sm text-ink-muted">Next up: {next.flow.title}</p>
+            </div>
+          )}
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 className="font-display text-2xl font-semibold text-ink">In order</h2>
         {/* Real filters: they narrow the list below, in place, and say which one is on. */}
         <div role="group" aria-label="Show only the flows reached by" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -66,6 +71,6 @@ export function OperatorHome() {
       </div>
       <p className="sr-only" role="status">{only ? `${shown.length} flows reached by ${REACH_LABEL[only]}` : ""}</p>
       <div className="mt-4"><FlowList flows={shown} numbered={!only} next={next?.flow.id} hideReach={!!only} /></div>
-    </Page>
+    </ListLayout>
   );
 }

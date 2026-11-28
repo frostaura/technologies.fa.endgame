@@ -20,9 +20,10 @@ const PdfIcon = () => (
 export function PdfLinks({ className = "" }: { className?: string }) {
   if (!PDFS) return null;
   return (
-    <p className={`flex flex-wrap gap-2 ${className}`}>
-      <a className={ui.small} href="./academy.pdf" download><PdfIcon />The academy (PDF)</a>
-      <a className={ui.small} href="./operator-handbook.pdf" download><PdfIcon />Operator handbook (PDF)</a>
+    // Two pills of one width, side by side; on a phone, stacked as wide as the column.
+    <p className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${className}`}>
+      <a className={`${ui.small} w-full whitespace-nowrap`} href="./academy.pdf" download><PdfIcon />The academy (PDF)</a>
+      <a className={`${ui.small} w-full whitespace-nowrap`} href="./operator-handbook.pdf" download><PdfIcon />Operator handbook (PDF)</a>
     </p>
   );
 }
@@ -36,9 +37,10 @@ export function Figures({ className = "" }: { className?: string }) {
     [figures.paths, "paths"],
   ];
   return (
-    <dl className={`grid grid-cols-4 gap-4 ${className}`} data-testid="figures">
+    // Four cells of one width, each with the same rule and inset, so no figure sits apart from the rest.
+    <dl className={`grid grid-cols-4 gap-2 sm:gap-4 ${className}`} data-testid="figures">
       {rows.map(([n, label]) => (
-        <div key={label} className="min-w-0 border-l pl-4 first:border-l-0 first:pl-0">
+        <div key={label} className="min-w-0 border-l pl-3 sm:pl-4">
           <dd className={`${ui.figure} text-2xl sm:text-3xl`} data-figure={label}>{n}</dd>
           <dt className="mt-1 text-sm text-ink-muted">{label}</dt>
         </div>
@@ -65,14 +67,15 @@ export function Cover() {
           <a href={href("/learn")} className={`${ui.primary} px-6 text-base`}>Start learning</a>
           <a href={href("/demo")} className={`${ui.outline} px-6 text-base`}>Open the live demo</a>
         </div>
-        {wide && <ShareCard className="mt-10 w-fit max-w-read" />}
+        {/* The figures under the way in, then the card to hand it on: the left column ends with the right one. */}
+        <Figures className="mt-10 max-w-read" />
+        {wide && <ShareCard className="mt-10 max-w-read" />}
       </div>
       <div className="min-w-0 lg:col-span-5 lg:col-start-8">
         <h2 className="font-display text-xl font-semibold text-ink">Four paths, in order</h2>
         <p className="mt-1 text-sm text-ink-muted">Each puts every “learn first” ahead of the flow that needs it.</p>
         <PathRows className="mt-4" />
-        <Figures className="mt-8" />
-        <PdfLinks className="mt-8" />
+        <PdfLinks className="mt-6" />
       </div>
       {/* Below a wide screen the card to hand the academy on comes after the paths: one card, in one place. */}
       {!wide && <ShareCard />}
@@ -101,11 +104,11 @@ function StartHere() {
         <h2 id="start-here" className="font-display text-xl font-semibold text-ink">{from ? `Next on ${level}` : `Start here: ${level}`}</h2>
         <a href={href(`/path/${level}`)} className={`text-sm ${ui.textLink}`}>All {ids.length} flows on {level}</a>
       </div>
-      {/* The cards of a row share their rows (a subgrid): the titles, one line or two, end on one line, and the descriptions start on one. */}
-      <ol className="mt-4 grid grid-cols-1 gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
+      {/* Cards of one height per row; each description sits right under its own title, never a gap where a sibling's title wrapped. */}
+      <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {flows.map((f, i) => (
-          <li key={f.id} className="row-span-3 mb-4 grid min-w-0 grid-rows-subgrid">
-            <a href={href(`/flow/${f.id}`)} className={`${ui.cardLink} row-span-3 grid grid-rows-subgrid gap-0`}>
+          <li key={f.id} className="min-w-0">
+            <a href={href(`/flow/${f.id}`)} className={ui.cardLink}>
               <span className="flex items-center gap-3 text-xs text-ink-muted">
                 <span className="font-semibold tabular-nums">{from + i + 1}</span>
                 <span className="font-mono font-semibold text-primary-link">{f.id}</span>
@@ -131,7 +134,8 @@ function PathRows({ className = "" }: { className?: string }) {
         const s = trackStats(progress, t);
         return (
           <li key={level}>
-            <a href={href(`/path/${level}`)} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-ground">
+            {/* Inside a list that clips its corners: the focus ring is drawn inside the row, never cut by the list. */}
+            <a href={href(`/path/${level}`)} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0">
               <span className="w-6 shrink-0 self-start pt-1 text-sm font-semibold tabular-nums text-ink-muted">0{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
