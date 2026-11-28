@@ -17,7 +17,7 @@ import { paths } from "@/lib/router";
 import { plainOrNull } from "@/lib/plain";
 import { cn } from "@/lib/utils";
 import { useAppDispatch } from "@/store";
-import { useGetAppQuery, useGetCascadeQuery, useGetMeQuery, useGetSecretsQuery, useGetSharesQuery, useRemoveShareMutation, useUpdateAppSettingsMutation } from "@/store/api";
+import { useGetAppQuery, useGetCascadeQuery, useGetDashboardQuery, useGetMeQuery, useGetSecretsQuery, useGetSharesQuery, useRemoveShareMutation, useUpdateAppSettingsMutation } from "@/store/api";
 import { shareApp } from "@/store/sensitive";
 import type { AppAccess, AppDetail, AppShareCreated } from "@/store/types";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -64,7 +64,9 @@ export function AppView({ appId }: { appId: string }) {
   // The conversation about this app, docked beside its page (ARCH-012).
   const talk = usePageConversation(app ? { scope: app.scope } : null);
 
+  // One note at a time across the page's cards, the side column's included (D37): what the last card did.
   return (
+    <CardNotesProvider>
     <AppShell crumbs={crumbs} aside={app ? <AppAsideColumn app={app} orgName={org?.name ?? "your organisation"} /> : undefined} talk={talk}>
       {view.kind === "loading" && (
         <Loading label="Loading the app" className="flex flex-col gap-6">
@@ -84,6 +86,7 @@ export function AppView({ appId }: { appId: string }) {
         </>
       )}
     </AppShell>
+    </CardNotesProvider>
   );
 }
 
@@ -109,48 +112,45 @@ function useNameOf() {
 }
 
 function AppAsideColumn({ app, orgName }: { app: AppDetail; orgName: string }) {
-  const technical = useAppSelector((s) => s.ui.mode) === "technical";
-  const { owner, builder, admin } = useAppRole(app);
-  const nameOf = useNameOf();
-  // The side panel says one thing at a time: what the last card did (D37).
+  const { builder, admin } = useAppRole(app);
+  // The side column holds the two settings a person comes back to — how it runs and who can open it — short enough to
+  // stay in view beside the page as it scrolls (a main column and a sticky side, never a narrow column running on for
+  // a screen past the page: console-desktop 19, real-stack 41). Everything else about the app is a card in the page.
   return (
-    <CardNotesProvider>
-      {/* A phone folds each of these to a named row under the page's own sections. */}
+    <>
+      {/* A phone folds both to one named row under the page's own sections. */}
       <Fold title="Running and who can open it" summary={`${capitalise(app.settings.access)} · ${app.settings.running === "always-on" ? "always on" : "sleeps when idle"}`}>
         <ErrorBoundary name="The app's settings">
           <Settings app={app} orgName={orgName} canRun={builder} canChooseWho={admin} />
         </ErrorBoundary>
       </Fold>
-      <Fold title="What it may spend">
-        <ErrorBoundary name="What it may spend">
-          <AppSpending app={app} isAdmin={admin} nameOf={nameOf} />
-        </ErrorBoundary>
-      </Fold>
-      <Fold title="What it uses">
-        <ErrorBoundary name="What it uses">
-          <WhatItUses app={app} canSeeSecrets={admin} />
-        </ErrorBoundary>
-      </Fold>
-      <Fold title="The app itself" summary="Its version, rebuilding it, archiving it">
-        <ErrorBoundary name="The app itself">
-          <AppItself app={app} canChange={builder} isAdmin={admin} />
-        </ErrorBoundary>
-        <ErrorBoundary name="The download">
-          <ItIsYours app={app} isOwner={owner} />
-        </ErrorBoundary>
-      </Fold>
-      {technical && (
-        <Fold title="Technical details">
-          <TechnicalDetails app={app} />
-        </Fold>
-      )}
-    </CardNotesProvider>
+    </>
+  );
+}
+
+/** One card of the page: the house card, which a phone's fold flattens into itself (never a card in a card). */
+const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card";
+
+/**
+ * The page's sections in two columns wherever the page column has the room (`page-wide:`), each column a stack that
+ * ends with its content, so neither leaves a hole beside a short neighbour (console-desktop 19, real-stack 42). In one
+ * column (a phone, or a page column narrowed by the pane and the side column) they read in `order`, the two ways to act
+ * on the app first; in two, the left holds changing it, its history and what it may spend, the right asking about it,
+ * who has it and what it is made of.
+ */
+function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
+  return (
+    <div data-testid="app-sections" className="flex flex-col gap-6 max-sm:gap-5 page-wide:grid page-wide:grid-cols-2 page-wide:items-start">
+      <div className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">{left}</div>
+      <div className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">{right}</div>
+    </div>
   );
 }
 
 function AppBody({ app }: { app: AppDetail }) {
   const health = appHealthChip(app.health.state, app.running, app.paused);
-  const { builder, admin } = useAppRole(app);
+  const { owner, builder, admin } = useAppRole(app);
+  const nameOf = useNameOf();
   const budgets = useGetCascadeQuery({ scope: app.scope, kind: "budget" });
   // Held by its budget (or the organisation's overdraft limit): the amber pause whose action raises the budget, never
   // the red stopped panel and a rebuild that cannot help (ARCH-011).
@@ -160,59 +160,37 @@ function AppBody({ app }: { app: AppDetail }) {
   const [rebuilt, setRebuilt] = useState<string | null>(null);
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
   const t = app.telemetry;
-  // The figure is the state in a word; an app never published has no health to report, so it is "—", never "Healthy".
-  const unpublished = !app.publishedAt && !app.notBuilt && health.label === "Healthy";
+  const kept = useGetDashboardQuery(app.id);
+  const tiles = (kept.data?.length ?? 0) > 0;
+  const dashboard = (
+    <Fold title="Dashboard" summary="The questions kept on it">
+      <ErrorBoundary name="The dashboard">
+        <Dashboard appId={app.id} canChange={builder} />
+      </ErrorBoundary>
+    </Fold>
+  );
+  // Never published and nothing measured: one line says so, rather than three figures of "—" that read as still loading
+  // (console-desktop 22). What it has cost is still a real figure, and is said in that line.
+  const waiting = !app.publishedAt && !t;
   const healthValue: { value: string; tone: "ink" | "muted" | "good" | "bad" } =
-    unpublished || health.label === "Health unknown"
-      ? { value: NO_VALUE, tone: "muted" }
-      : { value: health.label, tone: health.tone === "good" ? "good" : health.tone === "bad" ? "bad" : "ink" };
+    (!app.publishedAt && !app.notBuilt && health.label === "Healthy") || health.label === "Health unknown" ? { value: NO_VALUE, tone: "muted" } : { value: health.label, tone: health.tone === "good" ? "good" : health.tone === "bad" ? "bad" : "ink" };
   return (
     <>
       <header className={cn("flex min-w-0 flex-col gap-2 max-sm:-order-3", RISE)}>
         <h1 className={cn(TITLE, "break-words")}>{app.name}</h1>
         <AppAddress addresses={app.addresses} />
-        <OpenTheApp app={app} />
       </header>
 
-      <StatRow cols={4} label="Today" className="max-sm:-order-2">
-        <Stat label="Health" value={healthValue.value} tone={healthValue.tone} caption={healthNote(app, technical)} />
-        {t ? (
-          <>
-            <Stat label="Visits today" value={formatNumber(t.visitsToday)} caption={visitsNote(t)} />
-            {/* No visitor today, no response to time: "—", never "0 ms". */}
-            <Stat
-              label="Typical response"
-              value={t.latencyP50Ms !== null && t.requestsToday > 0 ? formatDuration(t.latencyP50Ms) : NO_VALUE}
-              tone={t.latencyP50Ms !== null && t.requestsToday > 0 ? "ink" : "muted"}
-              caption={t.latencyP95Ms !== null && t.requestsToday > 0 ? `Slowest 5%: ${formatDuration(t.latencyP95Ms)}` : t.latencyP50Ms === null ? "No traffic yet" : "No traffic today"}
-            />
-          </>
-        ) : (
-          <>
-            <Stat label="Visits today" value={NO_VALUE} tone="muted" caption={NOT_MEASURED} />
-            <Stat label="Typical response" value={NO_VALUE} tone="muted" caption={NOT_MEASURED} />
-          </>
-        )}
-        <Stat label="Cost this month" value={headlineNumber(app.cost.monthCredits)} caption={capNote(app, budgets.data)} />
-      </StatRow>
-      {/* What the figures cannot say in a line: the health summary in full, and why there are no visits or responses to measure yet. */}
-      {/* When the stopped panel shows, it says the summary itself, once. */}
-      {longHealth(app, technical) && !(stopped && builder) && (
-        <p className="max-w-prose text-ink-body" data-testid="health-summary">
-          {longHealth(app, technical)}
-        </p>
-      )}
-      {!held && (!t || t.latencyP50Ms === null || t.requestsToday === 0) && (
-        <p className="max-w-prose text-sm text-ink-muted">{t ? (t.latencyP50Ms === null ? "Its response times are measured once it has visitors." : "Its response times show once it has visitors today.") : "It reports its visits once it has run, and its response times once it has visitors."}</p>
-      )}
-
+      {/* A crashed or paused app leads with what is wrong and the one thing that fixes it, under its title; "Open the
+          app" then follows, quietly, beside why its visitors cannot use it (console-small 30). */}
       {held && (
         <Alert
           state="paused-by-budget"
           testId="paused-by-budget"
+          className="max-sm:-order-3"
           title={`${app.name} is paused by its budget.`}
           action={
-            <Link href={paths.credits()} className={buttonVariants({ variant: "secondary" })}>
+            <Link href={paths.credits()} className={buttonVariants({ variant: "primary" })}>
               Raise the budget
             </Link>
           }
@@ -221,57 +199,153 @@ function AppBody({ app }: { app: AppDetail }) {
         </Alert>
       )}
       {stopped && builder && (
-        <Alert state="crashed" title={app.status === "failed" ? `${app.name} stopped working.` : `${app.name} is stopped.`} action={<RebuildAndRestart app={app} onResult={(r) => setRebuilt(r.published ? `${app.name} is rebuilt and running again.` : null)} />}>
+        <Alert
+          state="crashed"
+          className="max-sm:-order-3"
+          title={app.status === "failed" ? `${app.name} stopped working.` : `${app.name} is stopped.`}
+          action={<RebuildAndRestart app={app} onResult={(r) => setRebuilt(r.published ? `${app.name} is rebuilt and running again.` : null)} />}
+        >
           {longHealth(app, technical) ? `${longHealth(app, technical)} ` : ""}Rebuilding builds its newest version again and starts it. Nothing in its history changes.
         </Alert>
       )}
       {!stopped && rebuilt && (
-        <p role="status" className="rounded-xs bg-success-tint px-4 py-3 text-success-text">
+        <p role="status" className="rounded-xs bg-success-tint px-4 py-3 text-success-text max-sm:-order-3">
           {rebuilt}
         </p>
       )}
+      <OpenTheApp app={app} />
 
-      {/* Where the page column has the room for two (`page-wide:`, measured on the page column, not the window: beside the
-          docked conversation and the side panel a 1920 window leaves the page about 900 px, collapsed to its rail 1,380), the
-          two ways to act on it sit side by side, tops aligned, each as tall as what it holds. */}
-      <div className={cn("grid grid-cols-1 items-start gap-6 max-sm:gap-5", builder && "page-wide:grid-cols-2")}>
-        {builder && (
-          <Fold title={`Change ${app.name}`} summary="Say what to change; it is built in a preview first">
-            <ErrorBoundary name="Changing this app">
-              <ChangeRequest appId={app.id} appName={app.name} />
-            </ErrorBoundary>
-          </Fold>
-        )}
-        <Fold title="Ask about this app" summary="A question about its data, answered with a chart">
-          <ErrorBoundary name="Asking about this app">
-            <AskPanel appId={app.id} canAsk={builder} />
-          </ErrorBoundary>
-        </Fold>
-      </div>
-      <Fold title="Dashboard" summary="The questions kept on it">
-        <ErrorBoundary name="The dashboard">
-          <Dashboard appId={app.id} canChange={builder} />
-        </ErrorBoundary>
-      </Fold>
+      {waiting ? (
+        <p data-testid="not-published-yet" className="flex max-w-prose flex-wrap items-center gap-x-3 gap-y-1 text-ink-body max-sm:-order-2">
+          <Badge tone="neutral">Not published yet</Badge>
+          <span>
+            Its health, visits and response times show here once a version is published. {app.cost.monthCredits > 0 ? `It has cost ${formatCredits(app.cost.monthCredits)} this month.` : "It has cost nothing this month."}
+          </span>
+        </p>
+      ) : (
+        <StatRow cols={4} label="Today" className="max-sm:-order-2">
+          <Stat label="Health" value={healthValue.value} tone={healthValue.tone} caption={healthNote(app, technical)} />
+          {t ? (
+            <>
+              <Stat label="Visits today" value={formatNumber(t.visitsToday)} caption={visitsNote(t)} />
+              {/* No visitor today, no response to time: "—", never "0 ms". */}
+              <Stat
+                label="Typical response"
+                value={t.latencyP50Ms !== null && t.requestsToday > 0 ? formatDuration(t.latencyP50Ms) : NO_VALUE}
+                tone={t.latencyP50Ms !== null && t.requestsToday > 0 ? "ink" : "muted"}
+                caption={t.latencyP95Ms !== null && t.requestsToday > 0 ? `Slowest 5%: ${formatDuration(t.latencyP95Ms)}` : t.latencyP50Ms === null ? "No traffic yet" : "No traffic today"}
+              />
+            </>
+          ) : (
+            <>
+              <Stat label="Visits today" value={NO_VALUE} tone="muted" caption={NOT_MEASURED} />
+              <Stat label="Typical response" value={NO_VALUE} tone="muted" caption={NOT_MEASURED} />
+            </>
+          )}
+          <Stat label="Cost this month" value={headlineNumber(app.cost.monthCredits)} caption={capNote(app, budgets.data)} />
+        </StatRow>
+      )}
+      {/* What the figures cannot say in a line: the health summary in full, and why there are no visits or responses to measure yet. */}
+      {/* When the stopped panel shows, it says the summary itself, once. */}
+      {!waiting && longHealth(app, technical) && !(stopped && builder) && (
+        <p className="max-w-prose text-ink-body" data-testid="health-summary">
+          {longHealth(app, technical)}
+        </p>
+      )}
+      {!waiting && !held && (!t || t.latencyP50Ms === null || t.requestsToday === 0) && (
+        <p className="max-w-prose text-sm text-ink-muted">{t ? (t.latencyP50Ms === null ? "Its response times are measured once it has visitors." : "Its response times show once it has visitors today.") : "It reports its visits once it has run, and its response times once it has visitors."}</p>
+      )}
 
-      {/* History beside Sharing and Secrets only where the page column has the same room: narrower, its rows wrapped in a third of the page. */}
-      <div className="grid grid-cols-1 items-start gap-6 max-sm:gap-5 page-wide:grid-cols-2">
-        <Fold title="History" summary="Every version, and bringing one back">
-          <ErrorBoundary name="The history">
-            <History app={app} canRestore={builder} />
-          </ErrorBoundary>
-        </Fold>
-        <div className="flex flex-col gap-6 max-sm:gap-5">
-          <Fold title="Sharing" summary={app.settings.access === "shared" ? plural(app.sharedWith, "person", "people") : capitalise(app.settings.access)}>
-            <ErrorBoundary name="Sharing">{app.settings.access === "shared" ? admin ? <Sharing app={app} /> : <SharingForOthers app={app} /> : <SharingOff app={app} />}</ErrorBoundary>
-          </Fold>
-          <Fold title="Secrets">
-            <ErrorBoundary name="The secrets">
-              <AppSecrets scope={app.scope} canSee={admin} />
-            </ErrorBoundary>
-          </Fold>
-        </div>
-      </div>
+      {/* The questions kept about it are its own figures: with tiles, they follow its figures across the page. */}
+      {tiles && dashboard}
+
+      <Sections
+          left={
+            <>
+              {builder && (
+                <div className="order-1 min-w-0">
+                  <Fold title={`Change ${app.name}`} summary="Say what to change; it is built in a preview first">
+                    <ErrorBoundary name="Changing this app">
+                      <ChangeRequest appId={app.id} appName={app.name} />
+                    </ErrorBoundary>
+                  </Fold>
+                </div>
+              )}
+              <div className="order-3 min-w-0">
+                <Fold title="History" summary="Every version, and bringing one back">
+                  <ErrorBoundary name="The history">
+                    <History app={app} canRestore={builder} />
+                  </ErrorBoundary>
+                </Fold>
+              </div>
+              <div className="order-6 min-w-0">
+                <Fold title="What it may spend">
+                  <ErrorBoundary name="What it may spend">
+                    <div className={CARD}>
+                      <AppSpending app={app} isAdmin={admin} nameOf={nameOf} />
+                    </div>
+                  </ErrorBoundary>
+                </Fold>
+              </div>
+            </>
+          }
+          right={
+            <>
+              <div className="order-2 min-w-0">
+                <Fold title="Ask about this app" summary="A question about its data, answered with a chart">
+                  <ErrorBoundary name="Asking about this app">
+                    <AskPanel appId={app.id} canAsk={builder} />
+                  </ErrorBoundary>
+                </Fold>
+              </div>
+              {/* Nothing kept yet: a short card under "Ask about this app", which is how a question gets kept. */}
+              {!tiles && <div className="order-2 min-w-0">{dashboard}</div>}
+              <div className="order-4 min-w-0">
+                <Fold title="Sharing" summary={app.settings.access === "shared" ? plural(app.sharedWith, "person", "people") : capitalise(app.settings.access)}>
+                  <ErrorBoundary name="Sharing">{app.settings.access === "shared" ? admin ? <Sharing app={app} /> : <SharingForOthers app={app} /> : <SharingOff app={app} />}</ErrorBoundary>
+                </Fold>
+              </div>
+              <div className="order-5 min-w-0">
+                <Fold title="Secrets">
+                  <ErrorBoundary name="The secrets">
+                    <AppSecrets scope={app.scope} canSee={admin} />
+                  </ErrorBoundary>
+                </Fold>
+              </div>
+              <div className="order-7 min-w-0">
+                <Fold title="What it uses">
+                  <ErrorBoundary name="What it uses">
+                    <div className={CARD}>
+                      <WhatItUses app={app} canSeeSecrets={admin} />
+                    </div>
+                  </ErrorBoundary>
+                </Fold>
+              </div>
+              <div className="order-8 min-w-0">
+                <Fold title="The app itself" summary="Its name, archiving it, downloading everything">
+                  {/* One card: renaming, archiving and deleting it, then taking all of it away — under a rule. */}
+                  <div className={cn(CARD, "gap-4 divide-y [&>*+*]:pt-4")}>
+                    <ErrorBoundary name="The app itself">
+                      <AppItself app={app} canChange={builder} isAdmin={admin} />
+                    </ErrorBoundary>
+                    <ErrorBoundary name="The download">
+                      <ItIsYours app={app} isOwner={owner} />
+                    </ErrorBoundary>
+                  </div>
+                </Fold>
+              </div>
+              {technical && (
+                <div className="order-9 min-w-0">
+                  <Fold title="Technical details">
+                    <div className={CARD}>
+                      <TechnicalDetails app={app} />
+                    </div>
+                  </Fold>
+                </div>
+              )}
+            </>
+          }
+      />
     </>
   );
 }
@@ -372,7 +446,7 @@ function AppAddress({ addresses }: { addresses: AppDetail["addresses"] }) {
 function OpenTheApp({ app }: { app: AppDetail }) {
   const why = notOpenable(app);
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:-order-3">
       <a href={app.addresses.subdomain ?? app.addresses.path} target="_blank" rel="noreferrer noopener" className={cn(buttonVariants({ variant: why ? "secondary" : "primary", size: "lg" }), "max-sm:w-full")}>
         Open the app
       </a>
@@ -405,6 +479,8 @@ function healthNote(app: AppDetail, technical: boolean): string {
   if (app.notBuilt) return app.notBuilt.note;
   // Paused: the panel under the figures says why and what restores it; the tile, under "Paused", says by what.
   if (heldByBudget(app)) return app.paused?.reason === "overdraft_limit" ? "At overdraft limit" : "By its budget";
+  // Asleep is said on the tile itself, not only inside a fold: healthy, and asleep until its next visitor (console-small 34).
+  if (app.health.state === "healthy" && app.telemetry && app.running === "asleep") return app.telemetry.errorsToday === 0 ? "Asleep, no errors" : `Asleep, ${plural(app.telemetry.errorsToday, "error")}`;
   if (app.health.state === "healthy" && app.telemetry) return app.telemetry.errorsToday === 0 ? "No errors today" : `${plural(app.telemetry.errorsToday, "error")} today`;
   // A tile's caption is one line: a summary longer than that is said in full under the tiles (`longHealth`).
   const summary = plainOrNull(app.health.summary);
@@ -432,7 +508,7 @@ function shortDate(iso: string): string {
 /** Private or public: there is no list of people to manage, and the page says how to start one. */
 function SharingOff({ app }: { app: AppDetail }) {
   return (
-    <section aria-label="Sharing" className={cn("flex flex-col gap-2 rounded-md border bg-surface px-5 py-4 shadow-card", RISE, stagger(2))}>
+    <section aria-label="Sharing" className={cn("flex flex-col gap-2 rounded-md border bg-surface p-5 shadow-card", RISE, stagger(2))}>
       <h2 className={cn(SECTION, "flex items-center gap-2")}>
         <Icon name="employee" tinted />
         Sharing
@@ -449,7 +525,7 @@ function SharingOff({ app }: { app: AppDetail }) {
 /** A shared app, seen by someone below Admin: how many it is shared with, and who manages the list. */
 function SharingForOthers({ app }: { app: AppDetail }) {
   return (
-    <section aria-label="Sharing" className={cn("flex flex-col gap-2 rounded-md border bg-surface px-5 py-4 shadow-card", RISE, stagger(2))}>
+    <section aria-label="Sharing" className={cn("flex flex-col gap-2 rounded-md border bg-surface p-5 shadow-card", RISE, stagger(2))}>
       <h2 className={cn(SECTION, "flex items-center gap-2")}>
         <Icon name="employee" tinted />
         Shared with
@@ -501,7 +577,7 @@ function Sharing({ app }: { app: AppDetail }) {
   };
 
   return (
-    <section aria-label="Sharing" className={cn("flex flex-col gap-4 rounded-md border bg-surface px-5 py-4 shadow-card", RISE, stagger(2))}>
+    <section aria-label="Sharing" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card", RISE, stagger(2))}>
       <h2 className={cn(SECTION, "flex items-center gap-2")}>
         <Icon name="employee" tinted />
         Shared with
@@ -534,14 +610,15 @@ function Sharing({ app }: { app: AppDetail }) {
               {view.data.map((share) => (
                 <li key={share.email} className="flex flex-col gap-2 rounded-sm bg-ground px-4 py-3">
                   {/* Every row the same shape: who and where they stand on the left, "Stop sharing" at the right. */}
-                  <div className="flex items-center gap-3">
-                    <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                      <span title={share.email} className="max-w-full truncate font-medium">
+                  {/* On a phone the address is whole, wrapping at any letter, and "Stop sharing" goes under it (console-small 6). */}
+                  <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
+                    <div className="flex w-full min-w-0 flex-1 flex-col items-start gap-1">
+                      <span title={share.email} className="max-w-full font-medium [overflow-wrap:anywhere] sm:truncate">
                         {share.email}
                       </span>
                       <Badge tone={share.registered ? "good" : "neutral"}>{share.registered ? "Registered" : `Invited ${timeAgo(share.invitedAt)}`}</Badge>
                     </div>
-                    <Button size="sm" variant="quiet" className="shrink-0" onClick={() => setConfirmRemove(share.email)} aria-label={`Stop sharing with ${share.email}`}>
+                    <Button size="sm" variant="quiet" className="shrink-0 max-sm:-ml-3" onClick={() => setConfirmRemove(share.email)} aria-label={`Stop sharing with ${share.email}`}>
                       Stop sharing
                     </Button>
                   </div>
@@ -632,7 +709,7 @@ function AppSecrets({ scope, canSee }: { scope: string; canSee: boolean }) {
   const view = viewOf(query);
   if (!canSee) {
     return (
-      <section aria-label="Secrets" className={cn("flex flex-col gap-2 rounded-md border bg-surface px-5 py-4 shadow-card", RISE, stagger(3))}>
+      <section aria-label="Secrets" className={cn("flex flex-col gap-2 rounded-md border bg-surface p-5 shadow-card", RISE, stagger(3))}>
         <h2 className={cn(SECTION, "flex items-center gap-2")}>
           <Icon name="secrets" tinted />
           Secrets
@@ -642,7 +719,7 @@ function AppSecrets({ scope, canSee }: { scope: string; canSee: boolean }) {
     );
   }
   return (
-    <section aria-label="Secrets" className={cn("flex flex-col gap-3 rounded-md border bg-surface px-5 py-4 shadow-card", RISE, stagger(3))}>
+    <section aria-label="Secrets" className={cn("flex flex-col gap-3 rounded-md border bg-surface p-5 shadow-card", RISE, stagger(3))}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={cn(SECTION, "flex items-center gap-2")}>
           <Icon name="secrets" tinted />

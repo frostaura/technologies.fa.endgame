@@ -111,9 +111,9 @@ export function ItIsYours({ app, isOwner }: { app: AppDetail; isOwner: boolean }
   };
   return (
     <section aria-labelledby="yours-title" className="flex flex-col gap-2.5">
-      <h2 id="yours-title" className={SECTION}>
+      <h3 id="yours-title" className="font-semibold text-ink">
         It is yours
-      </h2>
+      </h3>
       <p className="text-ink-body">Download the code, its full history and all its data whenever you like, at no cost. Secrets are never included.</p>
       {isOwner ? (
         <>

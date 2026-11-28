@@ -47,6 +47,8 @@ export function AppSpending({ app, isAdmin, nameOf }: { app: AppDetail; isAdmin:
       )}
       {budgetView.kind === "failed" && <Failed title="Its cap could not be loaded" reason={budgetView.reason} status={budgetView.status} onRetry={() => void budgets.refetch()} />}
       {settingView.kind === "failed" && <Failed title="Its AI allowance could not be loaded" reason={settingView.reason} status={settingView.status} onRetry={() => void settings.refetch()} />}
+      {/* The two limits are rows of this one card under a rule, never cards inside it (real-stack 48). */}
+      <div className="flex flex-col divide-y empty:hidden">
       {budgetView.kind === "loaded" && (
         <Limit
           app={app}
@@ -73,6 +75,7 @@ export function AppSpending({ app, isAdmin, nameOf }: { app: AppDetail; isAdmin:
           noneLine="None is set on it or above it, so FrostAura's standard allowance applies."
         />
       )}
+      </div>
       {!isAdmin && <p className="text-sm text-ink-muted">An Admin or the Owner sets these.</p>}
     </section>
   );
@@ -139,7 +142,7 @@ function Limit({
   };
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-sm border border-border-strong bg-surface px-4 py-3">
+    <div className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
       <span className="font-semibold">{title}</span>
       <span className="text-sm text-ink-body">{what}</span>
       {/* What holds it now: the amount in a figure's weight, where it was set in plain words beside it; none, as a plain sentence. */}
@@ -182,7 +185,8 @@ function Limit({
             )}
           </ConfirmCard>
         ) : (
-          <span className="flex flex-wrap gap-1">
+          // The quiet buttons' words start at the text's edge, not their own padding's (console-desktop 24).
+          <span className="-ml-3 flex flex-wrap gap-1">
             <Button size="sm" variant="quiet" onClick={() => setOpen(true)}>
               {/* Short, so the side card never cuts it: the card's title says what "its own" is. */}
               {own ? "Change it" : "Set its own"}

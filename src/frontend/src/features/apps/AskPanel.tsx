@@ -111,7 +111,7 @@ export function AskPanel({ appId, canAsk }: { appId: string; canAsk: boolean }) 
   };
 
   return (
-    <section aria-label="Asking about this app" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card sm:p-6", RISE)}>
+    <section aria-label="Asking about this app" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card", RISE)}>
       <form onSubmit={(e) => void getEstimate(e)} className="flex flex-col gap-2">
         {/* A heading, so the phone's fold row of the same words stands in for it once opened (R5-2); it names the field too. */}
         <h2 id={`${inputId}-title`} className={cn(SECTION, "flex items-center gap-2")}>
@@ -121,7 +121,8 @@ export function AskPanel({ appId, canAsk }: { appId: string; canAsk: boolean }) 
         <span className="max-w-prose text-ink-body">Ask in plain words about its visits, errors and what its people do in it. It answers from this app&rsquo;s own records only.</span>
         <div className="flex flex-col gap-2 pt-1 sm:flex-row">
           <Input id={inputId} aria-labelledby={`${inputId}-title`} value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} placeholder="Which days are busiest?" className="flex-1" />
-          <Button type="submit" variant="secondary" className="shrink-0" disabled={!typed || estimating.isLoading}>
+          {/* Its own width under the field on a phone, as "Change" draws the same button (console-small 32). */}
+          <Button type="submit" variant="secondary" className="shrink-0 max-sm:self-start" disabled={!typed || estimating.isLoading}>
             {estimating.isLoading ? (
               <>
                 <Spinner inherit />
@@ -240,9 +241,12 @@ export function Dashboard({ appId, canChange }: { appId: string; canChange: bool
   // A full dashboard (30 questions) shows its first six, and the rest on request.
   const { shown, control } = useShowAll(view.kind === "loaded" ? view.data : [], 6, "questions");
   return (
-    <section aria-labelledby="dashboard-title" className="flex flex-col gap-3">
+    // Empty (or not yet read), the dashboard is a card like every other section; with tiles, the tiles are the cards
+    // and the heading sits over them (console-desktop 21, real-stack 43).
+    <section aria-labelledby="dashboard-title" className={cn("flex min-w-0 flex-col gap-3", !(view.kind === "loaded" && view.data.length > 0) && "rounded-md border bg-surface p-5 shadow-card")}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="dashboard-title" className={SECTION}>
+        <h2 id="dashboard-title" className={cn(SECTION, "flex items-center gap-2")}>
+          <Icon name="health" tinted />
           Dashboard
         </h2>
         {view.kind === "loaded" && view.data.length > 0 && <span className="text-sm text-ink-muted">Worked out afresh each time you open it, at no cost.</span>}
