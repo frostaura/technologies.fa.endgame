@@ -502,6 +502,14 @@ describe("the token layer holds nothing dead (ARCH-011)", () => {
 // ---------------------------------------------------------------------------------------------
 
 describe("a field and its button (ARCH-011)", () => {
+  it("gates a form's primary on filled(...), never on a hand-written emptiness check", () => {
+    const offenders = sources()
+      .filter((s) => !s.file.startsWith("src/demo/"))
+      .flatMap((s) => [...s.text.matchAll(/\b(?:disabled|busy)=\{[^}]*\.trim\(\)/g)].map((m) => `${s.file}:${s.text.slice(0, m.index).split("\n").length}`));
+    expect(offenders).toEqual([]);
+  });
+
+
   it("draws a text box and a select at the default button's height, and both at a thumb's on touch", () => {
     const field = readFileSync(join(root, "src/components/ui/field.tsx"), "utf8");
     const input = field.match(/export const inputClass = "([^"]+)"/)?.[1] ?? "";

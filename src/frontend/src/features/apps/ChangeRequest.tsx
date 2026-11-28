@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { Spinner } from "@/components/states";
 import { SECTION } from "@/components/ui/page";
-import { Textarea } from "@/components/ui/field";
+import { filled, Textarea } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
@@ -87,7 +87,7 @@ export function ChangeRequest({ appId, appName }: { appId: string; appName: stri
             onCancel={() => setEstimate(null)}
           />
         ) : (
-          <Button type="submit" variant="secondary" className="self-start" disabled={!text || estimating.isLoading}>
+          <Button type="submit" variant="secondary" className="self-start" disabled={!filled(request) || estimating.isLoading}>
             {estimating.isLoading ? (
               <>
                 <Spinner inherit />

@@ -3,7 +3,7 @@ import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Textarea } from "@/components/ui/field";
 import { formatDate } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { useAppSelector } from "@/store";
@@ -203,7 +203,7 @@ function ContextForm({ scope, name, entry, onDone, onRefused }: { scope: string;
       confirm={entry ? "Save it" : "Add it"}
       cancel="Cancel"
       destructive={false}
-      busy={!isContextKey(key) || !text.trim() || text.length > VALUE_LIMIT || saving.isLoading}
+      busy={!filled(entry ? key : label, text) || saving.isLoading}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
     >

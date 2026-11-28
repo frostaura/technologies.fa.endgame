@@ -4,7 +4,7 @@ import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton, Spinner } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { CHIP } from "@/components/ui/chip";
-import { Input, Select, Textarea } from "@/components/ui/field";
+import { filled, Input, Select, Textarea } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { LINK } from "@/components/ui/layout";
 import { PageHeader, SideCard } from "@/components/ui/page";
@@ -106,7 +106,7 @@ export function StartView() {
         : result.ok
           ? { kind: "loaded", estimate: result.estimate }
           : { kind: "failed", reason: result.reason };
-  const ready = estimate.kind === "loaded" && (firstRun ? isValidSlug(slug) : !!scope);
+  const ready = filled(text, firstRun ? orgName : scope) && estimate.kind === "loaded" && (!firstRun || isValidSlug(slug));
   const submitting = orgState.isLoading || ideaState.isLoading;
 
   const submit = async (event: FormEvent) => {

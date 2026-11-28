@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LINK_ALONE } from "@/components/ui/layout";
-import { Input } from "@/components/ui/field";
+import { filled, Input } from "@/components/ui/field";
 import { capitalise, formatCredits, formatDate, formatDuration, formatNumber, headlineNumber, plural, timeAgo } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -655,7 +655,7 @@ function Sharing({ app }: { app: AppDetail }) {
             aria-describedby={invalid ? `${emailId}-problem` : undefined}
             className="flex-1"
           />
-          <Button type="submit" className="shrink-0" disabled={!typed || invalid || inviting}>
+          <Button type="submit" className="shrink-0" disabled={!filled(email) || inviting}>
             {inviting ? "Inviting…" : "Invite"}
           </Button>
         </div>

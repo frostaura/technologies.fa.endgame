@@ -126,12 +126,24 @@ describe("ManageView", () => {
   });
 
   it("refuses an address that is not one before asking the server", async () => {
-    stub();
+    const api = stub();
     renderWithStore(<ManageView />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a division" }));
     fireEvent.change(within(screen.getByRole("form", { name: "Add a division to Acme" })).getByLabelText("Name"), { target: { value: "X" } });
     expect(screen.getByText(/Use 2 to 40 lower-case letters/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Add the division" }) as HTMLButtonElement).disabled).toBe(true);
+    // Filled, so it may be pressed; what is wrong is said beside the field and nothing is sent.
+    fireEvent.click(screen.getByRole("button", { name: "Add the division" }));
+    expect(api.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("keeps Add the division disabled until it has a name, spaces being nothing", async () => {
+    stub();
+    renderWithStore(<ManageView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a division" }));
+    const button = screen.getByRole("button", { name: "Add the division" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(within(screen.getByRole("form", { name: "Add a division to Acme" })).getByLabelText("Name"), { target: { value: "   " } });
+    expect(button.disabled).toBe(true);
   });
 
   it("renames at once and puts the old name back with the reason when refused", async () => {

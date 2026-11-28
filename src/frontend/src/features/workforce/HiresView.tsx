@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber, plural } from "@/lib/format";
 import { PageHeader, SECTION, useShowAll } from "@/components/ui/page";
 import { RISE, stagger } from "@/lib/motion";
@@ -368,7 +368,7 @@ function RaiseHire({ scope, name, tree, onClose }: { scope: string; name: string
         </Field>
       </div>
       <span className="flex flex-wrap gap-2 border-t pt-4">
-        <Button type="submit" disabled={state.isLoading}>
+        <Button type="submit" disabled={!filled(draft.name, draft.role, cost, reason) || state.isLoading}>
           {state.isLoading ? "Asking…" : "Ask for this hire"}
         </Button>
         <Button variant="secondary" onClick={onClose}>

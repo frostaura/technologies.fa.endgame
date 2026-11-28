@@ -312,7 +312,10 @@ describe("AppView", () => {
     const input = screen.getByLabelText("Invite by e-mail");
     fireEvent.change(input, { target: { value: "not an address" } });
     expect(screen.getByText("That does not look like an e-mail address.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Invite" }) as HTMLButtonElement).disabled).toBe(true);
+    // The one empty-form rule: something typed enables Invite; a wrong address is said beside the field and never sent.
+    expect((screen.getByRole("button", { name: "Invite" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    expect(api.calls.some((c) => c.method === "POST")).toBe(false);
     fireEvent.change(input, { target: { value: " Bo@Example.test " } });
     fireEvent.click(screen.getByRole("button", { name: "Invite" }));
     // Optimistic: the address is on the list before the control plane has answered.

@@ -10,7 +10,7 @@ import { SECTION, TITLE, useShowAll } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
 import { CHIP } from "@/components/ui/chip";
 import { LINK, SCROLL_ROW } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
@@ -699,7 +699,7 @@ function EditJob({ employee, managers, tree, onDone, onError }: { employee: Empl
       <h2 className={SECTION}>{employee.name}&rsquo;s job</h2>
       <JobFields draft={draft} onChange={setDraft} managers={managers} tree={tree} allowStandard={!employee.jobDescription.modelTier} budgetLabel="Its own monthly budget" />
       <span className="flex flex-wrap gap-2 border-t pt-4">
-        <Button type="submit" disabled={state.isLoading}>
+        <Button type="submit" disabled={!filled(draft.name, draft.role) || state.isLoading}>
           Save the job
         </Button>
         <Button variant="secondary" onClick={onDone}>
@@ -1269,7 +1269,7 @@ function MemoryForm({ employee, entry, includeArchived, onDone, className }: { e
       confirm={entry ? "Save the correction" : "Add it"}
       cancel="Cancel"
       destructive={false}
-      busy={adding.isLoading || correcting.isLoading}
+      busy={!filled(title, body) || adding.isLoading || correcting.isLoading}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
       className={className}

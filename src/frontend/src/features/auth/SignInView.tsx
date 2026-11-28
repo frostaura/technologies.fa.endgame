@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { TITLE } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/field";
+import { filled, Input } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
 import { RISE, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -184,7 +184,7 @@ export function SignInView() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" size="lg" disabled={!supported || busy !== null}>
+              <Button type="submit" size="lg" disabled={!supported || !filled(displayName, email) || busy !== null}>
                 {busy === "register" ? "Waiting for your device…" : "Create passkey"}
               </Button>
               <Button variant="quiet" onClick={() => setCreating(false)} disabled={busy !== null}>

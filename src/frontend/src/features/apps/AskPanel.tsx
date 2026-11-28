@@ -4,7 +4,7 @@ import { Icon } from "@/components/Icon";
 import { Disclosure } from "@/components/Fold";
 import { Empty, Failed, Loading, Skeleton, Stale, Spinner } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/field";
+import { filled, Input } from "@/components/ui/field";
 import { formatCredits, timeAgo } from "@/lib/format";
 import { RISE } from "@/lib/motion";
 import { SECTION, useShowAll } from "@/components/ui/page";
@@ -122,7 +122,7 @@ export function AskPanel({ appId, canAsk }: { appId: string; canAsk: boolean }) 
         <div className="flex flex-col gap-2 pt-1 sm:flex-row">
           <Input id={inputId} aria-labelledby={`${inputId}-title`} value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} placeholder="Which days are busiest?" className="flex-1" />
           {/* Its own width under the field on a phone, as "Change" draws the same button (console-small 32). */}
-          <Button type="submit" variant="secondary" className="shrink-0 max-sm:self-start" disabled={!typed || estimating.isLoading}>
+          <Button type="submit" variant="secondary" className="shrink-0 max-sm:self-start" disabled={!filled(question) || estimating.isLoading}>
             {estimating.isLoading ? (
               <>
                 <Spinner inherit />

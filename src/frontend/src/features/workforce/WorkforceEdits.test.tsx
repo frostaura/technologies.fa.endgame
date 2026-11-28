@@ -155,8 +155,10 @@ describe("editing a proposal", () => {
     renderWithStore(<HireView hireId="h1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Edit the proposal" }));
     fireEvent.change(screen.getByLabelText("Why this hire"), { target: { value: "  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Save the proposal" }));
-    expect(await screen.findByText("Say why this hire is needed; a proposal always gives its reason.")).toBeTruthy();
+    // A reason of spaces is nothing: Save waits for one (the one empty-form rule), so nothing is sent.
+    const save = screen.getByRole("button", { name: "Save the proposal" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
     expect(api.calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 });

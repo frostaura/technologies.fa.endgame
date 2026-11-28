@@ -6,7 +6,7 @@ import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, filled, Input, Select } from "@/components/ui/field";
 import { formatDate } from "@/lib/format";
 import { RISE } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -423,7 +423,7 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
         </div>
         <p className={cn(WIDE, "text-sm text-ink-body")}>{ROLE_MAY[role]}</p>
         <p className={cn(WIDE, "text-sm text-ink-muted")}>Someone new gets a one-time code to make their passkey with. It works for {INVITATION_DAYS} days; a new one can be sent from their row.</p>
-        <Button type="submit" className={cn(WIDE, "justify-self-start")} disabled={!typed || invalid || sending}>
+        <Button type="submit" className={cn(WIDE, "justify-self-start")} disabled={!filled(email) || sending}>
           {sending ? "Inviting…" : "Invite"}
         </Button>
       </form>

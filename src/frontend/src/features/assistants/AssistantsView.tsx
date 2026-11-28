@@ -7,7 +7,7 @@ import { OneTime } from "@/components/OneTime";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, filled, Input, Select } from "@/components/ui/field";
 import { formatDate, timeAgo } from "@/lib/format";
 import { RISE } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -265,7 +265,7 @@ function NewToken({ organisation, highest, technical }: { organisation: string; 
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Button type="submit" disabled={!name.trim() || sending}>
+          <Button type="submit" disabled={!filled(name) || sending}>
             {sending ? "Making the key…" : technical ? "Create token" : "Make the key"}
           </Button>
           <p className="max-w-prose text-sm text-ink-body">{ROLE_MAY[role]}</p>

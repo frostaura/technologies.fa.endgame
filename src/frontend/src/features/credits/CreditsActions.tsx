@@ -4,7 +4,7 @@ import { ConfirmCard } from "@/components/ui/confirm";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
@@ -91,7 +91,7 @@ export function OwnLimit({ organisation, credits, isOwner }: { organisation: str
           confirm={saving.isLoading ? "Saving…" : "Save my limit"}
           cancel="Not now"
           destructive={false}
-          busy={n === null || tooDeep || saving.isLoading}
+          busy={!filled(value) || saving.isLoading}
           onSubmit={(e) => void submit(e)}
           onCancel={() => setOpen(false)}
         >
@@ -235,11 +235,11 @@ export function NarrowerLimit({ organisation, credits }: { organisation: string;
             ))}
           </Select>
         </Field>
-        <Field id={ids.value} label="Below zero, at most" problem={tooDeep ? `No deeper than the organisation's ${formatNumber(deepest)}.` : null}>
+        <Field id={ids.value} label="Below zero, at most" problem={value.trim() && n === null ? "Type a number of credits." : tooDeep ? `No deeper than the organisation's ${formatNumber(deepest)}.` : null}>
           <Input id={ids.value} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={tooDeep} />
         </Field>
       </div>
-      <Button type="submit" size="sm" variant="secondary" className="self-start" disabled={n === null || tooDeep || saving.isLoading}>
+      <Button type="submit" size="sm" variant="secondary" className="self-start" disabled={!filled(value) || saving.isLoading}>
         {saving.isLoading ? "Saving…" : "Set this limit"}
       </Button>
       {result && (
@@ -300,7 +300,7 @@ export function TopUpRequests({ organisation, isOwner, isAdmin }: { organisation
             confirm={sending.isLoading ? "Sending…" : "Ask for it"}
             cancel="Not now"
             destructive={false}
-            busy={!n || sending.isLoading || openCount >= 5}
+            busy={!filled(amount) || sending.isLoading || openCount >= 5}
             onSubmit={(e) => void submit(e)}
             onCancel={() => setOpen(false)}
           >
@@ -462,7 +462,7 @@ export function CapControl({
             confirm="Save the cap"
             cancel="Not now"
             destructive={false}
-            busy={n === null || busy}
+            busy={!filled(value) || busy}
             onSubmit={(e) => void save(e)}
             onCancel={() => setOpen(false)}
           >

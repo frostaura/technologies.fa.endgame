@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { PageHeader, SECTION } from "@/components/ui/page";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber, isValidSlug, signedNumber, slugify, timeAgo } from "@/lib/format";
 import { RISE } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -276,7 +276,7 @@ function TopUpForm({ organisation, name, request, onDone, onAdded }: { organisat
       confirm={sending.isLoading ? "Adding…" : request ? "Add it and close the request" : "Add the credits"}
       cancel="Not now"
       destructive={false}
-      busy={!n || !note.trim() || sending.isLoading}
+      busy={!filled(amount, note) || sending.isLoading}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
     >
@@ -324,7 +324,7 @@ function OverdraftForm({ org, onDone, onSaved }: { org: OperatorOrganisation; on
       confirm={saving.isLoading ? "Saving…" : "Save"}
       cancel="Not now"
       destructive={false}
-      busy={n === null || saving.isLoading}
+      busy={!filled(value) || saving.isLoading}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
     >
@@ -627,7 +627,7 @@ function PricingForm({
           onCancel={() => setConfirm(false)}
         />
       ) : (
-        <Button type="submit" className="self-start" disabled={!changed || bad.length > 0 || saving.isLoading}>
+        <Button type="submit" className="self-start" disabled={!filled(...parsed.map(({ f }) => values[f.key])) || !changed || saving.isLoading}>
           {saving.isLoading ? "Saving…" : "Save the prices"}
         </Button>
       )}
@@ -763,7 +763,7 @@ function ProvisionAside() {
           </fieldset>
         )}
         <p className="text-sm text-ink-muted">What it does is screened against FrostAura&rsquo;s red lines before it is set up, its name is checked against FrostAura&rsquo;s own addresses, and every idea it has is screened again.</p>
-        <Button type="submit" className="self-start" disabled={!name.trim() || !slugOk || !emailOk || !doesOk || !reasonOk || sending}>
+        <Button type="submit" className="self-start" disabled={!filled(name, shownSlug, email, does, manual ? reason : true) || sending}>
           {sending ? "Setting it up…" : "Set it up"}
         </Button>
       </form>
