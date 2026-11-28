@@ -288,7 +288,7 @@ function EmployeeAside({ detail, tree }: { detail: EmployeeDetail; tree: Tree | 
         <h2 id="job-title" className="text-base font-semibold">
           Job description
         </h2>
-        <dl className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] items-start gap-x-8 gap-y-3.5">
+        <dl className="grid grid-cols-card-fill items-start gap-x-8 gap-y-3.5">
           <JobRow label="Mandate">
             <span className="whitespace-pre-line">{job.mandate || "Not written yet"}</span>
           </JobRow>
@@ -654,7 +654,7 @@ function ActionGroup({ first, note, children }: { first: ReactNode; note?: strin
           className={cn(
             "sm:contents",
             menu ? "max-sm:flex" : "max-sm:hidden",
-            "max-sm:absolute max-sm:right-0 max-sm:top-full max-sm:z-40 max-sm:mt-2 max-sm:w-64 max-sm:flex-col max-sm:gap-0.5 max-sm:rounded-md max-sm:border max-sm:border-border-strong max-sm:bg-surface max-sm:p-1.5 max-sm:shadow-menu",
+            "max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:z-40 max-sm:mt-2 max-sm:flex-col max-sm:gap-0.5 max-sm:rounded-md max-sm:border max-sm:border-border-strong max-sm:bg-surface max-sm:p-1.5 max-sm:shadow-menu",
           )}
           onClick={(e) => {
             // A choice made from the menu closes it; the panel it opens is under the header.
@@ -1151,7 +1151,7 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
         </div>
         {editable && !pending && !removing && !editing && (
           <span className="-mx-3 -my-1 flex shrink-0 gap-1">
-            <Button size="sm" variant="quiet" onClick={() => setEditing(true)}>
+            <Button size="sm" variant="quiet" data-memory-action="correct" onClick={() => setEditing(true)}>
               Correct
             </Button>
             <Button size="sm" variant="quiet" onClick={() => setRemoving(true)}>

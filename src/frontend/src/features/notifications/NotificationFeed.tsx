@@ -143,7 +143,10 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
       <span className="flex h-6 items-center touch:mt-2.5">
         <span className={cn("size-2 rounded-full", unread ? "bg-primary" : "bg-transparent")}>{unread && <span className="sr-only">Unread</span>}</span>
       </span>
-      <div className={cn("grid min-w-0 items-start gap-x-3", compact ? ROW_COMPACT : ROW)}>
+      {/* One grid of two columns, every part placed: the title and its time on the first row; the line and the technical
+          line under it; the tags and "Mark read" last. Where the page is wide, the tags, the time and "Mark read" are one
+          group at the end of the title's row. */}
+      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3">
         <Link
           href={notificationHref(item)}
           onClick={() => {
@@ -151,36 +154,38 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             onNavigate?.();
           }}
           // Worked by touch the title is a thumb's height: its words at the top with even room above and below one line.
-          className={cn("min-w-0 max-w-prose break-words [grid-area:title] hover:text-primary-hover", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
+          className={cn("col-start-1 row-start-1 min-w-0 max-w-prose break-words hover:text-primary-hover", compact && "col-span-2", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
         >
           {lines.title}
         </Link>
-        {lines.line && <p className="mt-1 max-w-prose break-words text-sm text-ink-body [grid-area:line]">{lines.line}</p>}
+        {lines.line && <p className="col-span-2 row-start-2 mt-1 max-w-prose break-words text-sm text-ink-body page-wide:col-span-1">{lines.line}</p>}
         {technical && (
-          <span className="mt-1 flex min-w-0 flex-col gap-0.5 [grid-area:tech]">
+          <span className="col-span-2 row-start-3 mt-1 flex min-w-0 flex-col gap-0.5 page-wide:col-span-1">
             <code className="font-mono text-xs text-ink-muted">{item.kind}</code>
             {lines.technical && <code className="break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
           </span>
         )}
-        <span className={cn("mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center [grid-area:tags]", !compact && "page-wide:mt-0.5 page-wide:self-start page-wide:flex-nowrap page-wide:justify-end")}>
-          <Badge tone={!item.resolved && item.severity === "urgent" ? "warn" : "neutral"}>{lines.kind}</Badge>
-          {item.resolved && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
-          {item.emailedAt && <span className="whitespace-nowrap text-xs text-ink-muted">Also e-mailed</span>}
-        </span>
-        <time
-          dateTime={item.createdAt}
-          title={item.createdAt}
-          className={cn("whitespace-nowrap text-xs tabular-nums text-ink-muted [grid-area:time]", compact ? "mt-1.5 self-center" : "pt-1 touch:pt-3 page-wide:pt-1.5 page-wide:touch:pt-3")}
-        >
-          {time}
-        </time>
-        {unread && (
-          <span className={cn("flex [grid-area:mark]", compact ? "mt-1.5 self-center" : "mt-1.5 self-center page-wide:mt-0 page-wide:self-start")}>
-            <MarkRead onClick={() => void read()} />
+        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3"}>
+          <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:flex-nowrap page-wide:self-start")}>
+            <Badge tone={!item.resolved && item.severity === "urgent" ? "warn" : "neutral"}>{lines.kind}</Badge>
+            {item.resolved && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
+            {item.emailedAt && <span className="whitespace-nowrap text-xs text-ink-muted">Also e-mailed</span>}
           </span>
-        )}
+          <time
+            dateTime={item.createdAt}
+            title={item.createdAt}
+            className={cn("col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-ink-muted", compact ? "" : "pt-1 touch:pt-3 page-wide:pt-1.5 page-wide:touch:pt-3")}
+          >
+            {time}
+          </time>
+          {unread && (
+            <span className={cn("col-start-2 row-start-4 flex justify-end self-center", compact ? "" : "mt-1.5 page-wide:mt-0 page-wide:self-start")}>
+              <MarkRead onClick={() => void read()} />
+            </span>
+          )}
+        </div>
         {problem && (
-          <p role="alert" className="mt-1 text-sm text-attention-text [grid-area:problem]">
+          <p role="alert" className="col-span-2 row-start-5 mt-1 text-sm text-attention-text">
             {problem}
           </p>
         )}
@@ -188,11 +193,6 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
     </li>
   );
 }
-
-/** The row's places, narrow and (where the page is wide) on one line; the popover's, with the time on the tag line. */
-const ROW =
-  "grid-cols-grow-end [grid-template-areas:'title_time'_'line_line'_'tech_tech'_'tags_mark'_'problem_problem'] page-wide:grid-cols-[minmax(0,1fr)_auto_auto_auto] page-wide:[grid-template-areas:'title_tags_time_mark'_'line_._._.'_'tech_._._.'_'problem_problem_problem_problem']";
-const ROW_COMPACT = "grid-cols-[minmax(0,1fr)_auto_auto] [grid-template-areas:'title_title_title'_'line_line_line'_'tech_tech_tech'_'tags_time_mark'_'problem_problem_problem']";
 
 function MarkRead({ onClick }: { onClick: () => void }) {
   return (

@@ -31,7 +31,7 @@
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "text": "On hosting",
+        "selector": "section[aria-label='This month'] > :nth-child(3)",
         "note": "Hosting is counted from use after the fact, at the hosting rates, and never refused."
       }
     },
@@ -44,7 +44,7 @@
         }
       ],
       "highlight": {
-        "text": "On AI work",
+        "selector": "section[aria-label='This month'] > :nth-child(2)",
         "note": "As the build works, AI work rises here — and in the budget bars, each employee's cost, the app's cost this month and the operator's balances."
       }
     },

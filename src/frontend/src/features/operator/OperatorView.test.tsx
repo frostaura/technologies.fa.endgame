@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { overdraftWhose } from "./operatorModel";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPERATOR_ORGS, OPERATOR_TOP_UPS, PRICING, TOP_UP_REQUESTS } from "@/test/breadth";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
@@ -204,5 +205,14 @@ describe("God mode", () => {
 
   it("reads a price change figure by figure", () => {
     expect(pricingRows({ margin: 1, hosting: { usdPerAwakeHour: 0.002 } }, { margin: 1.2, hosting: { usdPerAwakeHour: 0.002 } })).toEqual([{ label: "Margin", before: "1", after: "1.2" }]);
+  });
+});
+
+describe("whose overdraft holds (console-desktop 38)", () => {
+  it("says it in a few words: the figure says how deep", () => {
+    expect(overdraftWhose(null, 800)).toBe("Set by you");
+    expect(overdraftWhose(800, 800)).toBe("Set by you");
+    expect(overdraftWhose(800, 1000)).toBe("Their own limit");
+    expect(overdraftWhose(800, 500)).toBe("Yours · theirs 800");
   });
 });

@@ -779,7 +779,7 @@ Shared vocabulary used below:
 - **Needs:** operator.
 - **Steps:**
   1. Under the section's line "Entering one is logged where its Owner can read it.", one card per organisation, one under another, every card on the same grid: the name with a badge "In credit", "Below zero" or "At its limit", and "<slug> · since <date>" (plus the status when not active).
-  2. Beside it, in the same four places on every card, "Balance" (red below zero), "Overdraft allowed" ("<n> below zero", the limit that holds, with whose it is: "Set by you", "Their own · yours <n>" when theirs is tighter, or "Yours · theirs <n>"), "Apps" and "Last active" ("Never"). The actions ("Enter <Org>", "Top up", "Deepest overdraft") run along the card's foot (on a phone, "Enter <Org>" across the top and the other two side by side under it), and a form they open spans the card.
+  2. Beside it, in the same four places on every card, "Balance" (red below zero), "Overdraft allowed" ("<n> below zero", the limit that holds, with whose it is: "Set by you", "Their own limit" when theirs is tighter, or "Yours · theirs <n>"), "Apps" and "Last active" ("Never"). The actions ("Enter <Org>", "Top up", "Deepest overdraft") run along the card's foot (on a phone, "Enter <Org>" across the top and the other two side by side under it), and a form they open spans the card.
   3. Waiting requests show "One top-up request is waiting." or "<n> top-up requests are waiting." under the name.
 - **You know it worked when:** a card is listed for each organisation.
 - **Variations and refusals:** empty "No organisations yet" with "Provision the first one for an invited Owner." Failed: "The organisations could not be loaded". Technical mode adds the id.

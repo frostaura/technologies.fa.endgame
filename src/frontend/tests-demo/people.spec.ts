@@ -70,10 +70,12 @@ test.describe("the people pages on a wide desktop", () => {
       expect(new Set(lefts).size).toBe(1);
     }
     // The two lists side by side where the page has the room, their tops level, neither a row a screen wide (console-desktop 32).
-    const waitingBox = await page.getByRole("region", { name: "Waiting for you" }).boundingBox();
-    const decidedBox = await page.getByRole("region", { name: "Decided" }).boundingBox();
-    expect(Math.abs((waitingBox?.y ?? 0) - (decidedBox?.y ?? -9))).toBeLessThanOrEqual(1);
-    expect(waitingBox?.width ?? 9999).toBeLessThan(900);
+    // Read where the layout puts them, not where their rise-in animation has them this frame.
+    const place = (name: string) => page.getByRole("region", { name }).evaluate((el) => ({ top: (el as HTMLElement).offsetTop, width: (el as HTMLElement).offsetWidth }));
+    const waitingBox = await place("Waiting for you");
+    const decidedBox = await place("Decided");
+    expect(Math.abs(waitingBox.top - decidedBox.top)).toBeLessThanOrEqual(1);
+    expect(waitingBox.width).toBeLessThan(900);
     // A waiting proposal says whether it fits the budget, not "Waiting for you" again under that heading (real-stack 47).
     const waiting = page.getByRole("region", { name: "Waiting for you" });
     await expect(waiting.getByText("Waiting for you", { exact: true })).toHaveCount(0);
@@ -265,11 +267,11 @@ test.describe("round four on a phone", () => {
 
   test("the employee's More is a menu over the page, never a block that pushes it down (console-small 44)", async ({ page }) => {
     await open(page, "s4-employee-long-record");
-    const before = await page.getByRole("region", { name: "Track record" }).boundingBox();
+    const top = () => page.getByRole("region", { name: "Track record" }).evaluate((el) => (el as HTMLElement).offsetTop);
+    const before = await top();
     await page.getByRole("group", { name: "Actions" }).getByRole("button", { name: "More" }).click();
     await expect(page.getByRole("button", { name: "Reassign" })).toBeVisible();
-    const after = await page.getByRole("region", { name: "Track record" }).boundingBox();
-    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect(await top()).toBe(before);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Reassign" })).toBeHidden();
   });

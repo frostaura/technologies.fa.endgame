@@ -33,7 +33,7 @@ import { Disclosure, Fold } from "@/components/Fold";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { AppShell } from "../shell/AppShell";
 import { NotFoundPage } from "@/components/states";
-import { pricingRows, STANDING } from "./operatorModel";
+import { overdraftWhose, pricingRows, STANDING } from "./operatorModel";
 
 /**
  * God mode (UC-111), for FrostAura operators only and distinctly marked: every organisation with its
@@ -230,12 +230,6 @@ function OrganisationCard({ org }: { org: OperatorOrganisation }) {
       )}
     </li>
   );
-}
-
-/** Whose limit holds, in a few words: the figure above it says how deep (console-desktop 38). */
-export function overdraftWhose(own: number | null, yours: number): string {
-  if (own === null || own === yours) return "Set by you";
-  return own < yours ? `Their own · yours ${formatNumber(yours)}` : `Yours · theirs ${formatNumber(own)}`;
 }
 
 function newKey(): string {
