@@ -80,7 +80,9 @@ describe("a long run", () => {
     const took = performance.now() - started;
     // Recorded for the report: jsdom is several times slower than a browser.
     console.info(`[long run] ${LONG.events.length} events replayed and drawn in normal mode in ${Math.round(took)} ms`);
-    expect(took).toBeLessThan(4000);
+    // A ceiling for a replay gone quadratic, not a speed bar a loaded machine can trip (jsdom alone is several times a
+    // browser): what keeps it prompt is held below — a screenful of lines per part, not hundreds.
+    expect(took).toBeLessThan(12_000);
 
     const steps = screen.getByRole("list", { name: "Steps" });
     const parts = [...steps.querySelectorAll<HTMLElement>(":scope > li[data-part]")];
@@ -98,7 +100,7 @@ describe("a long run", () => {
     // A folded part opens on request.
     fireEvent.click(within(parts[1] as HTMLElement).getByRole("button", { expanded: false }));
     expect(screen.getByText("Checked again, by a second checker: this part")).toBeTruthy();
-  });
+  }, 30_000);
 
   it("draws technical mode, with its every event, only for the parts that are open", async () => {
     const { store } = open();
@@ -108,10 +110,11 @@ describe("a long run", () => {
     replay();
     const took = performance.now() - started;
     console.info(`[long run] ${LONG.events.length} events replayed and drawn in technical mode in ${Math.round(took)} ms`);
-    expect(took).toBeLessThan(6000);
+    // As above: a ceiling for a quadratic replay; the line counts below are the real bar.
+    expect(took).toBeLessThan(20_000);
     // The open part draws its latest 200 lines; the folded parts draw none.
     expect(screen.getByRole("list", { name: "Steps" }).querySelectorAll("li").length).toBeLessThan(260);
-  });
+  }, 30_000);
 
   it("puts every line in the part the work was on when it was written", () => {
     const parts = [
