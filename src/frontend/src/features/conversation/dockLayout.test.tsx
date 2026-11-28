@@ -41,7 +41,8 @@ describe("the docked pane by the window's width (conversation 1, console-small 1
     const { result } = renderHook(() => useDockState("u1"));
     expect(result.current.canWiden).toBe(false);
     expect(result.current.wide).toBe(false);
-    expect(result.current.overlay).toBe(false);
+    // Never laid over the page (conversation 1): the layout has no such state at all.
+    expect("overlay" in result.current).toBe(false);
     expect(result.current.drawer).toBe(false);
   });
 

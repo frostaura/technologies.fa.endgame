@@ -10,8 +10,6 @@ export interface DockLayout {
   wide: boolean;
   /** Whether "wider" is offered here: from {@link WIDER_FROM} it pushes the page aside; below it the page has no room to give, so it is not offered at all. */
   canWiden: boolean;
-  /** Never: the wide pane is never laid over the page (conversation 1). Kept false for the shell, which still reads it. */
-  overlay: boolean;
   /**
    * A window under {@link DRAWER_UNTIL}: the docked pane is its rail on every page, and opening it lays it over the page's
    * edge as a drawer with the page dimmed behind it, so the page keeps its whole width (console-small 1 and 53).
@@ -146,7 +144,6 @@ export function useDockState(person: string | null): DockLayout {
   return {
     wide: stored.wide && canWiden,
     canWiden,
-    overlay: false,
     drawer,
     drawerOpen: drawer && drawerOpen && !full,
     collapsed: drawer ? !full : stored.collapsed,

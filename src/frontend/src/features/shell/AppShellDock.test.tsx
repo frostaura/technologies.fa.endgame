@@ -43,3 +43,26 @@ describe("the docked pane and a page's side cards", () => {
     expect(pane.dataset.dock).toBe("collapsed");
   });
 });
+
+/** Side cards under the page: the page ends with its content, so a short page leaves no dead band above them (console-small 45). */
+describe("the page column over its side cards", () => {
+  it("lets the page end with its content where cards sit under it, and fill the frame where nothing does", async () => {
+    renderWithStore(
+      <AppShell crumbs={[]} aside={<section>Side card</section>} talk={{ label: "Talk to Acme", content: <Collapse /> }}>
+        <p>The page</p>
+      </AppShell>,
+    );
+    await screen.findByRole("complementary", { name: "Conversation pane" });
+    const main = document.querySelector("main") as HTMLElement;
+    expect(main.className).toContain("max-lg:flex-none");
+    expect(main.className).toContain("lg:max-3xl:flex-none");
+    expect(document.querySelector("[data-overlay]")).toBeNull();
+    cleanup();
+    renderWithStore(
+      <AppShell crumbs={[]}>
+        <p>Nothing beside it</p>
+      </AppShell>,
+    );
+    expect((document.querySelector("main") as HTMLElement).className).not.toContain("flex-none");
+  });
+});
