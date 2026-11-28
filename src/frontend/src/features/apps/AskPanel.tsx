@@ -244,7 +244,7 @@ export function Dashboard({ appId, canChange }: { appId: string; canChange: bool
     // Empty (or not yet read), the dashboard is a card like every other section; with tiles, the tiles are the cards
     // and the heading sits over them (console-desktop 21, real-stack 43).
     <section aria-labelledby="dashboard-title" className={cn("flex min-w-0 flex-col gap-3", !(view.kind === "loaded" && view.data.length > 0) && "rounded-md border bg-surface p-5 shadow-card")}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 id="dashboard-title" className={cn(SECTION, "flex items-center gap-2")}>
           <Icon name="health" tinted />
           Dashboard

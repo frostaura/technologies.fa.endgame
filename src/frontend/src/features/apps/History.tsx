@@ -61,7 +61,7 @@ export function History({ app, canRestore }: { app: AppDetail; canRestore: boole
   return (
     // A card headed inside, as every other section of the page is (console-desktop 21).
     <section aria-labelledby="history-title" className="flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 id="history-title" className={cn(SECTION, "flex items-center gap-2")}>
           <Icon name="publish" tinted />
           History

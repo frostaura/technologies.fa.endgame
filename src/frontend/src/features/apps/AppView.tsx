@@ -135,8 +135,8 @@ const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shado
  * The page's sections in two columns wherever the page column has the room (`page-wide:`), each column a stack that
  * ends with its content, so neither leaves a hole beside a short neighbour (console-desktop 19, real-stack 42). In one
  * column (a phone, or a page column narrowed by the pane and the side column) they read in `order`, the two ways to act
- * on the app first; in two, the left holds changing it, its history and what it may spend, the right asking about it,
- * who has it and what it is made of.
+ * on the app first; in two, the left holds changing it, its history, its secrets and what it may spend; the right asking
+ * about it, who has it and what it is made of — two stacks of about the same height.
  */
 function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
@@ -278,6 +278,13 @@ function AppBody({ app }: { app: AppDetail }) {
                   </ErrorBoundary>
                 </Fold>
               </div>
+              <div className="order-5 min-w-0">
+                <Fold title="Secrets">
+                  <ErrorBoundary name="The secrets">
+                    <AppSecrets scope={app.scope} canSee={admin} />
+                  </ErrorBoundary>
+                </Fold>
+              </div>
               <div className="order-6 min-w-0">
                 <Fold title="What it may spend">
                   <ErrorBoundary name="What it may spend">
@@ -303,13 +310,6 @@ function AppBody({ app }: { app: AppDetail }) {
               <div className="order-4 min-w-0">
                 <Fold title="Sharing" summary={app.settings.access === "shared" ? plural(app.sharedWith, "person", "people") : capitalise(app.settings.access)}>
                   <ErrorBoundary name="Sharing">{app.settings.access === "shared" ? admin ? <Sharing app={app} /> : <SharingForOthers app={app} /> : <SharingOff app={app} />}</ErrorBoundary>
-                </Fold>
-              </div>
-              <div className="order-5 min-w-0">
-                <Fold title="Secrets">
-                  <ErrorBoundary name="The secrets">
-                    <AppSecrets scope={app.scope} canSee={admin} />
-                  </ErrorBoundary>
                 </Fold>
               </div>
               <div className="order-7 min-w-0">
