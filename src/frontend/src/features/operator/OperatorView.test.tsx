@@ -96,9 +96,9 @@ describe("God mode", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Deepest overdraft" }));
     fireEvent.change(within(card).getByLabelText("The most it may go below zero"), { target: { value: "3000" } });
     fireEvent.click(within(card).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(within(card).getByText("Set by you: 3,000")).toBeTruthy());
+    await waitFor(() => expect(within(card).getByText("3,000 below zero")).toBeTruthy());
     expect(await within(card).findByText(/The overdraft was not changed: Not a number/)).toBeTruthy();
-    await waitFor(() => expect(within(card).getByText("Set by you: 0")).toBeTruthy());
+    await waitFor(() => expect(within(card).getByText("0 below zero")).toBeTruthy());
   });
 
   it("closes the deepest-overdraft form once it is saved, and says what holds now (D57)", async () => {

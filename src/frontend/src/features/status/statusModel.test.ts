@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeError, formatLatency, toViewState } from "./statusModel";
+import { describeError, formatLatency, toViewState, unhealthyFirst } from "./statusModel";
 
 describe("toViewState", () => {
   it("is loading with no data and no error", () => {
@@ -29,5 +29,12 @@ describe("formatting", () => {
 
   it("describes a serialized error by its message", () => {
     expect(describeError({ message: "nope" })).toBe("nope");
+  });
+});
+
+describe("the services, what is wrong first (console-desktop 41)", () => {
+  it("puts every service not answering first and keeps the server's order within each", () => {
+    const list = [{ key: "a", state: "healthy" }, { key: "b", state: "unhealthy" }, { key: "c", state: "healthy" }, { key: "d", state: "unhealthy" }];
+    expect(unhealthyFirst(list).map((s) => s.key)).toEqual(["b", "d", "a", "c"]);
   });
 });

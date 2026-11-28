@@ -97,7 +97,7 @@
             }
           ],
           "highlight": {
-            "text": "Their own: 800; yours: 500",
+            "text": "Yours · theirs 800",
             "note": "Allowed: the tighter one applies — Northwind now stops at 500 below zero."
           }
         }

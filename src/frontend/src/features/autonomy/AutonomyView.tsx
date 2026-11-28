@@ -50,11 +50,14 @@ function Origin({ setAtPath, scope, tree, fallback }: { setAtPath: string | null
   return <span className="text-sm text-ink-muted">Inherited from {scopeName(tree, setAtPath)}</span>;
 }
 
-/** "Use the inherited setting": a quiet action beside the "Set here" it undoes, drawn as the link it is. */
-function UseInherited({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+/**
+ * "Use the inherited setting": a quiet action beside the "Set here" it undoes, drawn as the link it is. At the
+ * organisation there is nothing above to inherit, so it says what clearing it really does (real-stack 36).
+ */
+function UseInherited({ busy, onClick, root }: { busy: boolean; onClick: () => void; root: boolean }) {
   return (
     <Button size="sm" variant="quiet" disabled={busy} onClick={onClick}>
-      Use the inherited setting
+      {root ? "Use the default" : "Use the inherited setting"}
     </Button>
   );
 }
@@ -150,7 +153,7 @@ function ModeAndCheckpoints({ autonomy, tree, admin }: { autonomy: Autonomy; tre
           </h2>
           <span className="flex flex-wrap items-center gap-1">
             <Origin setAtPath={autonomy.autonomySetAtPath} scope={scope} tree={tree} fallback="Not set anywhere: auto-mode by default" />
-            {admin && autonomy.autonomySetAtPath === scope && <UseInherited busy={busy} onClick={() => void run(() => clear({ scope, key: "autonomy" }).unwrap())} />}
+            {admin && autonomy.autonomySetAtPath === scope && <UseInherited root={!scope.includes("/")} busy={busy} onClick={() => void run(() => clear({ scope, key: "autonomy" }).unwrap())} />}
           </span>
         </div>
         <div role="radiogroup" aria-label="How it works" className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -197,7 +200,7 @@ function ModeAndCheckpoints({ autonomy, tree, admin }: { autonomy: Autonomy; tre
                 </span>
                 <span className="col-start-2 flex flex-wrap items-center gap-1 sm:col-start-3 sm:justify-end">
                   <Origin setAtPath={value.setAtPath} scope={scope} tree={tree} fallback="Not set anywhere: off" />
-                  {admin && value.setAtPath === scope && <UseInherited busy={busy} onClick={() => void run(() => clear({ scope, key: `checkpoint.${c.key}` }).unwrap())} />}
+                  {admin && value.setAtPath === scope && <UseInherited root={!scope.includes("/")} busy={busy} onClick={() => void run(() => clear({ scope, key: `checkpoint.${c.key}` }).unwrap())} />}
                 </span>
               </li>
             );
@@ -261,7 +264,8 @@ const LISTS: { key: ListName; title: string; example: string }[] = [
 
 /** The stage matrix's columns: the stage and where its rules were set, the three lists, and (for an Admin) its one action. */
 const MATRIX: Column[] = [{ key: "stage", header: "Stage", kind: "text" }, ...LISTS.map((l) => ({ key: l.key, header: l.title, kind: "text" as const }))];
-const MATRIX_ACTION: Column = { key: "change", header: "Change", kind: "action", hideHeader: true };
+// A fixed track: each row is its own grid, so "Change" beside "Set rules here" moved every list's column (real-stack 36).
+const MATRIX_ACTION: Column = { key: "change", header: "Change", kind: "action", hideHeader: true, track: "9.5rem" };
 
 /** One list's cell in a stage's row: each tool once, and in technical mode the rules beneath it as the harness reads them. */
 function RuleCell({ rules, mode }: { rules: string[]; mode: "normal" | "technical" }) {

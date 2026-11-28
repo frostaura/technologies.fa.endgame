@@ -57,24 +57,29 @@ function AccountBody({ me }: { me: Me }) {
   );
   return (
     <>
-      <header className={cn("flex min-w-0 items-center gap-4", RISE)}>
-        <Avatar name={me.user.displayName} seed={me.user.id} size="lg" className="max-sm:size-12 max-sm:text-xl" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className={cn(TITLE, "break-words")}>{me.user.displayName}</h1>
-            {me.isOperator && <Badge tone="warn">FrostAura operator</Badge>}
+      {/*
+        Who you are, with the three figures beside it in the same card (real-stack 38, console-small 5): three boxed
+        tiles each holding "1" across a wide screen said little, and on a phone the third was stranded under two.
+      */}
+      <header className={cn("flex min-w-0 flex-col gap-5 rounded-lg border bg-surface px-6 py-5 shadow-card max-sm:px-4 max-sm:py-4 lg:flex-row lg:items-center lg:justify-between lg:gap-10", RISE)}>
+        <div className="flex min-w-0 items-center gap-4">
+          <Avatar name={me.user.displayName} seed={me.user.id} size="lg" className="max-sm:size-12 max-sm:text-xl" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className={cn(TITLE, "break-words")}>{me.user.displayName}</h1>
+              {me.isOperator && <Badge tone="warn">FrostAura operator</Badge>}
+            </div>
+            {me.user.email && <span className="break-all text-ink-body">{me.user.email}</span>}
           </div>
-          {me.user.email && <span className="break-all text-ink-body">{me.user.email}</span>}
         </div>
+        <StatRow cols={3} label="Your account at a glance" className="min-w-0 max-sm:grid-cols-3 max-sm:gap-x-3 lg:max-w-xl lg:flex-1 lg:border-l lg:pl-10">
+          <Stat plain label="Passkeys" value={formatNumber(me.passkeys)} caption={me.passkeys === 0 ? "None yet" : me.passkeys === 1 ? "One device" : "Any signs you in"} />
+          <Stat plain label="Organisations" value={formatNumber(organisations.length)} caption={organisations.length > 0 ? organisations.map((o) => o.name).join(", ") : "None yet"} />
+          <Stat plain label="Roles" value={formatNumber(me.memberships.length)} caption={me.memberships.length === 1 ? "One grant" : "Each where it was set"} />
+        </StatRow>
       </header>
 
       {phone && passkeys}
-
-      <StatRow cols={3} label="Your account at a glance" className={cn(RISE, stagger(1))}>
-        <Stat label="Passkeys" value={formatNumber(me.passkeys)} caption={me.passkeys === 0 ? (phone ? "None yet: add one above" : "None yet: add one below") : me.passkeys === 1 ? "One device signs you in" : "Any of them signs you in"} />
-        <Stat label="Organisations" value={formatNumber(organisations.length)} caption={organisations.length > 0 ? organisations.map((o) => o.name).join(", ") : "None yet"} />
-        <Stat className="max-sm:col-span-2" label="Roles" value={formatNumber(me.memberships.length)} caption={me.memberships.length === 1 ? "One grant, where it was set" : "Each holds where it was set and beneath"} />
-      </StatRow>
 
       {/*
         A settings page (console-desktop 45): each part is a row — what it is and why, at a reading measure on
@@ -125,7 +130,7 @@ function AccountBody({ me }: { me: Me }) {
                         ))}
                       </ul>
                       {grants.some((g) => roleRank(g.role) >= roleRank("admin")) && (
-                        <div className="border-t px-5 py-1.5 max-sm:px-4">
+                        <div className="border-t px-5 py-3 max-sm:px-4 touch:py-1.5">
                           <Link href={paths.people(org.slug)} className={cn(LINK, "inline-flex items-center text-sm", TAP)}>
                             People in {org.name}
                           </Link>
