@@ -212,6 +212,7 @@ export function CreateChild({ level, parent, parentName, onCreated, onCancel }: 
       confirm={state.isLoading ? "Adding…" : `Add the ${word(level)}`}
       cancel="Not now"
       destructive={false}
+      flat
       busy={!filled(name, shown) || state.isLoading}
       onSubmit={(e) => void submit(e)}
       onCancel={() => onCancel?.()}

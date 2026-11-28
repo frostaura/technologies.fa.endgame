@@ -5,6 +5,7 @@ import { BottomNav } from "../BottomNav";
 import { Link } from "../Link";
 import { Checkbox, CheckRow, Radio } from "./check";
 import { ChipRow, Chip, PersonChip } from "./chip";
+import { ConfirmCard } from "./confirm";
 import { filled } from "./field";
 import { ContentGrid, Updated } from "./page";
 import { Popover } from "./popover";
@@ -271,6 +272,18 @@ describe("chips and people", () => {
   it("tells two people of one name apart by their place, not only their colour", () => {
     render(<PersonChip name="Theo" id="e1" label="Theo" place="Dive Trip Ready" />);
     expect(screen.getByTitle("Theo · Dive Trip Ready")).toBeTruthy();
+  });
+});
+
+describe("the one confirmation, flat inside a card", () => {
+  it("is a section of the card it sits in — a rule above it, no edge, lift or fill of its own", () => {
+    render(<ConfirmCard flat destructive={false} label="Add a division" question="A new division" confirm="Add" cancel="Not now" onCancel={() => undefined} onSubmit={(e) => e.preventDefault()} />);
+    const flat = screen.getByRole("form", { name: "Add a division" });
+    expect(flat.className).toContain("border-t");
+    expect(flat.className).not.toMatch(/\bshadow-|\bbg-surface\b|\brounded-md\b/);
+    cleanup();
+    render(<ConfirmCard label="Remove it" question="Remove it?" confirm="Remove" cancel="Keep it" onCancel={() => undefined} onConfirm={() => undefined} />);
+    expect(screen.getByRole("group", { name: "Remove it" }).className).toContain("shadow-raised");
   });
 });
 
