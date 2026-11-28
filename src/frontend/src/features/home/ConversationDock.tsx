@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
-import { ArrowDown, ArrowUpRight, Check, ChevronDown, IdCard, Maximize2, MessageCircle, Minimize2, MoveHorizontal, PanelRightClose, Paperclip, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, ChevronDown, IdCard, Maximize2, MessageCircle, Minimize2, MoveHorizontal, PanelRightClose, Paperclip, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
-import { Markdown } from "@/components/Markdown";
 import { markdownToPlain } from "@/lib/markdown";
 import { Skeleton } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { describeError, viewOf } from "@/lib/queryState";
 import { navigate, paths, useLocation } from "@/lib/router";
@@ -13,11 +13,12 @@ import { TAP } from "@/lib/touch";
 import { ARRIVAL, useFollowLatest } from "@/lib/useFollowLatest";
 import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { useControlRunMutation, useEstimateMessageQuery, useGetConversationCapabilitiesQuery, useGetConversationQuery, useGetMeQuery, useStartConversationMutation } from "@/store/api";
+import { useControlRunMutation, useEstimateMessageQuery, useGetConversationCapabilitiesQuery, useGetConversationQuery, useGetMeQuery, useGetRunQuery, useStartConversationMutation } from "@/store/api";
 import type { ConversationAttachment, MessageNarrowing, Tree } from "@/store/types";
 import { conversationKey, messageQueued, messageSettled, selected, type ChatMessage, type Selection } from "@/store/uiSlice";
-import { ApprovalCard } from "../runs/ApprovalCard";
 import { isTerminal } from "../runs/runModel";
+import { shortRunName } from "../runs/runHeading";
+import { sentenceCase } from "../conversation/workModel";
 import { useRunStream } from "../runs/useRunStream";
 import { distinctReplies, noticesToShow, withoutClosingRepeats } from "./conversationModel";
 import { activeWork, activityLine } from "./treeModel";
@@ -29,6 +30,8 @@ import { contentsOf, suggestedPrompts, targetsOf, type Target } from "../convers
 import { answeredAt, interrupted, receiptsOf, segmentsOf, turnsOf, type HistoryTurn, type Receipt, type SaidLine } from "../conversation/turnModel";
 import { useDraftFiles } from "../conversation/useDraftFiles";
 import { WorkCard } from "../conversation/WorkCard";
+import { CardApproval } from "../conversation/CardApproval";
+import { ReplyText } from "../conversation/ReplyText";
 import { deriveWork } from "../conversation/workModel";
 
 /** What "@" carried here from another page: the words, so they are not lost on the way (ARCH-012). */
@@ -155,14 +158,19 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   const empty = history.kind === "loaded" && earlier.length === 0 && messages.length === 0;
   const answerer = selection.kind === "employee" ? name : null;
 
-  if (variant === "docked" && dock?.collapsed) return <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} onOpen={() => dock.setCollapsed(false)} />;
+  const rail = variant === "docked" && !!dock?.collapsed;
+  // Under DRAWER_UNTIL the rail stays, and the pane opens over the page's edge as a drawer (console-small 1).
+  const inDrawer = rail && !!dock?.drawerOpen;
+  if (rail && !inDrawer) return <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} onOpen={() => dock.setCollapsed(false)} />;
 
   const full = variant === "full";
-  return (
+  // Full width on a wide window: the thread keeps its reading width, and the room beside it holds the work and who is at it.
+  const started = earlier.flatMap((t) => t.info?.started ?? []);
+  const pane = (
     <AnnounceContext.Provider value={announce}>
       <section
         aria-label="Conversation"
-        data-variant={variant}
+        data-variant={inDrawer ? "drawer" : variant}
         data-in-sheet={inSheet || undefined}
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes("Files")) return;
@@ -176,18 +184,19 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
         className="relative flex h-full min-h-0 flex-col"
       >
         <PaneHeader selection={selection} name={name} inSheet={inSheet} onEmployeePage={onEmployeePage} busy={busy} onGo={go} full={full} />
-        <AlsoHappening busy={busy} full={full} />
+        {!inSheet && <AlsoHappening busy={busy} full={full} />}
 
-        <div ref={setThreadBox} className="relative flex min-h-0 flex-1 flex-col">
+        <div className={cn("flex min-h-0 min-w-0 flex-1", full && "justify-center gap-8 px-4 3xl:px-8")}>
+        <div ref={setThreadBox} className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col", full && "max-w-prose")}>
           <div
             ref={logRef}
             role="log"
             aria-live="off"
             aria-label={`Conversation with ${name}`}
             data-thread=""
-            className={cn("fade-y flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-5", inSheet && "pr-3", full && "items-center")}
+            className={cn("fade-y flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain py-5", full ? "px-0" : "px-4", inSheet && "pr-3")}
           >
-            <div className={cn("flex w-full flex-col gap-5", full && "max-w-prose")}>
+            <div className="flex w-full flex-col gap-5" data-full-column={full || undefined}>
               {history.kind === "loading" && (
                 <div role="status" aria-busy="true" data-state="loading" className="flex flex-col gap-3.5">
                   <span className="sr-only">Loading what was said before</span>
@@ -221,8 +230,8 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
                   }}
                 />
               )}
-              {earlier.map((turn) => (
-                <EarlierTurn key={turn.key} turn={turn} myName={myName} answerer={answerer} root={logRef} onAskAgain={(text) => void send(text, [], {})} />
+              {earlier.map((turn, i) => (
+                <EarlierTurn key={turn.key} turn={turn} day={dayChange(earlier[i - 1]?.owner?.at ?? null, turn.owner?.at ?? null)} myName={myName} answerer={answerer} root={logRef} onAskAgain={(text) => void send(text, [], {})} />
               ))}
               {messages.map((m) => (
                 <Exchange key={m.id} message={m} onRetry={() => void send(m.text, m.attachments ?? [], {})} answerer={answerer} />
@@ -230,19 +239,23 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
             </div>
           </div>
         </div>
+        {full && <FullWidthSide busy={busy} started={started} />}
+        </div>
         {behind && (
           // Docked just above the composer, outside the log so it is never over what was said, and not read out as part of it.
           <div className={cn("flex shrink-0 justify-center bg-surface pb-1 pt-1.5", full && "px-4")}>
-            <Button size="sm" variant="soft" onClick={toLatest} className="rounded-full font-semibold text-ink shadow-raised">
+            <Button size="sm" variant="secondary" onClick={toLatest} className="rounded-full shadow-raised">
               <ArrowDown aria-hidden className="size-4" />
               New reply
             </Button>
           </div>
         )}
 
-        <div className={cn("shrink-0", full && "flex justify-center")}>
+        {/* Full width: the composer shares the thread's column and its edges exactly (conversation 3). */}
+        <div className={cn("shrink-0", full && "flex justify-center gap-8 px-4 3xl:px-8")}>
           <div className={cn("w-full", full && "max-w-prose")}>
             <Composer
+              flush={full}
               name={name}
               scope={selection.scope}
               inputId={inputId}
@@ -263,6 +276,7 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
               scrimTarget={threadBox}
             />
           </div>
+          {full && <span aria-hidden className="hidden w-80 shrink-0 3xl:block" />}
         </div>
 
         {dragging && (
@@ -277,6 +291,112 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
       </section>
     </AnnounceContext.Provider>
   );
+  if (!inDrawer) return pane;
+  return (
+    <>
+      <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} onOpen={() => dock.setCollapsed(false)} />
+      <Drawer onClose={() => dock.setCollapsed(true)} inputId={inputId}>
+        {pane}
+      </Drawer>
+    </>
+  );
+}
+
+/**
+ * The pane on a window under DRAWER_UNTIL: laid over the page's right edge from the rail, the page dimmed behind it so
+ * nothing it covers reads as part of it, closed by Escape, by a press on the page, or by its own close; focus goes to the
+ * message box as it opens and back to the rail as it closes.
+ */
+function Drawer({ onClose, inputId, children }: { onClose: () => void; inputId: string; children: ReactNode }) {
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    requestAnimationFrame(() => document.getElementById(inputId)?.focus());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
+  }, [onClose, inputId]);
+  return (
+    <>
+      <div aria-hidden data-drawer-scrim="" onClick={onClose} className="fixed inset-0 bg-ink/40 motion-safe:animate-fade" />
+      <div role="dialog" aria-label="Conversation" data-drawer="" className="absolute inset-y-0 right-0 flex w-dock flex-col border-l bg-surface shadow-raised motion-safe:animate-fade">
+        {children}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Full width on a wide window (from 3xl): beside the thread, who is at work at this level and the work this
+ * conversation started, each a press from its card — so the room the page gave up is used, never left white.
+ */
+function FullWidthSide({ busy, started }: { busy: Busy[]; started: { runId: string; kind: string; title: string }[] }) {
+  const work = started.filter((s, i) => started.findIndex((x) => x.runId === s.runId) === i).reverse();
+  return (
+    <aside aria-label="Beside the conversation" data-full-side="" className="hidden w-80 shrink-0 flex-col gap-6 overflow-y-auto py-5 3xl:flex">
+      <section className="flex flex-col gap-2">
+        <h3 className="text-eyebrow font-semibold uppercase text-ink-muted">At work here</h3>
+        {busy.length === 0 ? (
+          <p className="text-sm text-ink-muted">Nobody is working on anything here right now.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {busy.map((w) => (
+              <li key={w.id} className="flex items-start gap-2.5 text-sm text-ink-body">
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+                {w.line}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {work.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-eyebrow font-semibold uppercase text-ink-muted">Work started in this conversation</h3>
+          <ul className="flex flex-col divide-y rounded-md border bg-surface">
+            {work.map((w) => (
+              <StartedRow key={w.runId} runId={w.runId} title={w.title} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </aside>
+  );
+}
+
+/** One piece of work the conversation started: its name and where it stands; pressed, its card in the thread. */
+function StartedRow({ runId, title }: { runId: string; title: string }) {
+  const run = useGetRunQuery(runId).data;
+  const status = run?.status ?? null;
+  const tag = status === "finished" ? { tone: "good" as const, word: "Finished" } : status === "failed" ? { tone: "bad" as const, word: "Stopped" } : status === "cancelled" ? { tone: "neutral" as const, word: "Cancelled" } : status === "waiting" ? { tone: "warn" as const, word: "Waiting for you" } : { tone: "info" as const, word: "Working" };
+  const name = run?.title ? shortRunName(run.title).replace(/^(Build|Research|Change|Conversation|Task): /, "") : title;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => document.querySelector(`[data-work-card][data-run="${runId}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" })}
+        className="flex min-h-touch w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-ground"
+      >
+        <span className="line-clamp-2 min-w-0 flex-1 text-sm text-ink">{sentenceCase(name)}</span>
+        <Badge tone={tag.tone} className="shrink-0">
+          {tag.word}
+        </Badge>
+      </button>
+    </li>
+  );
+}
+
+/** The day a turn was said on, when it is not the day of the turn before it: the thread's divider says it (conversation 28). */
+function dayChange(before: string | null, at: string | null): string | null {
+  if (!at) return null;
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return null;
+  const prev = before ? new Date(before) : null;
+  if (prev && !Number.isNaN(prev.getTime()) && prev.toDateString() === d.toDateString()) return null;
+  return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 }
 
 interface Busy {
@@ -320,8 +440,10 @@ function scopeCrumbs(selection: Selection): { label: string; selection: Selectio
 
 /**
  * Who you are talking to, at which level — the levels above as a way back up, an × to talk to the whole organisation
- * again — and, docked on a desktop, narrow or wide, full width, or collapsed. A window with little height (`low:`)
- * draws it as one line, with the work under way as a count beside it.
+ * again — and, docked on a desktop, narrow or wide, full width, or collapsed. The title and the line under it wrap to two
+ * lines rather than being cut (conversation 5, real-stack 4). A window with little height (`low:`) draws it as one line,
+ * with the work under way as a count beside it. In a phone's or a tablet's sheet it is one compact design at every size
+ * — the avatar, the title, the level, and the work under way as a count — tall enough for the sheet's close beside it.
  */
 function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full }: { selection: Selection; name: string; inSheet: boolean; onEmployeePage: boolean; busy: Busy[]; onGo: (s: Selection) => void; full: boolean }) {
   const dock = useDockLayout();
@@ -338,59 +460,79 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
         : onEmployeePage
           ? `Only ${name} hears this, and answers from its job and what it remembers.`
           : null;
+  const level = (
+    <nav aria-label="What this conversation is about" className={cn("flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-ink-muted", inSheet ? "short:hidden" : "low:hidden")} data-level="">
+      <span className="shrink-0 text-eyebrow font-semibold uppercase">{LEVEL[selection.kind]}</span>
+      {above.length > 0 && (
+        <ol className="flex min-w-0 items-center gap-1">
+          {above.map((c) => (
+            <li key={c.selection.scope} className="flex min-w-0 items-center gap-1">
+              <span aria-hidden>· in</span>
+              <button type="button" onClick={() => onGo(c.selection)} aria-label={`Back up to ${c.label}`} title={`Talk to ${c.label}`} className="min-w-0 truncate rounded-xs hover:text-ink hover:underline touch:min-h-touch">
+                {c.label}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {narrowed && home && (
+        <button type="button" onClick={() => onGo(home.selection)} aria-label={`Talk to all of ${home.label} again`} title={`Talk to all of ${home.label} again`} className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-ground hover:text-ink touch:min-h-touch touch:min-w-touch">
+          <X aria-hidden className="size-3.5" />
+        </button>
+      )}
+    </nav>
+  );
+  if (inSheet)
+    return (
+      <header data-pane-header="sheet" className="flex min-h-14 shrink-0 items-center gap-3 border-b py-1.5 pl-4 pr-14 short:min-h-12 short:py-1">
+        <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="sm" shape={selection.kind === "employee" ? "round" : "square"} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {level}
+          <h2 className="line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal short:line-clamp-1 short:text-sm">Talking to {name}</h2>
+        </div>
+        {busy.length > 0 && <BusyCount busy={busy} />}
+      </header>
+    );
   return (
-    <header className={cn("flex shrink-0 border-b px-4 py-3 low:py-1.5", inSheet && "pr-14")}>
+    <header data-pane-header="docked" className={cn("flex shrink-0 border-b py-3 low:py-1.5", full ? "justify-center gap-8 px-4 3xl:px-8" : "px-4")}>
       {/* Full width: the header keeps to the conversation's own column, as the thread and the composer do. */}
-      <div className={cn("flex w-full min-w-0 items-center gap-3", full && "mx-auto max-w-prose")}>
-      <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="md" shape={selection.kind === "employee" ? "round" : "square"} className="low:hidden" />
-      <div className="flex min-w-0 flex-1 flex-col low:flex-row low:items-center low:gap-2">
-        <nav aria-label="What this conversation is about" className="flex min-w-0 items-center gap-1 text-xs text-ink-muted low:hidden" data-level="">
-          <span className="shrink-0 text-eyebrow font-semibold uppercase low:hidden">{LEVEL[selection.kind]}</span>
-          {above.length > 0 && (
-            <ol className="flex min-w-0 items-center gap-1 truncate low:hidden">
-              {above.map((c) => (
-                <li key={c.selection.scope} className="flex min-w-0 items-center gap-1">
-                  <span aria-hidden>· in</span>
-                  <button type="button" onClick={() => onGo(c.selection)} aria-label={`Back up to ${c.label}`} title={`Talk to ${c.label}`} className="min-w-0 truncate rounded-xs hover:text-ink hover:underline touch:min-h-touch">
-                    {c.label}
-                  </button>
-                </li>
-              ))}
-            </ol>
+      <div className={cn("flex w-full min-w-0 items-center gap-3", full && "max-w-prose")}>
+        <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="md" shape={selection.kind === "employee" ? "round" : "square"} className="low:hidden" />
+        <div className="flex min-w-0 flex-1 flex-col low:flex-row low:items-center low:gap-2">
+          {level}
+          <h2 className="line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal low:line-clamp-1 low:min-w-0 low:flex-1 low:text-sm">Talking to {name}</h2>
+          {hint && <span className="line-clamp-2 text-xs text-ink-muted low:hidden">{hint}</span>}
+        </div>
+        {busy.length > 0 && (
+          <span className="hidden low:block">
+            <BusyCount busy={busy} />
+          </span>
+        )}
+        <div className="-mr-2 flex shrink-0 items-center self-start low:self-center" role="group" aria-label="The pane">
+          {selection.kind === "employee" && selection.employeeId && !onEmployeePage && (
+            <Link href={paths.employee(selection.employeeId)} aria-label={`See ${name}’s job, record and memory`} title={`See ${name}’s job, record and memory`} className="flex min-h-touch min-w-touch items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink">
+              <IdCard aria-hidden className="size-4" />
+            </Link>
           )}
-          {narrowed && home && (
-            <button type="button" onClick={() => onGo(home.selection)} aria-label={`Talk to all of ${home.label} again`} title={`Talk to all of ${home.label} again`} className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-ground hover:text-ink touch:min-h-touch touch:min-w-touch">
-              <X aria-hidden className="size-3.5" />
-            </button>
+          {/* Wider only where the page has room to give it: never laid over the page (conversation 1). */}
+          {dock && !dock.full && dock.canWiden && (
+            <HeaderButton label={dock.wide ? "Make the pane narrower" : "Make the pane wider"} onClick={() => dock.setWide(!dock.wide)} pressed={dock.wide}>
+              <MoveHorizontal aria-hidden className="size-4" />
+            </HeaderButton>
           )}
-        </nav>
-        <h2 className="truncate font-sans text-base font-semibold tracking-normal low:min-w-0 low:flex-1 low:text-sm">Talking to {name}</h2>
-        {hint && <span className="truncate text-xs text-ink-muted low:hidden" title={hint}>{hint}</span>}
+          {dock && (
+            <HeaderButton label={dock.full ? "Back to the page" : "Open full width"} onClick={() => dock.setFull(!dock.full)} pressed={dock.full}>
+              {dock.full ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4" />}
+            </HeaderButton>
+          )}
+          {dock && (
+            <HeaderButton label={dock.drawer && !dock.full ? "Close the conversation" : "Collapse the pane"} onClick={() => dock.setCollapsed(true)}>
+              {dock.drawer && !dock.full ? <X aria-hidden className="size-4" /> : <PanelRightClose aria-hidden className="size-4" />}
+            </HeaderButton>
+          )}
+        </div>
       </div>
-      {busy.length > 0 && <BusyCount busy={busy} />}
-      <div className="-mr-2 flex shrink-0 items-center" role="group" aria-label="The pane">
-        {selection.kind === "employee" && selection.employeeId && !onEmployeePage && (
-          <Link href={paths.employee(selection.employeeId)} aria-label={`See ${name}’s job, record and memory`} title={`See ${name}’s job, record and memory`} className="flex min-h-touch min-w-touch items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink">
-            <IdCard aria-hidden className="size-4" />
-          </Link>
-        )}
-        {dock && !dock.full && (
-          <HeaderButton label={dock.wide || dock.overlay ? "Make the pane narrower" : "Make the pane wider"} onClick={() => dock.setWide(!(dock.wide || dock.overlay))} pressed={dock.wide || dock.overlay}>
-            <MoveHorizontal aria-hidden className="size-4" />
-          </HeaderButton>
-        )}
-        {dock && (
-          <HeaderButton label={dock.full ? "Back to the page" : "Open full width"} onClick={() => dock.setFull(!dock.full)} pressed={dock.full}>
-            {dock.full ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4" />}
-          </HeaderButton>
-        )}
-        {dock && (
-          <HeaderButton label="Collapse the pane" onClick={() => dock.setCollapsed(true)}>
-            <PanelRightClose aria-hidden className="size-4" />
-          </HeaderButton>
-        )}
-      </div>
-      </div>
+      {full && <span aria-hidden className="hidden w-80 shrink-0 3xl:block" />}
     </header>
   );
 }
@@ -403,17 +545,25 @@ function HeaderButton({ label, onClick, pressed, children }: { label: string; on
   );
 }
 
-/** On a low window, the work under way here as a count in the header; opened, who is doing what. */
+/** The work under way here as a count (a low window, a phone's sheet); opened, who is doing what. */
 function BusyCount({ busy }: { busy: Busy[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative hidden shrink-0 low:block">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`${busy.length} at work here`} title={`${busy.length} at work here`} className="flex min-h-touch items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-ink-muted hover:bg-ground hover:text-ink">
-        <TypingDots />
-        {busy.length}
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={`${busy.length} at work here`}
+        title={`${busy.length} at work here`}
+        data-busy-count=""
+        className="flex min-h-touch items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-ink-muted hover:bg-ground hover:text-ink"
+      >
+        <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+        {busy.length} at work
       </button>
       {open && (
-        <ul className="absolute right-0 top-full z-30 mt-1 flex w-popover max-w-popover flex-col gap-1.5 rounded-md border bg-surface p-3 text-sm text-ink-body shadow-raised">
+        <ul className="absolute right-0 top-full z-30 mt-1 flex w-popover max-w-popover flex-col gap-1.5 rounded-md border bg-surface p-3 text-sm text-ink-body shadow-menu">
           {busy.map((w) => (
             <li key={w.id} className="flex items-start gap-2">
               <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
@@ -436,7 +586,8 @@ function AlsoHappening({ busy, full }: { busy: Busy[]; full: boolean }) {
   const first = busy[0];
   if (!first) return null;
   return (
-    <div data-also-happening="" className="relative z-10 shrink-0 border-b bg-ground px-4 text-sm text-ink-muted shadow-card low:hidden">
+    // Full width on a wide window says who is at work in the column beside the thread instead.
+    <div data-also-happening="" className={cn("relative z-10 shrink-0 border-b bg-ground px-4 text-sm text-ink-muted shadow-card low:hidden", full && "3xl:hidden")}>
       <ul className={cn("flex flex-col pb-0.5", full && "mx-auto max-w-prose")}>
         {(open ? busy : [first]).map((w, i) => (
           <li key={w.id} className="flex min-h-touch items-center gap-2.5">
@@ -459,8 +610,9 @@ function AlsoHappening({ busy, full }: { busy: Busy[]; full: boolean }) {
 }
 
 /**
- * The pane collapsed to its rail: who it is, what to press to open it, its name read up the rail, a dot for each piece
- * of work under way here, and a marker when a reply arrived while it was closed.
+ * The pane collapsed to its rail: one press anywhere on it opens the conversation. It runs the window's height flush, under
+ * one border (conversation 4): who it is, a chat mark, its name read up the rail, typing dots while a reply is written,
+ * the number at work here as a badge under the name, and a marker when a reply arrived while it was closed.
  */
 function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Selection; name: string; live: boolean; busy: number; onOpen: () => void }) {
   const [unread, setUnread] = useState(false);
@@ -471,13 +623,13 @@ function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Sel
     was.current = live;
   }, [live]);
   return (
-    <section aria-label="Conversation" data-variant="collapsed" className="flex h-full flex-col items-center py-3">
+    <section aria-label="Conversation" data-variant="collapsed" className="flex h-full flex-col">
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Open the conversation with ${name}${unread ? ": a new reply" : ""}`}
+        aria-label={`Open the conversation with ${name}${unread ? ": a new reply" : ""}${busy > 0 ? `, ${busy} at work here` : ""}`}
         title={`Talk to ${name}`}
-        className="flex flex-1 flex-col items-center gap-3 rounded-md px-1.5 py-2 text-ink-muted hover:bg-ground hover:text-ink"
+        className="flex h-full w-full flex-col items-center gap-3 py-4 text-ink-muted hover:bg-ground hover:text-ink"
       >
         <span className="relative">
           <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="sm" shape={selection.kind === "employee" ? "round" : "square"} />
@@ -491,10 +643,8 @@ function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Sel
           </span>
         )}
         {busy > 0 && (
-          <span className="mt-auto flex flex-col items-center gap-1" role="img" aria-label={`${busy} at work here`}>
-            {Array.from({ length: Math.min(busy, 4) }, (_, i) => (
-              <span key={i} className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
-            ))}
+          <span data-rail-busy="" title={`${busy} at work here`} className="flex min-w-6 items-center justify-center gap-1 rounded-full bg-primary-tint px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-hover">
+            {busy}
           </span>
         )}
       </button>
@@ -545,22 +695,45 @@ function Sender({ name, mine = false }: { name: string; mine?: boolean }) {
   return <span className={cn("text-xs font-semibold text-ink-muted", mine && "self-end")}>{name}</span>;
 }
 
-function OwnBubble({ who, text, attachments, sending = false, children }: { who: string; text: string; attachments: ConversationAttachment[]; sending?: boolean; children?: ReactNode }) {
+function OwnBubble({ who, text, attachments, at = null, sending = false, children }: { who: string; text: string; attachments: ConversationAttachment[]; at?: string | null; sending?: boolean; children?: ReactNode }) {
+  const time = timeOf(at);
   return (
-    <div className="flex flex-col gap-1.5 self-end" data-own-message="">
+    <div className="flex max-w-bubble flex-col gap-1.5 self-end" data-own-message="">
       <Sender name={who} mine />
       <SentAttachments files={attachments} />
-      {text && <p className={cn("max-w-bubble self-end whitespace-pre-line break-words rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", sending && "opacity-70")}>{text}</p>}
+      {text && (
+        <p title={time ?? undefined} className={cn("self-end whitespace-pre-line break-words rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", sending && "opacity-70")}>
+          {text}
+        </p>
+      )}
       {children}
+    </div>
+  );
+}
+
+/** The time of day a message was sent, for its tooltip; the day itself is the thread's divider. */
+function timeOf(at: string | null): string | null {
+  if (!at) return null;
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? null : `Sent ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** Where the day changes in a long thread: a rule with the day on it (conversation 28). */
+function DayDivider({ day }: { day: string }) {
+  return (
+    <div role="separator" aria-label={day} data-day="" className="flex items-center gap-3 text-xs font-semibold text-ink-muted">
+      <span aria-hidden className="h-px flex-1 bg-border" />
+      {day}
+      <span aria-hidden className="h-px flex-1 bg-border" />
     </div>
   );
 }
 
 function Bubble({ lines, live }: { lines: SaidLine[]; live: boolean }) {
   return (
-    <div data-reply={live ? "live" : "earlier"} {...(live ? { [ARRIVAL]: "" } : {})} className="flex max-w-reply flex-col gap-2 rounded-md rounded-bl-xs bg-ground px-4 py-3.5">
+    <div data-reply={live ? "live" : "earlier"} {...(live ? { [ARRIVAL]: "" } : {})} className="flex max-w-reply flex-col gap-2 self-start rounded-md rounded-bl-xs bg-ground px-4 py-3.5">
       {lines.map((m) => (
-        <Markdown key={m.seq} text={m.text} />
+        <ReplyText key={m.seq} text={m.text} />
       ))}
     </div>
   );
@@ -571,7 +744,7 @@ function ReceiptRow({ receipt }: { receipt: Receipt }) {
   const when = answeredAt(receipt.at);
   const word = receipt.answer === "approved" ? "Approved" : receipt.answer === "rejected" ? "Declined" : "No longer waiting";
   return (
-    <div data-receipt={receipt.answer} className="flex max-w-reply items-start gap-2.5 rounded-md border bg-surface px-3 py-2.5 text-sm">
+    <div data-receipt={receipt.answer} className="flex w-full max-w-reply items-start gap-2.5 rounded-md border bg-surface px-3 py-2.5 text-sm">
       <span aria-hidden className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full", receipt.answer === "approved" ? "bg-success-tint text-success-text" : "bg-quiet text-ink-muted")}>
         {receipt.answer === "approved" ? <Check className="size-3.5" strokeWidth={3} /> : <X className="size-3.5" strokeWidth={3} />}
       </span>
@@ -589,15 +762,16 @@ function ReceiptRow({ receipt }: { receipt: Receipt }) {
 }
 
 /** A turn said before this visit. Its run is read again only when it did work, once it is in view; one still under way is followed at once. */
-function EarlierTurn({ turn, myName, answerer, root, onAskAgain }: { turn: HistoryTurn; myName: string | null; answerer: string | null; root: RefObject<HTMLDivElement | null>; onAskAgain: (text: string) => void }) {
+function EarlierTurn({ turn, day, myName, answerer, root, onAskAgain }: { turn: HistoryTurn; day: string | null; myName: string | null; answerer: string | null; root: RefObject<HTMLDivElement | null>; onAskAgain: (text: string) => void }) {
   const info = turn.info;
   const mine = turn.owner?.by === null || turn.owner?.by === myName;
   const running = info !== null && !isTerminal(info.status);
   const worked = info !== null && (info.toolCalls > 0 || info.started.length > 0);
-  const owner = turn.owner && <OwnBubble who={mine ? "You" : (turn.owner.by ?? "Someone")} text={turn.owner.text} attachments={turn.owner.attachments} />;
+  const owner = turn.owner && <OwnBubble who={mine ? "You" : (turn.owner.by ?? "Someone")} text={turn.owner.text} attachments={turn.owner.attachments} at={turn.owner.at} />;
   const replyBy = turn.replies.find((r) => r.by)?.by ?? answerer ?? "Endgame";
   return (
     <>
+      {day && <DayDivider day={day} />}
       {owner}
       {running ? (
         // Still being answered (a reload mid-reply): its reply is picked up where it is.
@@ -685,9 +859,9 @@ function Answer({ runId, answerer, live, said, onRetry }: { runId: string; answe
           <Bubble key={`b-${s.lines[0]?.seq ?? 0}`} lines={s.lines} live={live} />
         ) : s.receipt.answer === "pending" ? (
           // The conversation's own checkpoints are answered here, in the conversation (TALK-07).
-          <div key={s.receipt.id} className="max-w-reply" {...(live ? { [ARRIVAL]: "" } : {})}>
+          <div key={s.receipt.id} className="w-full max-w-reply" {...(live ? { [ARRIVAL]: "" } : {})}>
             {pending.filter((a) => a.id === s.receipt.id).map((a) => (
-              <ApprovalCard key={a.id} runId={runId} approval={a} compact />
+              <CardApproval key={a.id} runId={runId} approval={a} standalone />
             ))}
           </div>
         ) : (
@@ -699,15 +873,17 @@ function Answer({ runId, answerer, live, said, onRetry }: { runId: string; answe
       ))}
       {/* Stopped with nothing said (no AI model could be reached, its worker lost, a fault): it can be asked again as it was. */}
       {stopped && <Interrupted why={run.finishedSummary} onRetry={onRetry} />}
+      {/* A reply the person stopped part-way never reads as a whole answer (conversation 25). */}
+      {done && run.status === "cancelled" && replies.length > 0 && <StoppedMark onRetry={onRetry} />}
       {/* Stopped with only Endgame's own word for why (not the budget, which has its own way on): the same, asked again. */}
       {done && run.status === "failed" && !budget && replies.length === 0 && notices.length > 0 && onRetry && (
-        <Button size="sm" variant="outline" className="self-start" onClick={onRetry}>
+        <Button size="sm" variant="secondary" className="self-start" onClick={onRetry}>
           <RotateCcw aria-hidden className="size-4" />
           Try again
         </Button>
       )}
       {work.started.map((s) => (
-        <div key={s.runId} className="max-w-prose" {...(live ? { [ARRIVAL]: "" } : {})}>
+        <div key={s.runId} className="w-full max-w-prose" {...(live ? { [ARRIVAL]: "" } : {})}>
           <WorkCard runId={s.runId} kind={s.kind} />
         </div>
       ))}
@@ -724,32 +900,35 @@ function Answer({ runId, answerer, live, said, onRetry }: { runId: string; answe
   );
 }
 
-/** A simple answer's steps, as one row — how many, what they were, open them, or see the whole run; opened, each one. */
+/**
+ * A simple answer's steps — how many, what they were, open them — and, on its own line under them, the whole run. The
+ * summary wraps rather than being cut (conversation 24, real-stack 4).
+ */
 function Steps({ steps, runId, toolCalls }: { steps: string[]; runId: string; toolCalls: number }) {
   const [open, setOpen] = useState(false);
   const count = Math.max(toolCalls, steps.length);
   return (
-    <div data-steps="" className="flex max-w-reply flex-col gap-1 text-sm">
-      <div className="flex min-w-0 items-center gap-2 text-ink-muted">
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-touch min-w-0 flex-1 items-center gap-2 rounded-xs text-left hover:text-ink">
-          <Icon name="plan" className="size-4 shrink-0" />
-          <span className="shrink-0 font-semibold text-ink-body">{count === 1 ? "1 step" : `${count} steps`}</span>
-          <span aria-hidden className="shrink-0">·</span>
-          <span className="min-w-0 truncate">{steps.join(" · ")}</span>
-          <ChevronDown aria-hidden className={cn("size-4 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
-        </button>
-        <Link href={paths.run(runId)} className={cn("flex shrink-0 items-center gap-0.5 rounded-xs text-xs font-semibold text-primary-link hover:text-primary-hover", TAP)}>
-          See how it got there
-          <ArrowUpRight aria-hidden className="size-3.5" />
-        </Link>
-      </div>
+    <div data-steps="" className="flex max-w-reply flex-col items-start text-sm">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-touch min-w-0 items-start gap-2 rounded-xs py-1 text-left text-ink-muted hover:text-ink">
+        <Icon name="plan" className="mt-0.5 size-4 shrink-0" />
+        <span className="min-w-0">
+          <span className="font-semibold text-ink-body">{count === 1 ? "1 step" : `${count} steps`}</span>
+          <span aria-hidden> · </span>
+          {steps.join(" · ")}
+        </span>
+        <ChevronDown aria-hidden className={cn("mt-0.5 size-4 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+      </button>
       {open && (
-        <ol className="flex list-decimal flex-col gap-0.5 border-l-2 border-border pb-1 pl-8 text-ink-body">
+        <ol className="mb-1 ml-2 flex list-decimal flex-col gap-0.5 border-l-2 border-border pl-8 text-ink-body">
           {steps.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ol>
       )}
+      <Link href={paths.run(runId)} className={cn("ml-6 flex items-center gap-0.5 rounded-xs text-xs font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+        See how it got there
+        <ArrowUpRight aria-hidden className="size-3.5" />
+      </Link>
     </div>
   );
 }
@@ -763,7 +942,7 @@ function Notice({ text, budget, finished = false }: { text: string; budget: bool
     <div
       role="status"
       data-tone={finished ? "neutral" : "attention"}
-      className={cn("flex max-w-reply gap-2.5 rounded-md border px-3.5 py-3 text-sm", finished ? "border-border bg-surface text-ink-body" : "border-attention-line bg-attention-tint text-attention-text")}
+      className={cn("flex w-full max-w-reply gap-2.5 rounded-md border px-3.5 py-3 text-sm", finished ? "border-border bg-surface text-ink-body" : "border-attention-line bg-attention-tint text-attention-text")}
     >
       {!finished && <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />}
       <div className="flex flex-col gap-2">
@@ -778,22 +957,42 @@ function Notice({ text, budget, finished = false }: { text: string; budget: bool
   );
 }
 
-/** A turn that ended with nothing said for it: said plainly, and asked again in one press. */
+/** A turn that ended with nothing said for it: said plainly, the whole width of a reply, and asked again in one press under it (conversation 26). */
 function Interrupted({ why, onRetry }: { why: string | null; onRetry?: () => void }) {
   return (
-    <div role="status" data-interrupted="" className="flex max-w-reply flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-attention-line bg-attention-tint px-3.5 py-2.5 text-sm text-attention-text">
-      <TriangleAlert aria-hidden className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1">
-        The reply was interrupted.
-        {why && <span className="text-ink-muted"> {why}</span>}
-      </span>
+    <div role="status" data-interrupted="" className="flex w-full max-w-reply flex-col items-start gap-2 rounded-md border border-attention-line bg-attention-wash px-3.5 py-3 text-sm">
+      <p className="flex gap-2.5">
+        <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-attention-text" />
+        <span className="min-w-0">
+          <span className="font-semibold text-attention-text">The reply was interrupted.</span>
+          {why && <span className="text-ink-body"> {why}</span>}
+        </span>
+      </p>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="flex min-h-touch items-center gap-1 rounded-xs font-semibold underline">
-          <RotateCcw aria-hidden className="size-3.5" />
+        <Button size="sm" variant="secondary" className="ml-6" onClick={onRetry}>
+          <RotateCcw aria-hidden className="size-4" />
           Try again
-        </button>
+        </Button>
       )}
     </div>
+  );
+}
+
+/** The foot of a reply the person stopped: it says it was stopped, and offers to ask again. */
+function StoppedMark({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <p data-stopped-reply="" className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+      <Square aria-hidden className="size-3 fill-current" />
+      <span className="font-semibold">Stopped before it finished</span>
+      {onRetry && (
+        <>
+          <span aria-hidden>·</span>
+          <button type="button" onClick={onRetry} className={cn("rounded-xs font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+            Ask again
+          </button>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -822,12 +1021,16 @@ function Exchange({ message, onRetry, answerer }: { message: ChatMessage; onRetr
     <>
       <OwnBubble who="You" text={message.text} attachments={message.attachments ?? []} sending={message.state === "sending"}>
         {message.state === "failed" && (
-          <div role="alert" className="max-w-bubble self-end text-right text-xs text-attention-text">
-            <TriangleAlert aria-hidden className="mr-1 inline size-3.5 align-text-bottom" />
-            Not sent: {message.error}{" "}
-            <button type="button" onClick={onRetry} className="inline-flex min-h-touch items-center rounded-xs font-semibold underline">
-              Send again
-            </button>
+          // Under the bubble, read from the left like any sentence, its action a button (conversation 27).
+          <div role="alert" data-not-sent="" className="flex flex-wrap items-start gap-x-2 gap-y-2 rounded-md border border-attention-line bg-attention-wash px-3 py-2.5 text-sm text-ink-body">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-attention-text" />
+            Not sent: {message.error}
+            <span className="basis-full pl-6">
+              <Button size="sm" variant="secondary" onClick={onRetry}>
+                <RotateCcw aria-hidden className="size-4" />
+                Send again
+              </Button>
+            </span>
           </div>
         )}
       </OwnBubble>

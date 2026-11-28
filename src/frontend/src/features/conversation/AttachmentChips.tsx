@@ -5,42 +5,52 @@ import { cn } from "@/lib/utils";
 import type { ConversationAttachment } from "@/store/types";
 import { formatBytes, openAttachment, useAttachmentUrl, type DraftFile } from "./attachments";
 
-/** How many chips show before the rest fold into "+n": about two rows in the docked pane. */
+/** How many chips show before the rest fold into "+n": two rows in the docked pane. */
 const SHOWN = 4;
 
+/** A file's name as a stem that may be cut and an extension that never is: "budget-spre….csv" (conversation 17). */
+function nameParts(name: string): { stem: string; ext: string } {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 && name.length - dot <= 6 ? { stem: name.slice(0, dot), ext: name.slice(dot) } : { stem: name, ext: "" };
+}
+
 /**
- * The files waiting to go with a message, wrapping onto rows (never a hidden sideways scroller): each with its name, its
- * size or its progress, and a way to take it off; an image shows itself. A refused file keeps its chip, in its error
- * state, with the reason on it. Past about two rows the rest fold into "+n", opened in place.
+ * The files waiting to go with a message, in an even grid — two across where the composer has room, one on a narrow
+ * phone — every chip the same height, each with its name (cut in the middle, its extension kept), its size or progress,
+ * and a way to take it off; an image shows itself. A refused file takes a whole row and says why in full, so nothing
+ * about it is cut (conversation 16). Past two rows the rest fold into "+n", a cell like the others; the grid never takes
+ * more than about a third of a phone's sheet, and a rule sets it apart from the text under it (conversation 18).
  */
-export function DraftChips({ files, onRemove, imagesRefused = false }: { files: DraftFile[]; onRemove: (key: string) => void; imagesRefused?: boolean }) {
+export function DraftChips({ files, onRemove, imagesRefused = false, columns = 2 }: { files: DraftFile[]; onRemove: (key: string) => void; imagesRefused?: boolean; columns?: 1 | 2 }) {
   const [all, setAll] = useState(false);
   if (files.length === 0) return null;
   const shown = all || files.length <= SHOWN + 1 ? files : files.slice(0, SHOWN);
   return (
-    <ul aria-label="Files to send" className="flex flex-wrap gap-2 px-3 pb-1 pt-3">
+    <ul aria-label="Files to send" data-draft-chips={columns} className={cn("grid max-h-48 gap-2 overflow-y-auto overscroll-contain border-b px-3 pb-2.5 pt-3 max-sm:max-h-36", columns === 2 ? "grid-cols-2" : "grid-cols-1")}>
       {shown.map((f) => {
         const refused = f.state === "failed" || (imagesRefused && f.kind === "image");
         // The chip already names the file: its reason drops a leading "{name}: " or "{name} is …".
         const reason = f.problem ? f.problem.replace(new RegExp(`^${f.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(:\\s*| is )`), (_, sep: string) => (sep.trim() === "is" ? "Is " : "")) : null;
         const why = f.state === "failed" ? (reason ? reason.charAt(0).toUpperCase() + reason.slice(1) : "Not added.") : refused ? "Can’t be read here" : null;
+        const { stem, ext } = nameParts(f.name);
         return (
           <li
             key={f.key}
             data-attachment-chip={f.state}
             data-refused={refused || undefined}
             className={cn(
-              "flex min-w-0 max-w-full items-center gap-2 rounded-xs border py-1 pl-1 pr-0.5 text-sm",
-              refused ? "border-attention-line bg-attention-tint text-attention-text" : "bg-surface text-ink",
+              "flex min-w-chip-draft items-center gap-2 rounded-xs border py-1 pl-1 pr-0.5 text-sm",
+              refused ? "col-span-full items-start border-attention-line bg-attention-tint text-attention-text" : "bg-surface text-ink",
             )}
           >
             <Thumb preview={f.preview} kind={f.kind} uploading={f.state === "uploading"} failed={refused} />
-            <span className="flex min-w-0 flex-col leading-tight">
-              <span className="max-w-chip-draft truncate font-medium" title={f.name}>
-                {f.name}
+            <span className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="flex min-w-0 font-medium" title={f.name}>
+                <span className="truncate">{stem}</span>
+                {ext && <span className="shrink-0">{ext}</span>}
               </span>
               {why ? (
-                <span role={f.state === "failed" ? "alert" : undefined} className="max-w-chip-draft truncate text-xs text-attention-text" title={f.problem ?? why}>
+                <span role={f.state === "failed" ? "alert" : undefined} className="text-xs text-attention-text">
                   {why}
                 </span>
               ) : (
@@ -54,14 +64,14 @@ export function DraftChips({ files, onRemove, imagesRefused = false }: { files: 
         );
       })}
       {files.length > shown.length && (
-        <li>
-          <Button variant="secondary" className="min-h-touch px-3" onClick={() => setAll(true)}>
-            +{files.length - shown.length}
+        <li className="flex">
+          <Button variant="secondary" className="h-full min-h-touch w-full" onClick={() => setAll(true)} aria-label={`Show ${files.length - shown.length} more files`}>
+            +{files.length - shown.length} more
           </Button>
         </li>
       )}
       {all && files.length > SHOWN + 1 && (
-        <li>
+        <li className="col-span-full">
           <button type="button" onClick={() => setAll(false)} className="flex min-h-touch items-center rounded-xs px-2 text-sm font-semibold text-primary-link hover:text-primary-hover">
             Fewer
           </button>

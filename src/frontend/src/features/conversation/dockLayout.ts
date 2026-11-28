@@ -8,10 +8,18 @@ import { createContext, useCallback, useContext, useState, useSyncExternalStore 
 export interface DockLayout {
   /** Wide, as drawn: a stored choice of wide holds only where the window is wide enough for it ({@link WIDER_FROM}). */
   wide: boolean;
-  /** Whether "wider" pushes the page aside here; below {@link WIDER_FROM} the wide pane would crush the page, so it lies over it instead. */
+  /** Whether "wider" is offered here: from {@link WIDER_FROM} it pushes the page aside; below it the page has no room to give, so it is not offered at all. */
   canWiden: boolean;
-  /** Wide, over the page as a drawer (below {@link WIDER_FROM}), rather than beside it. */
+  /** Never: the wide pane is never laid over the page (conversation 1). Kept false for the shell, which still reads it. */
   overlay: boolean;
+  /**
+   * A window under {@link DRAWER_UNTIL}: the docked pane is its rail on every page, and opening it lays it over the page's
+   * edge as a drawer with the page dimmed behind it, so the page keeps its whole width (console-small 1 and 53).
+   */
+  drawer: boolean;
+  /** The drawer is open (a window under {@link DRAWER_UNTIL} only; never remembered, so every page opens with its rail). */
+  drawerOpen: boolean;
+  /** Collapsed to the rail, as the shell lays it out: always, under {@link DRAWER_UNTIL}, unless it is full width. */
   collapsed: boolean;
   /** Across the whole width, the page hidden behind it; not remembered, so the page is never lost. */
   full: boolean;
@@ -35,20 +43,35 @@ export const WIDE_FROM = 1880;
 /** The narrowest window that offers the wide pane: below it the page would keep less than about 960 pixels. */
 export const WIDER_FROM = 1500;
 
-function wideEnough(): boolean {
-  return typeof window === "undefined" || typeof window.matchMedia !== "function" ? true : window.matchMedia(`(min-width: ${WIDER_FROM}px)`).matches;
+/** Below this window width the docked pane would leave the page under about 800 pixels, and words would break: it is a rail and a drawer. */
+export const DRAWER_UNTIL = 1200;
+
+function matches(query: string, fallback: boolean): boolean {
+  return typeof window === "undefined" || typeof window.matchMedia !== "function" ? fallback : window.matchMedia(query).matches;
 }
 
-function subscribeWidth(listener: () => void) {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
-  const q = window.matchMedia(`(min-width: ${WIDER_FROM}px)`);
-  q.addEventListener("change", listener);
-  return () => q.removeEventListener("change", listener);
+function subscribeTo(query: string) {
+  return (listener: () => void) => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
+    const q = window.matchMedia(query);
+    q.addEventListener("change", listener);
+    return () => q.removeEventListener("change", listener);
+  };
 }
+
+const WIDER_QUERY = `(min-width: ${WIDER_FROM}px)`;
+const DRAWER_QUERY = `(max-width: ${DRAWER_UNTIL - 0.02}px)`;
+const subscribeWider = subscribeTo(WIDER_QUERY);
+const subscribeDrawer = subscribeTo(DRAWER_QUERY);
 
 /** Whether the window is wide enough for the wide pane. */
 export function useCanWiden(): boolean {
-  return useSyncExternalStore(subscribeWidth, wideEnough, () => true);
+  return useSyncExternalStore(subscribeWider, () => matches(WIDER_QUERY, true), () => true);
+}
+
+/** Whether the window is narrow enough that the docked pane is a rail and a drawer. */
+export function useDrawerWindow(): boolean {
+  return useSyncExternalStore(subscribeDrawer, () => matches(DRAWER_QUERY, false), () => false);
 }
 
 interface Stored {
@@ -87,6 +110,8 @@ function storeDock(person: string | null, value: Stored) {
 export function useDockState(person: string | null): DockLayout {
   const [held, setHeld] = useState<{ person: string | null; value: Stored }>(() => ({ person, value: readDock(person) }));
   const [full, setFullState] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawer = useDrawerWindow();
   // Signed in as someone else on this tab: their own choice, not the last person's.
   if (held.person !== person) setHeld({ person, value: readDock(person) });
   const stored = held.value;
@@ -102,18 +127,32 @@ export function useDockState(person: string | null): DockLayout {
   const setWide = useCallback((wide: boolean) => update({ wide }), [update]);
   const setCollapsed = useCallback(
     (collapsed: boolean) => {
-      update({ collapsed });
+      // Under DRAWER_UNTIL, opening and closing is the drawer's, never stored: a wide window keeps its own choice.
+      if (drawer) setDrawerOpen(!collapsed);
+      else update({ collapsed });
       if (collapsed) setFullState(false);
     },
-    [update],
+    [update, drawer],
   );
   const setFull = useCallback(
     (value: boolean) => {
       setFullState(value);
-      if (value) update({ collapsed: false });
+      setDrawerOpen(false);
+      if (value && !drawer) update({ collapsed: false });
     },
-    [update],
+    [update, drawer],
   );
   const canWiden = useCanWiden();
-  return { wide: stored.wide && canWiden, canWiden, overlay: stored.wide && !canWiden && !stored.collapsed && !full, collapsed: stored.collapsed, full, setWide, setCollapsed, setFull };
+  return {
+    wide: stored.wide && canWiden,
+    canWiden,
+    overlay: false,
+    drawer,
+    drawerOpen: drawer && drawerOpen && !full,
+    collapsed: drawer ? !full : stored.collapsed,
+    full,
+    setWide,
+    setCollapsed,
+    setFull,
+  };
 }

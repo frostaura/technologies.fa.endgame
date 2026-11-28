@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Ban, Bot, Check, Globe, Paperclip, Play, Sparkles, UserRound } from "lucide-react";
 import { Link } from "@/components/Link";
 import { Icon } from "@/components/Icon";
 import type { IconName } from "@/components/iconNames";
@@ -23,107 +24,95 @@ export function CanUse({ caps, who, narrow, onNarrow, scope }: { caps: Conversat
   // What it uses to answer; the tools that start work are listed with the work, and only where that work applies here.
   const using = caps.tools.filter((t) => !WORK_TOOLS.has(t));
   const search = caps.webSearch;
+  // Every section is the same list of rows — a mark, a name, one line about it (conversation 21).
   return (
     <div data-can-use="" className="flex flex-col gap-4 text-sm">
       <Section title="Who answers">
-        <p className="text-ink">
-          {caps.answerer.kind === "employee" ? `${caps.answerer.name ?? who}, ${caps.answerer.role?.toLowerCase() ?? "employee"}` : "Endgame’s assistant, for everything here"}
-          <span className="text-ink-muted"> · {tierLabel(caps.answerer.tier, mode)}</span>
-        </p>
+        <Row icon={<UserRound />} name={caps.answerer.kind === "employee" ? `${caps.answerer.name ?? who}, ${caps.answerer.role?.toLowerCase() ?? "employee"}` : "Endgame’s assistant, for everything here"} about={tierLabel(caps.answerer.tier, mode)} />
       </Section>
 
       <Section title="It may">
-        <ul className="flex flex-wrap gap-1.5">
-          {using.map((t) => (
-            <Pill key={t}>{toolLabel(t, mode)}</Pill>
-          ))}
-          {search.available && <Pill tone={search.rule === "may-not" ? "off" : search.rule === "asks" ? "ask" : "on"}>{`Search the web: ${SEARCH[search.rule]}`}</Pill>}
-        </ul>
-        {!search.available && <p className="text-xs text-ink-muted">It answers from what Endgame holds here; it does not search the web.</p>}
-        {search.available && search.setAtPath && (
-          <p className="text-xs text-ink-muted">
-            Web search is set by the autonomy rules.{" "}
-            <Link href={paths.autonomy(scope)} className="font-semibold text-primary-link hover:text-primary-hover">
-              See the rules
-            </Link>
-          </p>
+        {using.map((t) => (
+          <Row key={t} icon={<Check />} name={toolLabel(t, mode)} />
+        ))}
+        {search.available ? (
+          <Row
+            icon={search.rule === "may-not" ? <Ban /> : <Globe />}
+            name="Search the web"
+            about={
+              <>
+                {SEARCH[search.rule]}
+                {search.setAtPath && (
+                  <>
+                    {" · "}
+                    <Link href={paths.autonomy(scope)} className="font-semibold text-primary-link hover:text-primary-hover">
+                      set by the autonomy rules
+                    </Link>
+                  </>
+                )}
+              </>
+            }
+          />
+        ) : (
+          <Row icon={<Ban />} name="Web search" about="It answers from what Endgame holds here; it does not search the web." />
         )}
       </Section>
 
       {caps.actions.length > 0 && (
-        <Section title="Work it can start, asking you first">
-          <ul className="flex flex-wrap gap-1.5">
-            {caps.actions.map((t) => (
-              <Pill key={t} tone="ask">
-                {toolLabel(t, mode)}
-              </Pill>
-            ))}
-          </ul>
+        <Section title="Work it can start">
+          {caps.actions.map((t) => (
+            <Row key={t} icon={<Play />} name={toolLabel(t, mode)} about="Asks you first" />
+          ))}
         </Section>
       )}
 
       {caps.skills.length > 0 && (
         <Section title="Skills the builders here use">
-          <ul className="flex flex-col gap-1">
-            {caps.skills.map((s) => (
-              <li key={s.name} className="flex flex-col">
-                <span className="text-ink">{skillName(s.name)}</span>
-                {(mode === "technical" ? s.trigger : plainOrNull(s.trigger)) && <span className="text-xs text-ink-muted">{mode === "technical" ? `${s.name}: ${s.trigger}` : plainOrNull(s.trigger)}</span>}
-              </li>
-            ))}
-          </ul>
+          {caps.skills.map((s) => (
+            <Row key={s.name} icon={<Sparkles />} name={skillName(s.name)} about={mode === "technical" ? `${s.name}: ${s.trigger}` : plainOrNull(s.trigger)} />
+          ))}
         </Section>
       )}
 
       {caps.apps > 0 && caps.services.length > 0 && (
         <Section title={caps.apps === 1 ? "Services the app here has" : `Services the ${caps.apps} apps here have`}>
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-            {caps.services.map((s) => (
-              <li key={s.id} className="flex min-w-0 items-start gap-2">
-                <Icon name={SERVICE_ICON[s.id]} tinted className="mt-0.5 size-4" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-ink">{serviceLabel(s.id, mode)}</span>
-                  {s.detail && <span className="text-xs text-ink-muted">{s.detail}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {caps.services.map((s) => (
+            <Row key={s.id} icon={<Icon name={SERVICE_ICON[s.id]} className="size-4" />} name={serviceLabel(s.id, mode)} about={s.detail} />
+          ))}
         </Section>
       )}
 
       <Section title={mode === "technical" ? "MCP access" : "AI assistants"}>
         {caps.assistants.length === 0 ? (
-          <p className="text-ink-muted">
-            No AI assistant has a key to this organisation.{" "}
-            <Link href={paths.assistants()} className="font-semibold text-primary-link hover:text-primary-hover">
-              Give one access
-            </Link>
-          </p>
+          <Row
+            icon={<Bot />}
+            name="None yet"
+            about={
+              <>
+                No AI assistant has a key to this organisation.{" "}
+                <Link href={paths.assistants()} className="font-semibold text-primary-link hover:text-primary-hover">
+                  Give one access
+                </Link>
+              </>
+            }
+          />
         ) : (
-          <ul className="flex flex-col gap-1">
-            {caps.assistants.map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-ink">{a.name}</span>
-                <span className="shrink-0 text-xs text-ink-muted">
-                  {ROLE[a.role]} · {a.lastUsedAt ? `used ${timeAgo(a.lastUsedAt)}` : "not used yet"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          caps.assistants.map((a) => <Row key={a.id} icon={<Bot />} name={a.name} about={`${ROLE[a.role]} · ${a.lastUsedAt ? `used ${timeAgo(a.lastUsedAt)}` : "not used yet"}`} />)
         )}
       </Section>
 
       <Section title="Attaching files">
-        <p className="text-ink-muted">{limitsSentence(caps.attachments)}</p>
+        <Row icon={<Paperclip />} name="Files and pictures" about={limitsSentence(caps.attachments)} />
       </Section>
 
       {(caps.narrowing.noWebSearch || caps.narrowing.answerOnly) && (
-        <Section title="For this message only">
+        <section className="flex flex-col gap-1.5">
+          <h4 className="text-eyebrow font-semibold uppercase text-ink-muted">For this message only</h4>
           <div className="flex flex-col gap-1">
             {caps.narrowing.noWebSearch && <Toggle label="Don’t search the web" hint="It answers from what Endgame holds." on={!!narrow.noWebSearch} onChange={(v) => onNarrow({ ...narrow, noWebSearch: v })} />}
             {caps.narrowing.answerOnly && <Toggle label="Answer only: start no work" hint="It will not start, change or try anything again." on={!!narrow.answerOnly} onChange={(v) => onNarrow({ ...narrow, answerOnly: v })} />}
           </div>
-        </Section>
+        </section>
       )}
     </div>
   );
@@ -131,7 +120,7 @@ export function CanUse({ caps, who, narrow, onNarrow, scope }: { caps: Conversat
 
 const WORK_TOOLS = new Set(["start_idea", "change_app", "try_again", "adjust_setting", "web_search"]);
 
-const SEARCH: Record<ConversationCapabilities["webSearch"]["rule"], string> = { may: "may", asks: "asks you first", "may-not": "may not" };
+const SEARCH: Record<ConversationCapabilities["webSearch"]["rule"], string> = { may: "It may", asks: "Asks you first", "may-not": "It may not" };
 
 const ROLE: Record<ConversationCapabilities["assistants"][number]["role"], string> = { admin: "Admin", builder: "Builder", viewer: "Viewer" };
 
@@ -154,16 +143,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1.5">
       <h4 className="text-eyebrow font-semibold uppercase text-ink-muted">{title}</h4>
-      {children}
+      <ul className="flex flex-col gap-2">{children}</ul>
     </section>
   );
 }
 
-/** One neutral chip for everything listed here; the accent is kept for what acts. What it may not do is struck through. */
-function Pill({ children, tone = "on" }: { children: ReactNode; tone?: "on" | "ask" | "off" }) {
+/** One thing it can use: a quiet mark, its name, and one line about it under the name. */
+function Row({ icon, name, about }: { icon: ReactNode; name: string; about?: ReactNode }) {
   return (
-    <li className={cn("rounded-full border border-border px-2.5 py-0.5 text-xs", tone === "off" ? "bg-surface text-ink-muted line-through" : "bg-ground text-ink-body")}>
-      {children}
+    <li className="flex items-start gap-2.5" data-can-use-row="">
+      <span aria-hidden className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-ink-muted [&>svg]:size-4">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-ink">{name}</span>
+        {about && <span className="text-xs text-ink-muted">{about}</span>}
+      </span>
     </li>
   );
 }

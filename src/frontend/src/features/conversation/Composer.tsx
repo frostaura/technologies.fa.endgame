@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, AtSign, LayoutGrid, Lightbulb, Paperclip, RotateCcw, SearchX, SlidersHorizontal, Slash, Square, TriangleAlert, UserPlus, Wrench, X } from "lucide-react";
+import { ArrowUp, AtSign, LayoutGrid, Lightbulb, Paperclip, RotateCcw, SearchX, SlidersHorizontal, Square, SquareSlash, TriangleAlert, UserPlus, Wrench, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { navigate, paths } from "@/lib/router";
@@ -73,10 +73,14 @@ export interface ComposerProps {
   inSheet: boolean;
   /** Where the dimmed layer behind an open menu is drawn: over the thread, never over the composer itself. */
   scrimTarget?: HTMLElement | null;
+  /** Full width: no gutter of its own, so its edges are the thread's (conversation 3). */
+  flush?: boolean;
 }
 
-/** The width from which the composer's tools are named under their icons; narrower, icons with their names in a tooltip. */
-const LABELLED_FROM = 400;
+/** The width from which the composer's tools are named under their icons (a phone at 375 included); narrower, icons with their names in a tooltip. */
+const LABELLED_FROM = 340;
+/** The width from which files waiting to go sit two across. */
+const TWO_ACROSS_FROM = 340;
 /** The window height below which the tools are never named under their icons (`short:`). */
 const SHORT_FROM = 500;
 
@@ -97,6 +101,9 @@ export function Composer(p: ComposerProps) {
   const [panel, setPanel] = useState(false);
   const [triedEarly, setTriedEarly] = useState(false);
   const [labelled, setLabelled] = useState(true);
+  const [width, setWidth] = useState(LABELLED_FROM);
+  // The draft as it was before a tool put "/" or "@" in it: closed without a choice, the draft goes back to it (conversation 19).
+  const before = useRef<string | null>(null);
   const listId = useId();
   const caps = p.caps.kind === "loaded" ? p.caps.data : null;
   const limits = caps?.attachments ?? null;
@@ -114,7 +121,10 @@ export function Composer(p: ComposerProps) {
     const el = form.current;
     if (!el) return;
     // A phone on its side has no height for names under the icons: there the tools are icons, as on a narrow pane.
-    const measure = (w: number) => setLabelled(w >= LABELLED_FROM && (typeof window === "undefined" || window.innerHeight >= SHORT_FROM));
+    const measure = (w: number) => {
+      setWidth(w);
+      setLabelled(w >= LABELLED_FROM && (typeof window === "undefined" || window.innerHeight >= SHORT_FROM));
+    };
     measure(el.getBoundingClientRect().width || LABELLED_FROM);
     if (typeof ResizeObserver === "undefined") return;
     // The pane's width, edge to edge (its border box), not what is left inside the form's padding.
@@ -135,6 +145,7 @@ export function Composer(p: ComposerProps) {
           detail: a.hint,
           icon: a.icon,
           choose: () => {
+            before.current = null;
             setMenu(null);
             if (a.href) {
               p.onDraft("");
@@ -156,6 +167,7 @@ export function Composer(p: ComposerProps) {
         detail: t.detail.toLowerCase() === t.label.toLowerCase() ? (t.kind === "employee" ? "Employee" : "App") : t.detail,
         icon: t.kind === "employee" ? <Avatar name={t.label} seed={t.employeeId} size="xs" /> : <Icon name="app" tinted className="size-4" />,
         choose: () => {
+          before.current = null;
           setMenu(null);
           // The mention is the address, not part of the message: it leaves the box, and the message goes there.
           const rest = `${p.draft.slice(0, menu.start)}${p.draft.slice(menu.start + 1 + menu.filter.length)}`.replace(/\s{2,}/g, " ").trimStart();
@@ -172,10 +184,32 @@ export function Composer(p: ComposerProps) {
 
   const onChange = (text: string, caret: number) => {
     p.onDraft(text);
-    setMenu(menuAt(text, caret));
+    const next = menuAt(text, caret);
+    setMenu(next);
+    if (!next) before.current = null;
     setActive(0);
     if (!p.files.uploading) setTriedEarly(false);
   };
+
+  /** A menu a tool opened, closed without a choice: the "/" or "@" the tool put in the box comes out again. */
+  const dismissMenu = () => {
+    setMenu(null);
+    if (before.current !== null) p.onDraft(before.current);
+    before.current = null;
+  };
+
+  /** A tool that opens a menu by putting its character in the box: what was there before is kept to go back to. */
+  const openWith = (text: string) => {
+    const was = p.draft;
+    onChange(text, text.length);
+    before.current = was;
+    box.current?.focus();
+  };
+  // The latest of it, for the listener below that outlives a render.
+  const dismissRef = useRef(dismissMenu);
+  useEffect(() => {
+    dismissRef.current = dismissMenu;
+  });
 
   const imagesRefused = !!(p.files.images && caps && !caps.attachments.images);
   const blocked = p.files.uploading ? "Wait for the files to be added." : imagesRefused ? imageRefusal(caps, p.name) : null;
@@ -199,7 +233,7 @@ export function Composer(p: ComposerProps) {
     if (open) {
       e.preventDefault();
       e.stopPropagation();
-      setMenu(null);
+      dismissMenu();
       box.current?.focus();
     } else if (panel) {
       e.preventDefault();
@@ -244,7 +278,7 @@ export function Composer(p: ComposerProps) {
     if (!open && !panel) return;
     const away = (e: PointerEvent) => {
       if (form.current && e.target instanceof Node && !form.current.contains(e.target)) {
-        setMenu(null);
+        dismissRef.current();
         setPanel(false);
       }
     };
@@ -259,14 +293,14 @@ export function Composer(p: ComposerProps) {
   const filesCounted = p.estimate.kind === "loaded" && p.files.ready.length > 0;
 
   return (
-    <form ref={form} onSubmit={submit} onKeyDown={onFormKeyDown} className="relative flex shrink-0 flex-col gap-1.5 px-4 pb-3 pt-2" data-composer="">
+    <form ref={form} onSubmit={submit} onKeyDown={onFormKeyDown} className={cn("group/composer relative flex shrink-0 flex-col gap-1.5 pb-3 pt-2", p.flush ? "px-0" : "px-4")} data-composer="">
       {layer && p.scrimTarget && createPortal(<div aria-hidden data-scrim="" className="absolute inset-0 z-20 bg-ink/10 motion-safe:animate-fade" />, p.scrimTarget)}
       {layer && (
         <div
           className={cn(
             "absolute bottom-full z-30 mb-2 flex flex-col overflow-y-auto border bg-surface shadow-raised",
             // On a phone or a tablet: a sheet the conversation's width, rising from the composer.
-            sheetLike ? "inset-x-0 max-h-sheet-menu rounded-t-lg p-2 pb-3" : "inset-x-4 max-h-popover rounded-md p-1.5",
+            sheetLike ? "inset-x-0 max-h-sheet-menu rounded-t-lg p-2 pb-3" : cn("max-h-popover rounded-md p-1.5", p.flush ? "inset-x-0" : "inset-x-4"),
           )}
           data-composer-popover={panel && !open ? "can-use" : menu?.kind}
         >
@@ -317,10 +351,12 @@ export function Composer(p: ComposerProps) {
       )}
 
       <div className={cn("flex flex-col rounded-md border border-border-strong bg-surface shadow-card transition-colors focus-within:border-primary motion-reduce:transition-none", imagesRefused && "border-attention-line")}>
-        <DraftChips files={p.files.files} onRemove={p.files.remove} imagesRefused={imagesRefused} />
+        <DraftChips files={p.files.files} onRemove={p.files.remove} imagesRefused={imagesRefused} columns={width >= TWO_ACROSS_FROM ? 2 : 1} />
         <label htmlFor={p.inputId} className="sr-only">
           Message {p.name}
         </label>
+        {/* A phone on its side: the box and its tools on one row, so the thread keeps the height (conversation 10). */}
+        <div className="flex flex-col short:flex-row short:items-end">
         <textarea
           ref={box}
           id={p.inputId}
@@ -329,7 +365,7 @@ export function Composer(p: ComposerProps) {
           onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          onBlur={() => setMenu(null)}
+          onBlur={() => dismissMenu()}
           placeholder="Ask, or tell it what to change"
           autoComplete="off"
           enterKeyHint="send"
@@ -337,9 +373,9 @@ export function Composer(p: ComposerProps) {
           aria-controls={open ? listId : undefined}
           aria-activedescendant={open && items.length > 0 ? `${listId}-${highlighted}` : undefined}
           aria-describedby={`${p.inputId}-cost`}
-          className={cn("min-h-12 w-full resize-none bg-transparent px-4 pb-1 pt-3 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0", p.inSheet ? "max-h-composer-sheet" : "max-h-composer")}
+          className={cn("min-h-12 w-full resize-none bg-transparent px-4 pb-1 pt-3 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0 short:min-w-0 short:flex-1 short:pb-3", p.inSheet ? "max-h-composer-sheet" : "max-h-composer")}
         />
-        <div className="flex items-center gap-0.5 px-2 pb-2">
+        <div className="flex items-center gap-0.5 px-2 pb-2 short:shrink-0 short:pb-1.5">
           <input
             ref={fileInput}
             type="file"
@@ -367,8 +403,8 @@ export function Composer(p: ComposerProps) {
           >
             <LayoutGrid aria-hidden className="size-5 shrink-0" />
           </ToolButton>
-          <ToolButton label="Actions" text="Actions" showText={labelled} onClick={() => onChange("/", 1)} disabled={actions.length === 0}>
-            <Slash aria-hidden className="size-5 shrink-0" />
+          <ToolButton label="Actions" text="Actions" showText={labelled} onClick={() => (open && menu?.kind === "slash" ? dismissMenu() : openWith("/"))} pressed={open && menu?.kind === "slash"} disabled={actions.length === 0}>
+            <SquareSlash aria-hidden className="size-5 shrink-0" />
           </ToolButton>
           {p.onRetarget && p.targets.length > 0 && (
             <ToolButton
@@ -376,15 +412,18 @@ export function Composer(p: ComposerProps) {
               text="Mention"
               showText={labelled}
               onClick={() => {
-                const text = p.draft && !/\s$/.test(p.draft) ? `${p.draft} @` : `${p.draft}@`;
-                onChange(text, text.length);
-                box.current?.focus();
+                if (open && menu?.kind === "mention") {
+                  dismissMenu();
+                  return;
+                }
+                openWith(p.draft && !/\s$/.test(p.draft) ? `${p.draft} @` : `${p.draft}@`);
               }}
+              pressed={open && menu?.kind === "mention"}
             >
               <AtSign aria-hidden className="size-5 shrink-0" />
             </ToolButton>
           )}
-          <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+          <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden short:flex-none">
             {narrowed.map((n) => (
               <button
                 key={n.key}
@@ -417,6 +456,7 @@ export function Composer(p: ComposerProps) {
             </button>
           )}
         </div>
+        </div>
       </div>
       {(imagesRefused || (triedEarly && p.files.uploading)) && (
         <p role="alert" className={cn("flex items-start gap-1.5 px-1 text-xs", imagesRefused ? "text-attention-text" : "text-ink-muted")}>
@@ -424,9 +464,19 @@ export function Composer(p: ComposerProps) {
           {blocked}
         </p>
       )}
-      <p id={`${p.inputId}-cost`} data-testid="message-estimate" title={costFull ? `${costFull}${filesCounted ? " The files are counted in it." : ""}` : undefined} className="flex min-w-0 items-center gap-1.5 px-1 text-xs text-ink-muted" aria-live="polite">
+      {/*
+        The cost is never cut: it may take two lines (conversation 12). On a window with little height it shows while the
+        composer is in use — before anything is sent, as rule 11 asks — so the thread keeps the room (conversation 7, 10).
+      */}
+      <p
+        id={`${p.inputId}-cost`}
+        data-testid="message-estimate"
+        title={costFull ? `${costFull}${filesCounted ? " The files are counted in it." : ""}` : undefined}
+        className={cn("flex min-w-0 items-start gap-1.5 px-1 text-xs text-ink-muted", p.inSheet ? "short:hidden short:group-focus-within/composer:flex" : "low:hidden low:group-focus-within/composer:flex")}
+        aria-live="polite"
+      >
         {p.estimate.kind === "failed" && <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-attention-text" />}
-        <span className="min-w-0 truncate">
+        <span className="line-clamp-2 min-w-0">
           {p.estimate.kind === "loading" && "Working out what a message costs…"}
           {costShort}
           {filesCounted && " Files counted."}
@@ -453,8 +503,9 @@ function ToolButton({ label, text, showText, onClick, children, pressed, disable
       disabled={disabled}
       data-tool={text}
       className={cn(
-        "flex min-h-touch min-w-touch shrink-0 flex-col items-center justify-center rounded-sm text-ink-muted hover:bg-ground hover:text-ink focus-visible:ring-inset disabled:opacity-40",
-        showText && "px-1.5 py-0.5",
+        // The focus ring sits just outside the tool, never across its name (conversation 20).
+        "flex min-h-touch min-w-touch shrink-0 flex-col items-center justify-center rounded-sm text-ink-muted hover:bg-ground hover:text-ink focus-visible:ring-offset-0 disabled:opacity-40",
+        showText && "px-2 py-0.5",
         pressed && "bg-primary-tint text-primary-hover",
       )}
     >
