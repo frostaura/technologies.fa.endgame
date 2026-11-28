@@ -246,6 +246,9 @@ function AnswerTable({ columns, rows, className }: { columns: string[]; rows: Re
   // The house table: numbers right-aligned in figure columns, and below its own width threshold a list of cards, so a
   // narrow tile never squeezes its columns. The more columns, the wider it must be before it is drawn as a table.
   const table: Column[] = cols.map((c, i) => ({ key: c, header: c.replace(/_/g, " "), kind: i === 0 ? "grow" : shown.every((r) => r[c] === null || r[c] === undefined || typeof r[c] === "number") ? "figure" : "text" }));
+  // A name and its figure ("21:30" · 7 no shows): a list whose figures share one right edge, at any width — never a
+  // card per row with the count floating mid-row under its column's name (console-desktop 23).
+  if (cols.length === 2 && table[1]?.kind === "figure") return <PairList label={cols[0] ?? ""} figure={cols[1] ?? ""} rows={shown} className={className} />;
   const at = cols.length <= 2 ? "narrow" : cols.length <= 4 ? "medium" : "wide";
   return (
     <Table label="The answer's rows" columns={table} at={at} className={className}>
@@ -259,5 +262,24 @@ function AnswerTable({ columns, rows, className }: { columns: string[]; rows: Re
         </TableRow>
       ))}
     </Table>
+  );
+}
+
+function PairList({ label, figure, rows, className }: { label: string; figure: string; rows: Record<string, unknown>[]; className?: string }) {
+  return (
+    <div data-table="" data-pairs="" className={cn("overflow-hidden rounded-md border bg-surface", className)}>
+      <div aria-hidden className="flex justify-between gap-4 border-b bg-ground px-4 py-2 text-sm font-medium text-ink-muted">
+        <span className="min-w-0 truncate">{capitalise(label.replace(/_/g, " "))}</span>
+        <span className="shrink-0">{capitalise(figure.replace(/_/g, " "))}</span>
+      </div>
+      <ul aria-label="The answer's rows" className="divide-y">
+        {rows.map((r, i) => (
+          <li key={i} className="flex items-baseline justify-between gap-4 px-4 py-2">
+            <span className="min-w-0 break-words text-ink">{cell(r[label])}</span>
+            <span className="shrink-0 tabular-nums font-medium text-ink">{cell(r[figure])}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

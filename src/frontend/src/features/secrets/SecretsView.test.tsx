@@ -86,6 +86,8 @@ describe("SecretsView", () => {
     const { store } = renderWithStore(<SecretsView />);
     const form = await screen.findByRole("region", { name: "Add a secret" });
     const name = within(form).getByLabelText("Name") as HTMLInputElement;
+    // Empty, its primary is greyed out, as every other empty form's is (console-desktop 18).
+    expect((within(form).getByRole("button", { name: "Save the secret" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(name, { target: { value: "1bad" } });
     fireEvent.blur(name);
     expect(within(form).getByText(/Use capital letters, digits and underscores/)).toBeTruthy();

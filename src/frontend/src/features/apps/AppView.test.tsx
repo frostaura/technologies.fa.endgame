@@ -57,7 +57,7 @@ describe("AppView", () => {
     });
     renderWithStore(<AppView appId="a1" />);
     expect(await screen.findByRole("radio", { name: "Private: only people in Beta Works" })).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Where you are" }).textContent).toContain("Beta Works");
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Where you are" }).textContent).toContain("Beta Works"));
     expect(screen.queryByRole("radio", { name: "Private: only people in Acme" })).toBeNull();
   });
 
@@ -111,7 +111,9 @@ describe("AppView", () => {
   });
 
   it("shows status, both addresses, telemetry and its running and access settings", async () => {
-    stub(json(APP));
+    // The app's own monthly cap, as the budget cascade answers it: the tile's note is read from that later read, never the app's.
+    const cap = { kind: "budget", key: "monthly_credits", value: 100, setAtLevel: "app", setAtPath: APP.scope, setAt: "2026-11-01T00:00:00Z", overrides: [] };
+    stub(json(APP), { "GET /api/cascade": json([cap]) });
     renderWithStore(<AppView appId="a1" />);
     expect(await screen.findByRole("heading", { name: "Ledger web" })).toBeTruthy();
     // One address, short, with a copy button; the other behind "Also at".
@@ -121,13 +123,42 @@ describe("AppView", () => {
     expect(within(address).getByRole("button", { name: "Copy the address" })).toBeTruthy();
     expect(within(address).getByText("Also at")).toBeTruthy();
     expect(address.textContent).toContain("host.test/acme/tools/ledger");
-    expect(screen.getByText("Healthy")).toBeTruthy();
-    expect(screen.getByText("120 ms")).toBeTruthy();
-    expect(screen.getByText("Slowest 5%: 1.5 s")).toBeTruthy();
-    expect(screen.getByText("Cap: 100")).toBeTruthy();
-    expect((screen.getByRole("radio", { name: /Sleeps when unused/ }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText(/About 80 credits a month/)).toBeTruthy();
-    expect((screen.getByRole("radio", { name: /Private: only people in Acme/ }) as HTMLInputElement).checked).toBe(true);
+    // Each figure waits for the read it comes from: the cap is the budget cascade's, a later read than the app's, so
+    // before it answers the tile says the app's own "Cap: 100" and after it "Own cap: 100" (the flake asserted the first).
+    expect(await screen.findByText("Healthy")).toBeTruthy();
+    expect(await screen.findByText("120 ms")).toBeTruthy();
+    expect(await screen.findByText("Slowest 5%: 1.5 s")).toBeTruthy();
+    expect(await screen.findByText("Own cap: 100")).toBeTruthy();
+    expect(((await screen.findByRole("radio", { name: /Sleeps when unused/ })) as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByText(/About 80 credits a month/)).toBeTruthy();
+    expect(((await screen.findByRole("radio", { name: /Private: only people in Acme/ })) as HTMLInputElement).checked).toBe(true);
+  });
+
+  // console-desktop 22: never published and nothing measured is one line, not three figures of "—".
+  it("says a never-published app is not published yet in one line, with what it has cost", async () => {
+    stub(json({ ...APP, publishedAt: null, version: null, telemetry: null, cost: { monthCredits: 3, capCredits: null } }));
+    renderWithStore(<AppView appId="a1" />);
+    const line = await screen.findByTestId("not-published-yet");
+    expect(line.textContent).toContain("Not published yet");
+    expect(line.textContent).toContain("It has cost 3 credits this month.");
+    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+  });
+
+  // console-small 30: the problem and its remedy come before the dead "Open the app".
+  it("leads a stopped app with its problem and remedy, then the quiet \"Open the app\"", async () => {
+    stub(json({ ...APP, status: "failed", health: { state: "down", summary: "It crashed and visitors see an unavailable page." } }));
+    renderWithStore(<AppView appId="a1" />);
+    const rebuild = await screen.findByRole("button", { name: "Rebuild and restart" });
+    const open = screen.getByRole("link", { name: "Open the app" });
+    expect(rebuild.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(open.className).not.toMatch(/bg-primary/);
+  });
+
+  // console-small 34: asleep is said on the Health tile, not only inside a fold.
+  it("says an asleep app is asleep on its Health tile", async () => {
+    stub(json(APP));
+    renderWithStore(<AppView appId="a1" />);
+    expect((await screen.findByRole("region", { name: "Today" })).textContent).toContain("Asleep, no errors");
   });
 
   it("says when there is no traffic to measure, rather than showing zeros", async () => {

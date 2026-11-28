@@ -49,7 +49,7 @@ export function ChangeRequest({ appId, appName }: { appId: string; appName: stri
   };
 
   return (
-    <section aria-labelledby={`${fieldId}-title`} data-testid="change-request" className="flex h-full flex-col gap-3 rounded-md border bg-surface p-5 shadow-card sm:p-6">
+    <section aria-labelledby={`${fieldId}-title`} data-testid="change-request" className="flex h-full flex-col gap-3 rounded-md border bg-surface p-5 shadow-card">
       <h2 id={`${fieldId}-title`} className={cn(SECTION, "flex items-center gap-2")}>
         <Icon name="build" tinted />
         Change {appName}

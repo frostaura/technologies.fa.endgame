@@ -556,6 +556,15 @@ describe("HostedAppView", () => {
     await waitFor(() => expect(openConsole).toHaveBeenCalledWith("/"));
   });
 
+  // console-small 51: the 404 keeps the frame every other Edge page has, with its way back.
+  it("frames the no-app page like every other, with \"Back to Endgame\" and the address", () => {
+    const openConsole = vi.fn();
+    render(<HostedUnknownApp appId="0b0e0000-0000-4000-8000-000000000000" openConsole={openConsole} />);
+    expect(screen.getByTestId("hosted-address").textContent).toBe("https://endgame.example");
+    fireEvent.click(screen.getByRole("button", { name: "Back to Endgame" }));
+    expect(openConsole).toHaveBeenCalledWith("/");
+  });
+
   it("holds a sleeping app's visitor for wakeMs, then opens it", () => {
     vi.useFakeTimers();
     const onWake = vi.fn();

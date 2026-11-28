@@ -185,6 +185,15 @@ describe("the dashboard", () => {
 });
 
 describe("history", () => {
+  // console-small 31: a down app's current version is not a green "Live now" while Health says Down.
+  it("names the current version of a down app plainly, never Live now", async () => {
+    stub({ "GET /api/apps/a1": json({ ...APP, status: "failed", health: { state: "down", summary: "It crashed." } }) });
+    renderWithStore(<AppView appId="a1" />);
+    const list = await screen.findByRole("list", { name: "Versions" });
+    expect(within(list).queryByText("Live now")).toBeNull();
+    expect(within(list).getByText("Current version")).toBeTruthy();
+  });
+
   it("lists versions with who made each and which is live, in plain words", async () => {
     stub();
     renderWithStore(<AppView appId="a1" />);
@@ -380,6 +389,17 @@ describe("after the real-stack walk", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(list.textContent).toContain("1,840");
     expect(list.textContent).toContain("7.47");
+    cleanup();
+  });
+
+  // console-desktop 23: a name and its figure on one line, the figure at the row's right edge.
+  it("draws a two-column answer as a name and its figure on one line, never a card per row", () => {
+    render(<AskChartView chart={null} columns={["time", "no_shows"]} rows={[{ time: "21:30", no_shows: 7 }]} />);
+    const row = screen.getByRole("list", { name: "The answer's rows" }).querySelector("li") as HTMLElement;
+    expect(row.className).toContain("justify-between");
+    expect(row.children).toHaveLength(2);
+    expect(row.lastElementChild?.textContent).toBe("7");
+    expect(screen.getByText("No shows")).toBeTruthy();
     cleanup();
   });
 

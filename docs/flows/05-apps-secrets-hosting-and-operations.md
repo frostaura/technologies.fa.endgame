@@ -20,12 +20,13 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
   1. The person opens the app. The page shows the "Loading the app" skeleton: one wide bar and four tiles.
   2. The page loads. The breadcrumb shows the app's own organisation (not necessarily the person's first one), then the division and project names, then the app.
   3. The heading is the app's name. Under it is one address — the subdomain address, or the path address when there is no subdomain — written without "https://" and breaking only after a "/", with a button that copies it ("Copy the address", then "Copied"). When there is a subdomain, "Also at" beside it opens the path address on a line of its own under the first, the same size, with its own copy button ("Copy the other address").
-  4. A button reads "Open the app". It is the page's primary button while the app can be used. When it cannot, the same link is a quiet outline button and a line beside it says why: "Nothing is published yet, so its visitors are told it is not ready.", "It is paused, so its visitors see a holding page until it is restored." or "It is not running, so its visitors are told it is unavailable." (an app asleep can be used: the first visit wakes it).
-  5. The four tiles appear (APP-02), then "Ask about this app", "Dashboard", "History", the sharing card and the "Secrets" card.
-  6. The side column shows "Running", "Who can open it", "What it may spend", "What it uses", "The app itself" and "It is yours". In technical mode it also shows "Underneath". The side column says one thing at a time: what a card's last action did is replaced by its next one, and cleared when another card acts.
-  7. The page re-reads the app every 20 seconds, but only while the browser tab has focus.
+  4. A button reads "Open the app". It is the page's primary button while the app can be used. When it cannot, the same link is a quiet outline button and a line beside it says why — and an app that crashed, or is paused by its budget, first shows its panel with the one action that fixes it ("Rebuild and restart", HOST-07; "Raise the budget", HOST-03) under its address, above "Open the app": "Nothing is published yet, so its visitors are told it is not ready.", "It is paused, so its visitors see a holding page until it is restored." or "It is not running, so its visitors are told it is unavailable." (an app asleep can be used: the first visit wakes it).
+  5. The four tiles appear (APP-02) — or, for an app never published with nothing measured, one line in their place: "Not published yet" with "Its health, visits and response times show here once a version is published." and what it has cost this month. A dashboard with questions kept on it follows, across the page.
+  6. Then the page's cards, in two columns where the page has the room (one column otherwise, in this order): "Change <app>", "Ask about this app" (with the "Dashboard" card under it while nothing is kept), "History", the sharing card, "Secrets", "What it may spend", "What it uses" and "The app itself" (which ends with "It is yours"); in technical mode also "Underneath".
+  7. The side column shows "Running" and "Who can open it", and stays in view as the page scrolls while it fits the screen. The page says one thing at a time: what a card's last action did is replaced by its next one, and cleared when another card acts.
+  8. The page re-reads the app every 20 seconds, but only while the browser tab has focus.
 - **Variations and refusals:**
-  - On a phone: the heading, the address, **"Open the app"** and under it **"Talk to {app}"** across the screen (on a tablet, side by side), the four tiles two by two, then every section as a folded row — "Change {app}", "Ask about this app" (opened, the row is the panel's heading, said once), "Dashboard", "History", "Sharing", "Secrets", "Running and who can open it", "What it may spend", "What it uses", "The app itself" (and "Technical details") — each one tap to open (SHL-07).
+  - On a phone: the heading, the address, a crashed or paused app's panel, **"Open the app"** and under it **"Talk to {app}"** across the screen (on a tablet, side by side), the four tiles two by two, then every section as a folded row — "Change {app}", "Ask about this app" (opened, the row is the panel's heading, said once), "Dashboard", "History", "Sharing", "Secrets", "What it may spend", "What it uses", "The app itself" (and "Technical details"), "Running and who can open it" — each one tap to open (SHL-07).
   - An unknown id gives "This app could not be found" — with "This was not found, or you cannot see it." and "Back to the org chart" in place of "Try again" (a not-found is an answer, so it does not say "Nothing here is known until it loads.").
   - Any other failure gives "The app could not be loaded", with the reason and a retry.
   - A stale cached copy shows a stale notice above the page.
@@ -45,7 +46,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **You know it worked when:** each tile shows a value and a note under it, such as "Healthy" with "No errors today".
 - **Steps:**
   1. **Health tile.** The value is "Healthy" (with a pulsing dot), "Struggling", "Down" or "Health unknown".
-     - The note for a healthy app that has telemetry is "No errors today" or "<n> errors today".
+     - The note for a healthy app that has telemetry is "No errors today" or "<n> errors today"; asleep, "Asleep, no errors" or "Asleep, <n> errors".
      - Otherwise the note is the plain health summary, for example "Asleep; it wakes on the next visit.", "Paused: a monthly budget above it is spent. Raising the budget or the new month restores it.", "Paused: the organisation reached its overdraft limit. A top-up restores it at once.", "It stopped working and needs attention.", "Not published yet." or "Being built.".
      - The note is one line. A summary too long for it (over about 18 characters) reads "Not running" (or "Running"), and the summary is said in full in a line under the tiles; a budget pause reads "Paused" with "By its budget" (or "At overdraft limit"), with the amber panel below saying why.
      - When no plain summary exists, the note is "Running since <day month>".
@@ -165,7 +166,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 
 ### APP-08 Read "What it uses"
 - **Who:** anyone who can open the page
-- **Starts at:** the "What it uses" section in the side column
+- **Starts at:** the "What it uses" card on the app page
 - **Needs:** APP-01
 - **Level:** Core
 - **Learn first:** APP-01
@@ -211,7 +212,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 
 ### APP-10 Read "Underneath" in technical mode
 - **Who:** anyone who can open the page, with the console in technical mode (the mode switch is another reader's area)
-- **Starts at:** the side column, which shows "Underneath" only in technical mode
+- **Starts at:** the app page, which shows "Underneath" only in technical mode
 - **Needs:** APP-01
 - **Level:** Advanced
 - **Learn first:** APP-01, switching modes (another reader's area)
@@ -219,7 +220,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **You know it worked when:** the "Underneath" table lists "App id", "Scope", "Lifecycle", "Container", "Version", "Published", "Sleeps after", "Path address" and "Subdomain address".
 - **Steps:**
   1. The person switches to technical mode.
-  2. "Underneath" appears in the side column. The rest of the page gains extras: raw health summaries, version ids in History, and the "The query" panel when asking.
+  2. "Underneath" appears as a card on the page. The rest of the page gains extras: raw health summaries, version ids in History, and the "The query" panel when asking.
 - **Variations and refusals:** "Version" reads "none published", "Published" reads "never" and "Subdomain address" reads "none" where they apply.
 - **Where:** `AppAside.tsx` (TechnicalDetails)
 - **Reachable from:** UI
@@ -227,13 +228,13 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 
 ### APP-11 Set an app's own monthly credit cap
 - **Who:** Admin or above. Anyone reads it.
-- **Starts at:** the app page's side panel **"What it may spend"**, card **"Its monthly cap"** ("All it spends a month, hosting and AI together. Work and visits stop at it until it is raised or the month turns."). Also its row on `/credits` (CRED-03).
+- **Starts at:** the app page's card **"What it may spend"**, row **"Its monthly cap"** ("All it spends a month, hosting and AI together. Work and visits stop at it until it is raised or the month turns."). Also its row on `/credits` (CRED-03).
 - **Needs:** Admin.
 - **Level:** Advanced · **Learn first:** CRED-03 · **What you learn:** an app can be held to its own cap, inside whatever holds the levels above it.
 - **Steps:**
   1. The card says what holds it: "<n> credits a month, set on <App>", "<n> credits a month, from <Level>", or "No cap on it or above it: only the organisation's balance and overdraft hold it."
-  2. Press **"Set its own"** (or **"Change it"**). A card opens in its place headed "Set its monthly cap"; type into "Credits a month" and press **"Save"** ("Not now" beside it): "<App> may spend <n> credits a month here."
-  3. **"Remove it"** removes its own; the card then says which cap applies.
+  2. Press **"Set its own"** (or **"Change it"**), an outlined button. A card opens in its place headed "Set its monthly cap"; type into "Credits a month" and press **"Save"** ("Not now" beside it): "<App> may spend <n> credits a month here."
+  3. **"Remove it"** (outlined in red) removes its own; the card then says which cap applies.
 - **You know it worked when:** the card and the "Cost this month" tile ("Own cap: <n>", "Cap above: <n>" or "No cap set") agree.
 - **Variations and refusals:** "Type a number of credits." · refused: "It was not saved: <reason> It is as it was." · failed read: "Its cap could not be loaded". Below Admin: "An Admin or the Owner sets these."
 - **Where:** `AppManage.tsx` (AppSpending), `appModel.ts` (`capNote`); `PUT/DELETE /api/cascade` (budget `monthly_credits`).
@@ -254,7 +255,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 
 ### APP-13 Rename or archive an app
 - **Who:** Builder or above.
-- **Starts at:** the app page's side panel **"The app itself"**, or `/tree` (TREE-06, TREE-08).
+- **Starts at:** the app page's card **"The app itself"**, or `/tree` (TREE-06, TREE-08).
 - **Needs:** Builder.
 - **Level:** Advanced · **Learn first:** TREE-06 · **What you learn:** an app's name can change; its addresses do not; archiving keeps everything.
 - **Steps:** "Name" and **"Save the name"** as TREE-06; **"Archive <App>"** and **"Reactivate <App>"** as TREE-08. **"Manage it with the rest of the organisation"** opens `/tree` at the app.
@@ -448,7 +449,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **You know it worked when:** a list of versions appears, one of them marked "Live now".
 - **Steps:**
   1. The section reads "Any version can be brought back." and shows a skeleton.
-  2. Up to 10 versions are listed, newest first: only versions that were live — each build or change that published, each restore — never a failed or cancelled change's work, which stays on that run's own branch for "Try again". Each shows its plain title (what the person asked for; "Brought back an earlier version" for a restore), the author (an employee's name links to their page; otherwise "The factory" or the person's name), the time ago, and "Live now" on the one the server marks live.
+  2. Up to 10 versions are listed, newest first: only versions that were live — each build or change that published, each restore — never a failed or cancelled change's work, which stays on that run's own branch for "Try again". Each shows its plain title (what the person asked for; "Brought back an earlier version" for a restore), the author (an employee's name links to their page; otherwise "The factory" or the person's name), the time ago, and "Live now" on the one the server marks live — "Current version" (grey) while the app is down, stopped or paused, since it serves nobody then — with **"Bring back"** at the right of every other row.
   3. The first version, made by the factory, is among them ("Court booking: first version"). Should the server ever send an entry with no plain title (an older control plane), normal mode folds it behind **"Show every saved step (<n> more)"** ("Show only the changes" folds it again), and "Live now" moves to the newest titled version beneath a folded one; an older control plane's titles are read from each first line, a title that names files falls back to "A change by <name>", and its bookkeeping is told by its wording.
   4. "Show earlier versions" loads 10 more. It reads "Loading…" while it waits.
 - **Variations and refusals:**
@@ -485,7 +486,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 
 ### VER-03 Download everything (the export)
 - **Who:** Owner only
-- **Starts at:** "It is yours" in the side column
+- **Starts at:** "It is yours", at the foot of the "The app itself" card
 - **Needs:** APP-01
 - **Level:** Core
 - **Learn first:** APP-01
@@ -527,7 +528,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Learn first:** APP-06
 - **What you learn:** a share is an address with a one-time code, and it shows whether the person has registered.
 - **You know it worked when:** each address appears with "Registered", or "Invited <time ago>".
-- **Steps:** the card shows the "Loading who it is shared with" skeleton, then lists each address with its badge and a "Stop sharing" button.
+- **Steps:** the card shows the "Loading who it is shared with" skeleton, then lists each address with its badge and a "Stop sharing" button (outlined in red; on a phone under the whole address).
 - **Variations and refusals:**
   - An empty list: "Not shared with anyone yet. Invite someone below; they register at the app with the code you give them."
   - A failed read: "Who it is shared with could not be loaded" with a retry.
@@ -632,7 +633,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
   1. The person reads "It applies to <where> and everything beneath it. Saving a name that already applies here replaces it."
   2. They type a Name (placeholder "STRIPE_API_KEY"). The field upper-cases as they type and turns spaces and hyphens into underscores.
   3. They type a Value in a password field.
-  4. They press "Save the secret". The button reads "Replace the secret" if that name is already set here, and "Saving…" while it waits.
+  4. They press "Save the secret" (greyed out while both fields are empty). The button reads "Replace the secret" if that name is already set here, and "Saving…" while it waits.
   5. The value field is cleared at once. The name joins the list (optimistic). The value is sealed with envelope encryption.
   6. The confirmation appears and the Name field is cleared.
 - **Variations and refusals:**

@@ -309,7 +309,9 @@ function SecretForm({ scope, fixedName, existing = [], at, onNotice, onSaved }: 
         />
         {touched && value.length === 0 && !saving && <span className="text-sm text-attention-text">Type the value to store.</span>}
       </div>
-      <Button type="submit" className="self-start" disabled={saving}>
+      {/* Greyed out while the form is empty, as every other empty form's primary is (console-desktop 18); once something
+          is typed it says what is missing ("Type the value to store."). */}
+      <Button type="submit" className="self-start" disabled={saving || (name.trim().length === 0 && value.length === 0)}>
         {saving ? "Saving…" : replacing ? "Replace the secret" : "Save the secret"}
       </Button>
     </form>

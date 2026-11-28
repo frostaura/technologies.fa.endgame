@@ -36,6 +36,8 @@ export const DEMO_PLATFORM_ORIGIN = "https://endgame.example";
 export function HostedUnknownApp({ appId, openConsole }: { appId: string; openConsole: (route: string) => void }): JSX.Element {
   return (
     <div className="flex min-h-screen flex-col bg-ground" data-testid="hosted-unknown">
+      {/* The same frame as every other Edge page, with its way back (console-small 51). */}
+      <BrowserBar address={DEMO_PLATFORM_ORIGIN} title={`${UNAVAILABLE_COPY.NoApp.title} · Endgame`} onBack={() => openConsole("/")} />
       <EdgeDocument
         html={renderUnavailablePage("NoApp", noAppLinks(DEMO_PLATFORM_ORIGIN))}
         docKey={`unknown:${appId}`}
@@ -46,6 +48,34 @@ export function HostedUnknownApp({ appId, openConsole }: { appId: string; openCo
           openConsole(url.pathname + url.search);
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * The slim browser frame over every page a visitor meets: the way back to the console, and the address they used. On a
+ * phone the address takes a row of its own and is shown whole, wrapping where it must, never cut to "https://endga…"
+ * (console-small 50); from a tablet up it sits beside the way back on one line.
+ */
+function BrowserBar({ address, title, onBack }: { address: string; title: string; onBack: () => void }): JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-surface px-4 py-2">
+      <Button variant="quiet" size="sm" className="-ml-3" onClick={onBack}>
+        <ArrowLeft className="size-4" aria-hidden />
+        Back to Endgame
+      </Button>
+      <div className="flex min-w-0 basis-full items-center gap-2 rounded-sm border bg-ground px-3 py-2 text-ink-body sm:flex-1 sm:basis-0 sm:rounded-full sm:px-4">
+        <Lock className="size-4 shrink-0 text-ink-muted" aria-hidden />
+        <span className="min-w-0 break-normal font-mono text-xs sm:truncate" data-testid="hosted-address" title={title}>
+          {/* A line breaks only after a "/", never inside a word ("learni / ng"). */}
+          {address.split(/(?<=[^:/]\/)/).map((part, i) => (
+            <span key={i}>
+              {i > 0 && <wbr />}
+              {part}
+            </span>
+          ))}
+        </span>
+      </div>
     </div>
   );
 }
@@ -245,18 +275,7 @@ export function HostedAppView({ ctx }: { ctx: HostedContext }): JSX.Element {
 
   return (
     <div className="flex min-h-screen flex-col bg-ground" data-testid="hosted-app">
-      <div className="flex flex-wrap items-center gap-3 border-b bg-surface px-4 py-2">
-        <Button variant="quiet" size="sm" onClick={ctx.exit}>
-          <ArrowLeft className="size-4" aria-hidden />
-          Back to Endgame
-        </Button>
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border bg-ground px-4 py-2 text-ink-body">
-          <Lock className="size-4 shrink-0 text-ink-muted" aria-hidden />
-          <span className="truncate font-mono text-xs" data-testid="hosted-address" title={tabTitle}>
-            {resolved.address}
-          </span>
-        </div>
-      </div>
+      <BrowserBar address={resolved.address} title={tabTitle} onBack={ctx.exit} />
       <div className="h-0.5 bg-surface" aria-hidden>
         {/* Waking: the whole line, drawn from the first frame, breathing quietly until the app answers. */}
         {waking ? <div data-waking-bar="" className="h-full w-full animate-pulse bg-primary motion-reduce:animate-none" /> : null}

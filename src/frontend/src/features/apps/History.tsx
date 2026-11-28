@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LINK_ALONE } from "@/components/ui/layout";
 import { SECTION } from "@/components/ui/page";
+import { Icon } from "@/components/Icon";
+import { cn } from "@/lib/utils";
 import { formatDate, formatNumber, timeAgo } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { paths } from "@/lib/router";
@@ -42,6 +44,8 @@ export function History({ app, canRestore }: { app: AppDetail; canRestore: boole
   const [problem, setProblem] = useState<string | null>(null);
   const [restore, restoring] = useRestoreVersionMutation();
   const [everyStep, setEveryStep] = useState(false);
+  // Down, stopped or held by its budget, its current version serves nobody.
+  const serving = !(app.status === "failed" || app.status === "stopped" || app.paused || app.running === "paused" || app.health.state === "down" || app.health.state === "paused");
 
   const bringBack = async (v: AppVersion) => {
     setConfirm(null);
@@ -55,9 +59,11 @@ export function History({ app, canRestore }: { app: AppDetail; canRestore: boole
   };
 
   return (
-    <section aria-labelledby="history-title" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="history-title" className={SECTION}>
+    // A card headed inside, as every other section of the page is (console-desktop 21).
+    <section aria-labelledby="history-title" className="flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 id="history-title" className={cn(SECTION, "flex items-center gap-2")}>
+          <Icon name="publish" tinted />
           History
         </h2>
         <span className="text-sm text-ink-muted">Any version can be brought back.</span>
@@ -84,21 +90,28 @@ export function History({ app, canRestore }: { app: AppDetail; canRestore: boole
               The first version appears here once it is built.
             </Empty>
           ) : (
-            <ol aria-label="Versions" className="flex flex-col overflow-hidden rounded-md border bg-surface shadow-card">
+            <ol aria-label="Versions" className="flex flex-col divide-y">
               {historyRows(view.data.versions, technical, everyStep).rows.map(({ version: v, title, live }) => (
-                <li key={v.commit} data-version={v.commit} className="flex flex-col gap-2 border-b px-5 py-3 last:border-b-0">
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                    <span className="min-w-0 flex-1 basis-full break-words font-medium sm:basis-0">{title}</span>
-                    <span className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+                <li key={v.commit} data-version={v.commit} className="flex flex-col gap-2 py-3 first:pt-1 last:pb-0">
+                  {/* Every row the same shape at every width: the title on its own line(s), then who, when and what it can do
+                      under it — never a title wrapped into a sliver beside them, nor rows that differ by their length
+                      (real-stack 42). */}
+                  <div className="flex flex-col gap-1">
+                    <span className="min-w-0 break-words font-medium">{title}</span>
+                    <span className="flex min-h-8 items-center justify-between gap-3 text-sm text-ink-muted">
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <Author v={v} />
                       <span aria-hidden>·</span>
                       <time dateTime={v.at} title={formatDate(v.at)}>
                         {timeAgo(v.at)}
                       </time>
-                      {live && <Badge tone="good">Live now</Badge>}
+                      {/* The version it runs, said as the app is: live only while it serves its visitors (console-small 31). */}
+                      {live && (serving ? <Badge tone="good">Live now</Badge> : <Badge tone="neutral">Current version</Badge>)}
                       {technical && <code className="font-mono text-xs">{v.commit.slice(0, 12)}</code>}
+                      </span>
+                      {/* At the row's right edge, its words on the text's edge rather than its own padding's (console-small 33). */}
                       {canRestore && !v.live && !live && confirm?.commit !== v.commit && (
-                        <Button size="sm" variant="quiet" disabled={restoring.isLoading} onClick={() => setConfirm(v)} aria-label={`Bring back “${title}” from ${timeAgo(v.at)}`}>
+                        <Button size="sm" variant="quiet" className="-mr-3" disabled={restoring.isLoading} onClick={() => setConfirm(v)} aria-label={`Bring back “${title}” from ${timeAgo(v.at)}`}>
                           Bring back
                         </Button>
                       )}
@@ -112,12 +125,12 @@ export function History({ app, canRestore }: { app: AppDetail; canRestore: boole
             </ol>
           )}
           {!technical && (everyStep || historyRows(view.data.versions, false, false).folded > 0) && (
-            <Button variant="quiet" className="self-start" aria-expanded={everyStep} onClick={() => setEveryStep((x) => !x)}>
+            <Button variant="quiet" className="-ml-4 self-start" aria-expanded={everyStep} onClick={() => setEveryStep((x) => !x)}>
               {everyStep ? "Show only the changes" : `Show every saved step (${formatNumber(historyRows(view.data.versions, false, false).folded)} more)`}
             </Button>
           )}
           {view.data.hasMore && (
-            <Button variant="quiet" className="self-start" onClick={() => setLimit((n) => n + PAGE)} disabled={query.isFetching}>
+            <Button variant="quiet" className="-ml-4 self-start" onClick={() => setLimit((n) => n + PAGE)} disabled={query.isFetching}>
               {query.isFetching ? "Loading…" : "Show earlier versions"}
             </Button>
           )}
