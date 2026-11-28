@@ -476,11 +476,13 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
                 "A new division was created for this work, and every division has someone answerable for it."), cancellationToken);
         }
 
-        var engineer = await Workforce.HireAsync(run, new Need("stage", $"stage:build:{project}", project, "Theo", EngineerTitle,
+        // Names nobody in the organisation already has, so two projects never each have a Theo.
+        var names = await Workforce.NamesForHiresAsync(run, "staff:names", 2, cancellationToken);
+        var engineer = await Workforce.HireAsync(run, new Need("stage", $"stage:build:{project}", project, names[0], EngineerTitle,
             $"Plan and build {name} feature by feature on the app kit, each one verified and committed; repair what the evaluator sends back.",
             run.Options.BuildTiers[0], Workforce.BuilderTools, credits.GetValueOrDefault("engineer", 1500m),
             $"{name} is entering its build, and somebody must build and maintain it.", lead), cancellationToken);
-        var qa = await Workforce.HireAsync(run, new Need("stage", $"stage:evaluate:{project}", project, "Nadia", QaTitle,
+        var qa = await Workforce.HireAsync(run, new Need("stage", $"stage:evaluate:{project}", project, names[1], QaTitle,
             $"Check every feature of {name} against its contract, independently of the person who built it: tests, the running app, the details.",
             run.Options.EvaluateTaskType, Workforce.ReaderTools, credits.GetValueOrDefault("qa", 600m),
             $"{name} is entering evaluation, and the person who checks the work must not be the one who did it.", lead), cancellationToken);

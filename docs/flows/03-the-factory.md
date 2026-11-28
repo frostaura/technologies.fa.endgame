@@ -739,8 +739,7 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 - **Needs:** a need raised by the factory:
   - "Iris", market researcher (research reaching a scope);
   - "Sol", division lead (a new division);
-  - "Theo", software engineer;
-  - "Nadia", QA engineer;
+  - a software engineer and a QA engineer for each project entering its build, named from a pool ("Theo", "Nadia", "Ines", "Marek", …) with the first names nobody in the organisation already has, so a second project never gets another Theo and Nadia;
   - "Ravi", operations engineer (a recurring job).
 - **Level:** Core. **Learn first:** BLD-01; hiring and the workforce (another reader's area).
 - **What you learn:** the workforce is hired as needs appear: at once within budget, or waiting for you.
