@@ -26,15 +26,20 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "Development sign-in"
           }
         }
       ],
       "highlight": {
-        "none": "“Signing in…” shows only while the sign-in is answered, which is over before a ring could be drawn; the step says what it sends."
-      },
-      "note": "It sends an empty body, so the account named by ENDGAME_DEV_USER_EMAIL is signed in."
+        "text": "Signing in…",
+        "note": "“Signing in…”: it sends an empty body, so the account named by ENDGAME_DEV_USER_EMAIL is signed in."
+      }
     },
     {
       "step": 4,

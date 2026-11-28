@@ -133,8 +133,8 @@
         }
       ],
       "highlight": {
-        "text": "Read it",
-        "note": "Finished: the verdict is ready to read."
+        "text": "Endgame · Building has started",
+        "note": "Finished, and in auto-mode the build follows on its own: “Building has started”."
       }
     },
     {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BESIDE_GAP, BESIDE_MIN, chooseConsole, fitFrame, MIN_SCALE, PHONE_MOST, shortAddress } from "./geometry.ts";
-import { CONSOLE } from "../theme/tokens.ts";
+import { BESIDE_GAP, BESIDE_MIN, chooseConsole, DESK_MOST, fitFrame, FLOOR_SCALE, laptopLayout, MIN_SCALE, PHONE_MOST, shortAddress, sideScale, stackScale } from "./geometry.ts";
+import { CONSOLE, LAPTOP_QUERY, SIDE_QUERY, STACK_QUERY } from "../theme/tokens.ts";
 
 describe("the frame", () => {
   it("draws the desk console at 1280 × 800 and scales it to the space, whatever the window", () => {
@@ -9,7 +9,6 @@ describe("the frame", () => {
       expect(fit.inner).toEqual({ width: 1280, height: 800 });
       expect(fit.width).toBeLessThanOrEqual(space.width);
       expect(fit.height).toBeLessThanOrEqual(space.height);
-      // The console keeps its shape: the frame less its bar and edge is 1280 × 800 at one scale.
       expect((fit.height - CONSOLE.desk.chrome - 2 * CONSOLE.desk.bezel) / (fit.width - 2 * CONSOLE.desk.bezel)).toBeCloseTo(800 / 1280, 1);
     }
   });
@@ -25,56 +24,61 @@ describe("the frame", () => {
     expect(fit.width).toBeLessThanOrEqual(343);
   });
 
+  it("is never drawn under its least scale, nor over its most", () => {
+    expect(fitFrame({ width: 900, height: 400 }, "desk", DESK_MOST, FLOOR_SCALE).scale).toBe(FLOOR_SCALE);
+    expect(fitFrame({ width: 5000, height: 5000 }, "desk", DESK_MOST).scale).toBe(DESK_MOST);
+  });
+
   it("shortens a long id in the address bar", () => {
     expect(shortAddress("endgame/hires/e48d08c7-9e59-4e51-ada2-f02362159a5d")).toBe("endgame/hires/e48d08c7…");
   });
 });
 
-describe("which console the stage draws", () => {
-  // The stage's box at each window (the player's left column under the title band), measured from the 1280-to-2560 player.
-  const at = {
-    w1280: { width: 824, height: 627, caption: 70, nav: 54 },
-    w1512: { width: 1056, height: 727, caption: 70, nav: 54 },
-    w1920: { width: 1392, height: 900, caption: 70, nav: 54 },
-    w2560: { width: 1840, height: 1100, caption: 70, nav: 54 },
-  };
+describe("a laptop window always gets the laptop's console; the page changes shape instead", () => {
+  it("keeps the frame beside the steps only where that gives 0.8, from 1,490 × 930", () => {
+    expect(sideScale({ width: 1490, height: 930 })).toBeCloseTo(MIN_SCALE, 3);
+    for (const win of [{ width: 1920, height: 1080 }, { width: 2560, height: 1300 }, { width: 1490, height: 930 }]) expect(laptopLayout(win)).toBe("side");
+    for (const win of [{ width: 1280, height: 800 }, { width: 1366, height: 768 }, { width: 1512, height: 900 }, { width: 1440, height: 1200 }, { width: 1100, height: 900 }]) expect(laptopLayout(win)).toBe("stack");
+  });
 
-  it("never draws the laptop's console below 0.8: on a laptop-height window it draws the phone's, beside its caption", () => {
-    for (const space of [at.w1280, at.w1512]) {
-      const c = chooseConsole(space, "desk");
+  it("puts the same numbers in the media queries the page lays itself out by", () => {
+    expect(SIDE_QUERY).toBe("(min-width: 1490px) and (min-height: 930px)");
+    expect(STACK_QUERY).toBe("(min-width: 1100px) and (max-width: 1489px), (min-width: 1490px) and (max-height: 929px)");
+    expect(LAPTOP_QUERY).toBe("(min-width: 1100px)");
+    expect(sideScale({ width: 1489, height: 2000 })).toBeLessThan(MIN_SCALE);
+    expect(sideScale({ width: 3000, height: 929 })).toBeLessThan(MIN_SCALE);
+  });
+
+  it("with the steps under it, draws the console at 0.8 or more on a laptop, and never under 0.75 (1366 × 768)", () => {
+    expect(stackScale({ width: 1280, height: 800 })).toBeGreaterThanOrEqual(MIN_SCALE);
+    expect(stackScale({ width: 1512, height: 900 })).toBeGreaterThan(0.9);
+    expect(stackScale({ width: 1100, height: 900 })).toBeGreaterThanOrEqual(MIN_SCALE);
+    const s = stackScale({ width: 1366, height: 768 });
+    expect(s).toBeGreaterThanOrEqual(FLOOR_SCALE);
+    expect(s).toBeLessThan(MIN_SCALE);
+    expect(stackScale({ width: 1200, height: 600 })).toBe(FLOOR_SCALE);
+  });
+
+  it("draws the laptop's console over its bar whatever the box", () => {
+    const c = chooseConsole({ width: 824, height: 627, caption: 0, nav: 74 }, "desk");
+    expect(c.fit.device).toBe("desk");
+    expect(c.arrangement).toBe("stacked");
+  });
+});
+
+describe("the phone's console", () => {
+  it("stays over its caption on a phone, and is never enlarged past a phone's size", () => {
+    expect(chooseConsole({ width: 343, height: 620, caption: 70 }, "phone").arrangement).toBe("stacked");
+    expect(chooseConsole({ width: 1840, height: 1100, caption: 70, nav: 54 }, "phone").fit.scale).toBeLessThanOrEqual(PHONE_MOST);
+  });
+
+  it("sits beside its caption on a tablet held upright and on its side (1024 × 768, under the laptop line)", () => {
+    for (const space of [{ width: 718, height: 700, caption: 86 }, { width: 568, height: 580, caption: 70, nav: 54 }]) {
+      const c = chooseConsole(space, "phone");
       expect(c.fit.device).toBe("phone");
       expect(c.arrangement).toBe("beside");
       expect(c.fit.scale).toBeGreaterThanOrEqual(MIN_SCALE);
       expect(space.width - c.fit.width - BESIDE_GAP).toBeGreaterThanOrEqual(BESIDE_MIN);
     }
-  });
-
-  it("draws the laptop's console wherever it reads", () => {
-    for (const space of [at.w1920, at.w2560]) {
-      const c = chooseConsole(space, "desk");
-      expect(c.fit.device).toBe("desk");
-      expect(c.fit.scale).toBeGreaterThanOrEqual(MIN_SCALE);
-      expect(c.arrangement).toBe("stacked");
-    }
-  });
-
-  it("keeps a phone's console over its caption on a phone, and never enlarges it past a phone's size", () => {
-    expect(chooseConsole({ width: 343, height: 620, caption: 70 }, "phone").arrangement).toBe("stacked");
-    expect(chooseConsole({ width: 1840, height: 1100, caption: 70, nav: 54 }, "phone").fit.scale).toBeLessThanOrEqual(PHONE_MOST);
-  });
-
-  it("draws the phone's console on a tablet held upright, beside its caption", () => {
-    const c = chooseConsole({ width: 718, height: 700, caption: 86 }, "desk");
-    expect(c.fit.device).toBe("phone");
-    expect(c.arrangement).toBe("beside");
-    expect(c.fit.scale).toBeGreaterThanOrEqual(MIN_SCALE);
-  });
-});
-
-describe("the stage at 1024 × 768", () => {
-  it("still draws a readable console beside a narrow caption", () => {
-    const c = chooseConsole({ width: 568, height: 580, caption: 70, nav: 54 }, "desk");
-    expect(c.fit.device).toBe("phone");
-    expect(c.fit.scale).toBeGreaterThanOrEqual(MIN_SCALE);
   });
 });

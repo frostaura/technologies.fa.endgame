@@ -546,17 +546,66 @@ test("on arrival at every desktop size, the title, the whole console and every s
         page.getByRole("button", { name: "Try it yourself" }).first(),
         page.getByRole("button", { name: "Show me again" }),
       ];
+      await expect.poll(async () => inside(await page.getByRole("heading", { level: 1 }).boundingBox(), viewport.width, viewport.height)).toBe(true);
       for (const t of targets) expect(inside(await t.boundingBox(), viewport.width, viewport.height), `${address} at ${viewport.width}×${viewport.height}`).toBe(true);
-      // One sticky unit: the page itself never scrolls, so the console never slides under the header (A1–A3).
-      expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
-      const [header, f] = [await page.getByRole("banner").boundingBox(), await frame.boundingBox()];
-      expect(header && f && f.y >= header.y + header.height).toBe(true);
+      const layout = await page.getByTestId("player").getAttribute("data-mode");
+      if (layout === "desk") {
+        // Beside the steps: one unit, the page itself never scrolls, so the console never slides under the header (A1–A3).
+        expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+        const [header, f] = [await page.getByRole("banner").boundingBox(), await frame.boundingBox()];
+        expect(header && f && f.y >= header.y + header.height).toBe(true);
+      } else {
+        // The steps under the frame: the page rests on the title row, the header scrolled away, the bar fixed under the frame.
+        expect(layout).toBe("stack");
+        expect(Math.round((await page.getByTestId("title-row").boundingBox())?.y ?? -1)).toBe(0);
+        const [f, bar] = [await page.getByTestId("frame").boundingBox(), await page.getByTestId("stage-bar").boundingBox()];
+        expect(f && bar && bar.y >= f.y + f.height && bar.y + bar.height <= viewport.height + 0.5).toBe(true);
+      }
       expect(await fitsWidth(page)).toBe(true);
     }
     // On a wide screen the console is the hero: it takes the width after the side column (A4).
     if (viewport.width >= 1920) expect(((await page.getByTestId("demo-frame").boundingBox())?.width ?? 0) / viewport.width).toBeGreaterThan(0.55);
     await context.close();
   }
+});
+
+test("a laptop window always gets the laptop's console, readable; the page changes shape around it", async ({ browser }) => {
+  // [window, layout, least scale]: beside the steps from 1,490 × 930, else the steps under the frame; 0.75 only 768 px tall.
+  const cases: [number, number, "desk" | "stack", number][] = [
+    [1280, 800, "stack", 0.8], [1366, 768, "stack", 0.75], [1512, 900, "stack", 0.9], [1100, 900, "stack", 0.8],
+    [1920, 1080, "desk", 0.95], [2560, 1300, "desk", 1.2], [1490, 930, "desk", 0.8],
+  ];
+  for (const [width, height, layout, least] of cases) {
+    const context = await browser.newContext({ viewport: { width, height } });
+    const page = await context.newPage();
+    await withDemo(page);
+    await page.goto("./#/flow/TALK-01/step/1");
+    await expect(page.getByTestId("demo-frame")).toBeVisible();
+    await expect(page.getByTestId("player")).toHaveAttribute("data-mode", layout);
+    await expect(page.getByTestId("demo-frame")).toHaveAttribute("data-console-width", "1280");
+    const scale = await page.getByTestId("demo-frame").evaluate((f) => f.getBoundingClientRect().width / (f as HTMLElement).offsetWidth);
+    expect(scale, `${width}×${height}`).toBeGreaterThanOrEqual(least - 0.005);
+    expect(scale).toBeLessThanOrEqual(1.25);
+    // The caption and the controls follow the frame's bottom edge, never far below it.
+    const [f, bar] = [await page.getByTestId("frame").boundingBox(), await page.getByTestId("stage-bar").boundingBox()];
+    expect(f && bar && bar.y - (f.y + f.height) >= 0 && bar.y - (f.y + f.height) <= 24, `${width}×${height}`).toBe(true);
+    if (layout === "stack") {
+      // The steps are under the frame, and a sheet away from the bar.
+      await page.getByTestId("steps-button").click();
+      await expect(page.getByTestId("steps-sheet")).toBeVisible();
+      await page.getByTestId("steps-sheet").getByRole("button").nth(2).click();
+      await expect(page).toHaveURL(/step\/3$/);
+      await expect(page.getByTestId("steps-sheet")).toBeHidden();
+    }
+    await context.close();
+  }
+  // Under 1,100 px (a tablet on its side) the phone's console, beside its caption.
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+  const page = await context.newPage();
+  await withDemo(page);
+  await page.goto("./#/flow/TALK-01/step/1");
+  await expect(page.getByTestId("demo-frame")).toHaveAttribute("data-console-width", "390");
+  await context.close();
 });
 
 test("the frame has an accessible name and no title, so no browser tooltip covers the page (A17)", async ({ page }) => {
@@ -743,7 +792,8 @@ test("search results mark the words searched for, and the live-demo bar on a pho
 });
 
 test("on a wide screen the frame starts on the title's edge with no dead strip beside it, the steps column takes the rest, and a step's table hides no column", async ({ browser }) => {
-  for (const viewport of [...DESKTOPS, { width: 2560, height: 1300 }]) {
+  // The windows where the steps sit beside the frame (1,490 × 930 and up); smaller ones put them under it.
+  for (const viewport of [{ width: 1490, height: 930 }, { width: 1600, height: 1000 }, { width: 1920, height: 1080 }, { width: 2560, height: 1300 }]) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     await withDemo(page);

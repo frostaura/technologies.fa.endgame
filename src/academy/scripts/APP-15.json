@@ -10,15 +10,20 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "Rebuild and restart"
           }
         }
       ],
       "highlight": {
-        "none": "While it rebuilds, the button gives way to its progress, which ends before a ring could be drawn; step 2 rings what it leaves."
-      },
-      "note": "Its newest version is built again and started."
+        "text": "Rebuilding…",
+        "note": "“Rebuilding…”: its newest version is built again and started."
+      }
     },
     {
       "step": 2,
@@ -26,7 +31,19 @@
       "highlight": {
         "text": "Shift Rota is rebuilt and running again.",
         "note": "History and who may open it are unchanged."
-      }
+      },
+      "act": [
+        {
+          "clock": {
+            "release": true
+          }
+        },
+        {
+          "wait": {
+            "text": "Shift Rota is rebuilt and running again."
+          }
+        }
+      ]
     }
   ],
   "variations": [

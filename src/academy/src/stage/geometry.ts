@@ -13,16 +13,16 @@ export interface FrameFit {
 
 /**
  * The largest frame for a device's fixed console that fits the space given, keeping the console's
- * shape, so the console is scaled whole — never cut, never reflowed. The frame is set at the top
- * of its space, centred across it; whatever the space has left over is the page's, never the
- * frame's, so nothing empty is drawn inside the frame.
+ * shape, so the console is scaled whole — never cut, never reflowed. `least` is a scale it is never
+ * drawn under, even when that leaves the space (the page then scrolls); `most` one it is never
+ * drawn over.
  */
-export function fitFrame(space: { width: number; height: number }, device: ConsoleSize, most = Infinity): FrameFit {
+export function fitFrame(space: { width: number; height: number }, device: ConsoleSize, most = Infinity, least = 0.05): FrameFit {
   const c = CONSOLE[device];
   const edge = 2 * c.bezel;
   const byWidth = (space.width - edge) / c.width;
   const byHeight = (space.height - c.chrome - edge) / c.height;
-  const scale = Math.max(0.05, Math.min(byWidth, byHeight, most));
+  const scale = Math.max(least, Math.min(byWidth, byHeight, most));
   return {
     width: Math.floor(c.width * scale + edge),
     height: Math.floor(c.height * scale + c.chrome + edge),
@@ -33,17 +33,74 @@ export function fitFrame(space: { width: number; height: number }, device: Conso
 }
 
 /**
- * The least scale the laptop's console is ever drawn at. Its body text is 14 px and its small text
- * 12 px; at 0.8 they read at 11.2 and 9.6 px, the smallest a learner can read without leaning in.
- * At 0.575 (a 1280 × 800 window) they were 8 and 6.9 px.
+ * The least scale the laptop's console is drawn at beside the steps. Its body text is 14 px and its
+ * small text 12 px; at 0.8 they read at 11.2 and 9.6 px, the smallest a learner reads without
+ * leaning in. At 0.575 (a 1280 × 800 window, before this rule) they were 8 and 6.9 px.
  */
 export const MIN_SCALE = 0.8;
+/** The least it is drawn at anywhere: on a laptop only 768 px tall (1366 × 768) the steps-under layout gives 0.76. */
+export const FLOOR_SCALE = 0.75;
+/** The most the laptop's console is enlarged: past it, on a 4K screen, it stops being a laptop's screen. */
+export const DESK_MOST = 1.25;
 /** The most the phone's console is enlarged: past it, a phone on a big screen is a poster, not a phone. */
 export const PHONE_MOST = 1.25;
 /** The least width of the caption's column beside a phone's console. */
 export const BESIDE_MIN = 220;
 /** The gap between the frame and the caption beside it. */
 export const BESIDE_GAP = 24;
+
+/**
+ * The player's fixed sizes, in CSS pixels, as its classes draw them (`theme/tokens.ts`, `FlowPage`,
+ * `Stage`), so the layout can be chosen from the window alone, before anything is drawn.
+ */
+export const PLAYER = {
+  /** The site's header (`h-header`). */
+  header: 72,
+  /** The title band over the side-by-side player: the crumbs, then one line of title, at `xl:py-4`. */
+  band: 90,
+  /** The caption-and-controls bar under a laptop's console (`h-bar`), and the gap above it. */
+  bar: 64,
+  barGap: 10,
+  /** The player's foot (`pb-4`). */
+  foot: 16,
+  /** The page's gutters at `lg:px-10`, and at `px-6` when the steps are under the frame. */
+  gutters: 80,
+  stackGutters: 48,
+  /** The gap between the frame's column and the steps column (`xl:gap-8`), and that column's least width (22 rem). */
+  gap: 32,
+  side: 352,
+  /** Over the frame when the steps are under it: the one-line title row (`h-title-row`) and the gaps around the frame. */
+  titleRow: 40,
+  stackGaps: 16,
+} as const;
+
+/** The scale the laptop's console gets beside the steps column in a window this size. */
+export function sideScale(win: { width: number; height: number }): number {
+  const c = CONSOLE.desk;
+  const width = win.width - PLAYER.gutters - PLAYER.gap - PLAYER.side - 2 * c.bezel;
+  const height = win.height - PLAYER.header - PLAYER.band - PLAYER.barGap - PLAYER.bar - PLAYER.foot - c.chrome - 2 * c.bezel;
+  return Math.min(width / c.width, height / c.height);
+}
+
+/** The scale the laptop's console gets with the steps under it: the page's width, the window's height less the title row and the bar. */
+export function stackScale(win: { width: number; height: number }): number {
+  return fitFrame(stackSpace(win), "desk", DESK_MOST, FLOOR_SCALE).scale;
+}
+
+/** The box the frame has with the steps under it. */
+export function stackSpace(win: { width: number; height: number }): { width: number; height: number } {
+  return { width: win.width - PLAYER.stackGutters, height: win.height - PLAYER.titleRow - PLAYER.stackGaps - PLAYER.bar };
+}
+
+/**
+ * How a laptop window lays the player out: `side`, the frame beside the steps column, wherever that
+ * gives the laptop's console 0.8 or more; else `stack`, the frame across the page with the steps
+ * under it and the caption and controls in a bar fixed to the window's foot. The console is the
+ * laptop's either way: the page changes shape, never the console.
+ */
+export function laptopLayout(win: { width: number; height: number }): "side" | "stack" {
+  return sideScale(win) >= MIN_SCALE ? "side" : "stack";
+}
 
 /** How the stage sets its caption: under the frame, or in a column beside it. */
 export type Arrangement = "stacked" | "beside";
@@ -54,32 +111,18 @@ export interface ConsoleChoice {
 }
 
 /**
- * Which console the stage draws, and where its caption goes. `space` is the whole box the stage has
- * for the frame and its caption (and, under both, the controls: `nav`); `caption` is the height the
- * caption takes under the frame. The flow's own console (`preferred`) is drawn when it reads: the
- * laptop's at `MIN_SCALE` or more. A laptop's console that would be drawn smaller is not drawn at
- * all: the phone's is, beside its caption where the box is wide enough, else over it — a phone's
- * console at 0.9 teaches; a laptop's at 0.57 cannot be read.
+ * Where a phone's console sits in the box the stage has for it and its caption (`caption`, the
+ * height the caption takes under the frame; `nav`, the controls under both): beside its caption
+ * where the box is wide enough for the phone to read there, else over it. The laptop's console is
+ * always over its caption bar, at the scale its layout gives it.
  */
-export function chooseConsole(space: { width: number; height: number; caption: number; nav?: number }, preferred: ConsoleSize): ConsoleChoice {
+export function chooseConsole(space: { width: number; height: number; caption: number; nav?: number }, device: ConsoleSize, least = 0.05): ConsoleChoice {
   const nav = space.nav ?? 0;
-  const stacked = (device: ConsoleSize) => fitFrame({ width: space.width, height: space.height - space.caption - nav }, device, device === "phone" ? PHONE_MOST : Infinity);
+  if (device === "desk") return { fit: fitFrame({ width: space.width, height: space.height - space.caption - nav }, "desk", DESK_MOST, least), arrangement: "stacked" };
+  const phone = fitFrame({ width: space.width, height: space.height - space.caption - nav }, "phone", PHONE_MOST);
   const besideRoom = space.width - BESIDE_MIN - BESIDE_GAP;
   const beside = besideRoom >= 200 ? fitFrame({ width: besideRoom, height: space.height - nav }, "phone", PHONE_MOST) : null;
-  if (preferred === "desk") {
-    const laptop = stacked("desk");
-    if (laptop.scale >= MIN_SCALE) return { fit: laptop, arrangement: "stacked" };
-    const best = phoneChoice();
-    return best.fit.scale > laptop.scale ? best : { fit: laptop, arrangement: "stacked" };
-  }
-  return phoneChoice();
-
-  // A phone's console sits beside its caption wherever that still reads (the column beside it
-  // would otherwise be empty page), over it where only that does.
-  function phoneChoice(): ConsoleChoice {
-    const phone = stacked("phone");
-    return beside && (beside.scale >= MIN_SCALE || beside.scale > phone.scale) ? { fit: beside, arrangement: "beside" } : { fit: phone, arrangement: "stacked" };
-  }
+  return beside && (beside.scale >= MIN_SCALE || beside.scale > phone.scale) ? { fit: beside, arrangement: "beside" } : { fit: phone, arrangement: "stacked" };
 }
 
 /** A long id in an address (a run, an app) shortened in its middle, so the frame's bar stays readable. */

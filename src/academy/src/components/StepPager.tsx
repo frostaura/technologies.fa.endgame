@@ -11,24 +11,32 @@ const Icon = ({ d }: { d: string }) => (
 const HAND = "M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.7-2.3L4 15.5a1.6 1.6 0 0 1 2.4-2.1L9 15";
 const AGAIN = "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4";
 
-/** The stage's two actions, each in its own fixed place: disabled on a step where it does not apply, never removed. */
+/**
+ * The stage's two actions, each in its own fixed place: disabled on a step where it does not apply,
+ * never removed — except from a flow where it applies to no step at all (a flow of requests has no
+ * live console to try and nothing to play again), where it is not drawn for any of its steps.
+ */
 export interface StageActions {
   onTry: () => void;
   canTry: boolean;
   trying: boolean;
   onReplay: () => void;
   canReplay: boolean;
+  /** Whether any step of this flow has a live console to hand over, or anything to play again. */
+  hasTry?: boolean;
+  hasReplay?: boolean;
 }
 
 /**
  * The one row of controls a learner needs on every step, its places fixed so nothing in it moves
- * from step to step: Previous · where you are · Try it yourself · Show me again · Next. An action
- * that does not apply to a step is disabled in its place, never taken out. `inline`, it sits under
- * the caption on a desk or tablet; `bar`, it is fixed to the bottom edge of a phone; `side`, it is
- * stacked in the strip beside the frame of a phone on its side. On the last step Next becomes `end`
- * (Finish, then the next flow), in the same place and width.
+ * from step to step: Previous · where you are · Try it yourself · Show me again · Next. `inline`,
+ * it sits in the bar under a laptop's console, beside the caption, as one group; `bar`, it is fixed
+ * to the bottom edge of a phone or a tablet; `side`, it is the strip beside the frame of a phone on
+ * its side, and the larger console's foot. `labels` gives Try and Show me again their words where
+ * the row has the room (each keeps its accessible name as an icon). On the last step Next becomes
+ * `end` (Finish, then the next flow), in the same place and width.
  */
-export function StepPager({ active, total, furthest, onPrev, onNext, end, resumed, variant, actions }: {
+export function StepPager({ active, total, furthest, onPrev, onNext, end, resumed, variant, actions, labels = false }: {
   active: number;
   total: number;
   furthest: number;
@@ -40,41 +48,35 @@ export function StepPager({ active, total, furthest, onPrev, onNext, end, resume
   resumed?: { step: number; onRestart: () => void };
   variant: "bar" | "inline" | "side";
   actions?: StageActions;
+  labels?: boolean;
 }) {
-  const compact = variant !== "inline";
   const steps = total === 1 ? "1 step" : `${total} steps`;
   const where = (
-    <div className="min-w-0 flex-1">
+    <div className={variant === "inline" ? "w-where shrink-0" : "min-w-0 flex-1"}>
       <p className="whitespace-nowrap text-center text-sm font-semibold tabular-nums text-ink" aria-live="polite">
         {total > 1 ? `Step ${active} of ${total}` : steps}
       </p>
       <StepTrack total={total} furthest={furthest} active={active} className="mx-auto mt-1.5 max-w-md" />
     </div>
   );
-  const tryIt = actions && (
-    <button type="button" onClick={actions.onTry} disabled={!actions.canTry || actions.trying} aria-pressed={actions.trying} className={compact ? ui.icon : `${ui.small} min-w-touch shrink-0 px-0 xl:w-try xl:px-4`} aria-label="Try it yourself">
-      <Icon d={HAND} />
-      {/* Beside a console narrower than the row needs (a laptop under 1280 wide), the two actions are their icons. */}
-      {!compact && <span className="hidden whitespace-nowrap xl:inline">Try it yourself</span>}
+  const action = (label: string, d: string, onClick: () => void, disabled: boolean, extra: Record<string, unknown> = {}) => (
+    <button type="button" onClick={onClick} disabled={disabled} className={labels ? `${ui.small} shrink-0 whitespace-nowrap px-4` : ui.icon} aria-label={label} {...extra}>
+      <Icon d={d} />
+      {labels && <span>{label}</span>}
     </button>
   );
-  const again = actions && (
-    <button type="button" onClick={actions.onReplay} disabled={!actions.canReplay} className={compact ? ui.icon : `${ui.small} min-w-touch shrink-0 px-0 xl:w-again xl:px-4`} aria-label="Show me again">
-      <Icon d={AGAIN} />
-      {!compact && <span className="hidden whitespace-nowrap xl:inline">Show me again</span>}
-    </button>
-  );
+  const tryIt = actions && actions.hasTry !== false && action("Try it yourself", HAND, actions.onTry, !actions.canTry || actions.trying, { "aria-pressed": actions.trying });
+  const again = actions && actions.hasReplay !== false && action("Show me again", AGAIN, actions.onReplay, !actions.canReplay);
   const prev = (
-    <button type="button" onClick={onPrev} disabled={active <= 1} className={compact ? `${ui.quiet} min-w-touch px-0` : `${ui.quiet} w-prev px-4`} aria-label="Previous step">
+    <button type="button" onClick={onPrev} disabled={active <= 1} className={`${ui.quiet} min-w-touch shrink-0 px-0`} aria-label="Previous step">
       <Chevron back />
-      {!compact && <span>Previous</span>}
     </button>
   );
   const next = (
-    <span className={`flex shrink-0 ${compact ? "w-next-sm" : "w-next"}`}>
+    <span className={`flex shrink-0 ${variant === "inline" ? "w-next-bar" : "w-next-sm"}`}>
       {active < total ? (
         <button type="button" onClick={onNext} className={`${ui.primary} w-full px-4`} aria-label="Next step">
-          <span className={compact ? "sr-only" : ""}>Next</span>
+          <span className={variant === "inline" ? "" : "sr-only"}>Next</span>
           <Chevron />
         </button>
       ) : (
@@ -84,7 +86,8 @@ export function StepPager({ active, total, furthest, onPrev, onNext, end, resume
   );
   return (
     <div role="group" aria-label="Step controls" className={variant === "bar" ? "border-t bg-surface px-3 pb-safe-b pt-2 shadow-raised" : ""} data-print="hide" data-testid="step-controls">
-      {resumed && (
+      {/* In the bar under a laptop's console the offer stands over the steps column instead (FlowPage). */}
+      {resumed && variant !== "inline" && (
         <p className="mb-2 flex flex-wrap items-center justify-between gap-x-3 text-sm text-ink-muted">
           <span>Picked up where you left off, at step {resumed.step}.</span>
           <button type="button" onClick={resumed.onRestart} className={`inline-flex min-h-touch items-center ${ui.textLink}`}>
@@ -92,20 +95,14 @@ export function StepPager({ active, total, furthest, onPrev, onNext, end, resume
           </button>
         </p>
       )}
-      {variant === "side" ? (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">{prev}{where}{next}</div>
-          {actions && <div className="flex items-center justify-center gap-2">{tryIt}{again}</div>}
-        </div>
-      ) : (
-        <div className={`flex items-center ${compact ? "gap-1.5" : "gap-3"}`}>
-          {prev}
-          {where}
-          {tryIt}
-          {again}
-          {next}
-        </div>
-      )}
+      {/* One row everywhere, the two actions beside Previous and Next rather than on a row of their own. */}
+      <div className={`flex items-center ${variant === "inline" ? "gap-2" : "gap-1.5"}`}>
+        {prev}
+        {where}
+        {tryIt}
+        {again}
+        {next}
+      </div>
     </div>
   );
 }

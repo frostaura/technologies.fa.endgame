@@ -10,13 +10,19 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "Who works on what"
           }
         }
       ],
       "highlight": {
-        "selector": "#chart-panel",
+        "selector": "[data-state=loading]",
+        "region": true,
         "note": "Read from the organisation as it is now; while it loads, a skeleton says “Drawing the organisation”."
       }
     },
@@ -26,7 +32,19 @@
       "highlight": {
         "selector": "ul[aria-label='Key']",
         "note": "The key: an arrow for what someone works on, the elbow a report hangs from, the dot of someone at work now — and when it was read."
-      }
+      },
+      "act": [
+        {
+          "clock": {
+            "release": true
+          }
+        },
+        {
+          "wait": {
+            "selector": "ul[aria-label='Key']"
+          }
+        }
+      ]
     },
     {
       "step": 3,

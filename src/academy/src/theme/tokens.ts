@@ -15,6 +15,24 @@ export const SPLIT_QUERY = "(min-width: 1024px), (orientation: landscape) and (m
 /** A window too short to stack a title over the console: the player then gives the console the whole height. */
 export const SHORT_QUERY = "(max-height: 600px)";
 
+/**
+ * A desktop or laptop window (ARCH-010, "The console's two sizes"): from here the player always
+ * draws the laptop's console (1280 × 800), never the phone's. Narrower — a phone, a tablet held
+ * either way, a narrow window — draws the phone's (390 × 640).
+ */
+export const LAPTOP_QUERY = "(min-width: 1100px)";
+
+/**
+ * Where the frame beside the steps column still gives the laptop's console 0.8: the console's
+ * 1024 × 678 frame at 0.8, the 22 rem column, the page's gutters and gaps across (1,490 px); the
+ * header, the title band, the frame, the caption-and-controls bar and the page's foot down (930 px).
+ * Measured by `stage/geometry.ts` `sideScale`, which a unit test holds to these numbers.
+ */
+export const SIDE_QUERY = "(min-width: 1490px) and (min-height: 930px)";
+
+/** A laptop window that cannot give the side-by-side player 0.8: the page changes shape (`stack`), the console does not. */
+export const STACK_QUERY = "(min-width: 1100px) and (max-width: 1489px), (min-width: 1490px) and (max-height: 929px)";
+
 /** A device with a precise pointer that hovers: keyboard hints and the scan-to-follow QR are for it, not for a touch screen. */
 export const MOUSE_QUERY = "(hover: hover) and (pointer: fine)";
 
@@ -85,6 +103,10 @@ export const academy = {
     again: "10.25rem",
     next: "9rem",
     "next-sm": "6.5rem",
+    /** Next in the caption bar under a laptop's console: room for "Next flow" and "Finish" in one line. */
+    "next-bar": "7.5rem",
+    /** "Step n of m" and its segments, in the caption bar: one width, so nothing beside it moves. */
+    where: "7rem",
     /** The phone frame of a phone on its side: the whole height, less the page's edge, at the console's shape (390 × 640) and its bezel. */
     "phone-side": "calc((100dvh - 1rem) * 0.609 + 0.5rem)",
     /** The search results panel under the header's box: wide enough for a title on two lines, never wider than the window. */
@@ -132,6 +154,14 @@ export const academy = {
     caption: "4.75rem",
     /** On a phone: two lines, with "More" to read the rest. */
     "caption-sm": "3.75rem",
+    /** The bar under a laptop's console: the step's caption on two lines beside the step controls. */
+    bar: "4rem",
+    /** The one-line title over a laptop's console when the steps are under it (`stack`). */
+    "title-row": "2.5rem",
+    /** The phone's title over its console: two lines, held whatever the title, so the console is one size on every flow. */
+    "title-phone": "3.5rem",
+    /** The tablet's title over its console, two lines of `title-sm` held whatever the title. */
+    "title-tablet": "4.625rem",
     stage: "calc(100svh - 7rem)",
     "stage-short": "calc(100svh - 4.5rem)",
     "stage-sm": "50svh",
@@ -153,8 +183,10 @@ export const academy = {
     "safe-l": "env(safe-area-inset-left, 0px)",
     "safe-r": "env(safe-area-inset-right, 0px)",
     "safe-b": "calc(0.5rem + env(safe-area-inset-bottom, 0px))",
+    /** The home indicator's inset alone: under a bar whose own height already holds its padding. */
+    "safe-0": "env(safe-area-inset-bottom, 0px)",
     "sheet-b": "calc(1.5rem + env(safe-area-inset-bottom, 0px))",
   },
   /** `short:` — a phone on its side (or any window under 600 px tall): the stage's controls fold into one row. */
-  screens: { split: { raw: SPLIT_QUERY }, short: { raw: SHORT_QUERY }, mouse: { raw: MOUSE_QUERY }, touch: { raw: "(hover: none), (pointer: coarse)" }, tall: { raw: "(min-height: 1000px)" }, taller: { raw: "(min-height: 1200px)" }, compact: { raw: "(max-height: 920px)" }, "phone-side": { raw: "(max-height: 600px) and (max-width: 1023px)" } },
+  screens: { stack: { raw: STACK_QUERY }, split: { raw: SPLIT_QUERY }, short: { raw: SHORT_QUERY }, mouse: { raw: MOUSE_QUERY }, touch: { raw: "(hover: none), (pointer: coarse)" }, tall: { raw: "(min-height: 1000px)" }, taller: { raw: "(min-height: 1200px)" }, compact: { raw: "(max-height: 920px)" }, "phone-side": { raw: "(max-height: 600px) and (max-width: 1023px)" } },
 } as const;

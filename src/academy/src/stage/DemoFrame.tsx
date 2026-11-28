@@ -165,7 +165,7 @@ export function DemoFrame({
 /**
  * The frame every stage shares — the console, a terminal, a request, an e-mail, a picture — so the
  * picture keeps one shape and one size whatever a step shows: on a desk, a slim browser bar with
- * the address and whether it is live; on a phone, a phone's own edge. Its size is the fitted size
+ * the address (none for a hosted app, which draws its own) and whether it is live; on a phone, a phone's own edge. Its size is the fitted size
  * (`fit`), fixed for the window: never changed by a step. `accent` marks a console the learner is
  * driving.
  */
@@ -184,7 +184,12 @@ export function FrameChrome({ fit, address, status, busy = false, on = true, acc
           <span className="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-attention-line sm:block" />
           <span className="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-border-strong sm:block" />
           <span className="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-success/40 sm:block" />
-          <span className="w-0 min-w-0 flex-1 truncate rounded-full bg-ground px-3 py-0.5 font-mono text-xs text-ink-muted sm:ml-2">{shortAddress(address ?? "endgame")}</span>
+          {address === undefined ? (
+            // A hosted app: its own address bar is inside, so this bar is the window's title, not a second address.
+            <span className="w-0 min-w-0 flex-1 truncate text-xs text-ink-muted sm:ml-2">A hosted app</span>
+          ) : (
+            <span className="w-0 min-w-0 flex-1 truncate rounded-full bg-ground px-3 py-0.5 font-mono text-xs text-ink-muted sm:ml-2">{shortAddress(address)}</span>
+          )}
           {status && (
             <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-ink-muted">
               <span className={`h-2 w-2 rounded-full ${on ? (busy ? "animate-pulse bg-success" : "bg-success") : "bg-border-strong"}`} />

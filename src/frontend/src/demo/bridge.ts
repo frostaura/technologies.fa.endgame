@@ -1,5 +1,5 @@
 import { clock } from "./server/engine";
-import { answering, getSession, getWorld, goto, reset, seekTo } from "./host";
+import { answering, getSession, getWorld, goto, holdAnswers, holdingAnswers, reset, seekTo } from "./host";
 import { approveWhileWaiting, deviceAsking } from "./device";
 import { currentAddress } from "@/lib/router";
 import { breakpoints } from "@/lib/tokens";
@@ -44,6 +44,9 @@ export interface ClockArgs {
   /** A named moment (`build:published`) or script milliseconds to move forward by. */
   seek?: string | number;
   speed?: number;
+  /** Hold every answer from the control plane, so a passing state stays for its step; `release` lets them go. */
+  hold?: boolean;
+  release?: boolean;
 }
 
 type Envelope = { source: string; id: string; op: string; args?: Record<string, unknown> };
@@ -435,9 +438,28 @@ function reveal(el: Element, smooth: boolean, subject: Element = el) {
   const s = shift(subject.getBoundingClientRect());
   const n = shift(el.getBoundingClientRect());
   const by = snapScroll(s, n, { left: 0, right: win.innerWidth, top: bars.top, bottom: bars.bottom });
-  if (by) win.scrollBy({ top: by, behavior });
+  // What sits in a layer stuck to the window (the docked conversation pane) does not move with the page: the page
+  // behind it is left where it is, so a step about the pane never scrolls the page under it.
+  if (by && !inFixedLayer(el)) win.scrollBy({ top: by, behavior });
   const frame = win.frameElement;
   if (frame && win !== window) reveal(frame, smooth);
+}
+
+/**
+ * Whether the element is drawn in a layer the page's scroll does not move: one stuck to the window,
+ * nearly the window's height and wholly inside it (the docked conversation pane).
+ */
+function inFixedLayer(el: Element): boolean {
+  const win = windowOf(el);
+  for (let box: Element | null = el; box && box !== el.ownerDocument.body; box = box.parentElement) {
+    // A fixed layer is not counted: a menu fixed to the window follows its anchor in the page as it scrolls.
+    if (win.getComputedStyle(box).position === "sticky") {
+      // Stuck whole inside the view: the page scrolls under it. Taller than the view, it scrolls with the page.
+      const r = box.getBoundingClientRect();
+      if (r.height >= 0.8 * win.innerHeight && r.top >= 0 && r.bottom <= win.innerHeight + 1) return true;
+    }
+  }
+  return false;
 }
 
 /** Resolves once the page and every scroll area have stopped moving (a smooth scroll ends), at most `ms`. */
@@ -645,12 +667,21 @@ async function perform(action: Action) {
       approveWhileWaiting(false);
     }
   } else if ("clock" in action) {
+    // Answers are held from a settled screen: what the page was still loading is answered first.
+    if (action.clock.hold) await settleBeforeHolding();
     runClock(action.clock);
   }
   if (!instantNow) await sleep(220);
 }
 
+async function settleBeforeHolding() {
+  await quiet();
+  await settled();
+}
+
 export function runClock(args: ClockArgs) {
+  if (args.release) holdAnswers(false);
+  if (args.hold) holdAnswers(true);
   if (args.speed !== undefined && args.speed > 0) clock.speed = args.speed;
   if (args.pause) clock.playing = false;
   if (args.play) clock.playing = true;
@@ -664,6 +695,7 @@ export function runClock(args: ClockArgs) {
 export const endgameDemo = {
   /** Resolves once the new screen has been drawn, so what a step then acts on is that screen's. */
   async goto(args: { route?: string; persona?: string; scenario?: string }) {
+    holdAnswers(false);
     clearSpotlight();
     forgetSteps();
     openedSheet = null;
@@ -683,9 +715,14 @@ export const endgameDemo = {
     openedSheet = null;
     if (args.none) return true;
     const target: Target = { selector: args.selector, testId: args.testId, text: args.text, label: args.label };
-    if (!target.selector && !target.testId && !target.text && !target.label) return;
+    // A cleared ring is a step with nothing of its own to show, or the learner taking the console: held answers go.
+    if (!target.selector && !target.testId && !target.text && !target.label) {
+      holdAnswers(false);
+      return;
+    }
     // A spotlight is guidance, not an action: when nothing matches, the step still goes on, unlit.
-    await settled(4000, () => find(target, false, false, true));
+    // With answers held, the passing state is the lesson: it is not waited out.
+    if (!holdingAnswers()) await settled(4000, () => find(target, false, false, true));
     // A spotlight looks in a phone's sheets only once what it names has had time to appear on the page.
     const el = await waitFor(target, false, 5000, false, true, 2500).catch(() => null);
     if (!el) {
@@ -710,7 +747,9 @@ export const endgameDemo = {
     return true;
   },
   async act(actions: Action[], instant = false) {
-    // A step's actions change the screen: the step before's ring and note never stand over the new state.
+    // A step's actions change the screen: the step before's ring and note never stand over the new
+    // state, and answers the step before held go first.
+    holdAnswers(false);
     clearSpotlight();
     instantNow = instant;
     keepFocusOut(Infinity);
@@ -747,6 +786,7 @@ export const endgameDemo = {
   /** Resolves once nothing on the screen is still loading (at most `ms`). */
   settled,
   reset() {
+    holdAnswers(false);
     clearSpotlight();
     forgetSteps();
     reset();
@@ -814,6 +854,7 @@ async function handle(m: Envelope) {
         break;
       }
       case "clock":
+        if ((args as ClockArgs).hold) await settleBeforeHolding();
         runClock(args as ClockArgs);
         post({ id: m.id, op: "clock" });
         break;

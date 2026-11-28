@@ -284,6 +284,32 @@
               "description": "How fast live runs play: 1 is real time, 4 is four times as fast."
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hold"
+          ],
+          "properties": {
+            "hold": {
+              "const": true,
+              "description": "Hold every answer from the control plane, so a passing state (\"Starting research…\", a skeleton) stays on screen for this step; the next step lets them go (ARCH-009)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "release"
+          ],
+          "properties": {
+            "release": {
+              "const": true,
+              "description": "Let held answers go now."
+            }
+          }
         }
       ]
     },

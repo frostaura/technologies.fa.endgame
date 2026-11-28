@@ -10,6 +10,11 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "People"
           }
@@ -24,7 +29,8 @@
       "step": 2,
       "kind": "demo",
       "highlight": {
-        "selector": "ul[aria-label='People']",
+        "selector": "[data-state=loading]",
+        "region": true,
         "note": "While it loads, “Loading the people”; then one row per grant that holds here."
       }
     },
@@ -34,7 +40,19 @@
       "highlight": {
         "text": "(you)",
         "note": "Each row: the name, “(you)” against yourself, the e-mail, and the role."
-      }
+      },
+      "act": [
+        {
+          "clock": {
+            "release": true
+          }
+        },
+        {
+          "wait": {
+            "text": "(you)"
+          }
+        }
+      ]
     },
     {
       "step": 4,
