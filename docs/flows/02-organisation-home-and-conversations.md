@@ -1354,9 +1354,9 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Needs:** —
 - **Level:** Core · **Learn first:** ORG-04 · **What you learn:** technical detail is available, never in the way.
 - **Steps:**
-  1. Select "Technical". The switch marks it pressed, and "System" appears: in the bar, an icon link (a health icon) of its own outside the switch; in the account menu and in More, a "System status" row.
+  1. Select "Technical". The switch marks it pressed. "System" stays where it is in both modes: in the bar, a link of its own outside the switch (a health icon, with the word "System" from 1,280 px); in the account menu and in More, a "System status" row.
   2. Technical wording appears across screens: "MCP access", raw notification kinds, internal service names, context keys. The choice is remembered in this browser.
-- **You know it worked when:** "Technical" is pressed and "System" appears.
+- **You know it worked when:** "Technical" is pressed.
 - **Variations and refusals:** in a private window that refuses storage, the mode holds for the session only.
 - **Where:** `shellControls.tsx` (`ModeToggle`, `SystemLink`, `AccountMenu`), `store/uiSlice.ts`.
 - **Reachable from:** UI.
@@ -1364,7 +1364,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 
 ### SYS-02 Open system status in normal mode
 - **Who:** anyone.
-- **Starts at:** `/system` while in normal mode.
+- **Starts at:** "System" in the header (in the account menu below 1,100 px wide, under More on a phone) while in normal mode, or `/system`.
 - **Needs:** —
 - **Level:** Core · **Learn first:** SYS-01 · **What you learn:** normal mode answers whether Endgame is working; naming its services is technical detail.
 - **Steps:**
@@ -1378,7 +1378,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 
 ### SYS-03 Read system status
 - **Who:** anyone in technical mode.
-- **Starts at:** "System" in the header (in the account menu below 1,100 px wide, under More on a phone), or `/system`.
+- **Starts at:** "System" in the header (in the account menu below 1,100 px wide, under More on a phone) in technical mode, or `/system`.
 - **Needs:** technical mode.
 - **Level:** Advanced · **Learn first:** SYS-01 · **What you learn:** each service is asked directly, and the whole is healthy only if every part is.
 - **Steps:**

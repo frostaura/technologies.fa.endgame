@@ -3,7 +3,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { LINK, MENU } from "@/components/ui/layout";
+import { ACTION_LINK, MENU } from "@/components/ui/layout";
 import { BellIcon, NotificationFeed } from "../notifications/NotificationFeed";
 import { useUnread } from "../notifications/useUnread";
 
@@ -47,7 +47,7 @@ export function NotificationsBell({ organisation }: { organisation: string }) {
         <div id={panelId} role="dialog" aria-label="Notifications" className={cn(MENU, "absolute right-0 top-full hidden w-dock overflow-hidden p-0 sm:flex")}>
           <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
             <h2 className="text-base font-semibold">Notifications</h2>
-            <Link href={paths.notifications()} onClick={() => setOpen(false)} className={LINK}>
+            <Link href={paths.notifications()} onClick={() => setOpen(false)} className={ACTION_LINK}>
               See all
             </Link>
           </div>

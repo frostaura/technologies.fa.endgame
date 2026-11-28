@@ -101,3 +101,141 @@ for (const [width, height] of [
     }
   });
 }
+
+/** The standalone demo (no `embed`): the demo's own strip above the console. */
+async function openStandalone(page: Page, scenario = "default", persona = "owner") {
+  await page.goto(`${SUB}?scenario=${scenario}&persona=${persona}`);
+  await page.waitForFunction(() => !!(window as unknown as { endgameDemo?: unknown }).endgameDemo);
+  await page.evaluate(() => (window as unknown as { endgameDemo: { settled: (ms: number) => Promise<void> } }).endgameDemo.settled(6000));
+}
+
+test.describe("the frame never moves between pages (round four)", () => {
+  test.use({ viewport: { width: 2560, height: 1300 } });
+
+  test("the header spans the same box beside the docked pane and without it", async ({ page }) => {
+    const box = async () =>
+      page.evaluate(() => {
+        const mark = document.querySelector('header a[aria-label="Endgame home"]')?.getBoundingClientRect();
+        const header = document.querySelector("header")?.getBoundingClientRect();
+        return { mark: Math.round(mark?.left ?? -1), left: Math.round(header?.left ?? -1), width: Math.round(header?.width ?? -1) };
+      });
+    await open(page, "default");
+    await expect(page.getByRole("complementary", { name: "Conversation pane" })).toBeVisible();
+    const withPane = await box();
+    await open(page, "default", "/credits");
+    expect(await page.getByRole("complementary", { name: "Conversation pane" }).count()).toBe(0);
+    expect(await box()).toEqual(withPane);
+  });
+});
+
+test.describe("menus open above the page (round four)", () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  test("the account menu is drawn over the docked pane, every item pressable, and Escape closes it", async ({ page }) => {
+    await open(page, "default");
+    const trigger = page.getByRole("button", { name: "Your account, the mode and signing out" });
+    await trigger.click();
+    for (const name of ["Your account", "System status"]) {
+      const item = page.getByRole("link", { name });
+      await expect(item).toBeVisible();
+      const b = await item.boundingBox();
+      if (!b) throw new Error(`${name} has no box`);
+      const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest("[data-popover]") !== null, [b.x + b.width / 2, b.y + b.height / 2]);
+      expect(hit, `${name} is the top thing where it is drawn`).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("link", { name: "System status" })).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+});
+
+test.describe("a phone (375 × 812, round four)", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test("the standalone demo strip is one 44 px bar whose controls open in a sheet", async ({ page }) => {
+    await openStandalone(page);
+    const strip = page.getByRole("region", { name: "Demo controls" });
+    const b = await strip.boundingBox();
+    expect(b?.height ?? 0).toBeLessThanOrEqual(46);
+    await strip.getByRole("button", { name: "Change" }).click();
+    const sheet = page.getByRole("dialog", { name: "Demo controls" });
+    await expect(sheet.getByRole("combobox", { name: "Scenario" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Reset the demo" })).toBeVisible();
+  });
+
+  test("More lists the pages first, System status among them, and you last", async ({ page }) => {
+    await open(page, "default");
+    await page.locator("[data-nav=more]").click();
+    const sheet = page.getByRole("dialog", { name: "More" });
+    const pages = sheet.getByRole("navigation", { name: "Pages" });
+    await expect(pages.getByRole("link", { name: /^Manage the organisation/ })).toBeInViewport();
+    await expect(pages.getByRole("link", { name: /^System status/ })).toBeVisible();
+    const [nav, you] = await Promise.all([pages.boundingBox(), sheet.getByRole("region", { name: "You" }).boundingBox()]);
+    expect((nav?.y ?? 0) < (you?.y ?? 0), "the pages come before you").toBe(true);
+    const mode = sheet.getByRole("group", { name: "Mode" });
+    await mode.scrollIntoViewIfNeeded();
+    const halves = await mode.getByRole("button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ w: Math.round(r.width), h: Math.round(r.height) })));
+    expect(halves[0]?.w).toBe(halves[1]?.w);
+    for (const h of halves) expect(h.h).toBeGreaterThanOrEqual(44);
+  });
+
+  test("a tab's own page shows no way up, and the balance stands in its slot, not on its icon", async ({ page }) => {
+    for (const route of ["/notifications", "/credits"]) {
+      await open(page, "default", route);
+      expect(await page.getByRole("button", { name: /^Up to / }).count(), route).toBe(0);
+      expect(await page.getByRole("link", { name: /^Up to / }).count(), route).toBe(0);
+    }
+    const slot = await page.locator("[data-nav=credits]").boundingBox();
+    const figure = await page.locator("[data-nav-figure]").boundingBox();
+    if (!slot || !figure) throw new Error("no credits slot");
+    expect(figure.x).toBeGreaterThanOrEqual(slot.x);
+    expect(figure.x + figure.width).toBeLessThanOrEqual(slot.x + slot.width + 0.5);
+  });
+
+  test("figures in a row of tiles stand on one line when one label wraps", async ({ page }) => {
+    await open(page, "default", "/credits");
+    const tops = await page.locator("[data-stat-row]").first().locator("[data-stat-value]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.length).toBeGreaterThan(1);
+    expect(new Set(tops).size, `value tops ${tops.join(", ")}`).toBe(1);
+  });
+
+  test("the header comes back as soon as the page is scrolled up", async ({ page }) => {
+    await open(page, "default");
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await expect.poll(() => page.evaluate(() => document.querySelector("header")?.getBoundingClientRect().top ?? 0)).toBeLessThan(-10);
+    await page.evaluate(() => window.scrollBy(0, -200));
+    await expect.poll(() => page.evaluate(() => document.querySelector("header")?.getBoundingClientRect().top ?? -1)).toBe(0);
+  });
+});
+
+test("a first run's three tabs share the bar evenly, with no hole", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+  await open(page, "default", undefined, "first-run");
+  const widths = await page.locator("[data-bottom-nav] li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+  expect(widths).toHaveLength(3);
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+  await page.close();
+});
+
+test.describe("a phone on its side (812 × 375, round four)", () => {
+  test.use({ viewport: { width: 812, height: 375 }, hasTouch: true, isMobile: true });
+
+  test("the rail never covers the demo strip, and the balance stays inside the rail", async ({ page }) => {
+    await openStandalone(page);
+    const rail = await page.locator("[data-bottom-nav]").boundingBox();
+    const strip = await page.getByRole("region", { name: "Demo controls" }).boundingBox();
+    const figure = await page.locator("[data-nav-figure]").boundingBox();
+    if (!rail || !strip || !figure) throw new Error("missing box");
+    expect(strip.x).toBeGreaterThanOrEqual(rail.x + rail.width - 0.5);
+    expect(figure.x + figure.width).toBeLessThanOrEqual(rail.x + rail.width);
+  });
+
+  test("More opens with the pages in sight, using the screen's height", async ({ page }) => {
+    await open(page, "default");
+    await page.locator("[data-nav=more]").click();
+    const sheet = page.getByRole("dialog", { name: "More" });
+    await expect(sheet.getByRole("link", { name: /^Manage the organisation/ })).toBeInViewport();
+    const b = await sheet.boundingBox();
+    expect(b?.height ?? 0).toBeGreaterThan(375 * 0.85);
+  });
+});

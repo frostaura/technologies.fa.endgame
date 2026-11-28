@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { Sheet } from "@/components/Sheet";
 import { Button } from "@/components/ui/button";
+import { Field, Select } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 import { useDeviceRequest } from "./device";
 import { getSession, getWorld, goto, onHostChange, reset } from "./host";
 import { clock } from "./server/engine";
@@ -26,57 +30,106 @@ export function DemoStrip() {
   const shown = [...PERSONAS.values()].find((p) => p.userId !== null && p.userId === signedIn)?.name ?? (signedIn ? session.persona : PERSONAS.get(session.persona)?.userId ? "signed-out" : session.persona);
   const [playing, setPlaying] = useState(clock.playing);
   const [speed, setSpeed] = useState(clock.speed);
+  const [sheet, setSheet] = useState(false);
+  const togglePlay = () => {
+    clock.playing = !clock.playing;
+    setPlaying(clock.playing);
+  };
+  const nextSpeed = () => {
+    clock.speed = speed >= 8 ? 1 : speed * 2;
+    setSpeed(clock.speed);
+  };
+  const persona = PERSONAS.get(shown)?.title ?? shown;
+  const personaOptions = [...PERSONAS.values()].map((p) => (
+    <option key={p.name} value={p.name}>
+      {p.title}
+    </option>
+  ));
+  const scenarioOptions = (
+    <>
+      {[...SCENARIOS.values()].map((s) => (
+        <option key={s.name} value={s.name}>
+          {s.title}
+        </option>
+      ))}
+      {!SCENARIOS.has(session.scenario) && <option value={session.scenario}>{session.scenario}</option>}
+    </>
+  );
+  const quiet = "min-h-touch shrink-0 whitespace-nowrap rounded-xs px-2 font-semibold underline underline-offset-2";
+  const dark = "min-h-touch min-w-0 truncate rounded-xs bg-surface px-2 text-ink";
   return (
-    <div data-demo-chrome="" role="region" aria-label="Demo controls" className="sticky top-0 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-ink px-4 py-2 text-sm text-surface">
-      <strong className="font-semibold">Demo — mock data</strong>
-      <label className="flex items-center gap-2">
-        <span className="sr-only text-surface/70 sm:not-sr-only">Signed in as</span>
-        <select value={shown} onChange={(e) => goto({ persona: e.target.value })} className="min-h-touch w-40 rounded-xs bg-surface px-2 text-ink sm:w-auto">
-          {[...PERSONAS.values()].map((p) => (
-            <option key={p.name} value={p.name}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex items-center gap-2">
-        <span className="sr-only text-surface/70 sm:not-sr-only">Scenario</span>
-        <select value={session.scenario} onChange={(e) => goto({ scenario: e.target.value })} className="min-h-touch w-40 rounded-xs bg-surface px-2 text-ink sm:w-auto">
-          {[...SCENARIOS.values()].map((s) => (
-            <option key={s.name} value={s.name}>
-              {s.title}
-            </option>
-          ))}
-          {!SCENARIOS.has(session.scenario) && <option value={session.scenario}>{session.scenario}</option>}
-        </select>
-      </label>
-      <span className="flex items-center gap-2">
-        <button
-          type="button"
-          className="min-h-touch rounded-xs px-2 font-semibold underline"
-          onClick={() => {
-            clock.playing = !clock.playing;
-            setPlaying(clock.playing);
-          }}
-        >
-          {playing ? "Pause the work" : "Play the work"}
+    // Not sticky: it scrolls away with the page, so it never sits over the console's own header. Beside a phone on its side
+    // it starts after the rail, which runs the screen's full height.
+    <div data-demo-chrome="" role="region" aria-label="Demo controls" className="border-b bg-ink text-sm text-surface rail:ml-rail">
+      {/* A phone, a tablet and a phone on its side: one 44 px bar; the controls open in a sheet. */}
+      <div className="flex min-h-touch items-center gap-3 pl-4 pr-1 lg:hidden">
+        <strong className="shrink-0 font-semibold">Demo — mock data</strong>
+        <span className="min-w-0 flex-1 truncate text-surface/70">{persona}</span>
+        <button type="button" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)} className={cn(quiet, "flex items-center gap-1.5")}>
+          <SlidersHorizontal aria-hidden className="size-4" />
+          Change
         </button>
-        <button
-          type="button"
-          className="min-h-touch rounded-xs px-2 font-semibold underline"
-          aria-label={`Speed: ${speed} times`}
-          onClick={() => {
-            clock.speed = speed >= 8 ? 1 : speed * 2;
-            setSpeed(clock.speed);
-          }}
-        >
-          {speed}×
+      </div>
+      {/* A desktop: one row that never wraps; the selects give way first. */}
+      <div className="hidden min-h-touch flex-nowrap items-center gap-4 px-4 py-1.5 lg:flex">
+        <strong className="shrink-0 font-semibold">Demo — mock data</strong>
+        <label className="flex min-w-0 shrink items-center gap-2">
+          <span className="shrink-0 text-surface/70">Signed in as</span>
+          <select value={shown} onChange={(e) => goto({ persona: e.target.value })} className={cn(dark, "max-w-64")}>
+            {personaOptions}
+          </select>
+        </label>
+        <label className="flex min-w-0 shrink items-center gap-2">
+          <span className="shrink-0 text-surface/70">Scenario</span>
+          <select value={session.scenario} onChange={(e) => goto({ scenario: e.target.value })} className={cn(dark, "max-w-80")}>
+            {scenarioOptions}
+          </select>
+        </label>
+        <span className="flex shrink-0 items-center gap-1">
+          <button type="button" className={quiet} onClick={togglePlay}>
+            {playing ? "Pause the work" : "Play the work"}
+          </button>
+          <button type="button" className={cn(quiet, "min-w-touch")} aria-label={`Speed: ${speed} times`} onClick={nextSpeed}>
+            {speed}×
+          </button>
+        </span>
+        {session.persona === "invited" && <span className="shrink-0 text-surface/70">Invitation code: {INVITATION_CODE}</span>}
+        <button type="button" onClick={() => reset()} className={cn(quiet, "ml-auto")}>
+          Reset the demo
         </button>
-      </span>
-      {session.persona === "invited" && <span className="text-surface/70">Invitation code: {INVITATION_CODE}</span>}
-      <button type="button" onClick={() => reset()} className="ml-auto min-h-touch rounded-xs px-2 font-semibold underline">
-        Reset the demo
-      </button>
+      </div>
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Demo controls" description="Mock data: nothing here is real.">
+        <div data-demo-chrome="" className="flex flex-col gap-4">
+          <Field id="demo-persona" label="Signed in as">
+            <Select id="demo-persona" value={shown} onChange={(e) => goto({ persona: e.target.value })}>
+              {personaOptions}
+            </Select>
+          </Field>
+          <Field id="demo-scenario" label="Scenario">
+            <Select id="demo-scenario" value={session.scenario} onChange={(e) => goto({ scenario: e.target.value })}>
+              {scenarioOptions}
+            </Select>
+          </Field>
+          {session.persona === "invited" && <p className="text-sm text-ink-body">Invitation code: {INVITATION_CODE}</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={togglePlay}>
+              {playing ? "Pause the work" : "Play the work"}
+            </Button>
+            <Button variant="secondary" aria-label={`Speed: ${speed} times`} onClick={nextSpeed}>
+              {`Speed ${speed}×`}
+            </Button>
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setSheet(false);
+              reset();
+            }}
+          >
+            Reset the demo
+          </Button>
+        </div>
+      </Sheet>
     </div>
   );
 }

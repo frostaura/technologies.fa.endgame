@@ -127,10 +127,11 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
               Tablet and desktop: one bar that never wraps — the mark, where you are (on its own row below xl),
               and the controls, every one 44px. From hd (1,100) the mode switch and Sign out sit in the bar;
               below it they are in the account menu. The organisation switcher is always in the bar, and the
-              set of icons is the same on every page. Beside the docked pane the bar (and the trail's row under
-              it) runs the window's whole width, so its controls end over the pane's edge.
+              set of icons is the same on every page. The bar (and the trail's row under it) runs the window's
+              whole width on every page, with or without the docked pane, so the mark and the controls never move
+              sideways between pages; only the page column below is capped.
             */}
-            <div className={cn("mx-auto flex w-full flex-nowrap items-center gap-2 px-4 py-3 sm:px-8 xl:gap-3", !docked && "max-w-frame")}>
+            <div className="flex w-full flex-nowrap items-center gap-2 px-4 py-3 sm:px-8 xl:gap-3">
               <Link href={paths.home()} aria-label="Endgame home" className="mr-1 flex min-h-touch min-w-touch shrink-0 items-center gap-2.5 rounded-xs text-ink">
                 <img src="/brand/endgame-mark.svg" alt="" width={30} height={30} className="size-8" />
                 <span className={cn("font-display text-lg font-bold tracking-tight", trail.length > 0 && "hidden xl:inline")}>Endgame</span>
@@ -161,7 +162,7 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
               </div>
             </div>
             {trail.length > 0 && !trailInRow && (
-              <div className={cn("mx-auto flex w-full px-4 pb-2.5 sm:px-8", !docked && "max-w-frame")}>
+              <div className="flex w-full px-4 pb-2.5 sm:px-8">
                 <Breadcrumb crumbs={trail} />
               </div>
             )}

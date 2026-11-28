@@ -95,7 +95,7 @@ export function Sheet({
           "absolute flex flex-col bg-surface text-ink shadow-raised outline-none",
           // A phone on its side has no height to spare: a bottom sheet comes in from the side instead.
           side === "bottom" &&
-            "inset-x-0 bottom-0 max-h-sheet rounded-t-lg pb-safe-b motion-safe:animate-sheet rail:inset-x-auto rail:bottom-auto rail:right-2 rail:top-2 rail:w-full rail:max-w-popover rail:rounded-lg rail:border rail:pb-0 rail:pr-safe-r",
+            "inset-x-0 bottom-0 max-h-sheet rounded-t-lg pb-safe-b motion-safe:animate-sheet rail:inset-x-auto rail:bottom-auto rail:right-2 rail:top-2 rail:max-h-sheet-side rail:w-full rail:max-w-popover rail:rounded-lg rail:border rail:pb-0 rail:pr-safe-r",
           side === "full" && "inset-0 pb-safe-b pt-safe-t motion-safe:animate-sheet",
           side === "side" && "inset-y-0 right-0 w-full max-w-dock border-l pb-safe-b pt-safe-t motion-safe:animate-slide",
         )}
@@ -116,7 +116,7 @@ export function Sheet({
             <CloseButton title={title} onClose={onClose} />
           </div>
         )}
-        <div ref={body} data-sheet-body="" data-more={more || undefined} className={cn("relative min-h-0 flex-1", fill ? "flex flex-col overflow-hidden" : "overflow-y-auto overscroll-contain px-4 pb-4 pt-3", more && "shadow-cue")}>
+        <div ref={body} data-sheet-body="" data-more={more || undefined} className={cn("relative min-h-0 flex-1", fill ? "flex flex-col overflow-hidden" : "overflow-y-auto overscroll-contain px-4 pb-6 pt-3", more && "shadow-cue fade-b")}>
           {/* With no title row, the close button sits in the corner of what the sheet holds, which leaves room for it. */}
           {hideTitle && <CloseButton title={title} onClose={onClose} className="absolute right-1 top-1 z-10" />}
           {children}
