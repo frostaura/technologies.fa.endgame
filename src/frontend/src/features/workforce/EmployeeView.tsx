@@ -1134,11 +1134,11 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           </span>
         </div>
         {editable && !pending && !removing && !editing && (
-          <span className="-mx-3 -my-1 flex shrink-0 gap-1">
+          <span className="-my-1 flex shrink-0 gap-1">
             <Button size="sm" variant="quiet" data-memory-action="correct" onClick={() => setEditing(true)}>
               Correct
             </Button>
-            <Button size="sm" variant="quiet" onClick={() => setRemoving(true)}>
+            <Button size="sm" variant="danger-outline" onClick={() => setRemoving(true)}>
               Remove
             </Button>
           </span>

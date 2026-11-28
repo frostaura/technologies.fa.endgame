@@ -266,7 +266,7 @@ function MemberRow({
             </OneTime>
           )}
           {variant === "invitation" && editable && !inherited && !confirm && (
-            <Button size="sm" variant="quiet" className="-ml-3 self-start" disabled={removing.isLoading} onClick={() => setConfirm(true)}>
+            <Button size="sm" variant="danger-outline" className="self-start" disabled={removing.isLoading} onClick={() => setConfirm(true)}>
               Remove {member.displayName}
             </Button>
           )}
@@ -312,7 +312,7 @@ function MemberRow({
       </Cell>
       <Cell col="action">
         {variant === "member" && editable && !inherited && !confirm && (
-          <Button size="sm" variant="quiet" aria-label={`Remove ${member.displayName}`} title={`Remove ${member.displayName}`} disabled={removing.isLoading} onClick={() => setConfirm(true)}>
+          <Button size="sm" variant="danger-outline" aria-label={`Remove ${member.displayName}`} title={`Remove ${member.displayName}`} disabled={removing.isLoading} onClick={() => setConfirm(true)}>
             Remove
           </Button>
         )}

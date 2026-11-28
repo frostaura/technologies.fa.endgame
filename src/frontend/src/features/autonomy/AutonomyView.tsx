@@ -354,7 +354,7 @@ function StageRules({ stage, rule, scope, tree, admin }: { stage: string; rule: 
                     Cancel
                   </Button>
                   {setHere && (
-                    <Button size="sm" variant="quiet" className="sm:ml-auto" onClick={() => void remove()} disabled={busy}>
+                    <Button size="sm" variant="danger-outline" className="sm:ml-auto" onClick={() => void remove()} disabled={busy}>
                       Remove here
                     </Button>
                   )}

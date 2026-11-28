@@ -169,7 +169,7 @@ export function NarrowerLimits({ credits, organisation }: { credits: Credits; or
               </span>
               <span className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
                 {l.setByName ? `Set by ${l.setByName}, ${formatDate(l.setAt)}` : `Set ${formatDate(l.setAt)}`}
-                <Button size="sm" variant="quiet" disabled={removing.isLoading} onClick={() => void remove(l.scope, l.name)} aria-label={`Remove ${l.name}'s tighter limit`}>
+                <Button size="sm" variant="danger-outline" disabled={removing.isLoading} onClick={() => void remove(l.scope, l.name)} aria-label={`Remove ${l.name}'s tighter limit`}>
                   Remove
                 </Button>
               </span>
@@ -470,7 +470,7 @@ export function CapControl({
               <Input id={id} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={!!value.trim() && n === null} />
             </Field>
             {line.capCredits !== null && (
-              <Button size="sm" variant="quiet" className="self-start" disabled={busy} onClick={() => void remove()} aria-label={`Remove the cap on ${line.name}`}>
+              <Button size="sm" variant="danger-outline" className="self-start" disabled={busy} onClick={() => void remove()} aria-label={`Remove the cap on ${line.name}`}>
                 Remove the cap
               </Button>
             )}

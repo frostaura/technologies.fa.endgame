@@ -224,6 +224,21 @@ describe("one confirmation (ARCH-011)", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("draws every control that asks to remove, delete, let go, revoke or stop sharing as danger-outline, never a plain link", () => {
+    const ASKS = /^(?:Remove|Delete|Let go|Revoke|Stop sharing)\b/;
+    const offenders: string[] = [];
+    for (const s of sources().filter((x) => !x.file.startsWith("src/demo/"))) {
+      for (const m of s.text.matchAll(/<(Button|button|Link|a)\b((?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*)>([\s\S]*?)<\/\1>/g)) {
+        // What it says on its face: words read out only (`sr-only`) do not count — a chip's × is the chip's own.
+        const face = (m[3] ?? "").replace(/<span className="sr-only">[\s\S]*?<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+        if (!ASKS.test(face)) continue;
+        if (m[1] === "Button" && /variant="danger-outline"/.test(m[2] ?? "")) continue;
+        offenders.push(`${s.file}:${s.text.slice(0, m.index).split("\n").length} ${face.slice(0, 40)}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it("anchors the card to its trigger and lays its two choices out as equals", () => {
     const confirm = readFileSync(join(root, "src/components/ui/confirm.tsx"), "utf8");
     expect(confirm).toContain("anchorToTrigger");
@@ -495,17 +510,11 @@ describe("a field and its button (ARCH-011)", () => {
   });
 });
 
-/**
- * Files that still draw a menu with the `MENU` look in place, rather than through the top-layer `Popover` (which a card or
- * a sticky header can never paint over). The list may only shrink; a new menu is a `Popover`.
- */
-const MENU_IN_PLACE_ALLOWED = new Set<string>([]);
-
 describe("one menu, in the top layer (ARCH-011)", () => {
   it("draws every menu through Popover, which renders above the page and flips upward when there is no room below", () => {
     const offenders = sources()
       .filter((s) => !s.file.startsWith("src/demo/") && !["src/components/ui/layout.ts", "src/components/ui/popover.tsx"].includes(s.file))
-      .filter((s) => /\bMENU\b(?!_ITEM)/.test(s.text) && !/<Popover\b/.test(s.text) && !MENU_IN_PLACE_ALLOWED.has(s.file))
+      .filter((s) => /\bMENU\b(?!_ITEM)/.test(s.text) && !/<Popover\b/.test(s.text))
       .map((s) => s.file);
     expect(offenders).toEqual([]);
     // Nor a menu drawn by hand: the menu's lift is the menu's alone.
