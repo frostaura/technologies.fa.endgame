@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { CLIENT_LEVELS, type Flow, type Step } from "../content/types.ts";
 import { area as areaById, flow as flowById, isOperator, scripts, shotFor, track } from "../lib/data.ts";
 import { ROLE_LABEL } from "../lib/labels.ts";
 import { go, href } from "../lib/router.ts";
 import { catalogue, progressStore, useProgress } from "../lib/progress.ts";
 import { resumeStep, type FlowProgress } from "../progress/model.ts";
-import { milestones, nextUp, trackStats, type Next } from "../progress/derive.ts";
+import { milestones, nextInPath, trackStats, type Milestone } from "../progress/derive.ts";
 import { useReducedMotion } from "../lib/motion.ts";
 import { useMedia, useSplit } from "../lib/media.ts";
 import { SHORT_QUERY, type ConsoleSize } from "../theme/tokens.ts";
@@ -20,6 +20,9 @@ import { sentence } from "../content/text.ts";
 import { variationScript } from "../content/scripts.ts";
 import { stepOf } from "../bridge/player.ts";
 import { Stage, type PlayerMode, type StageStatus } from "../stage/Stage.tsx";
+import { fitFrame } from "../stage/geometry.ts";
+import { DoneTick, DoneToggle } from "../components/DoneToggle.tsx";
+import { Medal } from "../components/ProgressMarks.tsx";
 import { mediaOf, type Media } from "../stage/media.ts";
 import { NotFound } from "./NotFound.tsx";
 
@@ -73,6 +76,14 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   /** The side column, which scrolls on its own beside the console on a wide screen. */
   const colRef = useRef<HTMLDivElement>(null);
   const [pagerH, setPagerH] = useState(0);
+  /** The side column has been scrolled: its top then fades, so a card is never cut by a hard line. */
+  const [scrolled, setScrolled] = useState(false);
+  /**
+   * On a wide screen the console's column is exactly as wide as the frame its height allows, from
+   * the title's left edge, and the steps column takes the rest: no dead strip either side of the
+   * frame, at any window size.
+   */
+  const [frameW, setFrameW] = useState<number | null>(null);
   const [atEnd, setAtEnd] = useState(false);
   const [run, setRun] = useState(0);
   // "Try it yourself" hands the console over on one step; any other step takes it back.
@@ -273,6 +284,24 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     return () => window.removeEventListener("keydown", onKey);
   }, [goTo]);
 
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!desk || !grid || !total) return;
+    const measure = () => {
+      const slot = grid.querySelector<HTMLElement>('[data-testid="stage-media"]');
+      const h = slot?.getBoundingClientRect().height ?? 0;
+      if (h > 0) setFrameW(fitFrame({ width: 100_000, height: h }, device).width);
+    };
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(grid);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [desk, device, total]);
+
   // A sideways swipe over the stage or the steps walks them, as the arrow keys do.
   useSwipe(gridRef, { onLeft: nextStep, onRight: prevStep, enabled: total > 1 && !interactive });
 
@@ -299,18 +328,28 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     if (!desk) toTop();
   };
 
+  /** Marks the flow done (or not) from its one toggle: finishing here is celebrated, and the way on takes the focus. */
+  const nextRef = useRef<HTMLAnchorElement>(null);
+  const setDone = (done: boolean) => {
+    progressStore.setDone(f.id, done);
+    if (!done) return;
+    setFinishedHere(true);
+    window.setTimeout(() => nextRef.current?.focus({ preventScroll: !desk }), 0);
+  };
   const prereqs = f.learnFirst.flatMap((p) => flowById(p) ?? []);
   const mine = progress.flows[f.id];
-  const celebrate = !!mine?.done && (doneAtOpen || finishedHere);
+  // Done is said wherever the flow is done; the milestone moment is for finishing it on this visit.
+  const celebrate = !!mine?.done;
+  const fresh = celebrate && (!doneAtOpen || finishedHere);
   const furthest = Math.max(mine?.furthest ?? 0, active);
   const pathTitle = f.level ? track(f.level)?.title ?? f.level : null;
   // The next flow is always another flow: never the one being read, done or not.
-  const next = nextUp(progress, f.level ? track(f.level) : undefined, catalogue, f.id);
+  const next = nextInPath(progress, f.level ? track(f.level) : undefined, catalogue, f.id);
 
   const endClass = `${ui.primary} w-full min-w-0 px-3`;
   const end = atEnd && next ? (
     <a href={href(`/flow/${next.flow.id}`)} className={endClass} aria-label={`Next flow: ${next.flow.id} ${next.flow.title}`}>
-      <span className="truncate">Next: {next.flow.id}</span>
+      <span className="truncate">{mode === "phone" ? "Next flow" : `Next: ${next.flow.id}`}</span>
     </a>
   ) : atEnd ? (
     <a href={href("/progress")} className={endClass}><span className="truncate">Your progress</span></a>
@@ -353,10 +392,9 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   ];
   const chips = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
-      <span data-print="hide"><Crumbs items={[...crumbs, { label: f.id }]} /></span>
+      {mode !== "phone" && <span data-print="hide"><Crumbs items={[...crumbs, { label: f.id }]} /></span>}
       {f.aliases.length > 0 && <span className={ui.chip}>also {f.aliases[f.aliases.length - 1]}</span>}
       {f.reach !== "screen" && <ReachChip reach={f.reach} />}
-      {celebrate && <span className="rounded-full bg-success-tint px-2.5 py-0.5 text-xs font-semibold text-success-text">Done</span>}
       {prereqs.length > 0 && (
         <span className="flex flex-wrap items-center gap-1.5">
           <span>Learn first:</span>
@@ -406,7 +444,14 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     </section>
   );
   const about = <AboutFlow flow={f} />;
-  const finish = total > 0 ? <Finish flow={f} entry={mine} celebrate={celebrate} next={next} sectionRef={finishRef} /> : null;
+  const toggle = <DoneToggle done={!!mine?.done} onChange={setDone} />;
+  const nextLink = next ? (
+    <a ref={nextRef} href={href(`/flow/${next.flow.id}`)} className={`${ui.textLink} min-w-0 py-2 text-base`} data-testid="next-flow">
+      Next: <span className="font-mono text-sm font-semibold">{next.flow.id}</span> {next.flow.title} <span aria-hidden="true">→</span>
+    </a>
+  ) : null;
+  // On a wide screen the toggle and the way on are pinned under the steps column; elsewhere they close the flow's last card.
+  const finish = total > 0 ? <Finish flow={f} entry={mine} celebrate={celebrate} fresh={fresh} next={next} sectionRef={finishRef} controls={desk ? undefined : <>{nextLink}{toggle}</>} /> : null;
   const noSteps = total === 0 && (
     <div className="rounded-lg border bg-surface p-6">
       <p className="text-eyebrow font-semibold uppercase text-ink-muted">What the product does today</p>
@@ -443,7 +488,11 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     />
   );
   const title = (size: string) => (
-    <h1 className={`min-w-0 text-balance break-words font-display font-bold text-ink ${size}`}>{f.title}</h1>
+    <h1 className={`min-w-0 text-balance break-words font-display font-bold text-ink ${size}`}>
+      {/* Done: the one tick, set in the title's first line, so it reads before the words. */}
+      {mine?.done && <DoneTick className={`mr-2.5 -translate-y-0.5 align-middle ${mode === "tablet" ? "size-8" : mode === "phone" || mode === "landscape" ? "size-5" : "size-7"}`} label="Done" />}
+      {f.title}
+    </h1>
   );
 
   if (desk) {
@@ -457,10 +506,10 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
           {/* On a window of laptop height the lede goes to the top of the side column, so the console keeps the height. */}
           {lead && <p className="mt-1 line-clamp-2 max-w-5xl text-pretty text-base text-ink-body compact:hidden">{lead}</p>}
         </header>
-        <div ref={gridRef} className={`grid min-h-0 flex-1 gap-6 pb-4 ${total > 0 ? "grid-cols-player-sm 2xl:grid-cols-player-xl xl:gap-8" : ""}`}>
-          {stage && <div className="flex min-h-0 min-w-0 flex-col" data-print="hide">{stage}</div>}
-          <div className="relative min-h-0">
-            <div ref={colRef} className="h-full overflow-y-auto overscroll-contain pb-6 pr-1 pt-2" data-testid="side-column">
+        <div ref={gridRef} className={`grid min-h-0 flex-1 gap-6 pb-4 ${total > 0 ? "grid-cols-player-sm 2xl:grid-cols-player-xl xl:gap-8" : ""}`} style={total > 0 && frameW ? ({ gridTemplateColumns: `minmax(0, ${frameW}px) minmax(22rem, 1fr)` } as CSSProperties) : undefined} data-testid="player-grid">
+          {stage && <div className="flex min-h-0 min-w-0 flex-col" data-print="hide" data-testid="frame-column">{stage}</div>}
+          <div className="relative flex min-h-0 min-w-0 flex-col">
+            <div ref={colRef} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 pr-1 pt-2" data-testid="side-column">
               {lead && <p className="mb-5 hidden text-pretty text-base text-ink-body compact:block">{lead}</p>}
               {noSteps}
               {steps}
@@ -470,9 +519,26 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
                 {about}
               </div>
             </div>
-            {/* The column scrolls on its own: its ends fade, so no line is cut hard at the top or the foot. */}
-            <span className="pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-surface to-surface/0" aria-hidden="true" />
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface to-surface/0" aria-hidden="true" />
+            {/* The column scrolls on its own: its ends fade, so no card is cut hard at the top or the foot. */}
+            <span className={`pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-surface to-surface/0 transition-opacity ${scrolled ? "opacity-100" : "opacity-0"}`} aria-hidden="true" data-testid="side-fade-top" />
+            {total > 0 && (
+              <div className="relative shrink-0 border-t bg-surface pt-3" data-print="hide" data-testid="side-footer">
+                <span className="pointer-events-none absolute inset-x-0 bottom-full h-10 bg-gradient-to-t from-surface to-surface/0" aria-hidden="true" />
+                {/* Pinned: whether this flow is done, and the way on, always in view beside the console. */}
+                <div className="flex items-center gap-3">
+                  {toggle}
+                  {next ? (
+                    <a ref={nextRef} href={href(`/flow/${next.flow.id}`)} className="group flex min-h-touch min-w-0 flex-1 items-center justify-end gap-2 rounded-full px-2 text-sm text-ink-muted hover:text-primary-link" data-testid="next-flow" aria-label={`Next flow: ${next.flow.id} ${next.flow.title}`}>
+                      <span className="shrink-0">Next</span>
+                      <span className="min-w-0 truncate font-medium text-ink group-hover:text-primary-link"><span className="font-mono text-xs font-semibold text-primary-link">{next.flow.id}</span> {next.flow.title}</span>
+                      <span aria-hidden="true" className="shrink-0 text-primary-link transition-transform group-hover:translate-x-0.5">→</span>
+                    </a>
+                  ) : (
+                    <a href={href("/progress")} className="ml-auto inline-flex min-h-touch items-center text-sm font-medium text-primary-link">Your progress →</a>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </article>
@@ -517,10 +583,19 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     <article className="w-full" data-testid="player" data-mode={mode}>
       <div ref={gridRef} className={`${ui.container} pt-3`}>
         {mode === "tablet" && <div className="mb-2">{chips}</div>}
-        <div className="mb-3 flex items-start gap-2">
-          {mode === "phone" && <span className="mt-1 shrink-0 rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-primary-ink">{f.id}</span>}
-          {title(mode === "tablet" ? "text-title-sm" : "text-player-title-sm")}
-        </div>
+        {mode === "phone" && (
+          // One line above the title: the flow's id, then where it sits, cut short rather than broken over lines.
+          <nav aria-label="Breadcrumb" className="-mt-1 flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-ink-muted" data-testid="phone-crumbs">
+            <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-primary-ink">{f.id}</span>
+            {crumbs.map((c, i) => (
+              <span key={c.to} className={`flex items-center gap-2 ${i ? "min-w-0" : "shrink-0"}`}>
+                {i > 0 && <span aria-hidden="true">›</span>}
+                <a href={href(c.to)} className={`inline-flex min-h-touch items-center font-medium hover:text-primary-link ${i ? "min-w-0" : ""}`}><span className="truncate">{c.label}</span></a>
+              </span>
+            ))}
+          </nav>
+        )}
+        <div className="mb-3">{title(mode === "tablet" ? "text-title-sm" : "line-clamp-3 text-xl leading-snug")}</div>
         {mode === "tablet" && lead && <p className="-mt-1 mb-3 max-w-read text-pretty text-base text-ink-body">{lead}</p>}
         {stage}
       </div>
@@ -608,7 +683,7 @@ function StepCard({ step, flow, media, labelKind, scripted, active, seen, showSe
             <Inline text={step.text} self={flow.id} />
           </span>
         </button>
-        <div className="min-w-0 pb-3 pl-14 pr-4 text-sm">
+        <div className="min-w-0 pb-3 pl-4 pr-4 text-sm sm:pl-14">
           {step.children.length > 0 && <Blocks blocks={step.children} self={flow.id} />}
           {/* A kind is named only where a flow shows its steps more than one way. */}
           {labelKind && scripted && media !== "demo" && MEDIA_LABEL[media] && (
@@ -620,17 +695,20 @@ function StepCard({ step, flow, media, labelKind, scripted, active, seen, showSe
   );
 }
 
+/** The way on from a flow: the next in the path's order, and any "Learn first" it still lacks. */
+type WayOn = { flow: Flow; missing?: Flow };
+
 /**
  * The end of a flow: how to know it worked, then — once the learner has finished it here, or had
- * before — the moment that says so, what it added up to, and the next flow one tap away. A light
- * card with the one accent, as every card in the academy.
+ * before — the moment that says so, what it added up to (a milestone earned is shown as its badge),
+ * and the next flow one tap away. A light card with the one accent, as every card in the academy.
+ * `controls` is the done toggle and the way on, where they are not pinned under the steps column.
  */
-function Finish({ flow: f, entry, celebrate, next, sectionRef }: { flow: Flow; entry: FlowProgress | undefined; celebrate: boolean; next: Next | undefined; sectionRef: RefObject<HTMLElement | null> }) {
+function Finish({ flow: f, entry, celebrate, fresh, next, sectionRef, controls }: { flow: Flow; entry: FlowProgress | undefined; celebrate: boolean; fresh: boolean; next: WayOn | undefined; sectionRef: RefObject<HTMLElement | null>; controls?: ReactNode }) {
   const progress = useProgress();
-  const done = !!entry?.done;
   const t = f.level ? track(f.level) : undefined;
   const stats = t ? trackStats(progress, t) : undefined;
-  const earnedNow = celebrate && entry?.doneAt
+  const earnedNow: Milestone[] = fresh && entry?.doneAt
     ? milestones(progress, catalogue, CLIENT_LEVELS).filter((m) => m.earned && m.at === entry.doneAt && !isOperator(f))
     : [];
   const summary = stats ? `${stats.done} of ${stats.total} on ${t?.title ?? f.level}${stats.complete ? ": path complete" : ""}` : "";
@@ -638,47 +716,88 @@ function Finish({ flow: f, entry, celebrate, next, sectionRef }: { flow: Flow; e
     <section ref={sectionRef} tabIndex={-1} aria-labelledby="worked" className="relative mt-6 rounded-lg border bg-surface p-6 shadow-card focus:outline-none" data-testid="worked">
       <p className="text-eyebrow font-semibold uppercase text-primary-link">You know it worked when</p>
       <p id="worked" className="mt-3 text-lead-sm text-ink">{f.workedWhen ? <Inline text={f.workedWhen} self={f.id} plainIds /> : "The last step above is what you see."}</p>
-      <p role="status" className="sr-only">{celebrate ? `Flow done. ${summary}.` : ""}</p>
+      <p role="status" className="sr-only">{celebrate ? `Flow done. ${summary}.${earnedNow.map((m) => ` Milestone earned: ${m.title}.`).join("")}` : ""}</p>
       {celebrate && (
-        <div className="mt-6 flex items-start gap-4 border-t pt-6" data-print="hide" data-testid="flow-done">
-          <span className="flex h-medal w-medal shrink-0 items-center justify-center rounded-full bg-primary-tint text-primary-link" aria-hidden="true">
-            <svg viewBox="0 0 24 24" className="h-6 w-6"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </span>
-          <div className="min-w-0">
-            <p className="font-display text-2xl font-semibold text-ink">Done</p>
-            {summary && <p className="mt-1 text-sm text-ink-muted">{summary}</p>}
-            {earnedNow.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-2" aria-label="Milestones earned">
-                {earnedNow.map((m) => (
-                  <li key={m.id} className="rounded-full border border-primary-line px-3 py-1 text-xs font-semibold text-primary-link">Milestone: {m.title}</li>
-                ))}
-              </ul>
-            )}
+        <div className="mt-6 border-t pt-6" data-print="hide" data-testid="flow-done">
+          <div className="flex items-center gap-4">
+            <DoneTick className={`size-12 ${fresh ? "animate-sheet" : ""}`} />
+            <div className="min-w-0">
+              <p className="font-display text-2xl font-semibold text-ink">Done</p>
+              {summary && <p className="mt-0.5 text-sm tabular-nums text-ink-muted">{summary}</p>}
+              {stats && stats.total > 0 && (
+                <div className="mt-2 h-1.5 w-48 max-w-full overflow-hidden rounded-full bg-quiet" aria-hidden="true">
+                  <div className="h-full rounded-full bg-success" style={{ width: `${Math.max(4, (100 * stats.done) / stats.total)}%` }} />
+                </div>
+              )}
+            </div>
           </div>
+          {earnedNow.length > 0 && (
+            // A milestone is a real moment: its own badge, rising in, with what it took.
+            <ul className="mt-5 space-y-2" aria-label="Milestones earned" data-testid="milestone-earned">
+              {earnedNow.map((m) => (
+                <li key={m.id} className="flex animate-rise items-center gap-4 rounded-md border border-success bg-success-tint p-3">
+                  <Medal earned emblem={m.id} label={`${m.title}: earned`} />
+                  <span className="min-w-0">
+                    <span className={`block ${ui.eyebrow} text-success-text`}>Milestone earned</span>
+                    <span className="block font-display text-lg font-semibold text-ink">{m.title}</span>
+                    <span className="block text-sm text-ink-body">{m.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
-      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3" data-print="hide">
-        {/* The step bar's Next stays the one filled action: here the next flow is a link that wraps, never cut. */}
-        {next && (
-          <a href={href(`/flow/${next.flow.id}`)} className={`${ui.textLink} min-w-0 py-2 text-base`}>
-            Next: {next.flow.id} {next.flow.title} →
-          </a>
-        )}
-        {done ? (
-          <button type="button" onClick={() => progressStore.setDone(f.id, false)} className={`${ui.textLink} min-h-touch text-sm text-ink-muted`} aria-pressed>
-            Mark as not done
-          </button>
-        ) : (
-          <button type="button" onClick={() => progressStore.setDone(f.id, true)} className={ui.quiet} aria-pressed={false}>
-            Mark as done
-          </button>
-        )}
-        {!next && f.level && (
-          <a href={href("/progress")} className={ui.quiet}>{stats?.complete ? "Path complete: your progress" : "Your progress"}</a>
-        )}
-      </div>
-      {celebrate && next?.before && <p className="mt-3 text-sm text-ink-muted" data-print="hide">{next.flow.id} is a “learn first” for {next.before.id}, the next flow on this path.</p>}
+      {earnedNow.length > 0 && <MilestoneToast key={earnedNow.map((m) => m.id).join()} marks={earnedNow} />}
+      {(controls || (!next && f.level)) && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3" data-print="hide">
+          {controls}
+          {!next && f.level && <a href={href("/progress")} className={ui.quiet}>{stats?.complete ? "Path complete: your progress" : "Your progress"}</a>}
+        </div>
+      )}
+      {next?.missing && <MissingFirst next={next} className="mt-3" />}
     </section>
+  );
+}
+
+/**
+ * A milestone earned this moment, wherever the page is scrolled: its badge rising in at the foot of
+ * the window for a few seconds, then gone. The Finish card keeps the record; this is the moment.
+ */
+function MilestoneToast({ marks }: { marks: Milestone[] }) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setOpen(false), 7000);
+    return () => window.clearTimeout(t);
+  }, []);
+  const first = marks[0];
+  if (!open || !first) return null;
+  return (
+    <div className="fixed inset-x-4 bottom-24 z-40 flex justify-center sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-24" data-print="hide" data-testid="milestone-toast">
+      <div className="flex w-full max-w-sm animate-sheet items-center gap-4 rounded-lg border bg-surface p-4 shadow-raised">
+        <Medal earned emblem={first.id} label={`${first.title}: earned`} />
+        <span className="min-w-0 flex-1">
+          <span className={`block ${ui.eyebrow} text-success-text`}>Milestone earned</span>
+          <span className="block font-display text-lg font-semibold text-ink">{marks.map((m) => m.title).join(" · ")}</span>
+          <a href={href("/progress")} className="text-sm font-medium text-primary-link">See your badges →</a>
+        </span>
+        <button type="button" onClick={() => setOpen(false)} className={`${ui.icon} -mr-2 -mt-6 self-start`} aria-label="Close">
+          <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Said beside the way on, quieter than it: a "Learn first" of the next flow that is not done yet. */
+function MissingFirst({ next, className = "" }: { next: WayOn; className?: string }) {
+  if (!next.missing) return null;
+  return (
+    <p className={`text-sm text-ink-muted ${className}`} data-print="hide">
+      Before {next.flow.id}, learn{" "}
+      <a href={href(`/flow/${next.missing.id}`)} className={ui.textLink}><span className="font-mono text-xs font-semibold">{next.missing.id}</span> {next.missing.title}</a>
+      {" "}— not done yet.
+    </p>
   );
 }
 

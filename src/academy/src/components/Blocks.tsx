@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Block } from "../content/types.ts";
 import { Inline } from "./Inline.tsx";
 
@@ -9,20 +10,25 @@ export function Blocks({ blocks, self, tone = "body" }: { blocks: Block[]; self?
       {blocks.map((b, i) => {
         if (b.kind === "para") return <p key={i} className={`mt-2 ${text}`}><Inline text={b.text} self={self} /></p>;
         if (b.kind === "table")
+          // The console's one table: a card per row, each value under its column's name, in a narrow
+          // box (a step beside the console, a phone); a table once its own box has the room (paper,
+          // a wide column). Measured on the box itself, so no column is ever hidden off its edge.
           return (
-            <div key={i} className="mt-3 overflow-x-auto rounded-xs border">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-ground">
-                  <tr>{b.header.map((h, j) => <th key={j} scope="col" className="px-3 py-2 font-semibold text-ink"><Inline text={h} self={self} /></th>)}</tr>
-                </thead>
-                <tbody>
-                  {b.rows.map((r, j) => (
-                    <tr key={j} className="border-t align-top">
-                      {r.map((c, n) => <td key={n} className={`px-3 py-2 ${text}`}><Inline text={c} self={self} /></td>)}
-                    </tr>
+            <div key={i} role="table" data-at="narrow" style={{ "--table-cols": `repeat(${b.header.length}, minmax(0, 1fr))` } as CSSProperties} className="tbl-frame mt-3 overflow-hidden rounded-xs border" data-testid="flow-table">
+              <div role="row" className="tbl-head gap-x-3 bg-ground px-3 py-2">
+                {b.header.map((h, j) => <span key={j} role="columnheader" className="min-w-0 font-semibold text-ink"><Inline text={h} self={self} /></span>)}
+              </div>
+              {b.rows.map((r, j) => (
+                <div key={j} role="row" className={`tbl-row items-start gap-x-3 px-3 py-2.5 ${j ? "border-t" : ""}`}>
+                  {r.map((c, n) => (
+                    // The first column names the row: the card's title; every other value is set under its column's name.
+                    <div key={n} role="cell" data-primary={n === 0 || undefined} className={`tbl-cell min-w-0 ${n === 0 ? "font-semibold text-ink" : text}`}>
+                      {n > 0 && <span className="tbl-cell-label font-medium text-ink-muted" aria-hidden="true"><Inline text={b.header[n] ?? ""} self={self} /></span>}
+                      <span className="min-w-0 break-words"><Inline text={c} self={self} /></span>
+                    </div>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              ))}
             </div>
           );
         const List = b.ordered ? "ol" : "ul";

@@ -80,6 +80,26 @@ export function nextUp(p: Progress, track: Track | undefined, cat: Catalogue, af
 }
 
 /**
+ * The way on from a flow being read: the next flow after it in the path's order that is not done
+ * (then from the top) — the path's own order, never a jump back to an earlier "Learn first". Any
+ * "Learn first" that flow still lacks is said beside it (`missing`), quieter, rather than put ahead.
+ */
+export function nextInPath(p: Progress, track: Track | undefined, cat: Catalogue, after: string): { flow: Flow; missing?: Flow } | undefined {
+  if (!track) return undefined;
+  const ids = track.flows;
+  const from = ids.indexOf(after) + 1;
+  const operator = track.level === "Operator";
+  for (const id of [...ids.slice(from), ...ids.slice(0, from)]) {
+    if (id === after || isDone(p, id)) continue;
+    const f = cat.flow(id);
+    if (!f || f.id === after) continue;
+    const pre = pendingPrerequisite(f, p, cat, operator);
+    return pre && pre.id !== after ? { flow: f, missing: pre } : { flow: f };
+  }
+  return undefined;
+}
+
+/**
  * The path's own next flow: the first in its order not done. What a path's card names as "Next" —
  * never a "Learn first" from another path, which would make every card name the same flow.
  */
@@ -114,6 +134,8 @@ export interface Milestone {
   at: number;
   /** For one not yet earned: what is left, in words. */
   toGo: string;
+  /** How far towards it, 0–1 (1 once earned): the arc drawn round a badge still to come. */
+  progress: number;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -131,7 +153,7 @@ export function milestones(p: Progress, cat: Catalogue, clientLevels: readonly L
   for (const [n, title] of counts) {
     if (n > pool.size) continue;
     const earned = doneAts.length >= n;
-    out.push({ id: `flows-${n}`, title, detail: n === 1 ? "Finish your first flow." : `Finish ${n} flows.`, earned, at: earned ? (doneAts[n - 1] ?? 0) : 0, toGo: earned ? "" : `${plural(n - doneAts.length, "flow")} to go` });
+    out.push({ id: `flows-${n}`, title, detail: n === 1 ? "Finish your first flow." : `Finish ${n} flows.`, earned, at: earned ? (doneAts[n - 1] ?? 0) : 0, toGo: earned ? "" : `${plural(n - doneAts.length, "flow")} to go`, progress: Math.min(1, doneAts.length / n) });
   }
   const stats = client.map((t) => trackStats(p, t));
   const complete = stats.filter((s) => s.complete).sort((a, b) => a.completedAt - b.completedAt);
@@ -143,6 +165,7 @@ export function milestones(p: Progress, cat: Catalogue, clientLevels: readonly L
     earned: complete.length > 0,
     at: complete[0]?.completedAt ?? 0,
     toGo: complete.length || !closest ? "" : `${plural(closest.total - closest.done, "flow")} to go on ${closest.level}`,
+    progress: complete.length ? 1 : closest ? closest.done / closest.total : 0,
   });
   const all = stats.every((s) => s.complete);
   out.push({
@@ -152,6 +175,7 @@ export function milestones(p: Progress, cat: Catalogue, clientLevels: readonly L
     earned: all,
     at: all ? Math.max(...stats.map((s) => s.completedAt)) : 0,
     toGo: all ? "" : `${plural(pool.size - doneAts.length, "flow")} to go`,
+    progress: pool.size ? doneAts.length / pool.size : 0,
   });
   return out;
 }
