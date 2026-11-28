@@ -340,9 +340,14 @@ export function TopUpRequests({ organisation, isOwner, isAdmin }: { organisation
                         <span className="font-semibold">{formatCredits(r.credits)}</span>
                         <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
                       </div>
+                      {/* A date never breaks inside itself (real-stack 25, console-small 47): the two dates wrap between them. */}
                       <span className="text-sm text-ink-muted">
-                        Asked {formatDate(r.requestedAt)}
-                        {r.closedAt ? `, answered ${formatDate(r.closedAt)}` : ""}
+                        <span className="whitespace-nowrap">Asked {formatDate(r.requestedAt)}</span>
+                        {r.closedAt && (
+                          <>
+                            , <span className="whitespace-nowrap">answered {formatDate(r.closedAt)}</span>
+                          </>
+                        )}
                       </span>
                       {r.note && <span className="break-words text-sm text-ink-body">{r.note}</span>}
                       {r.closeNote && <span className="break-words text-sm text-ink-body">FrostAura: {r.closeNote}</span>}

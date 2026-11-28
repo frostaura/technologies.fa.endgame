@@ -80,8 +80,12 @@ describe("CreditsView", () => {
     renderWithStore(<CreditsView />);
     expect(await screen.findByRole("heading", { name: "4,321" })).toBeTruthy();
     expect(screen.getByText("At this month’s pace, about 14 months.")).toBeTruthy();
-    expect(screen.getByText("On AI work").nextSibling?.textContent).toBe("200");
-    expect(screen.getByText("On hosting").nextSibling?.textContent).toBe("100");
+    // A phone says each label shorter, so three figures share a line (console-small 4); the desktop's words are there too.
+    const month = screen.getByRole("region", { name: "This month" });
+    expect(month.textContent).toContain("On AI work");
+    expect(month.textContent).toContain("200");
+    expect(month.textContent).toContain("On hosting");
+    expect(month.textContent).toContain("100");
     const budgets = screen.getByRole("list", { name: "Budgets" });
     expect(within(budgets).getAllByRole("listitem")).toHaveLength(3);
     expect(within(budgets).getByLabelText("No cap here; the cap on Acme, 1,000 credits, holds")).toBeTruthy();
