@@ -471,6 +471,9 @@ export function refusalStep(p: Record<string, unknown>): Pick<TraceStep, "tone" 
  * models, containers or repositories — and leaves the mechanics (single model and tool calls) to
  * the summary counts. Technical mode shows every event with its raw detail.
  */
+/** `run.finished`'s reason when the credit budget ran out (`WorkflowOutcome.BudgetReason`). */
+export const BUDGET_REASON = "budget_exhausted";
+
 export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) => string | null = () => null): TraceStep | null {
   const p = e.payload ?? {};
   const technical = mode === "technical";
@@ -487,7 +490,9 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
       const outcome = str(p, "outcome");
       const totals = obj(p, "totals");
       const declined = isStartDeclined(str(p, "summary"), str(p, "reason"));
-      const title = declined ? "Not started: you declined it" : outcome === "failed" ? "Stopped: it did not succeed" : outcome === "cancelled" ? "Cancelled" : "Finished";
+      // A run the budget stopped says so (`WorkflowOutcome.BudgetReason`): it did not fail, it ran out of credits.
+      const budget = outcome === "failed" && str(p, "reason") === BUDGET_REASON;
+      const title = declined ? "Not started: you declined it" : budget ? "Stopped: the budget ran out" : outcome === "failed" ? "Stopped: it did not succeed" : outcome === "cancelled" ? "Cancelled" : "Finished";
       const detail = technical ? [str(p, "summary"), str(p, "detail")].filter(Boolean).join("\n\n") || null : str(p, "summary");
       return { ...base, tone: declined ? "quiet" : outcome === "failed" ? "attention" : "money", icon: "health", title, detail, credits: totals ? credits(num(totals, "credits")) : null };
     }

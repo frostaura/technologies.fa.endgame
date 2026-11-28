@@ -626,7 +626,7 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
 - **Steps:**
   1. The gateway refuses to hold credits for the next call, and the run is marked budget-exhausted.
   2. A message reads "The credit budget is exhausted, so this run cannot call a model again. Top up or raise the budget; what was finished is kept, and the work can then be tried again." (it shows as "Update", because no speaker is set).
-  3. The run fails with "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept."
+  3. The run fails with "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept." Its last step reads "Stopped: the budget ran out" (`run.finished` carries the reason `budget_exhausted`), never "Stopped: it did not succeed".
   4. Above the cost panel: "The credit budget ran out, so this work stopped. What was finished is kept, and nothing more was charged." with **"See credits"** and, for research, a build or a change, **"Try again"** (CHG-03).
 - **You know it worked when:** the badge reads "Stopped by its budget", the panel says the budget ran out (once: the outcome does not repeat it), and "Try again" is offered.
 - **Variations and refusals:** for other kinds of work (a conversation, a review) only "See credits" is offered.

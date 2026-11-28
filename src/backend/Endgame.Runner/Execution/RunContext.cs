@@ -47,6 +47,12 @@ public sealed record WorkflowOutcome(WorkflowEnd End, string Summary)
     /// <summary>The reason a declined run's <c>run.finished</c> carries, so the console tells it from a cancel.</summary>
     public const string DeclinedReason = "declined_at_start";
 
+    /// <summary>The reason a run that stopped because its credit budget ran out carries in <c>run.finished</c>, so its last step says so.</summary>
+    public const string BudgetReason = StopReasons.BudgetExhausted;
+
+    /// <summary>Why it ended, when that is not plain from its outcome (<see cref="DeclinedReason"/>, <see cref="BudgetReason"/>): written as <c>run.finished</c>'s <c>reason</c>.</summary>
+    public string? Reason { get; init; }
+
     /// <summary>What the owner reads when no AI model could be reached.</summary>
     public const string UnreachableForOwner = "Endgame could not reach its AI models, so the work stopped before it was finished. What was done is kept; try again, and if it keeps happening, tell FrostAura.";
 
@@ -71,7 +77,7 @@ public sealed record WorkflowOutcome(WorkflowEnd End, string Summary)
         {
             StopReasons.Paused or StopReasons.LeaseLost => Suspend(result.StopReason),
             StopReasons.Cancelled or StopReasons.RunClosed => new WorkflowOutcome(WorkflowEnd.Cancelled, result.StopReason),
-            StopReasons.BudgetExhausted => Failure("The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept."),
+            StopReasons.BudgetExhausted => Failure("The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept.") with { Reason = BudgetReason },
             StopReasons.ModelUnreachable => Unreachable(UnreachableForOwner, result.FinalText),
             _ => null,
         };
