@@ -636,7 +636,7 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
             // Work sent back is a lesson for the one who did it, kept for the next task.
             if (Json.Strings(evaluation, "faults").FirstOrDefault() is { } fault)
             {
-                await Workforce.RememberAsync(run, crew.Engineer, [new MemoryNote(OutputText.Truncate($"Sent back: {item.Deliverable}", 120), OutputText.Truncate(fault, 1000), "lesson", crew.ProjectPath)], cancellationToken);
+                await Workforce.RememberAsync(run, crew.Engineer, [new MemoryNote(Sentences.Flatten($"Sent back: {item.Deliverable}", 120), Sentences.Clamp(fault, 1000), "lesson", crew.ProjectPath)], cancellationToken);
             }
 
             failures.Add(Json.Strings(evaluation, "failing"));

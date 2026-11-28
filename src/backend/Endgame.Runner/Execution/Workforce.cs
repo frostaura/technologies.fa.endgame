@@ -231,6 +231,24 @@ public static class Sentences
         return s.Length == 0 || ".!?…".Contains(s[^1], StringComparison.Ordinal) || s.EndsWith(".)", StringComparison.Ordinal) ? s : s + ".";
     }
 
+    /// <summary>
+    /// What a person reads in full, at most <paramref name="max"/> characters: flattened, and where it is longer, ended at
+    /// its last whole sentence that fits (or, with none past half the room, at a word, ending "…") — never a cut-off marker
+    /// such as "[862 characters cut]".
+    /// </summary>
+    public static string Clamp(string? text, int max)
+    {
+        var flat = Flatten(text, int.MaxValue);
+        if (flat.Length <= max)
+        {
+            return End(flat);
+        }
+
+        var room = flat[..max];
+        var stop = Math.Max(room.LastIndexOf(". ", StringComparison.Ordinal), Math.Max(room.LastIndexOf("! ", StringComparison.Ordinal), room.LastIndexOf("? ", StringComparison.Ordinal)));
+        return stop > max / 2 ? flat[..(stop + 1)] : Flatten(flat, max);
+    }
+
     /// <summary>The first sentence of a text, at most <paramref name="max"/> characters.</summary>
     public static string First(string? text, int max)
     {
@@ -272,7 +290,7 @@ public sealed class RememberTool(ControlPlaneClient controlPlane, Guid employeeI
         var kind = Json.Str(call.Arguments, "kind") is "fact" or "practice" or "preference" or "lesson" ? Json.Str(call.Arguments, "kind")! : "lesson";
         try
         {
-            await controlPlane.RememberAsync(employeeId, runId, [new MemoryNote(OutputText.Truncate(Json.Str(call.Arguments, "title")!, 120), OutputText.Truncate(Json.Str(call.Arguments, "body")!, 1000), kind, scope)], cancellationToken);
+            await controlPlane.RememberAsync(employeeId, runId, [new MemoryNote(Sentences.Flatten(Json.Str(call.Arguments, "title"), 120), Sentences.Clamp(Json.Str(call.Arguments, "body"), 1000), kind, scope)], cancellationToken);
             return new ToolOutcome("Kept.");
         }
         catch (ServiceProblemException e)
