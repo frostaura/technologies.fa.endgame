@@ -199,7 +199,6 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     const spot = (args: Record<string, unknown>) => Object.fromEntries(Object.entries({ ...args, marker }).filter(([k]) => k !== "note"));
     const key = `${flow.id}:${active}:${run}:${attempt}:${drawn}`;
     requestKey.current = key;
-    setLaptopOnly(null);
     if (ops.length) setRequest({ key, ops: ops.map((o) => (o.op === "highlight" && !o.catchUp ? { ...o, args: spot(o.args) } : o)) });
     // The step's words are read again from their start.
     setExpanded(false);
@@ -243,7 +242,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             : stepText ?? null;
   const more = phoneWords && !branch && note && stepText ? stepText : null;
   // On the phone's console a step can name a laptop's control: the strip says so, rather than leave a picture with nothing ringed.
-  const elsewhere = laptopOnly !== null && fit?.device === "phone" && media === "demo" && !interactive && !unavailable;
+  const elsewhere = laptopOnly !== null && laptopOnly === request?.key && fit?.device === "phone" && media === "demo" && !interactive && !unavailable;
 
   const address = media === "demo" ? `endgame${route && !route.startsWith("/__app/") ? route : ""}`
     : step?.kind === "terminal" ? `terminal · ${step.cwd ?? "technologies.fa.endgame"}`

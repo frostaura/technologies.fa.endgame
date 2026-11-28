@@ -83,7 +83,7 @@ describe("a ring that never strikes through words", () => {
 
   it("does not swallow a dense list row by row", () => {
     const rows = Array.from({ length: 20 }, (_, i) => box(100, 100 + i * (20 + RING_CLEAR - 2), 300, 120 + i * (20 + RING_CLEAR - 2)));
-    const grown = absorbNeighbours(rows[5]!, rows, view);
+    const grown = absorbNeighbours(rows[5] ?? box(0, 0, 0, 0), rows, view);
     expect(grown.bottom - grown.top).toBeLessThanOrEqual(20 + 64);
   });
 });
