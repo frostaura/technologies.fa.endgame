@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Flow } from "../content/types.ts";
 import type { ScriptStep, StepScript } from "../content/scripts.ts";
 import type { BridgeState } from "../bridge/bridge.ts";
@@ -10,7 +10,7 @@ import { RequestPanel } from "./RequestPanel.tsx";
 import { EmailCard } from "./EmailCard.tsx";
 import { CodePanel } from "./CodePanel.tsx";
 import { Facts } from "./Facts.tsx";
-import { fitFrame, type FrameFit } from "./geometry.ts";
+import { chooseConsole, type Arrangement, type FrameFit } from "./geometry.ts";
 import { Inline } from "../components/Inline.tsx";
 import { shotFor } from "../lib/data.ts";
 import { ui } from "../components/ui.ts";
@@ -41,6 +41,7 @@ const Icon = ({ d }: { d: string }) => (
 );
 const EXPAND = "M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5";
 const CLOSE = "M6 6l12 12M18 6 6 18";
+const SHRINK = "M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5";
 
 /** What the stage tells the page about itself: whether the live console is up, and whether this step can be handed over. */
 export interface StageStatus {
@@ -94,35 +95,101 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   const step: ScriptStep | undefined = stepOf(script, active);
   const marker = branch ? branch.step : active;
 
-  // The frame's size: the space it is given, measured, and the device's fixed console fitted into it.
+  // A real full screen, at every width that has the controls to go with it (the phone's larger
+  // console is the page's own sheet, `big`). Escape leaves either.
+  const root = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  const canFull = !big && !onBig && !!nav && typeof document !== "undefined" && !!document.fullscreenEnabled;
+  useEffect(() => {
+    const on = () => setFull(!!root.current && document.fullscreenElement === root.current);
+    // The browser leaves full screen on Escape itself; a key sent by a script or an assistive tool is heard here too.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && root.current && document.fullscreenElement === root.current) void document.exitFullscreen();
+    };
+    document.addEventListener("fullscreenchange", on);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", on);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+  useEffect(() => {
+    if (!big || !onBig) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onBig(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [big, onBig]);
+  const toggleFull = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void root.current?.requestFullscreen().catch(() => undefined);
+  }, []);
+
+  // The frame's size and which console it draws: the space the stage is given, measured, and the
+  // console that reads in it (`chooseConsole`: the laptop's at 0.8 or more, else the phone's).
   const slot = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<FrameFit | null>(null);
-  const fill = mode === "desk" || mode === "landscape" || big;
+  const navRef = useRef<HTMLDivElement>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const [choice, setChoice] = useState<{ fit: FrameFit; arrangement: Arrangement } | null>(null);
+  const fit = choice?.fit ?? null;
+  const beside = choice?.arrangement === "beside";
+  const fill = mode === "desk" || mode === "landscape" || big || full;
   useLayoutEffect(() => {
     const el = slot.current;
-    if (!el) return;
+    const box = root.current;
+    if (!el || !box) return;
     const measure = () => {
-      const r = el.getBoundingClientRect();
-      // On a phone or tablet held upright the frame takes the height the screen leaves it: the
-      // window, less what is above it on arrival and the caption and the bar below it.
-      const below = (mode === "phone" ? 60 : 76) + 10 + reserve + 8;
-      const top = r.top + window.scrollY;
-      const height = fill ? r.height : Math.max(mode === "tablet" ? 360 : 300, window.innerHeight - top - below);
-      setFit(fitFrame({ width: r.width, height }, device));
+      const gap = 10;
+      const banner = bannerRef.current ? bannerRef.current.getBoundingClientRect().height + gap : 0;
+      const nav = navRef.current ? navRef.current.getBoundingClientRect().height + gap : 0;
+      // The caption strip's own height: fixed by its class (`h-caption-sm`, `4xl:h-caption`), so the same whatever the step.
+      const caption = mode === "landscape" && !big ? 0 : (mode !== "phone" && window.matchMedia("(min-width: 2000px)").matches ? 76 : 60) + gap;
+      let space: { width: number; height: number; caption: number; nav: number };
+      if (fill) {
+        const r = box.getBoundingClientRect();
+        const pad = full ? 32 : 0;
+        space = { width: r.width - pad, height: r.height - banner - pad, caption, nav };
+      } else {
+        // On a phone or tablet held upright the frame takes the height the screen leaves it: the
+        // window, less what is above it and the controls fixed to the bottom edge.
+        const r = el.getBoundingClientRect();
+        const top = r.top + window.scrollY;
+        const height = Math.max((mode === "tablet" ? 360 : 300) + caption, window.innerHeight - top - reserve - 8);
+        space = { width: r.width, height, caption, nav: 0 };
+      }
+      // A phone on its side draws the phone's console, its words in the page's strip beside it.
+      const next = mode === "landscape" && !big ? { ...chooseConsole({ ...space, caption: 0 }, "phone"), arrangement: "stacked" as const } : chooseConsole(space, device);
+      setChoice((was) => (was && was.arrangement === next.arrangement && was.fit.width === next.fit.width && was.fit.height === next.fit.height && was.fit.device === next.fit.device ? was : next));
     };
     measure();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    ro?.observe(el);
+    ro?.observe(box);
+    // What is above the frame (a title that wraps once its typeface arrives) moves it without
+    // resizing it: the page's own size changing says so.
+    ro?.observe(document.body);
+    void document.fonts?.ready.then(measure);
     window.addEventListener("resize", measure);
     return () => {
       ro?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [device, fill, mode, reserve]);
+  }, [device, fill, full, big, mode, reserve]);
+
+  // The console the frame draws now: when it changes (the window grew past the size where the
+  // laptop's reads), the lesson is played again on it from the start.
+  const drawn = fit?.device;
+  const lastDrawn = useRef<string | undefined>(undefined);
+  // Whether this step's subject is missing from the phone's console (a laptop's control).
+  const [laptopOnly, setLaptopOnly] = useState<string | null>(null);
+  const requestKey = useRef("");
 
   useEffect(() => {
-    if (!usesFrame || media !== "demo") return;
-    const replay = lastRun.current !== run || lastScript.current !== script;
+    if (!usesFrame || media !== "demo" || !drawn) return;
+    const redrawn = lastDrawn.current !== undefined && lastDrawn.current !== drawn;
+    if (redrawn) played.current = 0;
+    lastDrawn.current = drawn;
+    const replay = lastRun.current !== run || lastScript.current !== script || redrawn;
     lastRun.current = run;
     lastScript.current = script;
     const ops = script ? plan(script, played.current, active, replay) : played.current ? [] : planExplore(flow.startRoute ?? "/");
@@ -130,10 +197,17 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     // A spotlight carries the step's number for its ring, and never its words: those are set in the
     // strip under the frame, so nothing is written over the console.
     const spot = (args: Record<string, unknown>) => Object.fromEntries(Object.entries({ ...args, marker }).filter(([k]) => k !== "note"));
-    if (ops.length) setRequest({ key: `${flow.id}:${active}:${run}:${attempt}`, ops: ops.map((o) => (o.op === "highlight" && !o.catchUp ? { ...o, args: spot(o.args) } : o)) });
+    const key = `${flow.id}:${active}:${run}:${attempt}:${drawn}`;
+    requestKey.current = key;
+    setLaptopOnly(null);
+    if (ops.length) setRequest({ key, ops: ops.map((o) => (o.op === "highlight" && !o.catchUp ? { ...o, args: spot(o.args) } : o)) });
     // The step's words are read again from their start.
     setExpanded(false);
-  }, [active, run, media, usesFrame, script, flow, marker, attempt]);
+  }, [active, run, media, usesFrame, script, flow, marker, attempt, drawn]);
+
+  const onPlayed = useCallback((key: string, r: { found: boolean; failed: boolean }) => {
+    if (key === requestKey.current) setLaptopOnly(!r.found || r.failed ? key : null);
+  }, []);
 
   const unavailable = frameState === "unavailable";
   useEffect(() => {
@@ -148,7 +222,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   const highlightNote = step?.kind === "demo" ? step.highlight?.note : undefined;
   const note = step?.note ?? highlightNote;
   const capturedFile = captured(active);
-  const shot = step?.kind === "image" ? { file: step.file, alt: step.alt } : step?.kind === "demo" ? (step.shot ?? (capturedFile ? { file: capturedFile, alt: note ?? flow.title } : undefined)) : undefined;
+  // A captured picture is the laptop's console: it stands in only in a frame of the laptop's shape.
+  // In the phone's frame it would be a slice of a desktop, so the flow's facts stand in instead.
+  const shot = step?.kind === "image" ? { file: step.file, alt: step.alt } : step?.kind === "demo" && fit?.device !== "phone" ? (step.shot ?? (capturedFile ? { file: capturedFile, alt: note ?? flow.title } : undefined)) : undefined;
 
   // One caption, in one strip under the frame at every size, never over the console: the step's
   // number (the same number the ring carries), then what to look at. On a phone the flow's own words
@@ -159,13 +235,15 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     : interactive
       ? null
       : phoneWords && !branch
-        ? stepText ?? (note ? <Inline text={note} self={flow.id} /> : null)
+        ? (note ? <Inline text={note} self={flow.id} /> : stepText ?? null)
         : note
           ? <Inline text={note} self={flow.id} />
           : showFrame && !script
             ? "This is the screen the flow starts on. Try it yourself to explore."
             : stepText ?? null;
-  const more = phoneWords && !branch && note && stepText ? <Inline text={note} self={flow.id} /> : null;
+  const more = phoneWords && !branch && note && stepText ? stepText : null;
+  // On the phone's console a step can name a laptop's control: the strip says so, rather than leave a picture with nothing ringed.
+  const elsewhere = laptopOnly !== null && fit?.device === "phone" && media === "demo" && !interactive && !unavailable;
 
   const address = media === "demo" ? `endgame${route && !route.startsWith("/__app/") ? route : ""}`
     : step?.kind === "terminal" ? `terminal · ${step.cwd ?? "technologies.fa.endgame"}`
@@ -175,7 +253,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             : step?.kind === "image" ? "picture" : "about this flow";
 
   const banner = branch && (
-    <div role="group" aria-label="What else can happen" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-attention-line bg-attention-wash px-4 py-2" data-print="hide">
+    <div ref={bannerRef} role="group" aria-label="What else can happen" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-attention-line bg-attention-wash px-4 py-2" data-print="hide">
       <p className="min-w-0 flex-1 text-sm text-ink">
         <span className="text-eyebrow font-semibold uppercase text-attention-text">What else can happen</span>{" "}
         <span className="font-semibold">{branch.title}</span>
@@ -194,11 +272,11 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   );
 
   const frame = fit && (
-    <FrameChrome fit={fit} address={address} status={media === "demo" ? (interactive ? "You're driving" : "Live") : undefined} busy={busy} on={frameState === "ready"} accent={interactive}>
+    <FrameChrome fit={fit} address={address} status={media === "demo" ? (interactive ? "You're driving" : "Live") : undefined} busy={busy} on={frameState === "ready"} accent={interactive} align={mode === "desk" && !full ? "start" : "center"}>
       {usesFrame && !unavailable && (
         // Kept drawn at its full size under any other kind of step, so the console never reflows.
         <div className={`absolute inset-0 ${showFrame ? "" : "invisible"}`} aria-hidden={!showFrame || undefined}>
-          <DemoFrame key={attempt} request={request} interactive={interactive} onState={setFrameState} onTry={onTry} name={`Live demo console: ${flow.title}`} fit={fit} onRoute={setRoute} onBusy={setBusy} />
+          <DemoFrame key={`${attempt}:${fit.device}`} request={request} interactive={interactive} onState={setFrameState} onTry={onTry} name={`Live demo console: ${flow.title}`} fit={fit} onRoute={setRoute} onBusy={setBusy} onPlayed={onPlayed} />
         </div>
       )}
       {step?.kind === "terminal" && <Terminal key={`${active}-${run}`} step={step} />}
@@ -217,39 +295,89 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     </FrameChrome>
   );
 
+  const fullButton = (onBig && !big) || canFull ? (
+    <button
+      type="button"
+      onClick={() => (onBig ? onBig(true) : toggleFull())}
+      className={`${ui.icon} -my-2 -mr-2 self-center`}
+      aria-label={onBig ? "Larger console" : full ? "Leave full screen" : "Full screen"}
+    >
+      <Icon d={full ? SHRINK : EXPAND} />
+    </button>
+  ) : null;
+
+  // Laptop only: the step's subject is a laptop's control the phone's console does not have.
+  const laptopChip = elsewhere ? <span className={`${ui.chip} mr-1.5 align-middle`} data-testid="laptop-only">On a laptop</span> : null;
+
+  // The caption: under the frame on one fixed height (two lines; three where the frame leaves room
+  // at 2000 and wider), its words balanced; or, beside a phone's console, a card in the column next to it.
+  const stripSize = beside
+    ? "w-full"
+    : phoneWords
+      ? (expanded ? "min-h-caption-sm w-full" : "h-caption-sm w-full")
+      : "h-caption-sm 4xl:h-caption";
   const strip = (
-    <div className={`flex shrink-0 items-start gap-3 rounded-md border bg-surface px-3 py-2.5 ${phoneWords ? (expanded ? "min-h-caption-sm w-full" : "h-caption-sm w-full") : "h-caption compact:h-caption-sm"} ${interactive ? "border-primary bg-primary-tint" : ""}`} style={fit && !phoneWords ? { width: `${fit.width}px`, maxWidth: "100%" } : undefined} data-testid="caption-strip" data-print="hide">
+    <div
+      className={`flex shrink-0 rounded-md border bg-surface ${beside ? "flex-col gap-3 p-5" : `items-center gap-3 px-3 ${phoneWords && expanded ? "py-2.5" : "py-2"}`} ${stripSize} ${interactive ? "border-primary bg-primary-tint" : ""}`}
+      style={fit && !phoneWords && !beside ? { width: `${fit.width}px`, maxWidth: "100%" } : undefined}
+      data-testid="caption-strip"
+      data-arrangement={beside ? "beside" : "under"}
+      data-print="hide"
+    >
       {interactive ? (
-        <>
-          <p className="min-w-0 flex-1 self-center text-sm text-ink" aria-live="polite" data-testid="caption">
-            <span className="font-semibold">You're driving.</span> Click around the console; nothing you do here is kept.
+        <div className={`flex min-w-0 flex-1 ${beside ? "flex-col items-start gap-3" : "items-center gap-3"}`}>
+          <p className="min-w-0 flex-1 text-sm leading-snug text-ink" aria-live="polite" data-testid="caption">
+            <span className="font-semibold">You're driving.</span>{" "}
+            {phoneWords ? "Nothing here is kept." : "Click around the console; nothing you do here is kept."}
           </p>
-          <button type="button" onClick={onBack} className={`${ui.primary} shrink-0 self-center px-4`}>Back to the lesson</button>
-        </>
+          <button type="button" onClick={onBack} className={`${ui.primary} shrink-0 ${phoneWords ? "px-3" : "px-4"}`}>Back to the lesson</button>
+        </div>
       ) : (
         <>
-          <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-ink" aria-hidden="true">{marker}</span>
-          <div className="min-w-0 flex-1">
-            <p className={`text-sm leading-snug text-ink ${expanded ? "" : phoneWords ? "line-clamp-2" : "line-clamp-3 compact:line-clamp-2"}`} aria-live="polite" data-testid="caption">{lead}</p>
-            {expanded && more && <p className="mt-2 text-sm leading-snug text-ink-muted">{more}</p>}
+          <div className={`flex min-w-0 ${beside ? "items-start gap-3" : "flex-1 items-center gap-3"}`}>
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-ink" aria-hidden="true">{marker}</span>
+            <div className="min-w-0 flex-1">
+              <p
+                className={`text-balance leading-snug text-ink ${beside ? "text-base" : "text-sm 4xl:text-base"} ${expanded || beside ? "" : phoneWords ? "line-clamp-2" : "line-clamp-2 4xl:line-clamp-3"}`}
+                aria-live="polite"
+                data-testid="caption"
+              >
+                {laptopChip}
+                {lead}
+              </p>
+              {(expanded || beside) && more && <p className="mt-2 text-sm leading-snug text-ink-muted">{more}</p>}
+              {beside && elsewhere && <p className="mt-2 text-sm text-ink-muted">This part of the step is on a laptop's screen; the phone's console shows the rest.</p>}
+            </div>
+            {phoneWords && (lead || more) && (
+              <button type="button" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded} className="-my-2 inline-flex min-h-touch shrink-0 items-center px-1 text-sm font-medium text-primary-link">
+                {expanded ? "Less" : "More"}
+              </button>
+            )}
+            {!beside && fullButton}
           </div>
-          {phoneWords && (lead || more) && (
-            <button type="button" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded} className="-my-1 inline-flex min-h-touch shrink-0 items-center px-1 text-sm font-medium text-primary-link">
-              {expanded ? "Less" : "More"}
-            </button>
-          )}
-          {onBig && !big && (
-            <button type="button" onClick={() => onBig(true)} className={`${ui.icon} -my-2 -mr-2`} aria-label="Larger console">
-              <Icon d={EXPAND} />
-            </button>
-          )}
+
         </>
       )}
     </div>
   );
 
   return (
-    <div className={big ? "fixed inset-0 z-50 flex flex-col gap-2 bg-surface px-3 pb-safe-b pt-2" : `flex min-h-0 flex-col gap-2.5 ${fill ? "h-full" : ""}`} data-testid="stage" data-mode={mode} data-big={big || undefined} role={big ? "dialog" : undefined} aria-modal={big || undefined} aria-label={big ? `Larger console: ${flow.title}` : undefined}>
+    <div
+      ref={root}
+      className={
+        big
+          ? "fixed inset-0 z-50 flex flex-col gap-2 bg-surface px-3 pb-safe-b pt-2"
+          : `flex min-h-0 flex-col gap-2.5 ${fill ? "h-full" : ""} ${full ? "bg-surface p-4" : ""}`
+      }
+      data-testid="stage"
+      data-mode={mode}
+      data-big={big || undefined}
+      data-full={full || undefined}
+      data-console={fit?.device}
+      role={big ? "dialog" : undefined}
+      aria-modal={big || undefined}
+      aria-label={big ? `Larger console: ${flow.title}` : undefined}
+    >
       {big && (
         <div className="flex shrink-0 items-center justify-between gap-3">
           <p className="min-w-0 truncate text-sm font-semibold text-ink">{flow.title}</p>
@@ -260,14 +388,26 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         </div>
       )}
       {banner}
-      <div ref={slot} className={`relative min-w-0 ${fill ? "min-h-0 flex-1" : ""}`} style={!fill && fit ? { height: `${fit.height}px` } : undefined} data-testid="stage-media">
-        {frame}
+      <div className={beside ? `flex min-h-0 gap-6 ${fill ? "flex-1" : ""}` : "contents"}>
+        <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside ? "min-h-0 flex-1" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
+          {frame}
+        </div>
+        {/* Beside a phone's console, its caption in the column next to it; else under the frame. A phone on its side gives the frame the whole height: the step's words are in the strip beside it. */}
+        {beside ? (
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
+            {strip}
+            {fullButton && !interactive && (
+              <button type="button" onClick={() => (onBig ? onBig(true) : toggleFull())} className={ui.small}>
+                <Icon d={full ? SHRINK : EXPAND} />
+                {onBig ? "Larger console" : full ? "Leave full screen" : "Full screen"}
+              </button>
+            )}
+          </div>
+        ) : (mode !== "landscape" || big) && <div className={`flex shrink-0 ${mode === "desk" && !full ? "justify-start" : "justify-center"}`}>{strip}</div>}
       </div>
-      {/* A phone on its side gives the frame the whole height: the step's words are in the strip beside it. */}
-      {(mode !== "landscape" || big) && <div className="flex shrink-0 justify-center">{strip}</div>}
       {/* Under the frame and as wide as it (or as wide as the controls need), so the three line up. */}
       {nav && (
-        <div className="mx-auto w-full shrink-0" style={fit && !big ? { maxWidth: `${Math.max(fit.width, 720)}px` } : undefined} data-print="hide">
+        <div ref={navRef} className={`w-full shrink-0 ${mode === "desk" && !full ? "" : "mx-auto"}`} style={fit && !big && !beside ? { maxWidth: `${Math.max(fit.width, 720)}px` } : undefined} data-print="hide">
           {nav}
         </div>
       )}

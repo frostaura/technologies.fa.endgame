@@ -245,13 +245,23 @@ bar (`z-50`).
 **How the marks look** (`overlay.ts`, `placement.ts`). The ring goes round the card or tile a
 step's heading, label or figure sits in (`chooseSubject`: the nearest ancestor drawn as a card —
 a border, a shadow, a ground of its own, a list item — that takes at most 62 % of the view's
-height), not round one line of words; a control is ringed as itself, and a speck (a 6 px dot) grows
-to what is around it. A step about another thing inside a card an earlier step of the same lesson
+height, holds every line of what was named and is at most 16 times its size — a panel fifty times
+the size of one figure in it is not its card), not round one line of words; a control is ringed as
+itself, and a speck (a 6 px dot) grows to what is around it. A box drawn as `display: contents`
+has none to ring and is passed over. Words standing so close that the ring's line would cross them
+(the eyebrow over a title, the hint under it, a label drawn partly over a field) are taken into
+what is ringed, 64 px at most each way (`absorbNeighbours`), so a stacked header is ringed as one
+block. A step about another thing inside a card an earlier step of the same lesson
 rang rings that thing, not the card again. The ring stands 10 px off what it surrounds, closing to
 the middle of a gap where a neighbour's words come nearer, never under 4 px. It is cut where the
-scroll area it sits in ends (a pane, a sheet, under the sticky header, above the bottom bar), and
-not drawn at all while what it marks is out of view or under a dialog. The step's number sits on
-its top-left corner (`data-demo-marker`). Before it is drawn, what it surrounds is scrolled so it
+scroll area it sits in ends (a pane, a sheet, under the sticky header, above the bottom bar) — a
+line ended with an ellipsis or clamped is not a scroll area — kept 8 px inside the frame's edge
+where its subject leaves room, and not drawn at all while what it marks is out of view or under a
+dialog or sheet, even one over only part of it (a highlight closes such a sheet by its own
+"Close: …" first, and a sheet opened to act in is closed again even when the act drew it anew).
+The step's number hangs outside the ring's top-left corner — or another corner or edge where that
+would leave the view or sit on words (`markerAt`) — so it never covers the first letter of what is
+ringed; a ring cut to a sliver is not drawn, nor its number (`data-demo-marker`). Before it is drawn, what it surrounds is scrolled so it
 shows whole (`snapScroll`): left where it is when it already does, with room around it; else its
 top is snapped 20 px under the top of the view it scrolls in (under a sticky header), so a card is
 never sliced and an approval shows with its Approve and Decline; one taller than the view keeps the

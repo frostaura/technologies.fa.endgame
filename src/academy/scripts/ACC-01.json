@@ -19,7 +19,7 @@
       "kind": "demo",
       "highlight": {
         "testId": "signed-in-as",
-        "note": "Edge asked the control plane: allowed, with a 15-minute session token for this app alone."
+        "note": "Edge asked the control plane: allowed, with a 15-minute session token for this app alone — so the app shows who is signed in."
       }
     },
     {
