@@ -1,4 +1,4 @@
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "../Avatar";
 
@@ -24,8 +24,9 @@ export function Chip({ children, icon, title, className }: { children: ReactNode
 
 /**
  * A person: their avatar (coloured from their stable id, so the same person is the same colour on
- * every screen), their name and what they do, and anything after (a status tag). Pressable when it
- * selects them.
+ * every screen), their name and what they do, and anything after (words read out only). Pressable when it
+ * selects them. Their state (`status`: a tag or two, "Paused") is drawn BESIDE the chip, never inside it, so
+ * it never cuts their name or role short.
  */
 export function PersonChip({
   name,
@@ -36,6 +37,7 @@ export function PersonChip({
   onSelect,
   title,
   after,
+  status,
   className,
 }: {
   name: string;
@@ -52,6 +54,8 @@ export function PersonChip({
   onSelect?: () => void;
   title?: string;
   after?: ReactNode;
+  /** Their state, beside the chip on its centre line: one or two status tags. */
+  status?: ReactNode;
   className?: string;
 }) {
   const text = label ?? name;
@@ -67,13 +71,11 @@ export function PersonChip({
     </>
   );
   const look = cn(CHIP, "h-8 pl-1 pr-3", onSelect && "touch:h-auto touch:min-h-touch", className);
-  if (!onSelect)
-    return (
-      <span title={title ?? whole} className={look}>
-        {body}
-      </span>
-    );
-  return (
+  const chip = !onSelect ? (
+    <span title={title ?? whole} className={look}>
+      {body}
+    </span>
+  ) : (
     <button
       type="button"
       aria-pressed={selected}
@@ -84,29 +86,98 @@ export function PersonChip({
       {body}
     </button>
   );
+  if (!status) return chip;
+  return (
+    <span data-person-status="" className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+      {chip}
+      {status}
+    </span>
+  );
 }
+
+/** What a chip or tag says, for the "+N" that folds it: its tooltip, or its words. */
+const nameOf = (c: ReactNode): string => (isValidElement<{ title?: string; children?: ReactNode }>(c) ? (c.props.title ?? (typeof c.props.children === "string" ? c.props.children : "")) : "");
+
+/** The gap between two chips (6 px), and the room kept for "+N" when any are folded on a line. */
+const GAP = 6;
+const MORE = 40;
 
 /**
  * A row of chips and tags: they wrap inline, side by side, one under another only when the row is full — never one per
  * line. `limit`: at most that many show, and the rest are one "+N" chip, every name in its tooltip.
+ *
+ * `line`: ONE line that never wraps (an app's tags, console-desktop 2): as many as fit, in order — always the first, so a
+ * state is never folded away — and the rest in the "+N", named in its tooltip and to a screen reader. Each is measured
+ * while it is drawn and its width kept, so the line never flickers between one length and another.
  */
-export function ChipRow({ children, limit, label, className }: { children: ReactNode; limit?: number; label?: string; className?: string }) {
+export function ChipRow({ children, limit, line = false, label, className }: { children: ReactNode; limit?: number; line?: boolean; label?: string; className?: string }) {
   const items = Children.toArray(children);
-  const shown = limit !== undefined && items.length > limit ? items.slice(0, Math.max(0, limit - 1)) : items;
-  const hidden = items.length - shown.length;
-  const names = items
-    .slice(shown.length)
-    .map((c) => (isValidElement<{ title?: string; children?: ReactNode }>(c) ? (c.props.title ?? (typeof c.props.children === "string" ? c.props.children : "")) : ""))
-    .filter(Boolean)
-    .join(", ");
+  const { box, fit } = useFit(line, items.map(nameOf).join("|"), items.length);
+  const cap = line ? fit : limit !== undefined && items.length > limit ? Math.max(0, limit - 1) : items.length;
+  const hidden = items.length - cap;
+  const names = items.slice(cap).map(nameOf).filter(Boolean).join(", ");
+  const more = hidden > 0 && (
+    <span title={names || undefined} className={cn(CHIP, "h-6 shrink-0 px-2.5 text-xs font-semibold text-ink-muted")}>
+      <span aria-hidden>+{hidden}</span>
+      <span className="sr-only">{names ? `, and ${names}` : `, and ${hidden} more`}</span>
+    </span>
+  );
+  if (line)
+    return (
+      <div ref={box} role={label ? "group" : undefined} aria-label={label} data-chip-row="" data-chip-line="" className={cn("flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden", className)}>
+        {items.map((c, i) => (
+          <span key={i} data-chip="" className={cn("flex shrink-0", i >= cap && "hidden")}>
+            {c}
+          </span>
+        ))}
+        {more}
+      </div>
+    );
   return (
     <div role={label ? "group" : undefined} aria-label={label} data-chip-row="" className={cn("flex min-w-0 flex-wrap items-center gap-1.5", className)}>
-      {shown}
-      {hidden > 0 && (
-        <span title={names || undefined} className={cn(CHIP, "h-6 px-2.5 text-xs font-semibold text-ink-muted")}>
-          +{hidden}
-        </span>
-      )}
+      {items.slice(0, cap)}
+      {more}
     </div>
   );
+}
+
+/** How many of a line's chips fit its width (all of them when the row is not a line), measured as it resizes. */
+function useFit(on: boolean, signature: string, count: number): { box: RefObject<HTMLDivElement | null>; fit: number } {
+  const box = useRef<HTMLDivElement>(null);
+  // Each chip's own width, kept from when it was last drawn: a folded chip is not drawn, and its width does not change.
+  const widths = useRef(new Map<number, number>());
+  const [fit, setFit] = useState(count);
+  const measure = useCallback(() => {
+    const el = box.current;
+    if (!el) return;
+    el.querySelectorAll<HTMLElement>(":scope > [data-chip]").forEach((c, i) => {
+      if (c.offsetWidth > 0) widths.current.set(i, c.offsetWidth);
+    });
+    const room = el.clientWidth;
+    const all = Array.from({ length: count }, (_, i) => widths.current.get(i) ?? 0);
+    if (room <= 0 || all.some((w) => w === 0)) return setFit(count);
+    const total = all.reduce((sum, w, i) => sum + w + (i > 0 ? GAP : 0), 0);
+    if (total <= room) return setFit(count);
+    let used = 0;
+    let n = 0;
+    for (const w of all) {
+      const next = used + (n > 0 ? GAP : 0) + w;
+      if (next + GAP + MORE > room) break;
+      used = next;
+      n += 1;
+    }
+    setFit(Math.max(1, n));
+  }, [count]);
+  useLayoutEffect(() => {
+    if (!on) return;
+    widths.current.clear();
+    measure();
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    void document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  }, [on, signature, measure]);
+  return { box, fit: on ? Math.min(fit, count) : count };
 }

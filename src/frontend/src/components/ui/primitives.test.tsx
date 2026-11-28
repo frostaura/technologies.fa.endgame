@@ -235,7 +235,37 @@ describe("chips and people", () => {
     );
     const row = screen.getByRole("group", { name: "Status" });
     expect(row.className).toContain("flex-wrap");
-    expect(screen.getByText("+2").getAttribute("title")).toBe("Shared with 3, Private");
+    expect(screen.getByText("+2").parentElement?.getAttribute("title")).toBe("Shared with 3, Private");
+  });
+
+  it("keeps a line of tags on ONE line: as many as fit, the rest one +N that names them", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-chip") ? 60 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-chip-line") ? 200 : 0;
+    });
+    render(
+      <ChipRow line label="Tags">
+        <Chip>Healthy</Chip>
+        <Chip>Always on</Chip>
+        <Chip>Shared with 3</Chip>
+        <Chip>Private</Chip>
+        <Chip>Asleep</Chip>
+      </ChipRow>,
+    );
+    const row = screen.getByRole("group", { name: "Tags" });
+    expect(row.className).toContain("flex-nowrap");
+    // 200 px holds two 60 px tags and the room kept for "+N".
+    expect([...row.querySelectorAll("[data-chip]")].filter((c) => !c.className.includes("hidden"))).toHaveLength(2);
+    expect(screen.getByText("+3").parentElement?.getAttribute("title")).toBe("Shared with 3, Private, Asleep");
+  });
+
+  it("draws a person's state beside their chip, never inside it", () => {
+    render(<PersonChip name="Ruth" id="e2" label="Ruth · Software engineer" status={<span>Paused</span>} />);
+    const chip = screen.getByTitle("Ruth · Software engineer");
+    expect(chip.textContent).not.toContain("Paused");
+    expect(chip.parentElement?.textContent).toContain("Paused");
   });
 
   it("tells two people of one name apart by their place, not only their colour", () => {

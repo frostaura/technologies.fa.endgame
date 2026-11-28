@@ -179,6 +179,26 @@ export function namesFor(tree: Tree | undefined, scope: string | null): string[]
   return names;
 }
 
+/**
+ * The names more than one person in the organisation goes by: wherever one of them is shown, it says where they work
+ * (`PersonChip place`), so two Theos are told apart by more than their colour.
+ */
+export function sharedNames(tree: Tree | undefined): Set<string> {
+  const ids = new Map<string, Set<string>>();
+  const add = (workers: readonly Worker[]) => {
+    for (const w of workers) if (w.kind === "employee") ids.set(w.name, (ids.get(w.name) ?? new Set()).add(w.id));
+  };
+  add(tree?.organisation?.workers ?? []);
+  for (const d of tree?.divisions ?? []) {
+    add(d.workers);
+    for (const p of d.projects) {
+      add(p.workers);
+      for (const a of p.apps) add(a.workers);
+    }
+  }
+  return new Set([...ids].filter(([, who]) => who.size > 1).map(([name]) => name));
+}
+
 /** Contractors on a node, grouped into one line: they are a burst, not a roster. */
 export function splitWorkers(workers: Worker[]): { employees: Worker[]; contractors: { count: number; activity: string | null } | null } {
   const employees = workers.filter((w) => w.kind === "employee");
