@@ -162,7 +162,8 @@ describe("HiresView", () => {
     expect(screen.getByRole("region", { name: "Decided" }).textContent).toContain("Ruth");
     // A waiting proposal's state is whether it fits the budget; the section already says it waits (real-stack 47).
     const waiting = screen.getByRole("region", { name: "Waiting for you" });
-    expect(within(waiting).getByText("More than the budget has room for")).toBeTruthy();
+    // A short tag (console-small 6): the whole sentence is its tooltip.
+    expect(within(waiting).getByText("Over budget").closest("[title]")?.getAttribute("title")).toBe("More than the budget has room for");
     expect(within(waiting).queryByText("Waiting for you", { selector: "span" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Propose as a permanent hire" }));
     fireEvent.change(screen.getByLabelText("Name the new employee"), { target: { value: "Sam" } });

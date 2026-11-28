@@ -114,21 +114,26 @@ export function PeopleView() {
   );
 }
 
-/** The columns of a table of grants: the same for people and for invitations, so the two read alike. */
+/**
+ * The columns of a table of grants: the same for people and for invitations, every track fixed by kind and never by
+ * what a row holds, so the two tables' columns stand at the same places (console-desktop 35).
+ */
+const SINCE = "minmax(9.5rem, 1fr)";
+const ACTION = "10rem";
 const COLUMNS: Record<"member" | "invitation", Column[]> = {
   member: [
     { key: "person", header: "Person", kind: "grow" },
     { key: "role", header: "Role", kind: "text" },
     { key: "where", header: "Where it was set", kind: "text" },
-    { key: "since", header: "Since", kind: "date" },
-    { key: "action", header: "Action", kind: "action", hideHeader: true },
+    { key: "since", header: "Since", kind: "date", track: SINCE },
+    { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
   ],
   invitation: [
     { key: "person", header: "Person", kind: "grow" },
     { key: "role", header: "Role", kind: "text" },
     { key: "where", header: "Where it was set", kind: "text" },
-    { key: "since", header: "Their invitation", kind: "text" },
-    { key: "action", header: "Action", kind: "action", hideHeader: true },
+    { key: "since", header: "Their invitation", kind: "date", track: SINCE },
+    { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
   ],
 };
 
@@ -241,9 +246,10 @@ function MemberRow({
         </Select>
       </>
     ) : (
-      // A role that is not changed here is plain text in the same place as the field, at the field's height, its
-      // words where the field's words start (the field's edge and padding, the edge left clear: console-desktop 44).
-      <span className="flex min-h-touch items-center border border-transparent px-3 text-sm text-ink touch:text-base">
+      // A role that is not changed here is the field's own box, quiet and with no chevron: the same height, the same
+      // edge and its words where a field's words start, so every row is as tall as the next and the column reads down
+      // one edge (console-desktop 44, real-stack 37, console-small 42).
+      <span data-role-fixed="" className="flex min-h-touch w-full max-w-xs items-center rounded-xs border border-transparent bg-ground px-3 text-sm text-ink touch:text-base">
         {ROLE_NAME[member.role]}
       </span>
     );

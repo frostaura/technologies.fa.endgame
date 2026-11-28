@@ -42,7 +42,8 @@ export function HireView({ hireId }: { hireId: string }) {
   const decision = hire ? <DecisionCard hire={hire} tree={tree.data} editing={editing} onEdit={() => setEditing(true)} /> : null;
   const crumbs: Crumb[] = [
     ...(org ? [{ label: org.name, href: active.entered ? paths.homeOf(org.slug) : paths.home() }, { label: "Hiring", href: paths.hires(hire?.scope ?? org.slug) }] : []),
-    { label: hire ? nameWithRole(hire.name, hire.role).replace(", ", " · ") : "Hire proposal" },
+    // The trail names it as the title does (real-stack 33).
+    { label: hire ? nameWithRole(hire.name, hire.role) : "Hire proposal" },
   ];
   return (
     <AppShell

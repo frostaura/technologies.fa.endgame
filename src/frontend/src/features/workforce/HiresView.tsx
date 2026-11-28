@@ -52,8 +52,9 @@ export function HiresView() {
         ) : undefined
       }
     >
+      {/* The action stands beside the title, not halfway down the paragraph under it (console-desktop 36, real-stack 33). */}
       <PageHeader
-        className={RISE}
+        className={cn(RISE, "items-start")}
         title={`Hiring for ${name}`}
         lead="Hires are proposed when the organisation needs someone: a new division, a project reaching a new stage, or a job that keeps coming back. In auto-mode one that fits the budget is taken on at once; otherwise it waits for you here."
         actions={
@@ -105,8 +106,10 @@ function Proposals({ scope, tree }: { scope: string; tree: Tree | undefined }) {
           When the work here needs someone, a hire is proposed with its job description and what it would cost a month.
         </Empty>
       ) : (
-        <>
-          <section aria-label="Waiting for you" className={cn("flex flex-col gap-3", RISE, stagger(1))}>
+        // Where the page has the room, the two lists sit side by side rather than as two rows a screen wide (console-desktop
+        // 32): at 2560 a lone proposal stretched to 1,700 px with its figure and state far from its name.
+        <div className="grid grid-cols-1 items-start gap-6 page-split:grid-cols-2">
+          <section aria-label="Waiting for you" className={cn("flex min-w-0 flex-col gap-3", RISE, stagger(1))}>
             <h2 className={SECTION}>
               Waiting for you{open.length > 0 && <span className="ml-2 font-sans text-base font-normal tabular-nums text-ink-muted">{formatNumber(open.length)}</span>}
             </h2>
@@ -119,14 +122,14 @@ function Proposals({ scope, tree }: { scope: string; tree: Tree | undefined }) {
             )}
           </section>
           {decided.length > 0 && (
-            <section aria-label="Decided" className={cn("flex flex-col gap-3", RISE, stagger(2))}>
+            <section aria-label="Decided" className={cn("flex min-w-0 flex-col gap-3", RISE, stagger(2))}>
               <h2 className={SECTION}>
                 Decided<span className="ml-2 font-sans text-base font-normal tabular-nums text-ink-muted">{formatNumber(decided.length)}</span>
               </h2>
               <HireRows label="Proposals decided" hires={decided} tree={tree} />
             </section>
           )}
-        </>
+        </div>
       )}
     </>
   );
@@ -153,7 +156,8 @@ function HireRows({ label, hires, tree }: { label: string; hires: Hire[]; tree: 
   const list = useShowAll(hires, 10, "proposals");
   return (
     <>
-      <Table label={label} columns={HIRE_COLUMNS} at="medium">
+      {/* A table from a tablet up (real-stack 32); cards only where it is narrower than a phone on its side. */}
+      <Table label={label} columns={HIRE_COLUMNS} at="narrow">
         {list.shown.map((h) => (
           <HireRow key={h.id} hire={h} tree={tree} />
         ))}
@@ -163,10 +167,13 @@ function HireRows({ label, hires, tree }: { label: string; hires: Hire[]; tree: 
   );
 }
 
+/** A tag is a word or two (console-small 6, real-stack 32): the whole sentence is its tooltip and the proposal's own page. */
+const OVER_BUDGET = "Over budget";
+
 function HireRow({ hire, tree }: { hire: Hire; tree: Tree | undefined }) {
   const waiting = hire.status === "proposed" && !hire.withdrawn;
   // Waiting: whether it fits the budget (real-stack 47 — the section already says it waits). Decided: what was decided.
-  const badge = waiting ? (hire.withinBudget ? { label: "Fits the budget", tone: "good" as const } : { label: "More than the budget has room for", tone: "bad" as const }) : hireBadge(hire);
+  const badge = waiting ? (hire.withinBudget ? { label: "Fits the budget", tone: "good" as const } : { label: OVER_BUDGET, tone: "bad" as const }) : hireBadge(hire);
   return (
     // The whole row opens the proposal: its title's link covers the row.
     <TableRow className="relative transition-colors hover:bg-ground" data-hire={hire.id}>
@@ -186,7 +193,9 @@ function HireRow({ hire, tree }: { hire: Hire; tree: Tree | undefined }) {
         <span className="text-sm tabular-nums text-ink-body">{formatNumber(expectedMonthly(hire))}</span>
       </Cell>
       <Cell col="state">
-        <Badge tone={badge.tone}>{badge.label}</Badge>
+        <Badge tone={badge.tone} title={badge.label === OVER_BUDGET ? "More than the budget has room for" : undefined}>
+          {badge.label}
+        </Badge>
       </Cell>
     </TableRow>
   );
