@@ -109,15 +109,17 @@ export function SignInView() {
     // The safe-area insets sit on the outer box and the 16 px gutter inside it, so neither overrides the other (real-stack 59).
     <div className="flex min-h-screen bg-ground pl-safe-l pr-safe-r">
       <div className="flex w-full items-center justify-center px-4 py-10 sm:px-8">
-      <div className="grid w-full max-w-page grid-cols-1 items-start gap-10 md:grid-cols-2 lg:gap-16">
+      {/* One composition at every width (console-desktop 40): the pair is held to a measured width and centred, so the card
+          never hugs the left edge with the list floating beside it on bare ground. */}
+      <div className="grid w-full max-w-5xl grid-cols-1 items-start gap-10 md:grid-cols-2 lg:gap-16">
       <div className="flex flex-col gap-8 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10 sm:py-10">
         <div className="flex items-center gap-2.5">
           <img src="/brand/endgame-mark.svg" alt="" width={40} height={40} className="size-10" />
           <span className="font-display text-2xl font-bold tracking-tight">Endgame</span>
         </div>
         <div className="flex max-w-form flex-col gap-3 animate-rise motion-reduce:animate-none">
-          <h1 className={TITLE}>{creating ? "Create your passkey" : "Sign in"}</h1>
-          <p className="text-base text-ink-body">
+          <h1 className={cn(TITLE, "[text-wrap:balance]")}>{creating ? "Create your passkey" : "Sign in"}</h1>
+          <p className="text-pretty text-base text-ink-body">
             {creating
               ? "Your device keeps the key; Endgame never sees a password, because there is none."
               : "Use the passkey on this device. There is no password to remember or to lose."}
@@ -216,7 +218,7 @@ export function SignInView() {
 
       {/* Its first line sits level with the card's mark (the card's own top padding), so the two tops read as one. */}
       <aside aria-label="What Endgame does" className="flex flex-col gap-7 px-2 pt-8 max-md:hidden sm:pt-10">
-        <h2 className="font-display text-2xl font-bold leading-10 tracking-tight text-ink">One place to run every product you own</h2>
+        <h2 className="font-display text-2xl font-bold leading-10 [text-wrap:balance] tracking-tight text-ink">One place to run every product you own</h2>
         <ul className="flex flex-col gap-6">
           {LEADS.map((lead, i) => (
             <li key={lead.title} className={cn("flex gap-4", RISE, stagger(i + 1))}>
@@ -225,7 +227,7 @@ export function SignInView() {
               </span>
               <div className="flex flex-col gap-1">
                 <span className="font-display text-lg font-semibold">{lead.title}</span>
-                <span className="text-ink-body">{lead.text}</span>
+                <span className="text-pretty text-ink-body">{lead.text}</span>
               </div>
             </li>
           ))}

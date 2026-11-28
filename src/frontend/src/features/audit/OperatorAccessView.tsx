@@ -10,6 +10,7 @@ import { useGetOperatorAccessQuery } from "@/store/api";
 import type { OperatorAction } from "@/store/types";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/useViewport";
 import { AppShell } from "../shell/AppShell";
 import { adminLine } from "./operatorLogModel";
 
@@ -69,9 +70,12 @@ export function OperatorAccessView() {
   const query = useGetOperatorAccessQuery(org?.slug ?? "", { skip: !org });
   const view = viewOf(query);
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
+  // On a phone the shell sets the side panel's card under a page column that fills the screen, so a short log left
+  // a dead band above it (console-small 45): there the card is the page's own last block, straight under the log.
+  const phone = useViewport() === "phone";
 
   return (
-    <AppShell crumbs={[...(org ? [{ label: org.name, href: paths.home() }] : []), { label: "Operator access" }]} aside={org ? <WhatIsLogged /> : undefined}>
+    <AppShell crumbs={[...(org ? [{ label: org.name, href: paths.home() }] : []), { label: "Operator access" }]} aside={org && !phone ? <WhatIsLogged /> : undefined}>
       <PageHeader
         className={RISE}
         title="Operator access"
@@ -135,6 +139,11 @@ export function OperatorAccessView() {
             </>
           )}
         </>
+      )}
+      {org && phone && (
+        <div className="rounded-md border bg-surface p-4 shadow-card">
+          <WhatIsLogged />
+        </div>
       )}
     </AppShell>
   );

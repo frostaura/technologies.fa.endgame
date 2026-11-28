@@ -27,7 +27,7 @@
       "step": 2,
       "kind": "demo",
       "highlight": {
-        "text": "Spent this month",
+        "selector": "section[aria-label='This month'] > :first-child",
         "note": "Then this month's spending, split into AI work and hosting."
       }
     },
@@ -35,7 +35,7 @@
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "text": "On AI work",
+        "selector": "section[aria-label='This month'] > :nth-child(2)",
         "note": "Three figures: spent this month, on AI work, on hosting."
       }
     },

@@ -14,7 +14,7 @@
         },
         {
           "click": {
-            "selector": "[data-memory] button"
+            "selector": "[data-memory] [data-memory-action='correct']"
           }
         }
       ],
@@ -74,7 +74,7 @@
             },
             {
               "click": {
-                "selector": "[data-memory] button"
+                "selector": "[data-memory] [data-memory-action='correct']"
               }
             },
             {

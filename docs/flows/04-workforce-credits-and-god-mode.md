@@ -22,7 +22,7 @@ Shared vocabulary used below:
 - **Steps:**
   1. Press "Hiring". The page title reads "Hiring for <name>" with the intro "Hires are proposed when the organisation needs someone: a new division, a project reaching a new stage, or a job that keeps coming back. In auto-mode one that fits the budget is taken on at once; otherwise it waits for you here."
   2. The proposals load (up to 200, newest first). The section "Waiting for you" holds open proposals (the list "Proposals waiting for you"). The section "Decided" holds accepted, declined and withdrawn ones (the list "Proposals decided").
-  3. Each section is one table with the columns "Proposal", "Raised", "Credits a month" and "State" — a list of cards, each column named beside its value, when its column is narrow. Every row is laid out alike and opens its proposal: "<Name>, <Role> for <place>" (the role as written; a name that is the role is said once) over the trigger text; the date it was raised; the credits it would cost a month; and its state as a tag. A proposal still waiting says whether it fits: "Fits the budget" or "More than the budget has room for" (the section already says it waits); a decided one says "Hired" / "Declined" / "Withdrawn", and never carries a budget warning. Decided proposals are newest first; past ten, "Show all <n> proposals".
+  3. Each section is one table with the columns "Proposal", "Raised", "Credits a month" and "State" — a list of cards, each column named beside its value, only when its column is narrower than a tablet's; where the page is wide, "Waiting for you" and "Decided" sit side by side. Every row is laid out alike and opens its proposal: "<Name>, <Role> for <place>" (the role as written; a name that is the role is said once) over the trigger text; the date it was raised; the credits it would cost a month; and its state as a tag. A proposal still waiting says whether it fits: "Fits the budget" or "Over budget" (its tooltip, and the proposal's own page, say "More than the budget has room for"; the section already says it waits); a decided one says "Hired" / "Declined" / "Withdrawn", and never carries a budget warning. Decided proposals are newest first; past ten, "Show all <n> proposals".
   4. The side panel holds "Contractor roles that keep coming back" (HIRE-07) and "People let go" (EMP-09). An Admin also sees "Ask for a hire" as the page header's action (HIRE-09).
 - **You know it worked when:** the heading "Hiring for <name>" appears with the "Waiting for you" section, or the empty state.
 - **Variations and refusals:**
@@ -80,7 +80,7 @@ Shared vocabulary used below:
   3. Optionally type into "A note for the record (optional)".
   4. Press "Yes, hire". The page shows the decision at once (optimistic), then reloads.
   5. The decision panel reads "<Name> was hired by <your name> on <date>.", then the note in quotes, then the link "See <Name>’s record".
-  6. The employee now exists at that level with status "Free", and appears on the org chart and in "Decided" on `/hires`.
+  6. The employee now exists at that level with status "Available", and appears on the org chart and in "Decided" on `/hires`.
 - **You know it worked when:** the badge reads "Hired" and the "See <Name>’s record" link is shown.
 - **Variations and refusals:**
   - "Not now" closes the form.
@@ -222,7 +222,7 @@ Shared vocabulary used below:
 - **Starts at:** `/employees/<id>`. Reached from the org chart node (button "<Name>’s record and memory"), the ontology graph, "See <Name>’s record", an idle card "Nothing to do", or a notification.
 - **Needs:** Viewer on the employee's level.
 - **Steps:**
-  1. The header shows the avatar (with a halo while working), the name and a status badge ("Free" / "Working" / "Paused" / "Let go"). An Admin sees the actions as one group at the header's right: "Edit the job", "Reassign", "Change budget", "Pause" (or "Resume") and "Let go"; on a phone "Edit the job" stands beside "More", which opens the rest. A chosen action opens its panel under the header.
+  1. The header shows the avatar (with a halo while working), the name and a status badge ("Available" / "Working" / "Paused" / "Let go"). An Admin sees the actions as one group at the header's right: "Edit the job", "Reassign", "Change budget", "Pause" (or "Resume") and "Let go"; on a phone "Edit the job" stands beside "More", which opens the rest as a menu over the page (Escape or a press outside closes it). A chosen action opens its panel under the header.
   2. If idle too long, the header adds "Nothing to do for <n> days".
   3. The line under the name reads "<Role> · Employee · Hired <time ago>" and " · Reports to <name>". Under it, "Works at <place>" (a link to that place) — so two employees with the same name and role are told apart by where they work, not by the colour of their avatar — and, with a current run, the link "Working now: <title>" — or, with none, "Its last piece of work", which opens the run it last worked on.
   4. The track record shows four tiles:
@@ -231,8 +231,8 @@ Shared vocabulary used below:
      - "Repairs not charged": "<n> repairs" or "No repairs of its own work".
      - "Cost so far": caption "<n> of <budget> this month", or "<n> this month, no budget of its own"; when contractors spent some of it, the line under the tiles adds "This month's cost includes the contractors it briefs; <n> of it is its own." Both figures count the contractors it briefs, as its budget does (`trackRecord.cost`; its own share is `ownToDateCredits` / `ownMonthCredits`).
      - "Estimates": the figure ("<n>% under", "<n>% over", "±<n>%") with the caption "Against estimates", or "None scored yet"; the line under the tiles adds "Usually <n>% under the estimate, scored across <n> pieces of work; the largest miss was <n>%." or "Estimates are scored once its first estimated work finishes." A run nobody owns is scored to whoever its model calls were mostly charged to, a contractor's calls counting as its briefer's — so a researcher is scored on the research it led.
-  5. "Job description", in the side panel, lists Mandate, Works at, May use, Services, Budget ("… a month, including the contractors it briefs") and Thinking power. Technical mode adds "Identifier".
-  6. "Recent work" is the console's one table (a list of cards in a narrow column) — Work, Status, When and, for tasks, Credits — in one status vocabulary: "To do", "Waiting to start", "In progress", "Waiting for you", "Paused", "Done", "Did not succeed", "Cancelled" (a cancelled piece of work never reads "Finished"); "When" reads "Started <time ago>", "Added <time ago>" or "Ended <time ago>"; Credits reads "<actual> of <estimate> estimated", "<estimate> estimated" or "—", and the column is left out when none of its work carries credits. It lists the tasks it took (up to 50, newest first); with no tasks, the runs it led (`recentRuns`, newest first, up to 12: its own, ones it held a task in, ones charged to it, ones it briefed contractors for) as "Work it led". The newest ten show, then "Show all <n> pieces of work". An employee with finished work but nothing listed reads "{Name} has finished {n} pieces of work here, none of it split into tasks (research is not)."
+  5. "Job description", in the side panel, lists Mandate, Works at, May use, Services, Budget ("… a month, including the contractors it briefs") and Thinking power. Technical mode adds "Identifier". "Contractors it has briefed" (EMP-07) follows it in the same card, under a rule.
+  6. "Recent work" is the console's one table (a list of cards in a narrow column; on a phone each piece of work is two lines, its title and then its state, when and credits) — Work, Status, When and, for tasks, Credits — in one status vocabulary: "To do", "Waiting to start", "In progress", "Waiting for you", "Paused", "Done", "Did not succeed", "Cancelled" (a cancelled piece of work never reads "Finished"); "When" reads "Started <time ago>", "Added <time ago>" or "Ended <time ago>"; Credits reads "<actual> of <estimate> estimated", "<estimate> estimated" or "—", and the column is left out when none of its work carries credits. It lists the tasks it took (up to 50, newest first); with no tasks, the runs it led (`recentRuns`, newest first, up to 12: its own, ones it held a task in, ones charged to it, ones it briefed contractors for) as "Work it led". The newest ten show, then "Show all <n> pieces of work". An employee with finished work but nothing listed reads "{Name} has finished {n} pieces of work here, none of it split into tasks (research is not)."
   7. "What <Name> remembers" (MEM-01) sits beside the work from 1600 px wide, under it below that, and "How <Name>'s memory is kept" (its last review and what changed in it) under the work; "Talk to <Name>" (EMP-08) follows the work, and "Contractors it has briefed" (EMP-07) is in the side panel.
 - **You know it worked when:** the four track-record tiles and the job description are shown.
 - **Variations and refusals:**
@@ -295,8 +295,8 @@ Shared vocabulary used below:
   1. Press "Pause". The badge becomes "Paused" at once.
   2. Every run under way that is theirs, or in which they hold a task, pauses: the Runner learns it at its next lease renewal and stops at the next step boundary. Its log says "Waiting for {Name}, who is paused. This work carries on when they are resumed."
   3. While they are paused, the factory's new work for them waits the same way (it is created paused, and a task they would claim pauses its run instead), and the Runner is never handed it.
-  4. Press "Resume". The status returns to "Free", or to "Working" if it still has a current run, and every run that waited for them goes back to the queue.
-- **You know it worked when:** the badge reads "Paused" and their work reads paused; or "Free"/"Working" after resuming and the work carries on.
+  4. Press "Resume". The status returns to "Available", or to "Working" if it still has a current run, and every run that waited for them goes back to the queue.
+- **You know it worked when:** the badge reads "Paused" and their work reads paused; or "Available"/"Working" after resuming and the work carries on.
 - **Variations and refusals:**
   - "Could not pause: …" or "Could not resume: …" rolls the badge back.
   - A person starting work for them directly — talking to them (EMP-08), a memory review (MEM-05) — is refused with 409 "{Name} is paused, so they are given no new work. Resume them first."
@@ -388,8 +388,8 @@ Shared vocabulary used below:
 - **Steps:**
   1. On the record, in the header where the actions were, "Where <Name> works again" starts at where it was ("(where it was)"); choose another place if you like.
   2. Press "Rehire <Name>" ("Its memory comes back with it, so it does not start cold.").
-  3. The badge becomes "Free" and the archived memory is restored and editable again. Its old manager is kept if that manager is still on the payroll.
-- **You know it worked when:** the badge reads "Free" and "Works at" shows the place chosen.
+  3. The badge becomes "Available" and the archived memory is restored and editable again. Its old manager is kept if that manager is still on the payroll.
+- **You know it worked when:** the badge reads "Available" and "Works at" shows the place chosen.
 - **Variations and refusals:** "Could not rehire: …". Not released: 409. "No one has been let go here." · "The people let go could not be loaded".
 - **Where:** `EmployeeView.tsx`, `HiresView.tsx` (LetGo). `GET /api/employees?scope=&includeReleased=true`, `POST /api/employees/{id}/rehire { scope? }`.
 - **Reachable from:** UI. **No MCP tool.**
@@ -449,7 +449,7 @@ Shared vocabulary used below:
 - **Needs:** nothing.
 - **Steps:**
   1. The copy reads "Written by <Name> after each task and tidied at every review. You can read, correct or remove any of it."
-  2. Each entry shows its title, its body, and a line "<kind> · About <place> · <origin>", plus a link "the task" when it came from a run. The newest ten show, then "Show all <n> entries". Past five entries, a search box ("Search <n> entries") and a filter by kind with counts ("All", "Facts", "How it works here", "Preferences", "Lessons") narrow the list; nothing matching reads "Nothing <Name> remembers matches “<words>”".
+  2. Each entry shows its title, its body in at most three lines ("Read all of it" shows the rest), and a line "<kind> · About <place> · <origin>", plus a link "the task" when it came from a run. Where the Runner cut a long text with its marker ("... [862 characters cut] ..."), the title reads at whole words with one "…"; where the body is machine text (the calls an app made, with their ids), the entry shows the sentence before it and "Show the evidence", which opens the whole text in a monospace block, the cut said as "… <n> characters not kept …". The newest ten show, then "Show all <n> entries". Past five entries, a search box ("Search <n> entries") and a filter by kind with counts ("All", "Facts", "How it works here", "Preferences", "Lessons") narrow the list; nothing matching reads "Nothing <Name> remembers matches “<words>”".
   3. Kinds: "A fact", "How it works here", "A preference", "A lesson learned".
   4. Origins: "Added by a person", "Corrected by a person", "Corrected at a review", "Merged at a review", "Learned on a task", "Remembered".
 - **You know it worked when:** the entry list, or "Nothing remembered yet", is shown.
@@ -492,7 +492,7 @@ Shared vocabulary used below:
 - **Starts at:** an entry. Press "Correct".
 - **Needs:** Builder. Not released.
 - **Steps:**
-  1. The same card opens, filled in, headed "Correct this memory".
+  1. The same card opens in the entry's place, filled in, headed "Correct this memory".
   2. Press "Save the correction". The entry changes at once.
   3. Its origin becomes "Corrected by a person".
 - **You know it worked when:** the origin line reads "Corrected by a person".
@@ -574,7 +574,7 @@ Shared vocabulary used below:
      - at exactly 0, with none: "Nothing is left to spend, and there is no overdraft, so work waits for a top-up."
      - "You are below zero. <n> credits more can be spent before work stops; the next top-up settles the debt first."
      - "You are below zero, at your limit. Work is paused until a top-up settles the debt."
-  3. Three figures follow: "Spent this month", "On AI work", "On hosting".
+  3. Three figures follow: "Spent this month", "On AI work", "On hosting" (on a phone, three across as "This month", "AI work", "Hosting").
   4. Below the budgets (CRED-02) — beside them, on a screen 1,600 wide or more — the month's two figures (CRED-04) and "Top-ups": every top-up made, with its note, its date and the amount signed, "+3,000".
 - **You know it worked when:** the balance and the three figures are shown.
 - **Variations and refusals:**
@@ -595,7 +595,7 @@ Shared vocabulary used below:
 - **Needs:** nothing.
 - **Steps:**
   1. One dense table, columns "Level", "Spent this month" and "Cap" (and, for an Admin, the row's one action); where its column is narrow the same rows are a list of cards, each column named beside its value. Rows run in tree order (by name at each level), indented: organisation, divisions, projects, apps; each level's employees with a cap of their own follow it, marked "employee" (an app is marked "app"). Each division's row has a chevron that folds away everything in it ("Hide what is in <Name>" / "Show what is in <Name>").
-  2. A row with a cap of its own shows what it spent with a slim meter against the cap ("<n> of <n> used", warning colour at 100%) and the cap in the "Cap" column. A row with none shows "↑ <n>", the cap above that holds it (its name, read aloud and on hover, is "No cap here; the cap on <Name>, <n> credits, holds"), or "—" ("No cap here or above it"). A legend under the table says what "↑" and "—" mean, once. On a phone the cap column folds into "<n> of <cap> this month".
+  2. A row with a cap of its own shows what it spent with a slim meter against the cap ("<n> of <n> used", warning colour at 100%) and the cap in the "Cap" column. A row with none shows "↑ <n>", the cap above that holds it (its name, read aloud and on hover, is "No cap here; the cap on <Name>, <n> credits, holds"), or "—" ("No cap here or above it"). A legend under the table says what "↑" and "—" mean, once. Every column's figures end on one edge, whatever a row's action says. On a phone, inside the folded row "Every level’s spending and cap", each level is a block of its own: its name set in by its depth with a rule beside it, a division's 44 px chevron before it and the row's action at its end, then "Spent this month" (with its meter) and "Cap" in the same two places on every level — the cap in one style, with "From <Name>" or "None above" under it where the level has none of its own.
   3. App and employee names link to their page. The legend says "An employee’s spending is with the contractors it briefs": its row counts their spend too, as its cap does.
 - **You know it worked when:** the tree of rows is shown with meters where caps exist.
 - **Variations and refusals:** "No spending or caps anywhere in the tree yet." when the list is empty.
@@ -645,7 +645,7 @@ Shared vocabulary used below:
 - **Level:** Advanced
 - **Learn first:** CRED-01, CRED-08.
 - **What you learn:** the organisation may choose to stop sooner than FrostAura allows, never later.
-- **Starts at:** the `/credits` aside "If you run out" ("Nothing stops at zero. You can go below it, down to your limit, and the next top-up settles it."), with "Most FrostAura allows" and "Your own limit" ("Not set" or "<n> below zero").
+- **Starts at:** the `/credits` aside "If you run out" ("Nothing stops at zero. You can go below it, down to your limit, and the next top-up settles it."), with "FrostAura's limit" and "Your own limit" ("Not set" or "<n> below zero").
 - **Needs:** Owner.
 - **Steps:**
   1. Press "Change your limit". A card opens under it headed "Your own limit". Fill in "How far below zero you may go", with the hint "FrostAura allows at most <n> below zero. Yours can be tighter, never deeper."
@@ -763,7 +763,7 @@ Shared vocabulary used below:
 - **Steps:**
   1. Operators see one slim bar on every screen: "GOD MODE", "You are a FrostAura operator. Entering an organisation is logged where its Owner can read it." on one line, the link "Every organisation" to `/operator`, and a chevron, "What God mode means", that opens the full sentence.
   2. On every screen inside an entered organisation the sentence reads "You are inside <Name> as a FrostAura operator, acting as an Admin. Your entry and everything you change here are logged where its Owner can read them.", with "Leave <Name>" (SHL-05).
-  3. A non-operator opening `/operator` sees the heading "God mode" and "God mode is for FrostAura operators" / "Your account is not one of FrostAura's operators, so these screens are closed to you."
+  3. A non-operator opening `/operator` sees the not-found page "God mode is for FrostAura operators" / "Your account is not one of FrostAura's operators, so these screens are closed to you.", with the places to go instead — never the God-mode heading over it.
 - **You know it worked when:** the band is shown, or the refusal is shown.
 - **Variations and refusals:** every `/api/operator/*` call returns 403 "Only FrostAura operators may do this." to non-operators and to any access token, because God mode is never available by token or MCP.
 - **Where:** `shell/GodModeBand.tsx`, `lib/useActiveOrganisation.ts`, `operator/OperatorView.tsx`, `AccessService.IsOperatorEmail`.
@@ -779,7 +779,7 @@ Shared vocabulary used below:
 - **Needs:** operator.
 - **Steps:**
   1. Under the section's line "Entering one is logged where its Owner can read it.", one card per organisation, one under another, every card on the same grid: the name with a badge "In credit", "Below zero" or "At its limit", and "<slug> · since <date>" (plus the status when not active).
-  2. Beside it, in the same four places on every card, "Balance" (red below zero), "Overdraft allowed" ("<n> below zero", with "Their own: <n>; yours: <n>" or "Set by you: <n>"), "Apps" and "Last active" ("Never"). The actions ("Enter <Org>", "Top up", "Deepest overdraft") run along the card's foot, and a form they open spans the card.
+  2. Beside it, in the same four places on every card, "Balance" (red below zero), "Overdraft allowed" ("<n> below zero", the limit that holds, with whose it is: "Set by you", "Their own limit" when theirs is tighter, or "Yours · theirs <n>"), "Apps" and "Last active" ("Never"). The actions ("Enter <Org>", "Top up", "Deepest overdraft") run along the card's foot (on a phone, "Enter <Org>" across the top and the other two side by side under it), and a form they open spans the card.
   3. Waiting requests show "One top-up request is waiting." or "<n> top-up requests are waiting." under the name.
 - **You know it worked when:** a card is listed for each organisation.
 - **Variations and refusals:** empty "No organisations yet" with "Provision the first one for an invited Owner." Failed: "The organisations could not be loaded". Technical mode adds the id.

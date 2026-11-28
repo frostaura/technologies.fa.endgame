@@ -32,7 +32,8 @@ import { parseCredits } from "../credits/creditsModel";
 import { Disclosure, Fold } from "@/components/Fold";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { AppShell } from "../shell/AppShell";
-import { pricingRows, STANDING } from "./operatorModel";
+import { NotFoundPage } from "@/components/states";
+import { overdraftWhose, pricingRows, STANDING } from "./operatorModel";
 
 /**
  * God mode (UC-111), for FrostAura operators only and distinctly marked: every organisation with its
@@ -53,11 +54,12 @@ export function OperatorView() {
         ) : undefined
       }
     >
-      <PageHeader className={RISE} title="God mode" lead="Every organisation on Endgame. Entering one, topping it up or changing its overdraft is written to a log its Owner reads — operator access is never silent." />
+      {/* Someone who is not an operator gets the not-found page, never a heading that promises every organisation above a lone refusal (real-stack 39). */}
       {me.data && !operator ? (
-        <Failed title="God mode is for FrostAura operators" reason="Your account is not one of FrostAura's operators, so these screens are closed to you." status={403} />
+        <NotFoundPage title="God mode is for FrostAura operators">Your account is not one of FrostAura&rsquo;s operators, so these screens are closed to you.</NotFoundPage>
       ) : operator ? (
         <>
+          <PageHeader className={RISE} title="God mode" lead="Every organisation on Endgame. Entering one, topping it up or changing its overdraft is written to a log its Owner reads — operator access is never silent." />
           <ErrorBoundary name="Every organisation">
             <Organisations />
           </ErrorBoundary>
@@ -169,8 +171,9 @@ function OrganisationCard({ org }: { org: OperatorOrganisation }) {
         <Stat
           plain
           label="Overdraft allowed"
-          value={`${formatNumber(org.overdraft.effective)} below zero`}
-          caption={org.overdraft.ownLimit !== null ? `Their own: ${formatNumber(org.overdraft.ownLimit)}; yours: ${formatNumber(org.overdraft.frostauraLimit)}` : `Set by you: ${formatNumber(org.overdraft.frostauraLimit)}`}
+          value={`${formatNumber(Math.min(org.overdraft.frostauraLimit, org.overdraft.ownLimit ?? Number.POSITIVE_INFINITY))} below zero`}
+          // The figure is the limit that holds; the caption only says whose it is, short enough for its slot (console-desktop 38).
+          caption={overdraftWhose(org.overdraft.ownLimit, org.overdraft.frostauraLimit)}
         />
         <Stat plain label="Apps" value={formatNumber(org.apps)} />
         <Stat plain label="Last active" value={org.lastActivityAt ? timeAgo(org.lastActivityAt) : "Never"} />
@@ -184,9 +187,10 @@ function OrganisationCard({ org }: { org: OperatorOrganisation }) {
           </Link>
         </div>
       )}
-      <div className="flex flex-wrap gap-2 lg:col-span-2">
+      {/* On a phone the actions are a grid, never a row that wraps two and one (console-small 46): entering across the top. */}
+      <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 lg:col-span-2">
         {!entry && (
-          <Button size="sm" variant="secondary" onClick={() => void go()} disabled={entering.isLoading}>
+          <Button size="sm" variant="secondary" className="max-sm:col-span-2" onClick={() => void go()} disabled={entering.isLoading}>
             {entering.isLoading ? "Entering…" : `Enter ${org.name}`}
           </Button>
         )}

@@ -44,10 +44,12 @@ import { AppShell, type Crumb } from "../shell/AppShell";
 import { usePageConversation } from "../conversation/pageConversation";
 import { TalkLauncher } from "../shell/talk";
 import { Fold } from "@/components/Fold";
+import { useViewport } from "@/lib/useViewport";
 import { namesFor } from "../home/treeModel";
 import { useAppDispatch } from "@/store";
 import { JobFields } from "./JobFields";
 import { GROWING } from "./layout";
+import { joinCut, splitMemory } from "./memoryText";
 import {
   MEMORY_KIND,
   MEMORY_KINDS,
@@ -173,7 +175,8 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
   return (
     <>
       {/* A phone draws who this is first, then the button that opens the conversation with it (the order classes). */}
-      <header className={cn("flex flex-wrap items-start justify-between gap-x-8 gap-y-4 max-sm:-order-2", RISE)}>
+      {/* Above what follows, so the phone's "More" menu opens over the figures, not under them. */}
+      <header className={cn("relative z-10 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 max-sm:-order-2", RISE)}>
         <div className="flex min-w-0 items-center gap-4 max-sm:items-start">
           <span className={cn("rounded-full", !released && employee.status === "working" && "animate-halo motion-reduce:animate-none")}>
             <Avatar name={employee.name} seed={employee.id} size="lg" className="max-sm:size-12 max-sm:text-xl" />
@@ -278,12 +281,14 @@ function EmployeeAside({ detail, tree }: { detail: EmployeeDetail; tree: Tree | 
   const job = employee.jobDescription;
   const contractor = employee.kind === "contractor";
   return (
-    <>
+    // One card (console-desktop 37): the job, then the contractors it briefs under a rule — never a tall card beside a
+    // one-line one. Under the page it is the whole row, and its parts flow into as many columns as fit.
+    <div className="flex flex-col gap-5">
       <section aria-labelledby="job-title" className="flex flex-col gap-4">
         <h2 id="job-title" className="text-base font-semibold">
           Job description
         </h2>
-        <dl className="flex flex-col gap-3.5">
+        <dl className="grid grid-cols-card-fill items-start gap-x-8 gap-y-3.5">
           <JobRow label="Mandate">
             <span className="whitespace-pre-line">{job.mandate || "Not written yet"}</span>
           </JobRow>
@@ -307,8 +312,10 @@ function EmployeeAside({ detail, tree }: { detail: EmployeeDetail; tree: Tree | 
           )}
         </dl>
       </section>
-      <ContractorsBriefed detail={detail} />
-    </>
+      <div className="border-t pt-5 empty:hidden">
+        <ContractorsBriefed detail={detail} />
+      </div>
+    </div>
   );
 }
 
@@ -344,6 +351,8 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
   const [rehireTo, setRehireTo] = useState(employee.scope);
   const [budget, setBudget] = useState(employee.jobDescription.monthlyCreditLimit?.toString() ?? "");
   const busy = updating.isLoading || acting.isLoading || reassigning.isLoading || rehiring.isLoading;
+  // In the phone's menu the choices are its rows, not four outlined buttons stacked in a box (console-small 44).
+  const item = useViewport() === "phone" ? "quiet" : "secondary";
   const released = employee.status === "released";
   const contractor = employee.kind === "contractor";
   const org = tree?.organisation?.slug ?? employee.scope.split("/")[0] ?? "";
@@ -397,7 +406,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
       buttons: (
         <form
           aria-label={`Rehire ${employee.name}`}
-          className="flex min-w-0 flex-col gap-1.5 max-sm:w-full sm:items-end"
+          className="flex min-w-0 flex-col gap-1.5 max-sm:w-full sm:max-lg:items-start lg:items-end"
           onSubmit={(e) => {
             e.preventDefault();
             void run(
@@ -453,19 +462,19 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
       }
       note={employee.standing !== null ? "A standing hire is never let go: every organisation keeps one." : null}
     >
-      <Button variant="secondary" aria-expanded={open === "reassign"} onClick={() => toggle("reassign")} disabled={busy} className={MENU_ITEM}>
+      <Button variant={item} aria-expanded={open === "reassign"} onClick={() => toggle("reassign")} disabled={busy} className={MENU_ITEM}>
         Reassign
       </Button>
-      <Button variant="secondary" aria-expanded={open === "budget"} onClick={() => toggle("budget")} disabled={busy} className={MENU_ITEM}>
+      <Button variant={item} aria-expanded={open === "budget"} onClick={() => toggle("budget")} disabled={busy} className={MENU_ITEM}>
         Change budget
       </Button>
       {employee.status === "paused" ? (
-        <Button variant="secondary" onClick={() => void run(() => update({ id: employee.id, patch: { status: "idle" } }).unwrap(), "resume")} disabled={busy} className={MENU_ITEM}>
+        <Button variant={item} onClick={() => void run(() => update({ id: employee.id, patch: { status: "idle" } }).unwrap(), "resume")} disabled={busy} className={MENU_ITEM}>
           Resume
         </Button>
       ) : (
         <Button
-          variant="secondary"
+          variant={item}
           onClick={() =>
             void run(
               () =>
@@ -595,7 +604,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
 }
 
 /** An action inside the group: a button in the row on a tablet or a desktop, a full-width button of the menu on a phone. */
-const MENU_ITEM = "max-sm:w-full";
+const MENU_ITEM = "max-sm:w-full max-sm:justify-start";
 
 /**
  * The header's actions: one row from a tablet up; on a phone, the first action beside "More", which
@@ -606,6 +615,7 @@ function ActionGroup({ first, note, children }: { first: ReactNode; note?: strin
   const [menu, setMenu] = useState(false);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const group = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -613,9 +623,25 @@ function ActionGroup({ first, note, children }: { first: ReactNode; note?: strin
     el.addEventListener("endgame:reveal", reveal);
     return () => el.removeEventListener("endgame:reveal", reveal);
   }, []);
+  // A menu, not a block that pushes the page down (console-small 44): it closes on Escape and on a press outside it.
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent) => {
+      if (!group.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenu(false);
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [menu]);
   return (
     <div className="flex min-w-0 flex-col gap-2 max-sm:w-full sm:items-end">
-      <div role="group" aria-label="Actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
+      <div ref={group} role="group" aria-label="Actions" className="relative flex flex-wrap items-center gap-2 max-sm:w-full">
         {first}
         <Button variant="secondary" aria-expanded={menu} aria-controls={id} onClick={() => setMenu((x) => !x)} className="sm:hidden">
           More
@@ -625,7 +651,11 @@ function ActionGroup({ first, note, children }: { first: ReactNode; note?: strin
           ref={box}
           id={id}
           data-fold-body=""
-          className={cn("sm:contents", menu ? "max-sm:flex" : "max-sm:hidden", "w-full flex-col gap-1 rounded-md border bg-surface p-2 shadow-card")}
+          className={cn(
+            "sm:contents",
+            menu ? "max-sm:flex" : "max-sm:hidden",
+            "max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:z-40 max-sm:mt-2 max-sm:flex-col max-sm:gap-0.5 max-sm:rounded-md max-sm:border max-sm:border-border-strong max-sm:bg-surface max-sm:p-1.5 max-sm:shadow-menu",
+          )}
           onClick={(e) => {
             // A choice made from the menu closes it; the panel it opens is under the header.
             if ((e.target as HTMLElement).closest("button")) setMenu(false);
@@ -753,10 +783,12 @@ function ledRow(r: LedRun): WorkRow {
 /** Recent work's columns: the work takes the room; credits only where its work is split into tasks. */
 const WORK_COLUMNS: Column[] = [
   // The work takes the flexible room (console-desktop 37): its title wraps to two lines before anything else does.
-  { key: "work", header: "Work", kind: "grow", track: "minmax(0, 3fr)" },
-  { key: "status", header: "Status", kind: "status" },
-  { key: "when", header: "When", kind: "date" },
-  { key: "credits", header: "Credits", kind: "figure", track: "minmax(8rem, 0.8fr)" },
+  // Beside the memory from 1600 the table has about 760 px: the other columns take only what their words need, so a
+  // title keeps the rest and reads whole in up to three lines (console-desktop 37, round two).
+  { key: "work", header: "Work", kind: "grow", track: "minmax(0, 1fr)" },
+  { key: "status", header: "Status", kind: "status", track: "8.5rem" },
+  { key: "when", header: "When", kind: "date", track: "9.5rem" },
+  { key: "credits", header: "Credits", kind: "figure", track: "8rem" },
 ];
 
 /**
@@ -777,6 +809,7 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
   const list = useShowAll(rows, 10, "pieces of work");
   // Credits only where some piece of work carries them: never a column of dashes (real-stack 45).
   const withCredits = byTasks && rows.some((r) => r.credits !== null);
+  const phone = useViewport() === "phone";
 
   return (
     <section aria-labelledby="work-title" className="flex min-w-0 flex-col gap-3.5">
@@ -800,6 +833,33 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
           </p>
         ) : (
           <>
+            {phone ? (
+              // A phone: each piece of work is two lines — its title, then its state, when and what it cost on one line —
+              // never a card of three labelled rows, which made forty pieces one 23,000 px list (console-small 43).
+              <ul aria-label={byTasks ? "Tasks" : "Work it led"} className="flex flex-col divide-y rounded-md border bg-surface px-4 shadow-card">
+                {list.shown.map((r) => {
+                  const s = workStatus(r.status);
+                  return (
+                    <li key={r.id} data-status={r.status} className="flex min-w-0 flex-col gap-1.5 py-3">
+                      {r.href ? (
+                        <Link href={r.href} title={r.title} className={cn(LINK, "line-clamp-2")}>
+                          {r.title}
+                        </Link>
+                      ) : (
+                        <span title={r.title} className="line-clamp-2 font-medium">
+                          {r.title}
+                        </span>
+                      )}
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-body">
+                        <Badge tone={s.tone}>{s.label}</Badge>
+                        <span className="whitespace-nowrap">{r.when}</span>
+                        {withCredits && r.credits && <span className="whitespace-nowrap text-ink-muted">{r.credits}</span>}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
             <Table label={byTasks ? "Tasks" : "Work it led"} columns={withCredits ? WORK_COLUMNS : WORK_COLUMNS.slice(0, 3)} at="narrow">
               {list.shown.map((r) => {
                 const s = workStatus(r.status);
@@ -811,7 +871,7 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
                           {r.title}
                         </Link>
                       ) : (
-                        <span title={r.title} className="line-clamp-2 font-medium">
+                        <span title={r.title} className="line-clamp-3 font-medium">
                           {r.title}
                         </span>
                       )}
@@ -831,6 +891,7 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
                 );
               })}
             </Table>
+            )}
             {list.control}
           </>
         ))}
@@ -1070,10 +1131,12 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
         Its actions sit beside its title at the row's right edge where the row has the room, never a gap away under
         the text (console-desktop 35); in a narrow column they wrap under the entry rather than squeeze its words.
       */}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+      {/* Corrected in place (console-desktop 36): while its form is open the form stands where the entry's words were,
+          from the row's own edge, never a box offset under the button that opened it. */}
+      <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-1", editing && "hidden")}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
-          <span className="font-semibold">{entry.title}</span>
-          <span className="whitespace-pre-line text-ink-body">{entry.body}</span>
+          <span className="font-semibold">{joinCut(entry.title)}</span>
+          <MemoryWords body={entry.body} />
           <span className="text-xs text-ink-muted">
             {MEMORY_KIND[entry.kind]} · About {scopeName(tree, entry.scope || employee.scope)} · {pending ? "Saving…" : entryOrigin(entry, changes)}
             {entry.sourceRunId && (
@@ -1088,7 +1151,7 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
         </div>
         {editable && !pending && !removing && !editing && (
           <span className="-mx-3 -my-1 flex shrink-0 gap-1">
-            <Button size="sm" variant="quiet" onClick={() => setEditing(true)}>
+            <Button size="sm" variant="quiet" data-memory-action="correct" onClick={() => setEditing(true)}>
               Correct
             </Button>
             <Button size="sm" variant="quiet" onClick={() => setRemoving(true)}>
@@ -1097,7 +1160,7 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           </span>
         )}
       </div>
-      {editing && <MemoryForm employee={employee} entry={entry} includeArchived={includeArchived} onDone={() => setEditing(false)} className="mt-2" />}
+      {editing && <MemoryForm employee={employee} entry={entry} includeArchived={includeArchived} onDone={() => setEditing(false)} className="!ml-0 !mr-0" />}
       {removing && (
         <ConfirmCard
           label="Confirm removing"
@@ -1121,6 +1184,57 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * A memory's words as a person reads them (real-stack 50): at most three lines, with the rest a press away; where
+ * the Runner wrote machine text (a cut evaluator's fault, the calls an app made with their ids), the sentence
+ * before it, and the evidence itself kept whole in a monospace block that opens on request.
+ */
+function MemoryWords({ body }: { body: string }) {
+  const { words, evidence } = useMemo(() => splitMemory(body), [body]);
+  const [whole, setWhole] = useState(false);
+  const [proof, setProof] = useState(false);
+  const [cut, setCut] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const proofId = useId();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [words]);
+  return (
+    <>
+      {words && (
+        <span ref={ref} className={cn("whitespace-pre-line text-ink-body", !whole && "line-clamp-3")}>
+          {words}
+        </span>
+      )}
+      {(cut || whole || evidence) && (
+        <span className="-ml-3 flex flex-wrap">
+          {(cut || whole) && (
+            <Button size="sm" variant="quiet" aria-expanded={whole} onClick={() => setWhole((x) => !x)}>
+              {whole ? "Show less" : "Read all of it"}
+            </Button>
+          )}
+          {evidence && (
+            <Button size="sm" variant="quiet" aria-expanded={proof} aria-controls={proofId} onClick={() => setProof((x) => !x)}>
+              {proof ? "Hide the evidence" : "Show the evidence"}
+            </Button>
+          )}
+        </span>
+      )}
+      {evidence && proof && (
+        <pre id={proofId} aria-label="The evidence" className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-xs border bg-ground px-3 py-2.5 font-mono text-xs text-ink-body">
+          {evidence}
+        </pre>
+      )}
+    </>
   );
 }
 

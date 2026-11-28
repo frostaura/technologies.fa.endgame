@@ -45,3 +45,8 @@ export function toViewState(query: {
 export function formatLatency(ms: number): string {
   return formatDuration(ms);
 }
+
+/** The services with every one not answering first, each group in the order the server lists them. */
+export function unhealthyFirst<T extends { state: string }>(services: readonly T[]): T[] {
+  return [...services.filter((s) => s.state !== "healthy"), ...services.filter((s) => s.state === "healthy")];
+}

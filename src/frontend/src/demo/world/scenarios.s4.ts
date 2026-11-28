@@ -483,6 +483,37 @@ function longRecord(w: World) {
       archived: false,
     });
   }
+  // Two lessons as the real stack writes them (real-stack 50): BuildWorkflow's "Sent back", its title and the
+  // evaluator's fault cut by the harness's marker, the fault quoting the calls the app made with their ids.
+  const calls = Array.from({ length: 9 }, (_, i) => `PUT api/bookings/${uuidFor(`booking:s4:long:${i}`)}/players/${uuidFor(`player:s4:long:${i}`)}`).join(", ");
+  added.unshift(
+    {
+      id: uuidFor("memory:s4:long:sent-back:1"),
+      employeeId: kasper.id,
+      scope: COURT,
+      title: "Sent back: A member sees their own bookings first, with the ... [412 characters cut] ... ings for the week ahead on one screen.",
+      body: `Requirement r3 ("A member sees their own bookings first, then the courts free this evening") is marked met, but its evidence names no call_app call that was made (calls made: GET api/bookings, POST api/bookings, GET api/bookings/${uuidFor("booking:s4:long:a")}, ${calls.slice(0, 220)}\n\n... [1487 characters cut] ...\n\n${calls.slice(-260)}).`,
+      kind: "lesson",
+      sourceRunId: run?.run.id ?? null,
+      createdAt: ago(12),
+      updatedAt: ago(12),
+      lastReviewedAt: null,
+      archived: false,
+    },
+    {
+      id: uuidFor("memory:s4:long:sent-back:2"),
+      employeeId: kasper.id,
+      scope: COURT,
+      title: "Sent back: A member sees their own bookings first, with the ... [412 characters cut] ... ings for the week ahead on one screen.",
+      body: "The evaluator gave no verdict; treat the item as unchecked and check it again.",
+      kind: "lesson",
+      sourceRunId: run?.run.id ?? null,
+      createdAt: ago(14),
+      updatedAt: ago(14),
+      lastReviewedAt: null,
+      archived: false,
+    },
+  );
   w.memory = [...added, ...w.memory];
   kasper.memoryEntries = w.memory.filter((x) => x.employeeId === kasper.id && !x.archived).length;
   const titles = [

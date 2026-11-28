@@ -987,13 +987,13 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 
 ### AUTO-04 Go back to the inherited setting
 - **Who:** Admin.
-- **Starts at:** **"Use the inherited setting"**, shown beside a value set at this level.
+- **Starts at:** **"Use the inherited setting"**, shown beside a value set at this level (at the organisation, where nothing is above it, **"Use the default"**).
 - **Needs:** a value set here.
 - **Level:** Core. **Learn first:** AUTO-02.
 - **What you learn:** removing a setting lets the one from above apply again.
 - **Steps:**
   1. Press **"Use the inherited setting"**.
-  2. The origin changes to "Inherited from …" or "Not set anywhere…".
+  2. The origin changes to "Inherited from …" or, at the organisation, "Not set anywhere…".
 - **You know it worked when:** "Set here" disappears.
 - **Variations and refusals:** refused: "Not changed: …".
 - **Where:** `DELETE /api/autonomy?key=`.

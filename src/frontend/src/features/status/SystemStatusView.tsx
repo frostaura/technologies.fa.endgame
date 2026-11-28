@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
 import { useGetSystemStatusQuery, type ServiceHealth, type SystemStatus } from "@/store/api";
 import { formatTime } from "@/lib/format";
-import { POLL_INTERVAL_MS, formatLatency, toViewState } from "./statusModel";
+import { POLL_INTERVAL_MS, formatLatency, toViewState, unhealthyFirst } from "./statusModel";
 
 export function SystemStatusView() {
   const query = useGetSystemStatusQuery(undefined, { pollingInterval: POLL_INTERVAL_MS, skipPollingIfUnfocused: true });
@@ -15,7 +15,9 @@ export function SystemStatusView() {
 
   return (
     <section aria-labelledby="system-status-title" className="flex flex-col gap-6">
+      {/* "Check again" stands on the title's line, not the subtitle's (console-desktop 41). */}
       <PageHeader
+        className="items-start"
         titleId="system-status-title"
         title="System status"
         lead="Every service, asked directly whether it is healthy."
@@ -75,8 +77,10 @@ function LoadedState({ status, stale }: { status: SystemStatus; stale: { reason:
           </CardContent>
         </Card>
       ) : (
-        <ul aria-label="Services" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
-          {status.services.map((service) => (
+        // What is not answering comes first; each card ends with its content, so one long answer never leaves its
+        // row's neighbours half empty; four across where there is room, so eight services are two full rows (console-desktop 41).
+        <ul aria-label="Services" className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {unhealthyFirst(status.services).map((service) => (
             <li key={service.key}>
               <ServiceCard service={service} />
             </li>
@@ -95,16 +99,14 @@ function summariseUnhealthy(count: number, total: number): string {
 function ServiceCard({ service }: { service: ServiceHealth }) {
   const healthy = service.state === "healthy";
   return (
-    <Card data-service={service.key} data-state={service.state} className="h-full">
+    <Card data-service={service.key} data-state={service.state}>
       <CardHeader className="flex-row items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <CardTitle>{service.name}</CardTitle>
           <p className="font-mono text-xs text-ink-muted">{formatLatency(service.latencyMs)}</p>
         </div>
-        <Badge tone={healthy ? "good" : "bad"}>
-          <span aria-hidden className={cn("size-2 rounded-full", healthy ? "bg-success" : "bg-attention-text")} />
-          {healthy ? "Healthy" : "Unhealthy"}
-        </Badge>
+        {/* The one tag, as the verdict above draws it (real-stack 40): no dot of its own. */}
+        <Badge tone={healthy ? "good" : "bad"}>{healthy ? "Healthy" : "Unhealthy"}</Badge>
       </CardHeader>
       {service.detail && (
         <CardContent>

@@ -42,3 +42,10 @@ export const STANDING: Record<OperatorOrganisation["standing"], { label: string;
   overdrawn: { label: "Below zero", tone: "warn" },
   "at-limit": { label: "At its limit", tone: "bad" },
 };
+
+/** Whose limit holds, in a few words: the figure above it says how deep (console-desktop 38). */
+export function overdraftWhose(own: number | null, yours: number): string {
+  if (own === null || own === yours) return "Set by you";
+  // Theirs tighter: the figure is theirs, and yours is in the form that changes it. Yours tighter: theirs is said, as it is not shown.
+  return own < yours ? "Their own limit" : `Yours · theirs ${formatNumber(own)}`;
+}
