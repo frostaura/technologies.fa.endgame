@@ -185,14 +185,15 @@ function Limit({
             )}
           </ConfirmCard>
         ) : (
-          // The quiet buttons' words start at the text's edge, not their own padding's (console-desktop 24).
-          <span className="-ml-3 flex flex-wrap gap-1">
-            <Button size="sm" variant="quiet" onClick={() => setOpen(true)}>
+          // Set or change it (outlined), and remove it with the house's one control that asks to remove, as Secrets'
+          // "Replace" and "Remove" are (console-desktop 17, 24).
+          <span className="flex flex-wrap gap-2 pt-1">
+            <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
               {/* Short, so the side card never cuts it: the card's title says what "its own" is. */}
               {own ? "Change it" : "Set its own"}
             </Button>
             {own && (
-              <Button size="sm" variant="quiet" disabled={removing.isLoading} onClick={() => void drop()}>
+              <Button size="sm" variant="danger-outline" disabled={removing.isLoading} onClick={() => void drop()}>
                 Remove it
               </Button>
             )}

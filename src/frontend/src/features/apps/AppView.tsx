@@ -618,7 +618,7 @@ function Sharing({ app }: { app: AppDetail }) {
                       </span>
                       <Badge tone={share.registered ? "good" : "neutral"}>{share.registered ? "Registered" : `Invited ${timeAgo(share.invitedAt)}`}</Badge>
                     </div>
-                    <Button size="sm" variant="quiet" className="shrink-0 max-sm:-ml-3" onClick={() => setConfirmRemove(share.email)} aria-label={`Stop sharing with ${share.email}`}>
+                    <Button size="sm" variant="danger-outline" className="shrink-0" onClick={() => setConfirmRemove(share.email)} aria-label={`Stop sharing with ${share.email}`}>
                       Stop sharing
                     </Button>
                   </div>

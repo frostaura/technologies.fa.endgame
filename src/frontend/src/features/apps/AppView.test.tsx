@@ -134,6 +134,33 @@ describe("AppView", () => {
     expect(((await screen.findByRole("radio", { name: /Private: only people in Acme/ })) as HTMLInputElement).checked).toBe(true);
   });
 
+  // console-desktop 22: never published and nothing measured is one line, not three figures of "—".
+  it("says a never-published app is not published yet in one line, with what it has cost", async () => {
+    stub(json({ ...APP, publishedAt: null, version: null, telemetry: null, cost: { monthCredits: 3, capCredits: null } }));
+    renderWithStore(<AppView appId="a1" />);
+    const line = await screen.findByTestId("not-published-yet");
+    expect(line.textContent).toContain("Not published yet");
+    expect(line.textContent).toContain("It has cost 3 credits this month.");
+    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+  });
+
+  // console-small 30: the problem and its remedy come before the dead "Open the app".
+  it("leads a stopped app with its problem and remedy, then the quiet \"Open the app\"", async () => {
+    stub(json({ ...APP, status: "failed", health: { state: "down", summary: "It crashed and visitors see an unavailable page." } }));
+    renderWithStore(<AppView appId="a1" />);
+    const rebuild = await screen.findByRole("button", { name: "Rebuild and restart" });
+    const open = screen.getByRole("link", { name: "Open the app" });
+    expect(rebuild.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(open.className).not.toMatch(/bg-primary/);
+  });
+
+  // console-small 34: asleep is said on the Health tile, not only inside a fold.
+  it("says an asleep app is asleep on its Health tile", async () => {
+    stub(json(APP));
+    renderWithStore(<AppView appId="a1" />);
+    expect((await screen.findByRole("region", { name: "Today" })).textContent).toContain("Asleep, no errors");
+  });
+
   it("says when there is no traffic to measure, rather than showing zeros", async () => {
     stub(json({ ...APP, telemetry: { visitsToday: 0, requestsToday: 0, errorsToday: 0, latencyP50Ms: null, latencyP95Ms: null, lastVisitAt: null } }));
     renderWithStore(<AppView appId="a1" />);

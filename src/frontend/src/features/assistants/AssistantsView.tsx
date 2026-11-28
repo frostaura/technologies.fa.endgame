@@ -166,7 +166,8 @@ function TokenRow({ token, technical, organisation }: { token: AccessToken; tech
         <div className="flex items-center justify-end gap-2">
           <Badge tone={s.tone}>{s.label}</Badge>
           {token.active && !confirm && (
-            <Button size="sm" variant="quiet" disabled={revoking.isLoading} onClick={() => setConfirm(true)}>
+            // The house's one control that asks to remove, as Secrets' "Remove" is (console-desktop 17).
+            <Button size="sm" variant="danger-outline" disabled={revoking.isLoading} onClick={() => setConfirm(true)}>
               Revoke
             </Button>
           )}

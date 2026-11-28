@@ -110,10 +110,14 @@ for (const size of SIZES) {
       }
       const field = page.getByLabel("Sleeps after this many idle minutes");
       const save = page.getByRole("form", { name: "Idle minutes before it sleeps" }).getByRole("button", { name: "Save" });
-      const f = await field.boundingBox();
-      const s = await save.boundingBox();
-      expect(f && s).toBeTruthy();
-      if (f && s) expect(Math.abs(f.y + f.height / 2 - (s.y + s.height / 2)), "Save is not on its field's row").toBeLessThanOrEqual(2);
+      // Both measured in one frame: the page may still be scrolling to the fold just opened at its foot.
+      await expect(save).toBeVisible();
+      const off = await field.evaluate((f, s) => {
+        const a = f.getBoundingClientRect();
+        const b = (s as HTMLElement).getBoundingClientRect();
+        return Math.abs(a.top + a.height / 2 - (b.top + b.height / 2));
+      }, await save.elementHandle());
+      expect(off, "Save is not on its field's row").toBeLessThanOrEqual(2);
     });
 
     test("every chart a tile draws shows its marks: bars in the accent with their value at the end, a line over its grid", async ({ page }) => {
@@ -252,3 +256,72 @@ test.describe("the hosted app's header, as the kit draws it", () => {
     });
   }
 });
+
+/**
+ * Round four (the apps lane): a main column beside a short side column that stays in view, never a narrow column running a
+ * screen past the page (console-desktop 19, real-stack 41); the page's sections in two stacks that use the page's width,
+ * each card as wide as its stack (real-stack 42); a crashed or paused app's remedy under its title (console-small 30).
+ */
+for (const size of [{ width: 1920, height: 1080 }, { width: 2560, height: 1300 }] as const) {
+  test(`at ${size.width} the side column fits the screen and stays in view, and the page uses its width`, async ({ page }) => {
+    await page.setViewportSize(size);
+    for (const scenario of ["app-busy", "app-crashed", "app-not-published"]) {
+      await open(page, scenario);
+      const side = page.locator("[data-side-panel]");
+      const box = await side.boundingBox();
+      expect(box, scenario).toBeTruthy();
+      if (!box) continue;
+      expect(box.height, `${scenario}: the side column is taller than the screen`).toBeLessThan(size.height - 120);
+      expect(await side.evaluate((el) => getComputedStyle(el).position), scenario).toBe("sticky");
+      // Scrolled to the page's foot, the side column is still on screen.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(side).toBeInViewport();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      // The sections fill the page column's width.
+      const room = await page.locator("main").evaluate((m) => {
+        const cs = getComputedStyle(m);
+        return m.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      });
+      const sections = await page.getByTestId("app-sections").boundingBox();
+      expect((sections?.width ?? 0) / room, `${scenario}: the sections leave the page's width empty`).toBeGreaterThan(0.97);
+    }
+  });
+}
+
+test("at 2560 the two stacks of sections sit side by side, their tops level, every card the width of its stack", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await open(page, "app-busy");
+  const stacks = page.getByTestId("app-sections").locator(":scope > div");
+  const [a, b] = [await stacks.nth(0).boundingBox(), await stacks.nth(1).boundingBox()];
+  expect(a && b).toBeTruthy();
+  if (!a || !b) return;
+  expect(Math.abs(a.y - b.y), "the stacks' tops").toBeLessThanOrEqual(1);
+  expect(b.x).toBeGreaterThan(a.x + a.width);
+  for (const stack of [stacks.nth(0), stacks.nth(1)]) {
+    const width = (await stack.boundingBox())?.width ?? 0;
+    const cards = await stack.locator(":scope > div > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    for (const w of cards) expect(Math.abs(w - width), "a card narrower than its stack").toBeLessThanOrEqual(1);
+  }
+  // Every version's title has a line of its own: never squeezed into a sliver beside who made it (real-stack 42).
+  const titles = await page.getByRole("list", { name: "Versions" }).locator("li > div > span:first-child").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  expect(titles.length).toBeGreaterThan(1);
+  for (const w of titles) expect(w).toBeGreaterThan(300);
+});
+
+for (const size of [{ width: 375, height: 812 }, { width: 1512, height: 900 }] as const) {
+  test(`at ${size.width} a crashed or paused app leads with its problem and its remedy, above "Open the app"`, async ({ page }) => {
+    await page.setViewportSize(size);
+    for (const [scenario, action] of [["app-crashed", "Rebuild and restart"], ["app-paused", "Raise the budget"]] as const) {
+      await open(page, scenario);
+      const remedy = page.getByRole(scenario === "app-paused" ? "link" : "button", { name: action });
+      await expect(remedy, scenario).toBeInViewport();
+      const r = await remedy.boundingBox();
+      const o = await page.getByRole("link", { name: "Open the app" }).boundingBox();
+      expect(r && o && r.y < o.y, `${scenario}: the remedy is not above "Open the app"`).toBe(true);
+      // Its current version is not "Live now" while the app is down or paused (console-small 31).
+      await openFolds(page);
+      await expect(page.getByRole("list", { name: "Versions" }).getByText("Live now")).toHaveCount(0);
+      await expect(page.getByRole("list", { name: "Versions" }).getByText("Current version")).toHaveCount(1);
+    }
+  });
+}
