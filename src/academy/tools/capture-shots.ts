@@ -37,7 +37,8 @@ const scriptsDir = path.join(root, "scripts");
 /** Where the pictures go: `public/shots/`, or `SHOTS_OUT` (a scratch copy to try a change on). */
 const out = path.resolve(process.env.SHOTS_OUT ?? path.join(root, "public/shots"));
 const port = Number(process.env.SHOTS_PORT ?? 5691);
-const VIEWPORT = { width: 1180, height: 760 };
+/** The laptop's console (`CONSOLE.desk`): every script is checked at it, and a picture stands in for it in its frame. Under 1,200 px the console's conversation pane is a drawer, so a narrower picture would not show what the lesson plays. */
+const VIEWPORT = { width: 1280, height: 800 };
 /** A flow taught on the phone's console at every size (`device: "phone"`, SHL-07) is pictured on it too. */
 const PHONE = { width: 390, height: 640 };
 const QUALITY = Number(process.env.SHOTS_QUALITY ?? 0.72);
