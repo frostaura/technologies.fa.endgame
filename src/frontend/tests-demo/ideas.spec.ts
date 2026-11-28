@@ -110,11 +110,15 @@ test.describe("a verdict at 1920 × 1080, on real-sized research", () => {
 test.describe("a verdict at 1280 × 800", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("keeps the decision in view while the evidence scrolls past", async ({ page }) => {
-    await open(page, "verdict-do-not-build");
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await expect(page.locator("[data-side-panel]").getByRole("button", { name: "Overrule and build anyway" })).toBeInViewport();
-    expect(await overflowing(page)).toEqual([]);
+  test("keeps one layout with or without a level: the pane beside, the decision on the first screen under the verdict (console-desktop 16)", async ({ page }) => {
+    for (const scenario of ["verdict-do-not-build", "verdict-long"]) {
+      await open(page, scenario);
+      await expect(page.getByRole("complementary", { name: "Conversation pane" })).toBeVisible();
+      await expect(page.locator("main").getByRole("region", { name: "Your decision" })).toBeVisible();
+      await expect(page.locator("[data-side-panel]").getByRole("region", { name: "Your decision" })).toHaveCount(0);
+      await expect(page.locator("main").getByRole("region", { name: "Your decision" }).getByRole("button").first()).toBeInViewport();
+      expect(await overflowing(page)).toEqual([]);
+    }
   });
 });
 

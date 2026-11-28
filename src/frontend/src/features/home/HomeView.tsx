@@ -198,7 +198,7 @@ function Organisation({
             <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:basis-auto page-wide:self-end">
               <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className="page-wide:flex page-wide:flex-wrap page-wide:gap-x-10">
                 {summary.figures.map((f) => (
-                  <Stat key={f.label} plain label={f.label} value={f.value} className="page-wide:min-w-16" />
+                  <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} className="page-wide:min-w-16" />
                 ))}
               </StatRow>
             </div>

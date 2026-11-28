@@ -154,8 +154,6 @@ export const typography = {
   },
   /** The display sizes the design uses above Tailwind's own scale. */
   fontSize: {
-    hero: ["44px", { lineHeight: "1", letterSpacing: "-0.03em" }],
-    balance: ["64px", { lineHeight: "1", letterSpacing: "-0.03em" }],
     eyebrow: ["12px", { lineHeight: "1.3", letterSpacing: "0.08em" }],
   },
 } as const;
@@ -283,8 +281,11 @@ export const layout = {
     /** A phone on its side: the panel at the right may use the screen's whole height, short of its insets. */
     "sheet-side": "calc(var(--visible-height, 100dvh) - 1rem)",
     visible: "var(--visible-height, 100dvh)",
-    /** The docked conversation: the viewport under the shell's sticky header (`--shell-chrome`, kept current by the shell). */
-    dock: "calc(100dvh - var(--shell-chrome, 0px))",
+    /**
+     * The docked conversation: the viewport under the shell's sticky header (`--shell-chrome`, kept current by the shell),
+     * less whatever of the standalone demo's strip is still on the screen (`--demo-strip`; never set in the product).
+     */
+    dock: "calc(100dvh - var(--shell-chrome, 0px) - var(--demo-strip, 0px))",
     /** The composer's text box at its tallest before it scrolls (about eight lines). */
     composer: "12rem",
     /** In a phone's sheet the box stops sooner, so the thread keeps most of a small screen. */

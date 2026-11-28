@@ -443,6 +443,13 @@ describe("a card's title is in the display face (ARCH-011)", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("reads text-balance as how a heading wraps, never as a size that replaces its own (the orphaned \"idea.\")", async () => {
+    const { cn } = await import("./lib/utils");
+    expect(cn("text-3xl", "text-balance").split(" ")).toEqual(["text-3xl", "text-balance"]);
+    const { typography } = await import("./lib/tokens");
+    expect(Object.keys(typography.fontSize)).not.toContain("balance");
+  });
+
   it("draws an avatar's initial in the body face", () => {
     const avatar = readFileSync(join(root, "src/components/Avatar.tsx"), "utf8");
     expect(avatar).toContain("font-sans");

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,43 @@ function useHost() {
   return getSession();
 }
 
+/**
+ * How much of the strip is on the screen, as `--demo-strip` on the page: the docked conversation's height subtracts it
+ * (`h-dock`), so its composer is on the first screen while the strip shows and the pane fills the window once it has
+ * scrolled away (conversation 8).
+ */
+function useStripInView() {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const root = document.documentElement;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      root.style.setProperty("--demo-strip", `${Math.max(0, Math.round(el.getBoundingClientRect().bottom))}px`);
+    };
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
+    ro?.observe(el);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+      ro?.disconnect();
+      root.style.removeProperty("--demo-strip");
+    };
+  }, []);
+  return strip;
+}
+
 export function DemoStrip() {
+  const strip = useStripInView();
   const session = useHost();
   // Whoever is signed in now: they may have signed in, or out, since the persona was chosen.
   const signedIn = getWorld().sessionUserId;
@@ -60,7 +96,7 @@ export function DemoStrip() {
   return (
     // Not sticky: it scrolls away with the page, so it never sits over the console's own header. Beside a phone on its side
     // it starts after the rail, which runs the screen's full height.
-    <div data-demo-chrome="" role="region" aria-label="Demo controls" className="border-b bg-ink text-sm text-surface rail:ml-rail">
+    <div ref={strip} data-demo-chrome="" role="region" aria-label="Demo controls" className="border-b bg-ink text-sm text-surface rail:ml-rail">
       {/* A phone, a tablet and a phone on its side: one 44 px bar; the controls open in a sheet. */}
       <div className="flex min-h-touch items-center gap-3 pl-4 pr-1 lg:hidden">
         <strong className="shrink-0 font-semibold">Demo — mock data</strong>

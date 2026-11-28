@@ -59,8 +59,11 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   const tree = useActiveTree();
   const active = useActiveOrganisation();
   const idea = view.kind === "loaded" ? view.data : null;
-  // The conversation at the level the idea belongs to, docked beside its verdict (ARCH-012).
-  const talk = usePageConversation(idea?.scope ? { scope: idea.scope } : null);
+  // The conversation at the level the idea belongs to, docked beside its verdict (ARCH-012) — the organisation's for an
+  // idea not placed yet, so every verdict has the pane and keeps ONE layout (console-desktop 16): never the decision in a
+  // side card on one verdict and in the page on the next, only because one had a level and the other did not.
+  const talkScope = idea ? idea.scope || active.organisation?.slug || null : null;
+  const talk = usePageConversation(talkScope ? { scope: talkScope } : null);
   // The side panel is beside the page only on a desktop, and beside the docked conversation only from 1600 (or
   // with the pane collapsed); anywhere else it falls under the page, so the decision is drawn under the verdict.
   const desktop = useSideBeside(!!talk);
