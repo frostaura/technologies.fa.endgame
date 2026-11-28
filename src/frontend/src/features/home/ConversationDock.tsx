@@ -482,6 +482,12 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
       )}
     </nav>
   );
+  // An employee talked to away from their own page: their record, one press from the header.
+  const record = selection.kind === "employee" && selection.employeeId && !onEmployeePage && (
+    <Link href={paths.employee(selection.employeeId)} aria-label={`See ${name}’s job, record and memory`} title={`See ${name}’s job, record and memory`} className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink">
+      <IdCard aria-hidden className="size-4" />
+    </Link>
+  );
   if (inSheet)
     return (
       <header data-pane-header="sheet" className="flex min-h-14 shrink-0 items-center gap-3 border-b py-1.5 pl-4 pr-14 short:min-h-12 short:py-1">
@@ -491,6 +497,7 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
           <h2 className="line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal short:line-clamp-1 short:text-sm">Talking to {name}</h2>
         </div>
         {busy.length > 0 && <BusyCount busy={busy} />}
+        {record}
       </header>
     );
   return (
@@ -509,11 +516,7 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
           </span>
         )}
         <div className="-mr-2 flex shrink-0 items-center self-start low:self-center" role="group" aria-label="The pane">
-          {selection.kind === "employee" && selection.employeeId && !onEmployeePage && (
-            <Link href={paths.employee(selection.employeeId)} aria-label={`See ${name}’s job, record and memory`} title={`See ${name}’s job, record and memory`} className="flex min-h-touch min-w-touch items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink">
-              <IdCard aria-hidden className="size-4" />
-            </Link>
-          )}
+          {record}
           {/* Wider only where the page has room to give it: never laid over the page (conversation 1). */}
           {dock && !dock.full && dock.canWiden && (
             <HeaderButton label={dock.wide ? "Make the pane narrower" : "Make the pane wider"} onClick={() => dock.setWide(!dock.wide)} pressed={dock.wide}>
