@@ -446,3 +446,8 @@ export function partStateLabel(state: PartState, repairs: number): string {
 }
 
 export const TASK_ROLE_LABEL: Record<TaskRole, string> = { build: "Build", check: "Check", repair: "Repair", review: "Security review", other: "Task" };
+
+/** A name as a sentence starts: its first letter capitalised, the rest as written ("change the app" → "Change the app"). */
+export function sentenceCase(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

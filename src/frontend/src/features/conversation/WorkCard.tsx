@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowUpRight, Check, ChevronDown, Clock, Eye, History, LockKeyhole, RotateCcw, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Clock, Eye, History, LockKeyhole, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Chip, PersonChip } from "@/components/ui/chip";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
@@ -16,11 +16,11 @@ import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useGetAppQuery, useGetRunQuery } from "@/store/api";
 import type { RunStatus } from "@/store/types";
-import { ApprovalCard } from "../runs/ApprovalCard";
 import { TryAgain } from "../runs/TryAgain";
 import { isTerminal } from "../runs/runModel";
 import { useRunStream } from "../runs/useRunStream";
-import { deriveWork, partStateLabel, tallySentence, TASK_ROLE_LABEL, type PartState, type Researcher, type WorkPart, type WorkTask, type WorkView } from "./workModel";
+import { CardApproval } from "./CardApproval";
+import { deriveWork, partStateLabel, sentenceCase, tallySentence, TASK_ROLE_LABEL, type PartState, type Researcher, type WorkPart, type WorkTask, type WorkView } from "./workModel";
 
 /**
  * Work a message started, live in the conversation (ARCH-012): what it is and who is doing it, how
@@ -40,7 +40,7 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
   const done = isTerminal(status);
   const what = kind || (run?.kind === "research" ? "research" : run?.kind ?? "");
   const research = what === "research" || work.researchers.length > 0 || (what === "retry" && run?.kind === "research");
-  const title = run?.title ? shortRunName(run.title).replace(/^(Build|Research|Change|Conversation|Task): /, "") : research ? "Research" : "The work";
+  const title = run?.title ? sentenceCase(shortRunName(run.title).replace(/^(Build|Research|Change|Conversation|Task): /, "")) : research ? "Research" : "The work";
   const asked = run?.title ? fullRequest(run.title, log.events) : null;
   const estimate = work.run.plannedEstimateCredits ?? work.run.firstEstimateCredits ?? run?.estimateCredits ?? null;
   const spent = done && run ? run.spentCredits : work.run.settledCredits;
@@ -48,12 +48,16 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
   const width = useWidth(card);
   const [planShown, setPlanShown] = useState(false);
   const folded = done && !planShown;
+  const waiting = work.pending.length > 0 && !done;
+  // Finished: the plan folds to its track, its toggle in the same place whether it is open or not (conversation 37).
+  const toggle = done ? <PlanToggle open={planShown} onToggle={() => setPlanShown((s) => !s)} /> : null;
 
   return (
     <article
       ref={card}
-      aria-label={`${heading(what, research)}: ${title}`}
+      aria-label={`${heading(what, research, done)}: ${title}`}
       data-work-card=""
+      data-run={runId}
       data-status={status ?? "queued"}
       className="flex w-full min-w-0 max-w-prose flex-col overflow-hidden rounded-md border bg-surface shadow-card"
     >
@@ -62,51 +66,68 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
           <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xs bg-ground text-ink-muted">
             <Icon name={research ? "research" : "build"} className="size-4" />
           </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-eyebrow font-semibold uppercase text-ink-muted">{heading(what, research)}</span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {/* The status, once, on the eyebrow's line: the title below it has the card's whole width (conversation 33, 34). */}
+            <div className="flex min-h-6 items-center justify-between gap-2">
+              <span className="min-w-0 truncate text-eyebrow font-semibold uppercase text-ink-muted">{heading(what, research, done)}</span>
+              <StatusChip status={status} waiting={waiting} />
+            </div>
             <Title title={title} asked={asked} />
           </div>
-          <StatusChip status={status} waiting={work.pending.length > 0} />
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted" data-card-meta="">
           <Workers work={work} />
           <Timing from={work.firstAt ?? run?.startedAt ?? null} to={done ? (work.lastAt ?? run?.finishedAt ?? null) : null} waitedMs={work.waitedMs} waitingSince={done ? null : work.waitingSince} />
         </div>
-        <CreditMeter spent={spent} estimate={estimate} done={done} reestimate={work.reestimate} />
+        <CreditMeter spent={spent} estimate={estimate} done={done} status={status} reestimate={work.reestimate} />
       </header>
 
       <div className="flex flex-col gap-3 px-4 py-3">
         {/* What is happening, in a sentence, only where there is no plan or researchers to show it. */}
         {work.now && !done && work.parts.length === 0 && work.researchers.length === 0 && <p className="text-sm text-ink-body">{work.now}</p>}
-        {research && work.researchers.length > 0 && !folded && <Researchers researchers={work.researchers} stacked={width > 0 && width < 400} />}
-        {work.parts.length > 0 && !folded && <Plan work={work} technical={mode === "technical"} />}
+        {research && work.researchers.length > 0 && (folded ? <ResearchSummary researchers={work.researchers} toggle={toggle} /> : <Researchers researchers={work.researchers} stacked={width > 0 && width < 400} paused={waiting} toggle={toggle} />)}
+        {work.parts.length > 0 && (folded ? <PlanSummary work={work} toggle={toggle} /> : <Plan work={work} technical={mode === "technical"} toggle={toggle} />)}
         {work.parts.length === 0 && !research && work.tools.total > 0 && !done && <p className="text-sm text-ink-muted">{tallySentence(work.tools)}</p>}
-        {work.pending.map((a) => (
-          <ApprovalCard key={a.id} runId={runId} approval={a} compact />
-        ))}
         {log.stream === "failed" && (
           <p role="alert" className="rounded-xs bg-attention-tint px-3 py-2 text-sm text-attention-text">
             {log.streamError} The work goes on; its page has everything.
           </p>
         )}
-        {done && (work.parts.length > 0 || work.researchers.length > 0) && (
-          <button type="button" onClick={() => setPlanShown((s) => !s)} aria-expanded={planShown} className={cn("flex items-center gap-1.5 self-start rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", TAP)}>
-            <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", planShown && "rotate-180")} />
-            {planShown ? "Hide the plan" : work.parts.length > 0 ? `Show the plan · ${work.done} of ${plural(work.parts.length, "part")} done` : "Show the researchers"}
-          </button>
-        )}
-        {done && <Outcome work={work} runId={runId} status={status} research={research} spent={spent} estimate={estimate} />}
+        {done && <Outcome work={work} runId={runId} status={status} research={research} />}
       </div>
 
+      {/* The question the work waits on is the card's own section, under the plan it is about. */}
+      {!done &&
+        work.pending.map((a) => (
+          <CardApproval key={a.id} runId={runId} approval={a} />
+        ))}
+
       {!done && (
-        <footer className="flex items-center justify-between gap-2 border-t bg-ground px-4 py-1">
-          <Link href={paths.run(runId)} className={cn("flex items-center gap-0.5 rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", TAP)}>
-            See the whole run
-            <ArrowUpRight aria-hidden className="size-3.5" />
-          </Link>
+        <footer className="flex items-center justify-between gap-2 border-t px-4 py-1">
+          <WholeRun runId={runId} />
         </footer>
       )}
     </article>
+  );
+}
+
+/** "See the whole run": one link, the same on every card, running or finished (conversation 38, 49). */
+function WholeRun({ runId }: { runId: string }) {
+  return (
+    <Link href={paths.run(runId)} className={cn("flex items-center gap-0.5 rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+      See the whole run
+      <ArrowUpRight aria-hidden className="size-3.5" />
+    </Link>
+  );
+}
+
+/** Show or hide the plan of finished work: always at the right of the plan's own header row. */
+function PlanToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} data-plan-toggle="" className={cn("flex shrink-0 items-center gap-1 rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+      {open ? "Hide" : "Show"}
+      <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+    </button>
   );
 }
 
@@ -125,8 +146,9 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-function heading(what: string, research: boolean): string {
-  if (what === "retry") return research ? "Trying again · Research" : "Trying again · Build";
+function heading(what: string, research: boolean, done = false): string {
+  // A finished try again says it was tried again, not that it is trying (conversation 39c).
+  if (what === "retry") return `${done ? "Tried again" : "Trying again"} · ${research ? "Research" : "Build"}`;
   if (research) return "Research";
   if (what === "change") return "A change";
   if (what === "conversation") return "Answering";
@@ -205,15 +227,31 @@ function Timing({ from, to, waitedMs, waitingSince }: { from: string | null; to:
   );
 }
 
-function CreditMeter({ spent, estimate, done, reestimate }: { spent: number; estimate: number | null; done: boolean; reestimate: WorkView["reestimate"] }) {
+/** A credit figure as the card prints it, rounded as {@link formatNumber} rounds it, so sums of what is shown add up. */
+function shown(n: number): number {
+  return n >= 10 ? Math.round(n) : Math.round(n * 100) / 100;
+}
+
+/**
+ * Credits used against the estimate, as a slim meter: the accent while under it; over it, the bar in ink up to a tick at
+ * the estimate and the overrun in red past it, with the figures in one precision ("23 of 15 credits · 8 over",
+ * conversation 38). Work that stopped or was cancelled is drawn in ink, never green (conversation 39e). A finished card
+ * says its cost here and nowhere else (conversation 39f).
+ */
+function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: number; estimate: number | null; done: boolean; status: RunStatus | null; reestimate: WorkView["reestimate"] }) {
   if (estimate === null || estimate <= 0) {
-    return spent > 0 ? <span className="text-xs text-ink-muted">{formatCredits(spent)} so far</span> : null;
+    if (spent <= 0) return null;
+    return (
+      <span className="text-xs tabular-nums text-ink-muted" data-cost="">
+        {done ? `Cost ${formatCredits(spent)}` : `${formatCredits(spent)} so far`}
+      </span>
+    );
   }
-  const over = spent > estimate;
-  // Over the estimate the bar fills, and the part beyond it is said in words beside the figures.
-  const share = over ? 1 : Math.min(1, spent / estimate);
+  const over = shown(spent) > shown(estimate);
+  const stopped = status === "failed" || status === "cancelled";
+  const tick = over ? (estimate / spent) * 100 : 0;
   return (
-    <div className="flex flex-col gap-1" data-credit-meter={over ? "over" : ""}>
+    <div className="flex flex-col gap-1" data-credit-meter={over ? "over" : stopped ? "stopped" : ""}>
       <div className="flex items-center gap-2.5">
         <div
           role="meter"
@@ -221,14 +259,24 @@ function CreditMeter({ spent, estimate, done, reestimate }: { spent: number; est
           aria-valuemin={0}
           aria-valuemax={estimate}
           aria-valuenow={Math.round(spent * 100) / 100}
-          className="h-1.5 flex-1 overflow-hidden rounded-full bg-quiet"
+          className="relative flex h-3 flex-1 items-center"
         >
-          <div className={cn("h-full rounded-full transition-all duration-500 motion-reduce:transition-none", over ? "bg-attention" : "bg-success")} style={{ width: `${Math.max(2, share * 100)}%` }} />
+          <span className="relative h-1.5 w-full overflow-hidden rounded-full bg-quiet">
+            {over ? (
+              <>
+                <span className="absolute inset-y-0 left-0 bg-ink-muted" style={{ width: `${tick}%` }} />
+                <span data-overrun="" className="absolute inset-y-0 right-0 bg-attention" style={{ width: `${100 - tick}%` }} />
+              </>
+            ) : (
+              <span className={cn("absolute inset-y-0 left-0 rounded-full transition-width duration-500 motion-reduce:transition-none", stopped ? "bg-ink-muted" : "bg-primary")} style={{ width: `${Math.max(2, Math.min(1, spent / estimate) * 100)}%` }} />
+            )}
+          </span>
+          {over && <span aria-hidden data-estimate-tick="" className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: `${tick}%` }} />}
         </div>
         <span className={cn("shrink-0 text-xs tabular-nums", over ? "font-semibold text-attention-text" : "text-ink-muted")}>
           {formatNumber(spent)} of {done ? "" : "about "}
           {formatCredits(estimate)}
-          {over && ` · ${formatNumber(spent - estimate)} over`}
+          {over && ` · ${formatNumber(shown(shown(spent) - shown(estimate)))} over`}
         </span>
       </div>
       {reestimate && (
@@ -253,7 +301,8 @@ const STATE_STYLE: Record<PartState, { dot: string; bar: string; tone: BadgeTone
   checking: { dot: "border-primary bg-surface text-primary", bar: "bg-primary-soft", tone: "info" },
   repair: { dot: "border-warn bg-warn-tint text-warn-text", bar: "bg-warn", tone: "warn" },
   passed: { dot: "border-success bg-success text-primary-ink", bar: "bg-success", tone: "good" },
-  carried: { dot: "border-success bg-success-tint text-success-text", bar: "bg-success", tone: "good" },
+  // Done before: the same green family, but its own segment, pale with an edge, apart from what passed this time (conversation 39d).
+  carried: { dot: "border-success bg-success-tint text-success-text", bar: "border border-success bg-success-tint", tone: "good" },
   "needs-look": { dot: "border-warn bg-surface text-warn-text", bar: "bg-warn", tone: "warn" },
   failed: { dot: "border-attention bg-attention text-primary-ink", bar: "bg-attention", tone: "bad" },
 };
@@ -281,34 +330,65 @@ function StateIcon({ state }: { state: PartState }) {
   }
 }
 
-/** The plan: a summary track — one equal segment per part, and one for the security review — then each part by name in a stepper. */
-function Plan({ work, technical }: { work: WorkView; technical: boolean }) {
-  const total = work.parts.length;
-  const [chosen, setChosen] = useState<string | null>(null);
-  const open = chosen ?? work.active ?? work.parts.find((p) => p.state !== "passed" && p.state !== "carried")?.id ?? null;
-  const accepted = work.run.plan?.accepted ?? false;
+/** The plan's summary track: every part at a glance, in order, each the same width, and one for the security review. */
+function Track({ work }: { work: WorkView }) {
+  const reviewState = reviewStateOf(work);
+  if (work.parts.length + (reviewState ? 1 : 0) < 2) return null;
+  return (
+    <div aria-hidden className="flex gap-1" data-plan-track="">
+      {work.parts.map((part) => (
+        <span key={part.id} data-segment={part.state} className={cn("h-1.5 min-w-0 flex-1 overflow-hidden rounded-full", STATE_STYLE[part.state].bar)} />
+      ))}
+      {reviewState && <span data-segment="review" className={cn("h-1.5 min-w-0 flex-1 rounded-full", STATE_STYLE[reviewState].bar)} />}
+    </div>
+  );
+}
+
+function reviewStateOf(work: WorkView): PartState | null {
+  return work.review === null ? null : work.review === "passed" ? "passed" : work.review === "repair" ? "repair" : "checking";
+}
+
+/** The plan's header row: its name, how far it has got, and (finished work) the toggle — the same row open or folded. */
+function PlanHeader({ work, toggle }: { work: WorkView; toggle: ReactNode }) {
   const carried = work.parts.filter((p) => p.state === "carried").length;
-  const reviewState: PartState | null = work.review === null ? null : work.review === "passed" ? "passed" : work.review === "repair" ? "repair" : "checking";
+  return (
+    <div className="flex min-h-6 items-center justify-between gap-2">
+      <h4 className="text-sm font-semibold text-ink">The plan</h4>
+      <span className="flex items-center gap-3">
+        <span className="text-xs tabular-nums text-ink-muted" data-parts-done="">
+          {work.done} of {plural(work.parts.length, "part")} done{carried > 0 && ` · ${carried} before`}
+        </span>
+        {toggle}
+      </span>
+    </div>
+  );
+}
+
+/** Finished work's plan, folded: its header and its track, so how it went is seen without opening it (conversation 36). */
+function PlanSummary({ work, toggle }: { work: WorkView; toggle: ReactNode }) {
+  return (
+    <section aria-label="The plan" className="flex flex-col gap-2" data-plan="summary">
+      <PlanHeader work={work} toggle={toggle} />
+      <Track work={work} />
+    </section>
+  );
+}
+
+/** The plan: its header, the summary track, then each part by name in a stepper, its state at the end of its row. */
+function Plan({ work, technical, toggle }: { work: WorkView; technical: boolean; toggle: ReactNode }) {
+  const total = work.parts.length;
+  const accepted = work.run.plan?.accepted ?? false;
+  const [chosen, setChosen] = useState<string | null>(null);
+  // A plan still waiting for its answer opens no part: nothing in it has started (conversation 32).
+  const open = chosen ?? work.active ?? (accepted ? (work.parts.find((p) => p.state !== "passed" && p.state !== "carried")?.id ?? null) : null);
+  const reviewState = reviewStateOf(work);
   return (
     <section aria-label="The plan" className="flex flex-col gap-2.5" data-plan="stepper">
-      <div className="flex items-baseline justify-between gap-2">
-        <h4 className="text-sm font-semibold text-ink">{accepted ? "The plan" : "The plan, waiting for you"}</h4>
-        <span className="text-xs tabular-nums text-ink-muted" data-parts-done="">
-          {work.done} of {plural(total, "part")} done{carried > 0 && ` · ${carried} before`}
-        </span>
-      </div>
-      {total + (reviewState ? 1 : 0) > 1 && (
-        // A summary line: every part at a glance, in order, each the same width. The names are in the stepper beneath.
-        <div aria-hidden className="flex gap-1" data-plan-track="">
-          {work.parts.map((part) => (
-            <span key={part.id} data-segment={part.state} className={cn("h-1.5 min-w-0 flex-1 overflow-hidden rounded-full", STATE_STYLE[part.state].bar)} />
-          ))}
-          {reviewState && <span data-segment="review" className={cn("h-1.5 min-w-0 flex-1 rounded-full", STATE_STYLE[reviewState].bar)} />}
-        </div>
-      )}
+      <PlanHeader work={work} toggle={toggle} />
+      <Track work={work} />
       <ol className="flex flex-col" aria-label="Parts">
         {work.parts.map((part, i) => (
-          <StepperRow key={part.id} part={part} index={i} total={total} open={open === part.id} onOpen={() => setChosen(open === part.id ? "" : part.id)} technical={technical} last={i === total - 1 && !reviewState} />
+          <StepperRow key={part.id} part={part} index={i} total={total} open={open === part.id} onOpen={() => setChosen(open === part.id ? "" : part.id)} technical={technical} accepted={accepted} last={i === total - 1 && !reviewState} />
         ))}
         {reviewState && <ReviewRow state={reviewState} label={work.review === "passed" ? "Passed" : work.review === "repair" ? "Fixing what it found" : "Being checked"} />}
       </ol>
@@ -321,11 +401,11 @@ function Title({ title, asked }: { title: string; asked: string | null }) {
   const [all, setAll] = useState(false);
   return (
     <>
-      <h3 className="line-clamp-2 font-sans text-sm font-semibold text-ink" title={title}>
+      <h3 className="line-clamp-2 font-sans text-sm font-semibold leading-snug text-ink" title={title}>
         {title}
       </h3>
       {asked && (
-        <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className={cn("self-start rounded-xs text-xs font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+        <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className="self-start rounded-xs text-xs font-semibold text-primary-link hover:text-primary-hover touch:-my-2.5 touch:min-h-touch">
           {all ? "Hide what was asked" : "Show what was asked"}
         </button>
       )}
@@ -352,40 +432,41 @@ function ReviewRow({ state, label }: { state: PartState; label: string }) {
     <li className="relative flex gap-3" data-part-state={state} data-review="">
       <Node state={state} last line="" />
       <div className="flex min-h-touch min-w-0 flex-1 items-start gap-2 py-1.5">
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <span className="flex items-center gap-1.5 text-sm text-ink">
-            <LockKeyhole aria-hidden className="size-4 text-ink-muted" />
-            Security review
-          </span>
-          <Badge tone={STATE_STYLE[state].tone}>{label}</Badge>
-        </div>
-        <span aria-hidden className="size-4 shrink-0" />
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 pt-1 text-sm text-ink">
+          <LockKeyhole aria-hidden className="size-4 shrink-0 text-ink-muted" />
+          Security review
+        </span>
+        <Badge tone={STATE_STYLE[state].tone} className="mt-0.5 max-w-36 shrink-0">
+          {label}
+        </Badge>
+        <span aria-hidden className="mt-1 size-4 shrink-0" />
       </div>
     </li>
   );
 }
 
-const StepperRow = memo(function StepperRow({ part, index, total, open, onOpen, technical, last }: { part: WorkPart; index: number; total: number; open: boolean; onOpen: () => void; technical: boolean; last: boolean }) {
+const StepperRow = memo(function StepperRow({ part, index, total, open, onOpen, technical, accepted, last }: { part: WorkPart; index: number; total: number; open: boolean; onOpen: () => void; technical: boolean; accepted: boolean; last: boolean }) {
   const settled = part.state === "passed" || part.state === "carried";
   return (
     <li className="relative flex gap-3" data-part-state={part.state} data-open-part={open ? "" : undefined}>
       <Node state={part.state} last={last} line={settled ? "bg-success" : "bg-border"} />
-      <div className={cn("flex min-w-0 flex-1 flex-col pb-1.5", open && "pb-3")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col pb-1", open && "pb-3")}>
+        {/* The part's name, then its state at the end of the same row: six parts stand as six rows (conversation 35). */}
         <button type="button" onClick={onOpen} aria-expanded={open} className="flex min-h-touch w-full items-start gap-2 py-1.5 text-left">
-          <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-            <span className={cn("line-clamp-2 text-sm", open ? "font-semibold text-ink" : "text-ink-body")} title={part.label}>
-              <span className="sr-only">
-                Part {index + 1} of {total}:{" "}
-              </span>
-              {part.label}
+          <span className={cn("line-clamp-2 min-w-0 flex-1 pt-0.5 text-sm", open ? "font-semibold text-ink" : "text-ink-body")} title={part.label}>
+            <span className="sr-only">
+              Part {index + 1} of {total}:{" "}
             </span>
-            <Badge tone={STATE_STYLE[part.state].tone}>{partStateLabel(part.state, part.repairs)}</Badge>
+            {part.label}
           </span>
-          <ChevronDown aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+          <Badge tone={STATE_STYLE[part.state].tone} className="mt-0.5 max-w-36 shrink-0">
+            {partStateLabel(part.state, part.repairs)}
+          </Badge>
+          <ChevronDown aria-hidden className={cn("mt-1 size-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
         {open && (
           <div className="rounded-xs border bg-ground px-3 py-2.5">
-            <PartBody part={part} technical={technical} />
+            <PartBody part={part} technical={technical} accepted={accepted} />
           </div>
         )}
       </div>
@@ -393,7 +474,6 @@ const StepperRow = memo(function StepperRow({ part, index, total, open, onOpen, 
   );
 });
 
-const TASK_TONE: Record<WorkTask["status"], BadgeTone> = { open: "neutral", working: "info", done: "good", failed: "bad" };
 const TASK_WORD: Record<WorkTask["status"], string> = { open: "Waiting", working: "Working", done: "Done", failed: "Did not succeed" };
 
 /** Who holds a task, in words: a person by name, a role while nobody is hired for it, and "Unassigned" only when nobody has it and nothing is being done. */
@@ -402,23 +482,37 @@ function holderOf(t: WorkTask): string {
   return t.status === "working" ? "Being worked on" : t.status === "done" || t.status === "failed" ? "—" : "Unassigned";
 }
 
-/** Under a part: its tasks with who holds each and how it went, what the checker said, and what the tools did. */
-function PartBody({ part, technical }: { part: WorkPart; technical: boolean }) {
+/**
+ * Under a part: its tasks with who holds each and how it went, what the checker said, and what the tools did. A part
+ * nothing has happened in yet says so in words, never an empty box (conversation 32). A task's state is a word beside
+ * its holder — the part's own tag already says where the part is — and only a failure is a tag.
+ */
+function PartBody({ part, technical, accepted }: { part: WorkPart; technical: boolean; accepted: boolean }) {
   const [actions, setActions] = useState(false);
   const idOf = useEmployeeIds();
   const sentence = tallySentence(part.tools);
+  const nothingYet = part.tasks.length === 0 && !part.outcome && !sentence;
   return (
-    <div className="flex flex-col gap-1.5 text-sm">
+    <div className="flex flex-col gap-1.5 text-sm" data-part-body="">
+      {nothingYet && <p className="text-ink-muted">{accepted ? "Not started yet: it starts when the parts before it are done." : "Not started: it starts once you accept the plan."}</p>}
       {part.tasks.length > 0 && (
         <ul className="flex flex-col gap-1" aria-label="Tasks">
           {part.tasks.map((t) => (
             <li key={t.id} className="flex min-w-0 items-center gap-2">
-              <span className="w-14 shrink-0 text-xs font-semibold uppercase tracking-wide text-ink-muted">{TASK_ROLE_LABEL[t.role]}</span>
+              <span className="w-14 shrink-0 text-xs font-semibold text-ink-muted">{TASK_ROLE_LABEL[t.role]}</span>
               {t.holder ? <Avatar name={t.holder} seed={t.holderKind === "role" ? undefined : idOf(t.holder)} size="xs" /> : null}
               <span className={cn("min-w-0 flex-1 truncate", t.holder ? "text-ink-body" : "text-ink-muted")}>{holderOf(t)}</span>
-              <Badge tone={TASK_TONE[t.status]} className="shrink-0">
-                {TASK_WORD[t.status]}
-              </Badge>
+              {t.status === "failed" ? (
+                <Badge tone="bad" className="shrink-0">
+                  {TASK_WORD.failed}
+                </Badge>
+              ) : (
+                <span className="flex shrink-0 items-center gap-1.5 text-xs text-ink-muted" data-task-state={t.status}>
+                  {t.status === "working" && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />}
+                  {t.status === "done" && <Check aria-hidden className="size-3.5 text-success" strokeWidth={3} />}
+                  {TASK_WORD[t.status]}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -468,38 +562,60 @@ function lookingFor(title: string): string {
   return `Looking for ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
 }
 
-function Researchers({ researchers, stacked }: { researchers: Researcher[]; stacked: boolean }) {
+/** Finished research, folded: how many reported, and the toggle in the same place as when it is open. */
+function ResearchSummary({ researchers, toggle }: { researchers: Researcher[]; toggle: ReactNode }) {
+  const finished = researchers.filter((r) => r.state !== "working").length;
+  return (
+    <section aria-label="The researchers" className="flex min-h-6 items-center justify-between gap-2" data-researchers="summary">
+      <h4 className="text-sm font-semibold text-ink">{researchers.length === 1 ? "The researcher" : `${researchers.length} researchers`}</h4>
+      <span className="flex items-center gap-3">
+        <span className="text-xs tabular-nums text-ink-muted">
+          {finished} of {researchers.length} reported
+        </span>
+        {toggle}
+      </span>
+    </section>
+  );
+}
+
+function Researchers({ researchers, stacked, paused, toggle }: { researchers: Researcher[]; stacked: boolean; paused: boolean; toggle: ReactNode }) {
   const finished = researchers.filter((r) => r.state !== "working").length;
   // Side by side where there is room; below about 400 px each researcher is a row.
   const columns = stacked ? "grid-cols-1" : researchers.length >= 3 ? "grid-cols-3" : researchers.length === 2 ? "grid-cols-2" : "grid-cols-1";
   return (
     <section aria-label="The researchers" className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex min-h-6 items-center justify-between gap-2">
         <h4 className="text-sm font-semibold text-ink">{researchers.length === 1 ? "The researcher" : `${researchers.length} researchers, at the same time`}</h4>
-        <span className="text-xs tabular-nums text-ink-muted">
-          {finished} of {researchers.length} reported
+        <span className="flex items-center gap-3">
+          <span className="text-xs tabular-nums text-ink-muted">
+            {finished} of {researchers.length} reported
+          </span>
+          {toggle}
         </span>
       </div>
       <ul className={cn("grid gap-2", columns)} data-researchers={stacked ? "rows" : "tiles"}>
-        {researchers.map((r) => (
-          <li key={r.id} data-researcher={r.state} className={cn("flex min-w-0 gap-2 rounded-xs border bg-surface px-3 py-2", stacked ? "flex-row items-center" : "flex-col", r.state === "working" && "border-primary-line")}>
-            <span aria-hidden className={cn("relative flex size-5 shrink-0 items-center justify-center rounded-full border-2", r.state === "working" ? "border-primary-line text-primary" : r.state === "done" ? "border-success bg-success text-primary-ink" : "border-attention bg-attention text-primary-ink")}>
-              {r.state === "working" ? <StateIcon state="working" /> : r.state === "done" ? <Check className="size-3" strokeWidth={3} /> : <X className="size-3" strokeWidth={3} />}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className={cn("text-sm text-ink", stacked ? "truncate" : "line-clamp-3")} title={r.title}>
-                {r.state === "working" ? lookingFor(r.title) : r.title}
+        {researchers.map((r) => {
+          // While the work waits for an answer nobody is searching: the ring stands still (conversation 39a).
+          const spinning = r.state === "working" && !paused;
+          return (
+            <li key={r.id} data-researcher={r.state} className={cn("flex min-w-0 gap-2 rounded-xs border bg-surface px-3 py-2", stacked ? "flex-row items-start" : "flex-col", spinning && "border-primary-line")}>
+              <span aria-hidden className={cn("relative flex size-5 shrink-0 items-center justify-center rounded-full border-2", r.state === "working" ? (spinning ? "border-primary-line text-primary" : "border-border-strong") : r.state === "done" ? "border-success bg-success text-primary-ink" : "border-attention bg-attention text-primary-ink")}>
+                {spinning ? <StateIcon state="working" /> : r.state === "done" ? <Check className="size-3" strokeWidth={3} /> : r.state === "stopped" ? <X className="size-3" strokeWidth={3} /> : null}
               </span>
-              <span className="text-xs tabular-nums text-ink-muted">
-                {r.state === "working"
-                  ? r.maxSearches
-                    ? `${Math.min(r.searches, r.maxSearches)} of ${r.maxSearches} searches`
-                    : plural(r.searches, "search", "searches")
-                  : `${r.state === "done" ? "Reported" : "Stopped"} · ${plural(r.searches, "search", "searches")}`}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                {/* Never cut to a fragment: two lines in a row, three in a tile (conversation 39j). */}
+                <span className={cn("text-sm text-ink", stacked ? "line-clamp-2" : "line-clamp-3")} title={r.title}>
+                  {r.state === "working" ? lookingFor(r.title) : r.title}
+                </span>
+                <span className="text-xs tabular-nums text-ink-muted">
+                  {r.state === "working"
+                    ? `${paused ? "Waiting · " : ""}${r.maxSearches ? `${Math.min(r.searches, r.maxSearches)} of ${r.maxSearches} searches` : plural(r.searches, "search", "searches")}`
+                    : `${r.state === "done" ? "Reported" : "Stopped"} · ${plural(r.searches, "search", "searches")}`}
+                </span>
               </span>
-            </span>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -510,14 +626,17 @@ function Researchers({ researchers, stacked }: { researchers: Researcher[]; stac
 // ---------------------------------------------------------------------------------------------
 
 /**
- * One outcome row on every finished card: the sentence, then what to do next at natural width — open the app it
- * built or changed, read the verdict, or try it again — with the whole run beside it and what it cost.
+ * How finished work ended, in one treatment on every card: the sentence, then what to do next at natural width — open
+ * the app it built or changed, read the verdict — and the whole run, always as the same link (conversation 38, 49).
+ * Work that did not pass says which part failed in a titled callout, the reason in ink (conversation 36); work that was
+ * cancelled says so once (conversation 39g); either can be tried again. Its cost is the meter's, above.
  */
-function Outcome({ work, runId, status, research, spent, estimate }: { work: WorkView; runId: string; status: RunStatus | null; research: boolean; spent: number; estimate: number | null }) {
+function Outcome({ work, runId, status, research }: { work: WorkView; runId: string; status: RunStatus | null; research: boolean }) {
   const run = useGetRunQuery(runId).data;
   const said = work.run.finishedSummary ?? run?.summary ?? null;
   const outcome = said ? curlyQuotes(said) : null;
-  const failed = status === "failed" || status === "cancelled";
+  const failed = status === "failed";
+  const cancelled = status === "cancelled";
   const appId = status === "finished" ? (work.run.app?.id ?? null) : null;
   let primary: ReactNode = null;
   if (appId) primary = <OpenApp appId={appId} />;
@@ -527,20 +646,28 @@ function Outcome({ work, runId, status, research, spent, estimate }: { work: Wor
         Read the verdict
       </Link>
     );
-  const retry = failed && run?.canTryAgain;
+  const retry = (failed || cancelled) && run?.canTryAgain;
+  const failedAt = work.parts.findIndex((p) => p.state === "failed");
+  const failedPart = failedAt >= 0 ? work.parts[failedAt] : undefined;
+  // "Cancelled." said again under a card whose tag already says Cancelled says nothing.
+  const restates = cancelled && !!outcome && /^(?:this work was )?cancelled\.?$/i.test(outcome.trim());
   return (
     <section aria-label="How it ended" data-result={status ?? ""} className="flex flex-col gap-2.5">
-      {outcome && <p className={cn("text-sm", failed ? "text-attention-text" : "text-ink")}>{outcome}</p>}
-      {retry && <TryAgain runId={runId} ideaId={run.ideaId} why={run.budgetExhausted ? "budget" : status === "cancelled" ? "cancelled" : "failed"} showCredits={run.budgetExhausted} />}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {failed ? (
+        <div role="note" data-failure="" className="flex gap-2.5 rounded-xs border border-attention-line bg-attention-wash px-3 py-2.5">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-attention-text" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="text-sm font-semibold text-attention-text">{failedPart ? `Part ${failedAt + 1} of ${work.parts.length} did not pass: ${failedPart.label}` : research ? "The research did not finish" : "It stopped before it finished"}</p>
+            {outcome && <p className="text-sm text-ink-body">{outcome}</p>}
+          </div>
+        </div>
+      ) : (
+        outcome && !restates && <p className="text-sm text-ink">{outcome}</p>
+      )}
+      {retry && <TryAgain runId={runId} ideaId={run.ideaId} why={run.budgetExhausted ? "budget" : cancelled ? "cancelled" : "failed"} showCredits={run.budgetExhausted} />}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {primary}
-        <Link href={paths.run(runId)} className={cn(primary ? buttonVariants({ size: "sm", variant: "outline" }) : "flex items-center gap-0.5 rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", !primary && TAP)}>
-          See the whole run
-          {!primary && <ArrowUpRight aria-hidden className="size-3.5" />}
-        </Link>
-        <span className="ml-auto text-xs tabular-nums text-ink-muted" data-cost="">
-          {estimate !== null && estimate > 0 ? `Cost ${formatCredits(spent)} · estimated ${formatNumber(estimate)}` : `Cost ${formatCredits(spent)}`}
-        </span>
+        <WholeRun runId={runId} />
       </div>
     </section>
   );
