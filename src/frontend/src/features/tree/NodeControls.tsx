@@ -59,7 +59,7 @@ export function RenameNode({ level, id, name, slug, tree, onDone }: { level: Man
       */}
       <Field id={fieldId} label="Name" hint={level === "app" ? "Renaming it never changes its address." : `Its address stays ${slug}: an address never changes once it is made.`} problem={value.length > 0 ? problem : null}>
         <div data-rename-row="" className="flex flex-wrap items-center gap-2">
-          <Input id={fieldId} value={value} maxLength={NAME_LIMIT + 1} onChange={(e) => setValue(e.target.value)} aria-describedby={`${fieldId}-hint`} aria-invalid={!!problem} className="flex-1 basis-56" />
+          <Input id={fieldId} value={value} maxLength={NAME_LIMIT + 1} onChange={(e) => setValue(e.target.value)} aria-describedby={`${fieldId}-hint`} aria-invalid={!!problem} className="max-w-md flex-1 basis-56" />
           <Button type="submit" className="shrink-0" disabled={!!problem || typed === name || state.isLoading}>
             {state.isLoading ? "Saving…" : "Save the name"}
           </Button>
@@ -220,7 +220,7 @@ export function CreateChild({ level, parent, parentName, onCreated, onCancel }: 
         <Field id={ids.name} label="Name" hint="What everyone reads. It can be renamed at any time." problem={typed.length > NAME_LIMIT ? `A name is at most ${NAME_LIMIT} characters.` : null}>
           <Input ref={first} id={ids.name} name="name" value={name} onChange={(e) => setName(e.target.value)} aria-describedby={`${ids.name}-hint`} />
         </Field>
-        <Field id={ids.slug} label="Its address" hint={`${parent}/${shown || "…"}. It cannot be changed once it is made.`} problem={slugProblem}>
+        <Field id={ids.slug} label="Its address" hint={`${parent}/${shown || "…"} — it cannot be changed once it is made.`} problem={slugProblem}>
           <Input
             id={ids.slug}
             name="slug"

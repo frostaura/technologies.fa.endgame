@@ -5,7 +5,7 @@ import { ME, json, renderWithStore, stubApi } from "@/test/harness";
 import { AddDivision, OrgChart } from "./OrgChart";
 import { tidyFigures } from "./needsYouModel";
 import { nodeName } from "./ontologyModel";
-import { activityLine, appChips, appNote, progressLine, saysSame, stageChip, workerActivity, workerLabel } from "./treeModel";
+import { activityLine, appChips, appNote, progressLine, saysSame, scopeSummary, stageChip, workerActivity, workerLabel } from "./treeModel";
 
 const app = { id: "a1", slug: "web", name: "Ledger web", health: "healthy", running: "awake", access: "private", sharedWith: 0, visitsToday: 1, lastVisitAt: null, spend: { monthCredits: 1 }, workers: [], status: "archived" };
 const TREE = {
@@ -18,6 +18,26 @@ const TREE = {
   ],
   needsYou: [],
 } as unknown as Tree;
+
+/** The app's own record, as `GET /api/apps/{id}` writes it: where "Open the app" reads the app's address. */
+const DETAIL = {
+  id: "a1",
+  name: "Ledger",
+  scope: "acme/tools/ledger/web",
+  health: { state: "healthy", summary: "No errors today" },
+  running: "awake",
+  addresses: { path: "https://endgame.example/acme/tools/ledger/web/", subdomain: "https://acme.endgame.example/tools/ledger/web/" },
+  telemetry: null,
+  cost: { monthCredits: 5, capCredits: null },
+  settings: { running: "sleep", access: "private" },
+  runningCost: { state: "not-enough-history", windowDays: 14, minimumHours: 24, measuredHours: 0, basis: "Nothing measured yet.", prices: "Today's prices.", sleep: null, alwaysOn: null, measured: null },
+  sharedWith: 0,
+  endUsers: 0,
+  status: "running",
+  version: "1.0.0",
+  publishedAt: "2026-11-20T10:00:00Z",
+  idleMinutes: 15,
+};
 
 afterEach(() => {
   cleanup();
@@ -206,25 +226,29 @@ describe("the chart's shape", () => {
     expect(container.querySelectorAll("[data-node]")).toHaveLength(4);
   });
 
-  it("says a project's name and spend once when it is one app of the same name", () => {
-    stubApi({ "GET /api/me": json(ME) });
+  it("says a project's name and spend once when it is one app of the same name; Manage is its page, Open the app the app", async () => {
+    stubApi({ "GET /api/me": json(ME), "GET /api/apps/a1": json(DETAIL) });
     const same = { ...app, name: "Ledger", status: "live", spend: { monthCredits: 5 } };
     const tree = { ...TREE, divisions: [division("d1", "Tools", [project("p1", "Ledger", [same])]), division("d2", "Kit", [])] } as unknown as Tree;
     renderWithStore(<OrgChart tree={tree} selection={null} onSelect={() => undefined} />);
     const card = screen.getByRole("article", { name: "Ledger" });
     expect(within(card).queryByText(/credits this month$/)).toBeNull();
-    expect(within(card).getByRole("link", { name: "Open the app" }).getAttribute("href")).toBe("/apps/a1");
+    expect(within(card).getByRole("link", { name: "Manage Ledger" }).getAttribute("href")).toBe("/apps/a1");
+    // "Open the app" opens the app itself, at its own address, in a new tab: the words and the destination agree.
+    const open = await within(card).findByRole("link", { name: /^Open the app/ });
+    expect(open.getAttribute("href")).toBe("https://acme.endgame.example/tools/ledger/web/");
+    expect(open.getAttribute("target")).toBe("_blank");
     expect(within(card).getAllByText("Ledger")).toHaveLength(1);
   });
 
-  it("offers nothing to open on an app with no version yet, saying so in muted words", () => {
+  it("offers nothing to open on an app with no version yet: its tag says so", () => {
     stubApi({ "GET /api/me": json(ME) });
     const draft = { ...app, name: "Ledger", status: "draft", spend: { monthCredits: 5 } };
     const tree = { ...TREE, divisions: [division("d1", "Tools", [project("p1", "Ledger", [draft])]), division("d2", "Kit", [])] } as unknown as Tree;
     renderWithStore(<OrgChart tree={tree} selection={null} onSelect={() => undefined} />);
     const card = screen.getByRole("article", { name: "Ledger" });
-    expect(within(card).queryByRole("link", { name: "Open the app" })).toBeNull();
-    expect(within(card).getByText("No version yet").className).toContain("text-ink-muted");
+    expect(within(card).queryByRole("link", { name: /Open the app/ })).toBeNull();
+    expect(within(card).getByText("Not built yet")).toBeTruthy();
   });
 
   it("draws every division's letter in ink, never in a hue of its own", () => {
@@ -247,5 +271,33 @@ describe("the chart's shape", () => {
     expect(more.closest("li")?.querySelector("[data-wire]")?.className).toContain("h-8");
     fireEvent.click(more);
     expect(within(tools).getAllByRole("article")).toHaveLength(12);
+  });
+});
+
+describe("scopeSummary (console-desktop 4)", () => {
+  const worker = { id: "w1", name: "Kit", role: "Engineer", kind: "employee", activity: null, status: "idle", idle: false };
+  const tree = {
+    ...TREE,
+    divisions: [
+      { ...TREE.divisions[0], workers: [worker], projects: [{ ...(TREE.divisions[0]?.projects[0] as object), workers: [worker] }] },
+      TREE.divisions[1],
+    ],
+  } as unknown as Tree;
+
+  it("says the organisation at the top, with its five figures", () => {
+    const s = scopeSummary(tree, null);
+    expect(s?.kind).toBe("Organisation");
+    expect(s?.figures.map((f) => f.label)).toEqual(["divisions", "project", "app", "employee", "credit this month"]);
+  });
+
+  it("says the division selected, with its own figures, counting each person once", () => {
+    const s = scopeSummary(tree, { scope: "acme/tools", kind: "division", trail: ["Acme", "Tools"] });
+    expect(s).toMatchObject({ kind: "Division in Acme", name: "Tools" });
+    expect(s?.figures.map((f) => `${f.value} ${f.label}`)).toEqual(["1 project", "1 app", "1 employee", "1 credit this month"]);
+  });
+
+  it("says a project, and an employee by their role", () => {
+    expect(scopeSummary(tree, { scope: "acme/tools/ledger", kind: "project", trail: ["Acme", "Tools", "Ledger"] })).toMatchObject({ kind: "Project in Tools", name: "Ledger" });
+    expect(scopeSummary(tree, { scope: "acme/tools", kind: "employee", trail: ["Acme", "Tools", "Kit"], employeeId: "w1" })).toMatchObject({ kind: "Employee in Tools", name: "Kit", line: "Engineer", figures: [] });
   });
 });

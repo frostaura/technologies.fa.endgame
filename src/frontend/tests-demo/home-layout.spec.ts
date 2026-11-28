@@ -116,8 +116,43 @@ for (const [width, height] of [
       const more = nav.getByRole("button", { name: "More" });
       if (shown < 8) {
         await more.click();
-        await expect(nav.locator("[data-fold-body] a")).toHaveCount(8 - shown);
+        await expect(page.locator("[data-more-menu] a")).toHaveCount(8 - shown);
       } else await expect(more).toHaveCount(0);
+    });
+
+    test("More opens above everything, whole on the screen, every item pressable (console-desktop 1, real-stack 1)", async ({ page }) => {
+      await open(page, "default", "/");
+      const more = page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: "More" });
+      if ((await more.count()) === 0) return;
+      // The bar part-way down the screen, as the reviewers had it, and then near its foot, where the list must open upward.
+      for (const at of [0.55, 0.85]) {
+        await more.evaluate((b, f) => window.scrollBy(0, b.getBoundingClientRect().top - window.innerHeight * f), at);
+        await more.click();
+        const items = page.locator("[data-more-menu] a");
+        await expect(items.first()).toBeVisible();
+        const r = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>("[data-more-menu] a")].map((a) => {
+            const b = a.getBoundingClientRect();
+            const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+            return { label: a.textContent, covered: !a.contains(hit), inView: b.top >= 0 && b.bottom <= window.innerHeight };
+          }),
+        );
+        for (const i of r) {
+          expect(i.covered, `${i.label} is painted over`).toBe(false);
+          expect(i.inView, `${i.label} is off the screen`).toBe(true);
+        }
+        await page.keyboard.press("Escape");
+        await expect(items.first()).toBeHidden();
+      }
+    });
+
+    test("Add a division belongs to the chart, not to the two readings of it (console-desktop 11)", async ({ page }) => {
+      await open(page, "default", "/");
+      await expect(page.getByRole("link", { name: "Add a division" })).toBeVisible();
+      for (const tab of ["Who works on what", "How data flows"]) {
+        await page.getByRole("tab", { name: tab }).click();
+        await expect(page.getByRole("link", { name: "Add a division" })).toHaveCount(0);
+      }
     });
 
     test("neither graph view leaves its card, cuts a word while there is room, or sets text under 14 px", async ({ page }) => {
@@ -139,57 +174,70 @@ for (const [width, height] of [
       }
     });
 
-    test("the chart's columns end nearly level: no column ends far above the rest", async ({ page }) => {
-      for (const scenario of ["quiet", "messy-tree", "budget-spent"]) {
+    test("the chart takes as many columns as its width holds, and its first row is the organisation's order (console-desktop 3, 5)", async ({ page }) => {
+      for (const scenario of ["quiet", "messy-tree", "default"]) {
         await open(page, scenario, "/");
-        const feet = async () =>
-          page.locator("section[aria-label='Organisation chart'] [data-chart-item]").evaluateAll((els) => {
-            const bottom = new Map<string, number>();
-            for (const e of els) bottom.set(e.getAttribute("data-column") ?? "0", Math.max(bottom.get(e.getAttribute("data-column") ?? "0") ?? 0, Math.round(e.getBoundingClientRect().bottom)));
-            return [...bottom.values()];
-          });
-        await expect
-          .poll(async () => {
-            const f = await feet();
-            return f.length < 2 ? 0 : Math.max(...f) - f.reduce((a, b) => a + b, 0) / f.length;
-          }, { message: `${scenario}: a column ends far above the others` })
-          .toBeLessThanOrEqual(360);
+        const r = await page.evaluate(() => {
+          const grid = document.querySelector<HTMLElement>("section[aria-label='Organisation chart'] [data-columns]");
+          const items = [...document.querySelectorAll<HTMLElement>("section[aria-label='Organisation chart'] [data-chart-item]")];
+          const names = items.map((i) => i.querySelector("[data-division-name]")?.textContent ?? "");
+          const firstRow = items.filter((i) => Math.abs(i.getBoundingClientRect().top - (items[0]?.getBoundingClientRect().top ?? 0)) < 2).sort((x, y) => x.getBoundingClientRect().left - y.getBoundingClientRect().left);
+          return { columns: Number(grid?.dataset.columns ?? 1), width: grid?.clientWidth ?? 0, count: items.length, names, firstRow: firstRow.map((i) => i.querySelector("[data-division-name]")?.textContent ?? "") };
+        });
+        const fit = Math.max(1, Math.min(4, r.count, Math.floor((r.width + 24) / (384 + 24))));
+        expect(r.columns, `${scenario}: columns are the width's`).toBe(fit);
+        expect(r.firstRow, `${scenario}: the first row is out of order`).toEqual(r.names.slice(0, r.columns));
       }
     });
 
-    test("an app tile's figures sit level, nothing in it is cut, and its way in keeps the top right", async ({ page }) => {
+    test("an app tile's figures sit level and together, its tags are one line, nothing in it is cut, and Open the app keeps one place (console-desktop 2)", async ({ page }) => {
       await open(page, "quiet", "/");
+      await expect(page.locator("[data-app-open] a").first()).toBeVisible();
       const r = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>("ul[aria-label^='Apps in'] > li")].map((tile) => {
-          const values = [...tile.querySelectorAll<HTMLElement>("[data-stat-value]")].map((v) => Math.round(v.getBoundingClientRect().top));
-          const cut = [...tile.querySelectorAll<HTMLElement>("*")].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible" && (el.textContent ?? "").trim()).map((el) => el.textContent);
-          const open = tile.querySelector<HTMLElement>("[data-app-open]")?.getBoundingClientRect();
+          const values = [...tile.querySelectorAll<HTMLElement>("[data-stat-value]")].map((v) => v.getBoundingClientRect());
+          const cut = [...tile.querySelectorAll<HTMLElement>("*")].filter((el) => !el.closest("[data-chip-line], .sr-only") && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible" && (el.textContent ?? "").trim()).map((el) => el.textContent);
+          const line = tile.querySelector<HTMLElement>("[data-chip-line]");
+          const chips = [...(line?.querySelectorAll<HTMLElement>(":scope > span") ?? [])].filter((c) => c.offsetWidth > 0).map((c) => Math.round(c.getBoundingClientRect().top));
+          const open = tile.querySelector<HTMLElement>("[data-app-open] a")?.getBoundingClientRect();
           const box = tile.getBoundingClientRect();
-          return { values, cut, right: open ? Math.round(box.right - open.right) : null, top: open ? Math.round(open.top - box.top) : null };
+          return { tops: values.map((v) => Math.round(v.top)), apart: values.length === 2 ? Math.round((values[1]?.left ?? 0) - (values[0]?.left ?? 0)) : 0, cut, chips, left: open ? Math.round(open.left - box.left) : null, href: tile.querySelector("[data-app-open] a")?.getAttribute("href") ?? null };
         }),
       );
       expect(r.length).toBeGreaterThan(0);
       for (const t of r) {
-        expect(new Set(t.values).size, `figures not level: ${t.values.join(", ")}`).toBe(1);
+        expect(new Set(t.tops).size, `figures not level: ${t.tops.join(", ")}`).toBe(1);
+        expect(t.apart, "the two figures sit far apart").toBeLessThanOrEqual(200);
         expect(t.cut, "a word in an app tile is cut").toEqual([]);
+        expect(new Set(t.chips).size, "the tags wrap onto a second line").toBeLessThanOrEqual(1);
       }
-      const placed = r.filter((t) => t.right !== null);
-      expect(new Set(placed.map((t) => t.top)).size, "Open the app moves within its tile").toBe(1);
-      expect(new Set(placed.map((t) => t.right)).size).toBe(1);
+      const placed = r.filter((t) => t.left !== null);
+      expect(placed.length).toBeGreaterThan(0);
+      expect(new Set(placed.map((t) => t.left)).size, "Open the app moves within its tile").toBe(1);
+      // It opens the app itself, at its own address — never the app's page in the console.
+      for (const t of placed) expect(t.href ?? "").toMatch(/^https:\/\//);
     });
 
-    test("the hero says each count once, its figures level across its width", async ({ page }) => {
+    test("the hero says each count once, its figures level and grouped", async ({ page }) => {
       await open(page, "messy-tree", "/");
       const hero = page.getByRole("region", { name: "Organisation", exact: true });
       await expect(hero).not.toContainText(/\d+ projects? ·/);
       const tops = await hero.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(tops).toHaveLength(5);
       expect(new Set(tops).size, `figure values ${tops.join(", ")}`).toBe(1);
-      const used = await hero.evaluate((h) => {
-        const grid = h.querySelector("[data-org-figures]")?.getBoundingClientRect();
-        return (grid?.width ?? 0) / h.getBoundingClientRect().width;
-      });
-      expect(used, "the figures huddle at the left of the hero").toBeGreaterThan(0.8);
+      // Grouped beside each other, never five small numbers spread across the banner (console-desktop 6).
+      const lefts = await hero.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
+      for (let i = 1; i < lefts.length; i++) expect((lefts[i] ?? 0) - (lefts[i - 1] ?? 0), "two figures sit far apart").toBeLessThanOrEqual(220);
+    });
+
+    test("the banner says the level selected, with its own figures (console-desktop 4)", async ({ page }) => {
+      await open(page, "default", "/");
+      await page.locator("[data-division-header] button").first().click();
+      const hero = page.getByRole("region", { name: "Organisation", exact: true });
+      await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Technologies");
+      await expect(hero).toContainText("Division in Northwind");
+      await hero.getByRole("button", { name: "Back to Northwind" }).click();
+      await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Northwind");
     });
 
     test("a paused app's reason is said once", async ({ page }) => {
@@ -247,6 +295,38 @@ test.describe("home on a phone", () => {
         expect(n.widest, `${n.text} breaks inside a word at ${width}`).toBeLessThanOrEqual(n.box + 1);
       }
     }
+  });
+
+  test("the banner's figures are three then two, none left alone on a row (console-small 5)", async ({ page }) => {
+    await open(page, "default", "/");
+    const tops = await page.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    const rows = [...new Set(tops)].map((t) => tops.filter((x) => x === t).length);
+    expect(rows).toEqual([3, 2]);
+  });
+
+  test("choosing a graph view brings it into view (console-small 16)", async ({ page }) => {
+    await open(page, "default", "/");
+    await page.getByRole("tab", { name: "Who works on what" }).click();
+    await expect.poll(async () => (await page.getByRole("tablist", { name: "View" }).boundingBox())?.y ?? 9999, { message: "the view's tabs stay far down the screen" }).toBeLessThan(200);
+  });
+
+  test("Manage names the part, and its address breaks only after a slash (console-small 25, 26)", async ({ page }) => {
+    await open(page, "default", "/tree?scope=northwind%2Ftechnologies%2Fcourt-booking");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Manage Court booking");
+    const broken = await page.getByText(/^Its address:/).evaluate((el) => {
+      const r = document.createRange();
+      const lines = new Map<number, string>();
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode())
+        for (let i = 0; i < (n.textContent ?? "").length; i++) {
+          r.setStart(n, i);
+          r.setEnd(n, i + 1);
+          const top = Math.round(r.getBoundingClientRect().top);
+          lines.set(top, (lines.get(top) ?? "") + (n.textContent ?? "")[i]);
+        }
+      return [...lines.values()];
+    });
+    for (const line of broken.slice(0, -1)) expect(line.trim(), `the address breaks inside a word: ${broken.join(" | ")}`).toMatch(/\/$|:$/);
   });
 
   test("the More sheet's pages are not drawn again at the top level; a division gets its own folded row", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, ExternalLink, Plus } from "lucide-react";
 import { useViewport } from "@/lib/useViewport";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -13,7 +13,7 @@ import { useShowAll } from "@/components/ui/page";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCredits, formatNumber, headlineCredits, percent, plural, timeAgo } from "@/lib/format";
 import { effectiveRole, roleRank } from "@/lib/roles";
-import { useGetMeQuery } from "@/store/api";
+import { useGetAppQuery, useGetMeQuery } from "@/store/api";
 import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
 import { RISE, stagger } from "@/lib/motion";
 import { paths } from "@/lib/router";
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { Tree, TreeApp, TreeDivision, TreeProject, Worker } from "@/store/types";
 import type { Selection } from "@/store/uiSlice";
 import { isArchived } from "../tree/treeManage";
+import { ChipLine } from "./ChipLine";
 import { stack, useMasonry } from "./masonry";
 import { activityLine, appChips, appNote, contractorsLabel, progressLine, saysSame, splitWorkers, stageChip, type Chip, workerLabel } from "./treeModel";
 
@@ -192,7 +193,7 @@ function DivisionColumn({
           disabled={division.role === null}
           title={division.role === null ? "You hold no role here" : division.name}
           onClick={() => onSelect({ scope, kind: "division", trail })}
-          className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xs text-left max-sm:gap-3 after:absolute after:inset-0 after:rounded-md disabled:cursor-default"
+          className="flex min-h-touch min-w-0 flex-1 items-center gap-3.5 rounded-xs text-left max-sm:gap-3 after:absolute after:inset-0 after:rounded-md disabled:cursor-default"
         >
           {/* The division's letter, in ink: one look for every division (ARCH-011's single accent). */}
           <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-xs font-display text-lg font-bold max-sm:size-8 max-sm:text-base", archived ? "bg-quiet text-ink-muted" : "bg-ink text-surface")}>
@@ -239,7 +240,8 @@ function DivisionColumn({
             {projects.length === 0 ? (
               <p data-state="empty" className="px-1 py-2 text-ink-muted">No projects in {division.name} yet.</p>
             ) : (
-              <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2 2xl:grid-cols-3">
+              // Two across from a tablet up (real-stack 12), three where the page column holds three, each row one height.
+              <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 page-split:grid-cols-3">
                 {projects.map((project) => (
                   <ProjectCard key={project.id} project={project} scope={`${scope}/${project.slug}`} trail={[...trail, project.name]} selection={selection} onSelect={onSelect} manage={manage} />
                 ))}
@@ -296,18 +298,6 @@ function Branch({ at, last, children }: { at: "card" | "chips"; last: boolean; c
   );
 }
 
-function ChipRow({ chips }: { chips: Chip[] }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {chips.map((chip) => (
-        <Badge key={chip.label} tone={chip.tone}>
-          {chip.label}
-        </Badge>
-      ))}
-    </div>
-  );
-}
-
 function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { project: TreeProject; scope: string; trail: string[]; selection: Selection | null; onSelect: (s: Selection) => void; manage: (scope: string) => string }) {
   const selected = selection?.scope === scope && !selection.employeeId;
   const archived = isArchived(project);
@@ -315,11 +305,14 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
   const workers = [...project.workers, ...project.apps.flatMap((a) => a.workers)];
   const unique = [...new Map(workers.map((w) => [w.id, w])).values()];
   const { employees, contractors } = splitWorkers(unique);
-  const showStage = project.stage !== "live" || project.apps.length === 0;
+  // A paused project whose apps all say "Paused" on their own tiles says it there, not twice in one card (console-desktop 8).
+  const allPaused = project.apps.length > 0 && project.apps.every((a) => appChips(a).some((c) => c.label === "Paused"));
+  const showStage = (project.stage !== "live" || project.apps.length === 0) && !(project.stage === "paused" && allPaused);
   // A project that is one app of the same name: the app's row is the project's body, its name and spend said once.
   const only = project.apps.length === 1 ? project.apps[0] : undefined;
   const merged = !!only && only.name.trim().toLowerCase() === project.name.trim().toLowerCase() && only.spend.monthCredits === project.spend.monthCredits;
-  const tag = archived ? <Badge tone="neutral">Archived</Badge> : showStage ? <ChipRow chips={[stageChip(project.stage)]} /> : null;
+  const stage = stageChip(project.stage);
+  const tag = archived ? <Badge tone="neutral">Archived</Badge> : showStage ? <Badge tone={stage.tone}>{stage.label}</Badge> : null;
   // One reason, said once at the project (console-desktop 59): when an app inside says the same thing ("Paused: …"), the
   // fuller of the two wordings stands for both, and the app's tile does not repeat it.
   const ownNote = project.note ?? project.notBuilt?.note ?? null;
@@ -330,7 +323,7 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
     <article
       aria-label={project.name}
       className={cn(
-        "relative flex flex-col gap-3 rounded-md px-5 py-4 transition duration-200 motion-reduce:transition-none max-sm:px-4",
+        "relative flex h-full flex-col gap-3 rounded-md px-5 py-4 transition duration-200 motion-reduce:transition-none max-sm:px-4",
         archived ? "border bg-ground" : "border bg-surface shadow-card hover:-translate-y-0.5 hover:shadow-raised motion-reduce:hover:translate-y-0",
         selected && "ring-2 ring-primary",
       )}
@@ -349,7 +342,8 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
             <span className="line-clamp-2 break-words">{project.name}</span>
           </button>
           {project.role !== null && (
-            <Link href={manage(scope)} aria-label={`Manage ${project.name}`} className={cn(buttonVariants({ variant: "quiet", size: "sm" }), "relative z-10 shrink-0")}>
+            // A project that is one app manages it on the app's own page, where its name, running and sharing are set.
+            <Link href={merged && only ? paths.app(only.id) : manage(scope)} aria-label={`Manage ${project.name}`} className={cn(buttonVariants({ variant: "quiet", size: "sm" }), "relative z-10 shrink-0")}>
               Manage
             </Link>
           )}
@@ -396,7 +390,12 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
         </ul>
       )}
 
-      {(employees.length > 0 || contractors) && <Workers workers={unique} scope={scope} trail={trail} selection={selection} onSelect={onSelect} />}
+      {/* The people strip ends the card: in a row of cards side by side it sits on one line at their feet (real-stack 14). */}
+      {(employees.length > 0 || contractors) && (
+        <div className="mt-auto">
+          <Workers workers={unique} scope={scope} trail={trail} selection={selection} onSelect={onSelect} />
+        </div>
+      )}
     </article>
   );
 }
@@ -405,61 +404,59 @@ function AppRow({ app, merged, saidAbove }: { app: TreeApp; merged: boolean; sai
   const archived = isArchived(app);
   const chips: Chip[] = archived ? [{ label: "Archived", tone: "neutral" }] : appChips(app);
   const unmeasured = app.visitsToday === null && !app.lastVisitAt;
+  // Never built: its tag says so ("Not built yet"), and there is nothing to open (console-desktop 10).
   const unbuilt = !archived && chips.some((c) => c.label.startsWith("Not built"));
   // Why it is paused is said once: by its project, when the project says it (console-desktop 59).
   const note = archived || saidAbove ? null : appNote(app);
   return (
-    <li className="flex flex-col gap-2 rounded-sm bg-ground px-4 py-3 max-sm:px-3">
-      {merged ? (
-        // The project is this app: its tags, and the way to its page, without saying its name twice. The way in keeps
-        // one place in every tile, the top right, with the tags flowing beside it and then under it (console-desktop 60).
-        <div data-app-head="" className="flow-root">
-          {unbuilt ? (
-            // Nothing is published yet, so there is nothing to open: said plainly, not offered as a link.
-            <span data-app-open="" className="float-right ml-3 flex min-h-touch items-center text-sm text-ink-muted">
-              No version yet
-            </span>
-          ) : (
-            <Link data-app-open="" href={paths.app(app.id)} title={app.name} className={cn(LINK, "relative z-10 float-right ml-3 flex min-h-touch items-center gap-1.5 text-sm")}>
-              <Icon name="app" className="size-4" />
-              Open the app
-            </Link>
-          )}
-          {/* Inline, so the tags run beside the way in and then under it at the full width, never a column of one tag a row. */}
-          <span className="block pt-2">
-            {chips.map((chip) => (
-              <Badge key={chip.label} tone={chip.tone} className="mb-1.5 mr-1.5 align-middle">
-                {chip.label}
-              </Badge>
-            ))}
-          </span>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-1.5">
-          <Link href={paths.app(app.id)} className="relative z-10 flex min-h-touch min-w-0 items-center gap-2 self-start rounded-xs font-semibold text-ink hover:text-primary-hover">
-            <Icon name="app" className="size-4 shrink-0" />
-            <span className="min-w-0 break-words">{app.name}</span>
-          </Link>
-          <ChipRow chips={chips} />
-        </div>
+    <li data-app-tile="" className="flex flex-col gap-2.5 rounded-sm bg-ground px-4 py-3 max-sm:px-3">
+      {!merged && (
+        // Several apps in one project: each says its name, which is the way to its own page.
+        <Link href={paths.app(app.id)} className="relative z-10 flex min-h-touch min-w-0 items-center gap-2 self-start rounded-xs font-semibold text-ink hover:text-primary-hover">
+          <Icon name="app" className="size-4 shrink-0" />
+          <span className="min-w-0 break-words">{app.name}</span>
+        </Link>
       )}
+      {/* Its tags on one line, the rest folded into "+n": never a column of one tag a row (console-desktop 2). */}
+      <ChipLine chips={chips} />
       {note && <p className="text-sm text-ink-body">{note}</p>}
       {/*
-        Two figures, always side by side, each label one short line so the values sit level at every width (console-desktop
-        58): the period is the credits' caption. Null visits means nothing has been measured yet: unknown, never zero — "—",
+        Two figures side by side and kept together (console-desktop 5), each with a label and a caption so the values sit
+        level at every width (real-stack 15). Null visits means nothing has been measured yet: unknown, never zero — "—",
         with why under it.
       */}
-      <StatRow cols={2}>
+      <StatRow cols={2} className="max-w-sm">
         <Stat
           plain
-          label={app.visitsToday !== null || !app.lastVisitAt ? "Visits today" : "Last visit"}
+          label="Visits"
           value={app.visitsToday !== null ? formatNumber(app.visitsToday) : app.lastVisitAt ? timeAgo(app.lastVisitAt) : NO_VALUE}
           tone={unmeasured ? "muted" : "ink"}
-          caption={unmeasured ? "Not measured" : undefined}
+          caption={unmeasured ? "Not measured" : app.visitsToday !== null ? "Today" : "Last visit"}
         />
         <Stat plain label="Credits" value={formatNumber(app.spend.monthCredits)} caption="This month" />
       </StatRow>
+      {!archived && !unbuilt && <OpenHostedApp id={app.id} name={app.name} />}
     </li>
+  );
+}
+
+/**
+ * "Open the app" opens the app itself, at its own address, in a new tab — what the words say (its page is the card's
+ * Manage, or its name). The address is the app's own record's; until it is read the row keeps its place.
+ */
+function OpenHostedApp({ id, name }: { id: string; name: string }) {
+  const detail = useGetAppQuery(id).data;
+  const address = detail ? (detail.addresses.subdomain ?? detail.addresses.path) : null;
+  return (
+    <div data-app-open="" className="relative z-10 flex min-h-touch items-center">
+      {address && (
+        <a href={address} target="_blank" rel="noreferrer noopener" title={`Open ${name} at ${address}`} className={cn(LINK, "inline-flex min-h-touch items-center gap-1.5 text-sm")}>
+          Open the app
+          <ExternalLink aria-hidden className="size-3.5" />
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      )}
+    </div>
   );
 }
 
@@ -484,7 +481,8 @@ export function Workers({ workers, scope, trail, selection, onSelect }: { worker
   const busy = employees.filter((w) => w.activity && w.status !== "paused");
   return (
     <div className="relative flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
+      {/* One centre line for a person and the contractors beside them, whatever each chip's height (console-desktop 9). */}
+      <div className="flex flex-wrap items-center gap-2">
         {employees.map((w) => (
           <WorkerChip key={w.id} worker={w} selected={selection?.employeeId === w.id && selection.scope === scope} onSelect={() => onSelect({ scope, kind: "employee", trail: [...trail, w.name], employeeId: w.id })} />
         ))}
@@ -505,7 +503,9 @@ export function Workers({ workers, scope, trail, selection, onSelect }: { worker
 }
 
 function WorkerChip({ worker, selected, onSelect }: { worker: Worker; selected: boolean; onSelect: () => void }) {
-  return (
+  // Their state beside the chip, not inside it, so it never cuts their role short ("Ruth · Software e…", console-desktop 58).
+  const tags = (worker.status === "paused" ? 1 : 0) + (worker.idle ? 1 : 0);
+  const chip = (
     <PersonChip
       name={worker.name}
       id={worker.id}
@@ -513,13 +513,15 @@ function WorkerChip({ worker, selected, onSelect }: { worker: Worker; selected: 
       selected={selected}
       onSelect={onSelect}
       title={worker.activity ?? workerLabel(worker)}
-      after={
-        <>
-          {worker.status === "paused" && <Badge tone="warn">Paused</Badge>}
-          {worker.idle && <Badge tone="neutral">Nothing to do</Badge>}
-          {worker.activity && <span className="sr-only">, working: {worker.activity}</span>}
-        </>
-      }
+      after={worker.activity ? <span className="sr-only">, working: {worker.activity}</span> : undefined}
     />
+  );
+  if (tags === 0) return chip;
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5">
+      {chip}
+      {worker.status === "paused" && <Badge tone="warn">Paused</Badge>}
+      {worker.idle && <Badge tone="neutral">Nothing to do</Badge>}
+    </span>
   );
 }

@@ -1,14 +1,16 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { formatTime } from "@/lib/format";
+import { formatTime, plural, timeAgo } from "@/lib/format";
+import { NO_VALUE } from "@/components/ui/stat";
 import { viewOf } from "@/lib/queryState";
 import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useGetOntologyQuery } from "@/store/api";
 import type { OntologyNode } from "@/store/types";
+import { stack, useMasonry } from "./masonry";
 import { cellSentence, flowOf, nodeName, nodeType, plainName, recordId, teamsOf, type Flow, type FlowCell, type Team, type Worker } from "./ontologyModel";
 
 /**
@@ -55,7 +57,10 @@ function Key({ items, generatedAt }: { items: { mark: ReactNode; label: string }
           {i.label}
         </li>
       ))}
-      <li className="text-ink-muted">Generated {formatTime(generatedAt)}.</li>
+      {/* When it was read, said as people say it, at the key's end (console-desktop 14, real-stack 17). */}
+      <li className="ml-auto text-ink-muted" title={formatTime(generatedAt)}>
+        Updated {timeAgo(generatedAt)}
+      </li>
     </ul>
   );
 }
@@ -102,8 +107,8 @@ function WorksOnMark() {
 function ReportsMark() {
   return (
     <svg aria-hidden data-mark="reports-to" viewBox="0 0 16 16" className="size-4 shrink-0">
-      <path d="M3 1v14" fill="none" strokeWidth="2" className="stroke-border" />
-      <circle cx="10.5" cy="8" r="3.5" className="fill-border-strong" />
+      <path d="M3 1v8.5h5" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="stroke-border-strong" />
+      <circle cx="11.5" cy="9.5" r="3" className="fill-ink-muted" />
     </svg>
   );
 }
@@ -119,8 +124,6 @@ function NowMark() {
 
 function WhoWorksOnWhat({ nodes, edges, generatedAt }: Props) {
   const teams = teamsOf(nodes, edges);
-  const box = useRef<HTMLDivElement>(null);
-  const width = useWidth(box);
   if (teams.length === 0)
     return (
       <Empty icon="employee" title="Nobody works on anything yet">
@@ -141,14 +144,7 @@ function WhoWorksOnWhat({ nodes, edges, generatedAt }: Props) {
           ...(anyNow ? [{ mark: <NowMark />, label: "Working now" }] : []),
         ]}
       />
-      <div ref={box} className="min-w-0">
-        {/* Columns of 20rem or more, no more than there are teams; each team stays whole, and the columns balance so none ends in a hole. */}
-        <ul aria-label="Who works on what" className="gap-4" style={{ columnCount: Math.max(1, Math.min(teams.length, Math.floor((width + GAP) / (CARD + GAP)))) }}>
-          {teams.map((t) => (
-            <TeamCard key={t.place?.id ?? t.kind} team={t} />
-          ))}
-        </ul>
-      </div>
+      <TeamColumns teams={teams} />
     </>
   );
 }
@@ -157,15 +153,44 @@ function WhoWorksOnWhat({ nodes, edges, generatedAt }: Props) {
 const CARD = 320;
 const GAP = 16;
 
-function TeamCard({ team }: { team: Team }) {
+/** How tall a team will draw before it is measured: its header, and a row for each person in it. */
+function teamEstimate(team: Team): number {
+  return 64 + team.size * 64;
+}
+
+/**
+ * The teams as columns, as many as the width holds (console-desktop 12): the first row is always the first teams, in the
+ * organisation's order, and each after it hangs under the shortest column — the same masonry as the org chart.
+ */
+function TeamColumns({ teams }: { teams: Team[] }) {
+  const key = (t: Team) => t.place?.id ?? t.kind;
+  const { container, columns, measure, heightOf } = useMasonry(teams, key, teamEstimate, { min: CARD, gap: GAP, max: 4, shape: (t) => String(t.size) });
+  const placed = new Map(stack(columns, heightOf, GAP).map((p) => [key(p.item), p] as const));
   return (
-    <li data-team={team.title} className="mb-4 flex min-w-0 break-inside-avoid flex-col rounded-md border bg-surface shadow-card">
-      <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-sm text-ink-muted">{team.kind}</p>
-          <h3 className="break-words font-semibold text-ink">{team.title}</h3>
-        </div>
-        <p className="shrink-0 pt-0.5 text-sm text-ink-muted">{team.size === 1 ? "1 person" : `${team.size} people`}</p>
+    <ul
+      ref={container as RefObject<HTMLUListElement | null>}
+      aria-label="Who works on what"
+      data-columns={columns.length}
+      className="grid min-w-0 items-start gap-x-4"
+      style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" }}
+    >
+      {teams.map((t) => {
+        const at = placed.get(key(t));
+        return <TeamCard key={key(t)} team={t} measure={measure(key(t))} style={at ? { gridColumn: at.column + 1, gridRow: `${at.top + 1} / span ${at.height}` } : undefined} />;
+      })}
+    </ul>
+  );
+}
+
+function TeamCard({ team, measure, style }: { team: Team; measure: (el: HTMLElement | null) => void; style?: CSSProperties }) {
+  return (
+    <li ref={measure} data-team={team.title} style={style} className="flex min-w-0 flex-col self-start rounded-md border bg-surface shadow-card">
+      {/* The team's name first, as every card on the chart leads with its name; what it is and its size under it (console-small 19). */}
+      <div className="flex flex-col gap-0.5 border-b px-4 py-3">
+        <h3 className="break-words font-display text-base font-semibold text-ink">{team.title}</h3>
+        <p className="text-sm text-ink-muted">
+          {team.kind} · {team.size === 1 ? "1 person" : `${team.size} people`}
+        </p>
       </div>
       <ul aria-label={`In ${team.title}`} className="flex flex-col px-4 py-2">
         {team.heads.map((w) => (
@@ -273,7 +298,7 @@ function PlaceName({ node }: { node: OntologyNode }) {
 // ---------------------------------------------------------------------------------------------
 
 /** The narrowest the matrix is drawn at: the app column, and each service's. Narrower, each app is a card. */
-const MATRIX = { app: 176, column: 120 } as const;
+const MATRIX = { app: 176, column: 156 } as const;
 
 function DataFlow({ nodes, edges, generatedAt }: Props) {
   const mode = useAppSelector((s) => s.ui.mode);
@@ -295,10 +320,28 @@ function DataFlow({ nodes, edges, generatedAt }: Props) {
   return (
     <>
       <Key generatedAt={generatedAt} items={kinds} />
+      <FlowBasis flow={flow} />
       <div ref={box} className="min-w-0">
         {matrix ? <FlowMatrix flow={flow} /> : <FlowCards flow={flow} />}
       </div>
     </>
+  );
+}
+
+/**
+ * What the counts are counted over (real-stack 17): the apps that use a platform service, of every app here — the banner
+ * counts them all, so one not built yet is named rather than silently missing.
+ */
+function FlowBasis({ flow }: { flow: Flow }) {
+  const mode = useAppSelector((s) => s.ui.mode);
+  const total = flow.rows.length + flow.unused.length;
+  const names = flow.unused.map((n) => nodeName(n, mode));
+  return (
+    <p data-flow-basis="" className="max-w-prose text-sm text-ink-body">
+      {flow.unused.length === 0
+        ? total === 1 ? "The one app here uses a platform service." : `All ${total} apps here use a platform service.`
+        : `${flow.rows.length} of ${plural(total, "app")} here use a platform service. ${names.length === 1 ? `${names[0]} uses none yet.` : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} use none yet.`}`}
+    </p>
   );
 }
 
@@ -354,7 +397,8 @@ function FlowMatrix({ flow }: { flow: Flow }) {
     setAt(next);
     table.current?.querySelector<HTMLElement>(`[data-cell="${next.r}-${next.c}"]`)?.focus();
   };
-  const total = flow.rows.length;
+  // Counted over every app here, as the banner counts them: an app that uses none is still one of them.
+  const total = flow.rows.length + flow.unused.length;
   return (
     <div role="region" aria-label="How data flows, app by service" className="min-w-0 rounded-md border bg-surface shadow-card">
       <table ref={table} aria-label="How data flows" onKeyDown={move} onPointerLeave={() => setAt(null)} className="w-full table-fixed border-separate border-spacing-0 text-sm">
@@ -419,7 +463,7 @@ function FlowMatrix({ flow }: { flow: Flow }) {
                         </>
                       ) : (
                         <span className="text-ink-muted">
-                          <span aria-hidden>–</span>
+                          <span aria-hidden>{NO_VALUE}</span>
                           <span className="sr-only">Not used</span>
                         </span>
                       )}
@@ -445,14 +489,11 @@ function FlowCards({ flow }: { flow: Flow }) {
         const used = flow.columns.filter((c) => row.cells[c.id]);
         return (
           <li key={row.app.id} data-row={name} className="flex min-w-0 flex-col rounded-md border bg-surface shadow-card">
-            <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-sm text-ink-muted">App</p>
-                <h3 className="break-words font-semibold">
-                  <AppName node={row.app} />
-                </h3>
-              </div>
-              <p className="shrink-0 pt-0.5 text-sm text-ink-muted">{used.length === 1 ? "1 service" : `${used.length} services`}</p>
+            <div className="flex flex-col gap-0.5 border-b px-4 py-3">
+              <h3 className="break-words font-display text-base font-semibold">
+                <AppName node={row.app} />
+              </h3>
+              <p className="text-sm text-ink-muted">App · {used.length === 1 ? "1 service" : `${used.length} services`}</p>
             </div>
             <ul aria-label={`What ${name} uses`} className="flex flex-col divide-y px-4">
               {used.map((c) => {

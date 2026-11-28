@@ -103,7 +103,8 @@ describe("HomeView", () => {
     const card = within(needs).getByRole("link");
     await waitFor(() => expect(card.textContent).toContain("Research refused this idea: it crosses a red line"));
     expect(card.textContent).toContain("Refused");
-    expect(card.textContent).toContain(`“${title}” — drop it, or change it.`);
+    // What to do, then the idea whole in its quote: the line ends on the closing mark (real-stack 19).
+    expect(card.textContent).toContain(`Drop it, or change it: “${title}”`);
     expect(card.textContent).not.toContain("Verdict waiting");
     expect(card.textContent).not.toContain("Research says do not build");
     expect(card.getAttribute("href")).toBe("/ideas/i9");
@@ -370,7 +371,10 @@ describe("HomeView", () => {
     // The organisation is a name on the way down, not a level they may be scoped to.
     const where = screen.getByRole("navigation", { name: "Where you are" });
     expect(within(where).queryByRole("button", { name: "Acme" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Acme" }));
+    // The banner names where they start, Tools, and offers no way up to the organisation they hold no role in.
+    const banner = screen.getByRole("region", { name: "Organisation" });
+    expect(within(banner).getByRole("heading", { level: 1 }).textContent).toBe("Tools");
+    expect(within(banner).queryByRole("button", { name: /Acme/ })).toBeNull();
     expect(api.calls.some((c) => c.path === "/api/conversations?scope=acme")).toBe(false);
     fireEvent.click(screen.getByRole("tab", { name: "Who works on what" }));
     await waitFor(() => expect(api.calls.some((c) => c.path === "/api/ontology?scope=acme%2Ftools&view=org-chart")).toBe(true));

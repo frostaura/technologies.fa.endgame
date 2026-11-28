@@ -251,6 +251,8 @@ export interface FlowRow {
 export interface Flow {
   columns: FlowColumn[];
   rows: FlowRow[];
+  /** The apps in the graph that use no platform service yet (one not built, say): named, so the counts state their basis. */
+  unused: OntologyNode[];
 }
 
 /** Columns in the order a person thinks of an app: who signs in, what it keeps, what it calls, what it reports, what wakes it. */
@@ -318,6 +320,7 @@ export function flowOf(nodes: OntologyNode[], edges: OntologyEdge[], mode: Mode)
     columns: [...columns.values()].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name)).map((c) => ({ id: c.id, name: c.name, uses: c.apps.size })),
     // Apps in the order the organisation holds them.
     rows: nodes.filter((n) => rows.has(n.id)).map((n) => rows.get(n.id) as FlowRow),
+    unused: nodes.filter((n) => n.type === "app" && !rows.has(n.id)),
   };
 }
 

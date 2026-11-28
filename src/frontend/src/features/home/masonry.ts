@@ -7,8 +7,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
  *
  * Heights are measured once drawn (an item's height does not depend on which column it is in, since
  * every column is as wide as the others); until then `estimate` stands in, so the first frame is
- * already close to the last. Once every item is measured, the count and order are those whose columns end most nearly
- * level ({@link balancedLayout}): fewer columns, or the tallest placed first, when that closes a hole under one. That
+ * already close to the last. The number of columns is the width's alone (as many as fit, never more than there are items),
+ * and the items keep their own order — the first row is always the first few, left to right, at every width. That
  * layout then holds until the number of columns that fit, or the items or their `shape`, change — never because a
  * height drifted — so nothing moves under someone about to press it.
  */
@@ -23,7 +23,7 @@ export function useMasonry<T>(
   const [heights, setHeights] = useState<Record<string, number>>({});
   const observed = useRef(new Map<string, HTMLElement>());
   const observer = useRef<ResizeObserver | null>(null);
-  const [layout, setLayout] = useState<{ signature: string; count: number; tallFirst: boolean; used: Record<string, number> } | null>(null);
+  const [layout, setLayout] = useState<{ signature: string; count: number; used: Record<string, number> } | null>(null);
 
   useLayoutEffect(() => {
     const el = container.current;
@@ -78,13 +78,14 @@ export function useMasonry<T>(
   if (items.every((item) => heights[key(item)] !== undefined)) {
     // Every item measured. The layout is decided again only when what it was decided for changed, or an item's height
     // moved by more than a line (a project came or went) — never for a drift, so a division does not jump column under the
-    // reader's pointer. Within one signature the count only ever falls: fewer, wider columns draw each division shorter,
-    // which must not argue for more columns again.
+    // reader's pointer.
     const moved = !same || items.some((item) => Math.abs((layout.used[key(item)] ?? -1e6) - height(item)) > MATERIAL);
-    const decided = moved ? { ...balancedLayout(items, same ? layout.count : most, height, gap), used: { ...heights } } : layout;
+    // The count is the width's and the order the organisation's (console-desktop 3, 5): never fewer columns, or the tallest
+    // first, because the data happens to balance better that way.
+    const decided = moved ? { count: most, used: { ...heights } } : layout;
     if (moved) setLayout({ signature, ...decided });
     const used = (item: T) => decided.used[key(item)] ?? height(item);
-    columns = placeInColumns(decided.tallFirst ? byHeight(items, used) : items, decided.count, used, gap);
+    columns = placeInColumns(items, decided.count, used, gap);
     heightOf = height;
   } else {
     // The first frame, on estimates: every column that fits, in reading order.
@@ -112,40 +113,6 @@ export function stack<T>(columns: T[][], height: (item: T) => number, gap: numbe
 
 /** A change in an item's height worth laying the columns out again for: more than a line or two of text. */
 const MATERIAL = 48;
-
-/** The tallest first, ties in their own order. */
-function byHeight<T>(items: readonly T[], height: (item: T) => number): T[] {
-  return items.map((item, i) => ({ item, i, h: height(item) })).sort((a, b) => b.h - a.h || a.i - b.i).map((x) => x.item);
-}
-
-/** How far the columns' feet are ragged: the tallest column's height above the mean, the hole the eye sees under the rest. */
-export function raggedness(columns: number[]): number {
-  if (columns.length === 0) return 0;
-  return Math.max(...columns) - columns.reduce((a, b) => a + b, 0) / columns.length;
-}
-
-/** What a gap in raggedness is worth giving up a column, or the reading order, for. */
-const WORTH = 80;
-
-/**
- * The layout whose columns end most nearly level (console-desktop round one, real-stack 1): three divisions in three
- * columns leave a 600 px hole under the shortest, where two columns end within a few pixels of each other. In order of
- * preference — as many columns as fit, then the reading order — the first layout within {@link WORTH} of the most level.
- * Never fewer than two columns where two fit.
- */
-export function balancedLayout<T>(items: readonly T[], most: number, height: (item: T) => number, gap = 0): { count: number; tallFirst: boolean } {
-  const options: { count: number; tallFirst: boolean; ragged: number }[] = [];
-  for (let count = most; count >= Math.min(2, most); count -= 1) {
-    for (const tallFirst of [false, true]) {
-      const columns = placeInColumns(tallFirst ? byHeight(items, height) : items, count, height, gap);
-      const feet = columns.map((c) => c.reduce((sum, item, i) => sum + height(item) + (i > 0 ? gap : 0), 0));
-      options.push({ count, tallFirst, ragged: raggedness(feet) });
-    }
-  }
-  const level = Math.min(...options.map((o) => o.ragged));
-  const pick = options.find((o) => o.ragged <= level + WORTH) ?? { count: most, tallFirst: false };
-  return { count: pick.count, tallFirst: pick.tallFirst };
-}
 
 /** Each item, in order, under whichever of `count` columns is shortest so far (the leftmost on a tie). */
 export function placeInColumns<T>(items: readonly T[], count: number, height: (item: T) => number, gap = 0): T[][] {
