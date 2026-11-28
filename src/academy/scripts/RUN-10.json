@@ -52,7 +52,7 @@
         }
       ],
       "highlight": {
-        "text": "Did not succeed",
+        "text": "Stopped: the budget ran out",
         "note": "The run stops, keeping what was finished."
       }
     },

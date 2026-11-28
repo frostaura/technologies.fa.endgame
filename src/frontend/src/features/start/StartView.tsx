@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { TAP } from "@/lib/touch";
+import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton, Spinner } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { CHIP } from "@/components/ui/chip";
-import { Input, Select, Textarea } from "@/components/ui/field";
+import { filled, Input, Select, Textarea } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
-import { LINK } from "@/components/ui/layout";
-import { PageHeader, SideCard } from "@/components/ui/page";
+import { ACTION_LINK, LINK } from "@/components/ui/layout";
+import { PageHeader, SideCard, Welcome } from "@/components/ui/page";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { estimateFigure } from "@/lib/estimates";
 import { formatCredits, formatNumber, isValidSlug, plural, slugify } from "@/lib/format";
@@ -106,7 +107,7 @@ export function StartView() {
         : result.ok
           ? { kind: "loaded", estimate: result.estimate }
           : { kind: "failed", reason: result.reason };
-  const ready = estimate.kind === "loaded" && (firstRun ? isValidSlug(slug) : !!scope);
+  const ready = filled(text, firstRun ? orgName : scope) && estimate.kind === "loaded" && (!firstRun || isValidSlug(slug));
   const submitting = orgState.isLoading || ideaState.isLoading;
 
   const submit = async (event: FormEvent) => {
@@ -148,22 +149,33 @@ export function StartView() {
       }
     >
       {unplaced ? (
-        <section data-state="refused" className="flex w-full max-w-form flex-col items-start gap-3 py-4 lg:py-8">
-          <PageHeader title="Organisations are set up by FrostAura" lead="An idea lives in an organisation, and you hold no role in one yet. FrostAura sets one up for each person it invites; if someone already works here, ask them to give you a role." />
-          <Link href={paths.home()} className={cn(LINK, TAP)}>
-            Back to the org chart
-          </Link>
-        </section>
+        <Welcome
+          label="Organisations are set up by FrostAura"
+          state="refused"
+          mark={<Icon name="organisation" tinted className="size-8" />}
+          title="Organisations are set up by FrostAura"
+          action={
+            <Link href={paths.home()} className={cn(ACTION_LINK, TAP)}>
+              Back to the org chart
+            </Link>
+          }
+        >
+          <p>An idea lives in an organisation, and you hold no role in one yet. FrostAura sets one up for each person it invites; if someone already works here, ask them to give you a role.</p>
+        </Welcome>
       ) : blocked && org ? (
-        <section data-state="refused" className="flex w-full max-w-form flex-col items-start gap-3 py-4 lg:py-8">
-          <PageHeader
-            title="Only a Builder or above starts an idea"
-            lead={`${active.role ? `You are ${article(active.role)} ${ROLE_NAME[active.role]} in ${org.name}` : `You hold no role over the whole of ${org.name}`}, and no division gives you more. An Admin or the Owner can make you a Builder; until then, you can follow everything that is being built.`}
-          />
-          <Link href={active.entered ? paths.homeOf(org.slug) : paths.home()} className={cn(LINK, TAP)}>
-            Back to the org chart
-          </Link>
-        </section>
+        <Welcome
+          label="Only a Builder or above starts an idea"
+          state="refused"
+          mark={<Icon name="employee" tinted className="size-8" />}
+          title="Only a Builder or above starts an idea"
+          action={
+            <Link href={active.entered ? paths.homeOf(org.slug) : paths.home()} className={cn(ACTION_LINK, TAP)}>
+              Back to the org chart
+            </Link>
+          }
+        >
+          <p>{`${active.role ? `You are ${article(active.role)} ${ROLE_NAME[active.role]} in ${org.name}` : `You hold no role over the whole of ${org.name}`}, and no division gives you more. An Admin or the Owner can make you a Builder; until then, you can follow everything that is being built.`}</p>
+        </Welcome>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="flex w-full max-w-page flex-col gap-8" aria-describedby={submitError ? "start-error" : undefined}>
           <PageHeader className={RISE} title="What do you want to build?" lead="Describe it the way you would to a friend. Endgame researches it first, tells you plainly whether it is worth building, then builds and runs it." />
@@ -285,7 +297,7 @@ export function StartView() {
                   stagger(5),
                 )}
               >
-                <Button type="submit" size="lg" disabled={!ready || submitting} className="phone:shrink-0">
+                <Button type="submit" disabled={!ready || submitting} className="phone:shrink-0">
                   {submitting ? "Starting research…" : "Research this idea"}
                 </Button>
                 <span className="text-ink-muted phone:text-sm">

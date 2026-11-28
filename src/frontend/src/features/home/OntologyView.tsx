@@ -2,8 +2,10 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEve
 import { Avatar } from "@/components/Avatar";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { formatTime, plural, timeAgo } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { NO_VALUE } from "@/components/ui/stat";
+import { ACTION_LINK } from "@/components/ui/layout";
+import { Updated } from "@/components/ui/page";
 import { viewOf } from "@/lib/queryState";
 import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -58,8 +60,8 @@ function Key({ items, generatedAt }: { items: { mark: ReactNode; label: string }
         </li>
       ))}
       {/* When it was read, said as people say it, at the key's end (console-desktop 14, real-stack 17). */}
-      <li className="ml-auto text-ink-muted" title={formatTime(generatedAt)}>
-        Updated {timeAgo(generatedAt)}
+      <li className="ml-auto">
+        <Updated at={generatedAt} />
       </li>
     </ul>
   );
@@ -217,7 +219,7 @@ function PersonRow({ worker }: { worker: Worker }) {
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2">
             {href ? (
-              <Link href={href} className="break-words rounded-xs font-semibold text-primary-link hover:text-primary-hover touch:inline-flex touch:min-h-touch touch:items-center">
+              <Link href={href} className={cn(ACTION_LINK, "break-words rounded-xs")}>
                 {name}
               </Link>
             ) : (
@@ -287,7 +289,7 @@ function PlaceName({ node }: { node: OntologyNode }) {
   const name = nodeName(node, mode);
   if (!href) return <span className="font-medium text-ink">{name}</span>;
   return (
-    <Link href={href} className="rounded-xs font-medium text-primary-link hover:text-primary-hover touch:inline-flex touch:min-h-touch touch:items-center">
+    <Link href={href} className={cn(ACTION_LINK, "rounded-xs")}>
       {name}
     </Link>
   );
@@ -521,7 +523,7 @@ function FlowCards({ flow }: { flow: Flow }) {
 function AppName({ node }: { node: OntologyNode }) {
   const mode = useAppSelector((s) => s.ui.mode);
   return (
-    <Link href={paths.app(recordId(node))} className="break-words rounded-xs text-primary-link hover:text-primary-hover touch:inline-flex touch:min-h-touch touch:items-center">
+    <Link href={paths.app(recordId(node))} className={cn(ACTION_LINK, "break-words rounded-xs")}>
       {nodeName(node, mode)}
     </Link>
   );

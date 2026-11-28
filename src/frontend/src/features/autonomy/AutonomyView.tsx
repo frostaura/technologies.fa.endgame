@@ -7,7 +7,7 @@ import { CHIP } from "@/components/ui/chip";
 import { Input, Select } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
-import { PageHeader, SECTION } from "@/components/ui/page";
+import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
 import { effectiveRole } from "@/lib/roles";
@@ -354,7 +354,7 @@ function StageRules({ stage, rule, scope, tree, admin }: { stage: string; rule: 
                     Cancel
                   </Button>
                   {setHere && (
-                    <Button size="sm" variant="quiet" className="sm:ml-auto" onClick={() => void remove()} disabled={busy}>
+                    <Button size="sm" variant="danger-outline" className="sm:ml-auto" onClick={() => void remove()} disabled={busy}>
                       Remove here
                     </Button>
                   )}
@@ -473,11 +473,11 @@ function CascadeAside() {
   return (
     <>
       <section className={cn("flex flex-col gap-2.5", RISE)}>
-        <h2 className="text-base font-semibold">One rule, used everywhere</h2>
+        <h2 className={SIDE_TITLE}>One rule, used everywhere</h2>
         <p className="text-ink-body">Whatever is set at a level holds for everything beneath it, until a lower level narrows it. Each value says where it was set.</p>
       </section>
       <section className="flex flex-col gap-2.5">
-        <h2 className="text-base font-semibold">What never changes</h2>
+        <h2 className={SIDE_TITLE}>What never changes</h2>
         <ul className="flex flex-col gap-2 text-ink-body">
           <li>The credit budget is always on.</li>
           <li>No one may make an app public but a person.</li>

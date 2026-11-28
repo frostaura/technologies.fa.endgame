@@ -1,13 +1,13 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ExternalLink, Plus } from "lucide-react";
 import { useViewport } from "@/lib/useViewport";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Disclosure } from "@/components/Fold";
 import { Bar } from "@/components/states";
-import { Chip as ChipView, PersonChip } from "@/components/ui/chip";
+import { Chip as ChipView, ChipRow, PersonChip } from "@/components/ui/chip";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
-import { LINK } from "@/components/ui/layout";
+import { ACTION_LINK } from "@/components/ui/layout";
 import { Badge } from "@/components/ui/badge";
 import { useShowAll } from "@/components/ui/page";
 import { buttonVariants } from "@/components/ui/button";
@@ -21,9 +21,11 @@ import { cn } from "@/lib/utils";
 import type { Tree, TreeApp, TreeDivision, TreeProject, Worker } from "@/store/types";
 import type { Selection } from "@/store/uiSlice";
 import { isArchived } from "../tree/treeManage";
-import { ChipLine } from "./ChipLine";
 import { stack, useMasonry } from "./masonry";
-import { activityLine, appChips, appNote, contractorsLabel, progressLine, saysSame, splitWorkers, stageChip, type Chip, workerLabel } from "./treeModel";
+import { activityLine, appChips, appNote, contractorsLabel, progressLine, saysSame, sharedNames, splitWorkers, stageChip, type Chip, workerLabel } from "./treeModel";
+
+/** The names more than one person here goes by: their chips say where they work. */
+const SharedNames = createContext<ReadonlySet<string>>(new Set());
 
 /**
  * The chart's geometry. A division column is never narrower than 20 rem on a tablet (so it still takes two) nor 24 rem on a desktop (so a card's figures and names keep their room), and the
@@ -72,11 +74,13 @@ export function OrgChart({ tree, selection, onSelect }: Props) {
   const manage = useManageHref();
   const live = tree.divisions.filter((d) => !isArchived(d));
   const archived = tree.divisions.filter((d) => isArchived(d));
+  const shared = useMemo(() => sharedNames(tree), [tree]);
   if (!org) return null;
   const draw = (division: TreeDivision, i: number, lone = false) => (
     <DivisionColumn key={division.id} division={division} orgSlug={org.slug} orgName={org.name} index={i} wide={lone} selection={selection} onSelect={onSelect} manage={manage} />
   );
   return (
+    <SharedNames.Provider value={shared}>
     <div className="flex flex-col gap-6">
       <section aria-label="Organisation chart">
         {/* A lone division takes the whole width, its projects side by side, rather than leaving the rest of the page empty. */}
@@ -90,6 +94,7 @@ export function OrgChart({ tree, selection, onSelect }: Props) {
         </Disclosure>
       )}
     </div>
+    </SharedNames.Provider>
   );
 }
 
@@ -370,14 +375,14 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
             </span>
           </div>
           {project.progress.of > 0 && <Bar live className="h-2.5" value={percent(project.progress.done ?? project.progress.step, project.progress.of)} label={progressLine(project.progress)} />}
-          <Link href={paths.run(project.progress.runId)} className={cn(LINK, "relative z-10 flex min-h-touch items-center self-start")}>
+          <Link href={paths.run(project.progress.runId)} className={cn(ACTION_LINK, "relative z-10 flex min-h-touch items-center self-start")}>
             Watch the work
           </Link>
         </div>
       )}
 
       {atVerdict && project.ideaId && (
-        <Link href={paths.idea(project.ideaId)} className={cn(LINK, "relative z-10 flex min-h-touch items-center self-start")}>
+        <Link href={paths.idea(project.ideaId)} className={cn(ACTION_LINK, "relative z-10 flex min-h-touch items-center self-start")}>
           Read the verdict
         </Link>
       )}
@@ -418,7 +423,13 @@ function AppRow({ app, merged, saidAbove }: { app: TreeApp; merged: boolean; sai
         </Link>
       )}
       {/* Its tags on one line, the rest folded into "+n": never a column of one tag a row (console-desktop 2). */}
-      <ChipLine chips={chips} />
+      <ChipRow line>
+        {chips.map((c) => (
+          <Badge key={c.label} tone={c.tone}>
+            {c.label}
+          </Badge>
+        ))}
+      </ChipRow>
       {note && <p className="text-sm text-ink-body">{note}</p>}
       {/*
         Two figures side by side and kept together (console-desktop 5), each with a label and a caption so the values sit
@@ -450,7 +461,7 @@ function OpenHostedApp({ id, name }: { id: string; name: string }) {
   return (
     <div data-app-open="" className="relative z-10 flex min-h-touch items-center">
       {address && (
-        <a href={address} target="_blank" rel="noreferrer noopener" title={`Open ${name} at ${address}`} className={cn(LINK, "inline-flex min-h-touch items-center gap-1.5 text-sm")}>
+        <a href={address} target="_blank" rel="noreferrer noopener" title={`Open ${name} at ${address}`} className={cn(ACTION_LINK, "inline-flex min-h-touch items-center gap-1.5 text-sm")}>
           Open the app
           <ExternalLink aria-hidden className="size-3.5" />
           <span className="sr-only"> (opens in a new tab)</span>
@@ -484,7 +495,7 @@ export function Workers({ workers, scope, trail, selection, onSelect }: { worker
       {/* One centre line for a person and the contractors beside them, whatever each chip's height (console-desktop 9). */}
       <div className="flex flex-wrap items-center gap-2">
         {employees.map((w) => (
-          <WorkerChip key={w.id} worker={w} selected={selection?.employeeId === w.id && selection.scope === scope} onSelect={() => onSelect({ scope, kind: "employee", trail: [...trail, w.name], employeeId: w.id })} />
+          <WorkerChip key={w.id} worker={w} place={trail[trail.length - 1]} selected={selection?.employeeId === w.id && selection.scope === scope} onSelect={() => onSelect({ scope, kind: "employee", trail: [...trail, w.name], employeeId: w.id })} />
         ))}
         {contractors && (
           <ChipView className="min-h-touch" icon={<span aria-hidden className="size-3 shrink-0 animate-spin rounded-full border-2 border-border-strong border-t-primary motion-reduce:animate-none" />}>
@@ -502,26 +513,28 @@ export function Workers({ workers, scope, trail, selection, onSelect }: { worker
   );
 }
 
-function WorkerChip({ worker, selected, onSelect }: { worker: Worker; selected: boolean; onSelect: () => void }) {
+function WorkerChip({ worker, place, selected, onSelect }: { worker: Worker; place?: string; selected: boolean; onSelect: () => void }) {
+  // Two people of one name say where each works (console-desktop: every project's Theo).
+  const shared = useContext(SharedNames).has(worker.name);
   // Their state beside the chip, not inside it, so it never cuts their role short ("Ruth · Software e…", console-desktop 58).
-  const tags = (worker.status === "paused" ? 1 : 0) + (worker.idle ? 1 : 0);
-  const chip = (
+  const status =
+    worker.status === "paused" || worker.idle ? (
+      <>
+        {worker.status === "paused" && <Badge tone="warn">Paused</Badge>}
+        {worker.idle && <Badge tone="neutral">Nothing to do</Badge>}
+      </>
+    ) : undefined;
+  return (
     <PersonChip
       name={worker.name}
       id={worker.id}
       label={workerLabel(worker)}
+      place={shared ? place : undefined}
       selected={selected}
       onSelect={onSelect}
-      title={worker.activity ?? workerLabel(worker)}
+      title={worker.activity ?? undefined}
       after={worker.activity ? <span className="sr-only">, working: {worker.activity}</span> : undefined}
+      status={status}
     />
-  );
-  if (tags === 0) return chip;
-  return (
-    <span className="inline-flex max-w-full items-center gap-1.5">
-      {chip}
-      {worker.status === "paused" && <Badge tone="warn">Paused</Badge>}
-      {worker.idle && <Badge tone="neutral">Nothing to do</Badge>}
-    </span>
   );
 }

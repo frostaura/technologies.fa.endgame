@@ -6,7 +6,7 @@ import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, filled, Input, Select } from "@/components/ui/field";
 import { formatDate } from "@/lib/format";
 import { RISE } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -19,7 +19,7 @@ import { useChangeRoleMutation, useGetMeQuery, useGetMembersQuery, useRemoveMemb
 import { inviteMember, reissueInvitation } from "@/store/sensitive";
 import type { Member, MemberInvitation, MemberRole, Tree } from "@/store/types";
 import { Fold } from "@/components/Fold";
-import { PageHeader, SECTION } from "@/components/ui/page";
+import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { AppShell } from "../shell/AppShell";
 import { placements, scopeName } from "../workforce/workforceModel";
 
@@ -249,7 +249,7 @@ function MemberRow({
       // A role that is not changed here is the field's own box, quiet and with no chevron: the same height, the same
       // edge and its words where a field's words start, so every row is as tall as the next and the column reads down
       // one edge (console-desktop 44, real-stack 37, console-small 42).
-      <span data-role-fixed="" className="flex min-h-touch w-full max-w-xs items-center rounded-xs border border-transparent bg-ground px-3 text-sm text-ink touch:text-base">
+      <span data-role-fixed="" className="flex h-10 w-full touch:h-11 max-w-xs items-center rounded-xs border border-transparent bg-ground px-3 text-sm text-ink touch:text-base">
         {ROLE_NAME[member.role]}
       </span>
     );
@@ -266,7 +266,7 @@ function MemberRow({
             </OneTime>
           )}
           {variant === "invitation" && editable && !inherited && !confirm && (
-            <Button size="sm" variant="quiet" className="-ml-3 self-start" disabled={removing.isLoading} onClick={() => setConfirm(true)}>
+            <Button size="sm" variant="danger-outline" className="self-start" disabled={removing.isLoading} onClick={() => setConfirm(true)}>
               Remove {member.displayName}
             </Button>
           )}
@@ -312,7 +312,7 @@ function MemberRow({
       </Cell>
       <Cell col="action">
         {variant === "member" && editable && !inherited && !confirm && (
-          <Button size="sm" variant="quiet" aria-label={`Remove ${member.displayName}`} title={`Remove ${member.displayName}`} disabled={removing.isLoading} onClick={() => setConfirm(true)}>
+          <Button size="sm" variant="danger-outline" aria-label={`Remove ${member.displayName}`} title={`Remove ${member.displayName}`} disabled={removing.isLoading} onClick={() => setConfirm(true)}>
             Remove
           </Button>
         )}
@@ -423,7 +423,7 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
         </div>
         <p className={cn(WIDE, "text-sm text-ink-body")}>{ROLE_MAY[role]}</p>
         <p className={cn(WIDE, "text-sm text-ink-muted")}>Someone new gets a one-time code to make their passkey with. It works for {INVITATION_DAYS} days; a new one can be sent from their row.</p>
-        <Button type="submit" className={cn(WIDE, "justify-self-start")} disabled={!typed || invalid || sending}>
+        <Button type="submit" className={cn(WIDE, "justify-self-start")} disabled={!filled(email) || sending}>
           {sending ? "Inviting…" : "Invite"}
         </Button>
       </form>
@@ -434,7 +434,7 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
 function RolesAside() {
   return (
     <section aria-labelledby="roles-title" className="flex flex-col gap-3">
-      <h2 id="roles-title" className="text-base font-semibold">
+      <h2 id="roles-title" className={SIDE_TITLE}>
         What each role may do
       </h2>
       {/* Under the page on a tablet the card is the page's width: the four roles two across (console-small 17). */}

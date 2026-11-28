@@ -163,12 +163,14 @@ test.describe("the people pages on a phone", () => {
     expect(Math.abs((edit?.y ?? 0) - (more?.y ?? 99))).toBeLessThanOrEqual(1);
     await expect(group.getByRole("button", { name: "Let go" })).toBeHidden();
     await group.getByRole("button", { name: "More" }).click();
+    // The rest are the one menu (Popover), in the page's top layer.
+    const menu = page.locator("[data-popover]:visible");
     for (const name of ["Reassign", "Change budget", "Pause", "Let go"]) {
-      const box = await group.getByRole("button", { name }).boundingBox();
+      const box = await menu.getByRole("button", { name }).boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.width ?? 0).toBeGreaterThan(300);
+      expect(box?.width ?? 0).toBeGreaterThan(270);
     }
-    await group.getByRole("button", { name: "Let go" }).click();
+    await menu.getByRole("button", { name: "Let go" }).click();
     await expect(page.getByRole("group", { name: "Confirm letting go" })).toBeVisible();
     expect(await height(page)).toBeLessThan(3200);
   });

@@ -5,6 +5,7 @@ import { BottomNav } from "../BottomNav";
 import { Link } from "../Link";
 import { Checkbox, CheckRow, Radio } from "./check";
 import { ChipRow, Chip, PersonChip } from "./chip";
+import { ConfirmCard } from "./confirm";
 import { filled } from "./field";
 import { ContentGrid, Updated } from "./page";
 import { Popover } from "./popover";
@@ -64,6 +65,23 @@ describe("the one menu (Popover)", () => {
     expect(panel?.dataset.popover).toBe("above");
     expect(panel?.style.bottom).toBe("108px");
     expect(panel?.style.top).toBe("");
+  });
+
+  it("flipped upward, ends under the page's sticky header, never over it", () => {
+    place(700);
+    const header = document.createElement("header");
+    header.dataset.top = "0";
+    document.body.prepend(header);
+    try {
+      render(<MenuAt top={700} />);
+      fireEvent.click(screen.getByRole("button", { name: "More" }));
+      const panel = document.querySelector<HTMLElement>("[data-popover]");
+      expect(panel?.dataset.popover).toBe("above");
+      // 700 − 8 off the trigger − the header's 32 px bottom: never taller than the room under the header.
+      expect(panel?.style.maxHeight).toBe("660px");
+    } finally {
+      header.remove();
+    }
   });
 
   it("closes on a press outside it and on Escape, giving the focus back to its trigger", () => {
@@ -218,12 +236,53 @@ describe("chips and people", () => {
     );
     const row = screen.getByRole("group", { name: "Status" });
     expect(row.className).toContain("flex-wrap");
-    expect(screen.getByText("+2").getAttribute("title")).toBe("Shared with 3, Private");
+    expect(screen.getByText("+2").parentElement?.getAttribute("title")).toBe("Shared with 3, Private");
+  });
+
+  it("keeps a line of tags on ONE line: as many as fit, the rest one +N that names them", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-chip") ? 60 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-chip-line") ? 200 : 0;
+    });
+    render(
+      <ChipRow line label="Tags">
+        <Chip>Healthy</Chip>
+        <Chip>Always on</Chip>
+        <Chip>Shared with 3</Chip>
+        <Chip>Private</Chip>
+        <Chip>Asleep</Chip>
+      </ChipRow>,
+    );
+    const row = screen.getByRole("group", { name: "Tags" });
+    expect(row.className).toContain("flex-nowrap");
+    // 200 px holds two 60 px tags and the room kept for "+N".
+    expect([...row.querySelectorAll("[data-chip]")].filter((c) => !c.className.includes("hidden"))).toHaveLength(2);
+    expect(screen.getByText("+3").parentElement?.getAttribute("title")).toBe("Shared with 3, Private, Asleep");
+  });
+
+  it("draws a person's state beside their chip, never inside it", () => {
+    render(<PersonChip name="Ruth" id="e2" label="Ruth · Software engineer" status={<span>Paused</span>} />);
+    const chip = screen.getByTitle("Ruth · Software engineer");
+    expect(chip.textContent).not.toContain("Paused");
+    expect(chip.parentElement?.textContent).toContain("Paused");
   });
 
   it("tells two people of one name apart by their place, not only their colour", () => {
     render(<PersonChip name="Theo" id="e1" label="Theo" place="Dive Trip Ready" />);
     expect(screen.getByTitle("Theo · Dive Trip Ready")).toBeTruthy();
+  });
+});
+
+describe("the one confirmation, flat inside a card", () => {
+  it("is part of the card it sits in — no edge, lift or fill of its own", () => {
+    render(<ConfirmCard flat destructive={false} label="Add a division" question="A new division" confirm="Add" cancel="Not now" onCancel={() => undefined} onSubmit={(e) => e.preventDefault()} />);
+    const flat = screen.getByRole("form", { name: "Add a division" });
+    expect(flat.className).not.toMatch(/\bshadow-|\bbg-surface\b|\brounded-md\b|\bborder\b/);
+    cleanup();
+    render(<ConfirmCard label="Remove it" question="Remove it?" confirm="Remove" cancel="Keep it" onCancel={() => undefined} onConfirm={() => undefined} />);
+    expect(screen.getByRole("group", { name: "Remove it" }).className).toContain("shadow-raised");
   });
 });
 

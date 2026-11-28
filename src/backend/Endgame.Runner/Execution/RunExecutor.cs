@@ -223,6 +223,11 @@ public sealed class RunExecutor(
             {
                 finished["reason"] = WorkflowOutcome.DeclinedReason;
             }
+            else if (outcome.Reason is { Length: > 0 } reason)
+            {
+                // Why it stopped, when its outcome alone does not say (the budget ran out): the run's last step says so.
+                finished["reason"] = reason;
+            }
 
             if (outcome.Detail is { Length: > 0 } detail)
             {

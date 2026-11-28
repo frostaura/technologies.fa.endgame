@@ -178,9 +178,15 @@ describe("HomeView", () => {
     expect(within(needs).getByRole("link", { name: /Pager/ }).getAttribute("href")).toBe("/ideas/i1");
     // Totals are counted from the tree, not copied from anywhere.
     const band = screen.getByRole("region", { name: "Organisation" });
-    expect(within(band).getByText("division").nextSibling?.textContent).toBe("1");
-    expect(within(band).getByText("employee").nextSibling?.textContent).toBe("1");
-    expect(within(band).getByText("credits this month").nextSibling?.textContent).toBe("77");
+    // The banner's figures are the house StatRow: each label over its value.
+    const figure = (label: string) => {
+      let tile: HTMLElement | null = within(band).getByText(label);
+      while (tile && !tile.querySelector("[data-stat-value]")) tile = tile.parentElement;
+      return tile?.querySelector("[data-stat-value]")?.textContent;
+    };
+    expect(figure("Division")).toBe("1");
+    expect(figure("Employee")).toBe("1");
+    expect(figure("Credits this month")).toBe("77");
     expect(screen.getAllByText(/Kit is fixing the export/).length).toBeGreaterThan(0);
   });
 

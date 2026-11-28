@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Avatar } from "@/components/Avatar";
@@ -6,10 +6,11 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
-import { SECTION, TITLE, useShowAll } from "@/components/ui/page";
+import { SECTION, SIDE_TITLE, TITLE, useShowAll } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Popover } from "@/components/ui/popover";
+import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
 import { CHIP } from "@/components/ui/chip";
 import { LINK, SCROLL_ROW } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
@@ -285,7 +286,7 @@ function EmployeeAside({ detail, tree }: { detail: EmployeeDetail; tree: Tree | 
     // one-line one. Under the page it is the whole row, and its parts flow into as many columns as fit.
     <div className="flex flex-col gap-5">
       <section aria-labelledby="job-title" className="flex flex-col gap-4">
-        <h2 id="job-title" className="text-base font-semibold">
+        <h2 id="job-title" className={SIDE_TITLE}>
           Job description
         </h2>
         <dl className="grid grid-cols-card-fill items-start gap-x-8 gap-y-3.5">
@@ -449,7 +450,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
         </Button>
       }
     >
-      <Button variant="danger-outline" aria-expanded={open === "stop"} onClick={() => toggle("stop")} disabled={busy} className={MENU_ITEM}>
+      <Button variant="danger-outline" aria-expanded={open === "stop"} onClick={() => toggle("stop")} disabled={busy}>
         Stop this contractor
       </Button>
     </ActionGroup>
@@ -462,14 +463,14 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
       }
       note={employee.standing !== null ? "A standing hire is never let go: every organisation keeps one." : null}
     >
-      <Button variant={item} aria-expanded={open === "reassign"} onClick={() => toggle("reassign")} disabled={busy} className={MENU_ITEM}>
+      <Button variant={item} aria-expanded={open === "reassign"} onClick={() => toggle("reassign")} disabled={busy}>
         Reassign
       </Button>
-      <Button variant={item} aria-expanded={open === "budget"} onClick={() => toggle("budget")} disabled={busy} className={MENU_ITEM}>
+      <Button variant={item} aria-expanded={open === "budget"} onClick={() => toggle("budget")} disabled={busy}>
         Change budget
       </Button>
       {employee.status === "paused" ? (
-        <Button variant={item} onClick={() => void run(() => update({ id: employee.id, patch: { status: "idle" } }).unwrap(), "resume")} disabled={busy} className={MENU_ITEM}>
+        <Button variant={item} onClick={() => void run(() => update({ id: employee.id, patch: { status: "idle" } }).unwrap(), "resume")} disabled={busy}>
           Resume
         </Button>
       ) : (
@@ -486,12 +487,11 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
             )
           }
           disabled={busy}
-          className={MENU_ITEM}
         >
           Pause
         </Button>
       )}
-      <Button variant="danger-outline" aria-expanded={open === "release"} onClick={() => toggle("release")} disabled={busy || employee.standing !== null} className={MENU_ITEM}>
+      <Button variant="danger-outline" aria-expanded={open === "release"} onClick={() => toggle("release")} disabled={busy || employee.standing !== null}>
         Let go
       </Button>
     </ActionGroup>
@@ -603,66 +603,49 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
   return { buttons, panel };
 }
 
-/** An action inside the group: a button in the row on a tablet or a desktop, a full-width button of the menu on a phone. */
-const MENU_ITEM = "max-sm:w-full max-sm:justify-start";
 
 /**
- * The header's actions: one row from a tablet up; on a phone, the first action beside "More", which
- * opens the rest as a menu card. The rest stay one set of buttons (not a copy), so the academy and a
- * screen reader find each once; a lesson pointing at one opens the menu (`endgame:reveal`).
+ * The header's actions: one row from a tablet up; on a phone, the first action beside "More", which opens the rest in
+ * the one menu (`Popover`, above the page, never a block that pushes it down — console-small 44). The rest are one set
+ * of buttons either way (not a copy), so the academy and a screen reader find each once; a lesson pointing at one opens
+ * the menu (`endgame:reveal`).
  */
 function ActionGroup({ first, note, children }: { first: ReactNode; note?: string | null; children: ReactNode }) {
+  const phone = useViewport() === "phone";
   const [menu, setMenu] = useState(false);
   const id = useId();
-  const box = useRef<HTMLDivElement>(null);
-  const group = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const reveal = () => setMenu(true);
-    el.addEventListener("endgame:reveal", reveal);
-    return () => el.removeEventListener("endgame:reveal", reveal);
-  }, []);
-  // A menu, not a block that pushes the page down (console-small 44): it closes on Escape and on a press outside it.
-  useEffect(() => {
-    if (!menu) return;
-    const away = (e: PointerEvent) => {
-      if (!group.current?.contains(e.target as Node)) setMenu(false);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenu(false);
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", key);
-    };
-  }, [menu]);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setMenu(false), []);
+  const reveal = useCallback(() => setMenu(true), []);
   return (
     <div className="flex min-w-0 flex-col gap-2 max-sm:w-full sm:items-end">
-      <div ref={group} role="group" aria-label="Actions" className="relative flex flex-wrap items-center gap-2 max-sm:w-full">
+      <div role="group" aria-label="Actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
         {first}
-        <Button variant="secondary" aria-expanded={menu} aria-controls={id} onClick={() => setMenu((x) => !x)} className="sm:hidden">
-          More
-          <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", menu && "rotate-180")} />
-        </Button>
-        <div
-          ref={box}
-          id={id}
-          data-fold-body=""
-          className={cn(
-            "sm:contents",
-            menu ? "max-sm:flex" : "max-sm:hidden",
-            "max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:z-40 max-sm:mt-2 max-sm:flex-col max-sm:gap-0.5 max-sm:rounded-md max-sm:border max-sm:border-border-strong max-sm:bg-surface max-sm:p-1.5 max-sm:shadow-menu",
-          )}
-          onClick={(e) => {
-            // A choice made from the menu closes it; the panel it opens is under the header.
-            if ((e.target as HTMLElement).closest("button")) setMenu(false);
-          }}
-        >
-          {children}
-        </div>
+        {phone ? (
+          <>
+            <Button ref={trigger} variant="secondary" aria-expanded={menu} aria-controls={id} onClick={() => setMenu((x) => !x)}>
+              More
+              <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", menu && "rotate-180")} />
+            </Button>
+            <Popover
+              id={id}
+              anchor={trigger}
+              open={menu}
+              onClose={close}
+              onReveal={reveal}
+              data-fold-body=""
+              className="w-72 gap-0.5 [&>*]:w-full [&>*]:justify-start"
+              onClick={(e) => {
+                // A choice made from the menu closes it; the panel it opens is under the header.
+                if ((e.target as HTMLElement).closest("button")) setMenu(false);
+              }}
+            >
+              {children}
+            </Popover>
+          </>
+        ) : (
+          children
+        )}
       </div>
       {note && <span className="text-sm text-ink-muted">{note}</span>}
     </div>
@@ -715,7 +698,7 @@ function EditJob({ employee, managers, tree, onDone, onError }: { employee: Empl
       <h2 className={SECTION}>{employee.name}&rsquo;s job</h2>
       <JobFields draft={draft} onChange={setDraft} managers={managers} tree={tree} allowStandard={!employee.jobDescription.modelTier} budgetLabel="Its own monthly budget" />
       <span className="flex flex-wrap gap-2 border-t pt-4">
-        <Button type="submit" disabled={state.isLoading}>
+        <Button type="submit" disabled={!filled(draft.name, draft.role) || state.isLoading}>
           Save the job
         </Button>
         <Button variant="secondary" onClick={onDone}>
@@ -904,7 +887,7 @@ function ContractorsBriefed({ detail }: { detail: EmployeeDetail }) {
   if (detail.employee.kind === "contractor") {
     return detail.employee.brief ? (
       <section aria-labelledby="brief-title" className="flex flex-col gap-2">
-        <h2 id="brief-title" className="text-base font-semibold">
+        <h2 id="brief-title" className={SIDE_TITLE}>
           Its brief
         </h2>
         <p className="whitespace-pre-line text-ink-body">{detail.employee.brief}</p>
@@ -918,7 +901,7 @@ function ContractorsBriefed({ detail }: { detail: EmployeeDetail }) {
   }
   return (
     <section aria-labelledby="contractors-title" className="flex flex-col gap-3">
-      <h2 id="contractors-title" className="text-base font-semibold">
+      <h2 id="contractors-title" className={SIDE_TITLE}>
         Contractors it has briefed
       </h2>
       <p className="text-ink-body">
@@ -1150,11 +1133,11 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           </span>
         </div>
         {editable && !pending && !removing && !editing && (
-          <span className="-mx-3 -my-1 flex shrink-0 gap-1">
+          <span className="-my-1 flex shrink-0 gap-1">
             <Button size="sm" variant="quiet" data-memory-action="correct" onClick={() => setEditing(true)}>
               Correct
             </Button>
-            <Button size="sm" variant="quiet" onClick={() => setRemoving(true)}>
+            <Button size="sm" variant="danger-outline" onClick={() => setRemoving(true)}>
               Remove
             </Button>
           </span>
@@ -1285,7 +1268,7 @@ function MemoryForm({ employee, entry, includeArchived, onDone, className }: { e
       confirm={entry ? "Save the correction" : "Add it"}
       cancel="Cancel"
       destructive={false}
-      busy={adding.isLoading || correcting.isLoading}
+      busy={!filled(title, body) || adding.isLoading || correcting.isLoading}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
       className={className}

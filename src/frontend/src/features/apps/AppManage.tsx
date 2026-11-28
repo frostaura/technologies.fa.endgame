@@ -7,7 +7,7 @@ import { Failed, Loading, Skeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { LINK_ALONE } from "@/components/ui/layout";
-import { Input } from "@/components/ui/field";
+import { filled, Input } from "@/components/ui/field";
 import { formatCredits, plural } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { navigate, paths } from "@/lib/router";
@@ -240,7 +240,7 @@ export function IdleMinutes({ app, canChange }: { app: AppDetail; canChange: boo
       {/* "Save" sits on the field's own row, centred on it; the hint and any problem go under both. */}
       <div className="flex items-center gap-2">
         <Input id={id} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby={`${id}-hint${value.trim() && !valid ? ` ${id}-problem` : ""}`} aria-invalid={!valid} className="w-auto min-w-0 flex-1" />
-        <Button type="submit" size="sm" variant="secondary" disabled={!valid || n === app.idleMinutes || state.isLoading}>
+        <Button type="submit" size="sm" variant="secondary" disabled={!filled(value) || n === app.idleMinutes || state.isLoading}>
           Save
         </Button>
       </div>

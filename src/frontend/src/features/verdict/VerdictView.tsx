@@ -8,9 +8,9 @@ import { Link } from "@/components/Link";
 import { Bar, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Alert, StatusTag } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/field";
+import { filled, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { ContentGrid, SECTION, SideCard, TITLE, useShowAll } from "@/components/ui/page";
+import { ContentGrid, SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatCredits, formatDate, formatNumber, percent, plural } from "@/lib/format";
@@ -34,7 +34,6 @@ import { decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs,
 const OUTCOME: Record<VerdictOutcome, string> = { build: "Build", change: "Change", "do-not-build": "Do not build" };
 
 /** A side card's heading: the display face every card heading on the page uses, at the side card's size (desktop 27). */
-const SIDE_HEADING = "font-display text-base font-semibold";
 
 /** While research is still running the verdict page waits on it, so it is polled. */
 const RESEARCH_POLL_MS = 5_000;
@@ -60,8 +59,11 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   const tree = useActiveTree();
   const active = useActiveOrganisation();
   const idea = view.kind === "loaded" ? view.data : null;
-  // The conversation at the level the idea belongs to, docked beside its verdict (ARCH-012).
-  const talk = usePageConversation(idea?.scope ? { scope: idea.scope } : null);
+  // The conversation at the level the idea belongs to, docked beside its verdict (ARCH-012) — the organisation's for an
+  // idea not placed yet, so every verdict has the pane and keeps ONE layout (console-desktop 16): never the decision in a
+  // side card on one verdict and in the page on the next, only because one had a level and the other did not.
+  const talkScope = idea ? idea.scope || active.organisation?.slug || null : null;
+  const talk = usePageConversation(talkScope ? { scope: talkScope } : null);
   // The side panel is beside the page only on a desktop, and beside the docked conversation only from 1600 (or
   // with the pane collapsed); anywhere else it falls under the page, so the decision is drawn under the verdict.
   const desktop = useSideBeside(!!talk);
@@ -198,7 +200,7 @@ function DecisionHistory({ idea }: { idea: Idea }) {
   if (idea.history.length === 0) return null;
   return (
     <section aria-label="Earlier decisions" className="flex w-full flex-col gap-2 border-t pt-4 text-ink">
-      <h2 className="text-base font-semibold">Earlier decisions</h2>
+      <h2 className={SIDE_TITLE}>Earlier decisions</h2>
       <ol className="flex flex-col gap-3">
         {idea.history.map((h) => (
           <li key={h.runId} className="flex flex-col gap-0.5">
@@ -237,7 +239,7 @@ function VerdictBody({ idea, verdict, desktop }: { idea: Idea; verdict: Verdict;
       {/* A red line is a banner of its own, the width of the page: never a card inside the verdict's card. */}
       {redLine && (
         <section role="alert" aria-label="Red line" className={cn("flex flex-col gap-1.5 rounded-md border border-attention-line bg-surface px-5 py-4 shadow-card sm:px-6", RISE)}>
-          <h2 className="flex items-start gap-2 text-base font-semibold text-attention-text">
+          <h2 className={cn(SIDE_TITLE, "flex items-start gap-2 text-attention-text")}>
             <Icon name="verdict" className="mt-0.5 size-5 shrink-0" />
             <span className="min-w-0">This idea crosses a red line: {redLine}</span>
           </h2>
@@ -480,7 +482,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
       ) : (
         facts.length > 0 && (
           <div role="group" aria-label="What research found" className="hidden shrink-0 border-t pt-5 lg:block xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
-            <StatRow cols={3} className="gap-x-8 xl:w-44 xl:grid-cols-1 xl:gap-y-5 3xl:w-auto 3xl:grid-cols-3">
+            <StatRow cols={3} className="gap-x-8 xl:w-44 xl:grid-cols-1 xl:gap-y-5 page-split:w-auto page-split:grid-cols-3">
               {facts.map((f) => (
                 <Stat key={f.label} plain label={f.label} value={f.value} caption={f.caption} />
               ))}
@@ -598,7 +600,7 @@ function DecisionCard({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
   const redLine = redLineBreached(verdict, idea.redLine);
   return (
     <section aria-label="Your decision" className="flex min-w-0 flex-col gap-3">
-      <h2 className={SIDE_HEADING}>{idea.decision ? "Decided" : "Your decision"}</h2>
+      <h2 className={SIDE_TITLE}>{idea.decision ? "Decided" : "Your decision"}</h2>
       <ErrorBoundary name="Your decision">
         <Decisions idea={idea} verdict={verdict} redLine={redLine} stacked />
       </ErrorBoundary>
@@ -659,7 +661,6 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
         {options.flatMap((o) => [
           <Button
             key={o.choice}
-            size="lg"
             variant={o.variant}
             disabled={state.isLoading}
             aria-expanded={o.choice === "build" ? undefined : confirming === o.choice}
@@ -669,7 +670,7 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
           </Button>,
           // On a "change" verdict research's own change can be accepted and built in, without another round of research (VERD-06).
           o.choice === "build" && withChange ? (
-            <Button key="with-change" size="lg" variant="secondary" disabled={state.isLoading} onClick={() => void submit("build", undefined, true)}>
+            <Button key="with-change" variant="secondary" disabled={state.isLoading} onClick={() => void submit("build", undefined, true)}>
               Build it with this change
             </Button>
           ) : null,
@@ -697,7 +698,7 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
           confirm="Research it again with this change"
           cancel="Not now"
           destructive={false}
-          busy={!changeNote.trim() || state.isLoading}
+          busy={!filled(changeNote) || state.isLoading}
           onSubmit={changeSubmit}
           onCancel={() => setConfirming(null)}
         >
@@ -729,7 +730,7 @@ function Method({ idea }: { idea: Idea }) {
   const redLine = redLineBreached(verdict, idea.redLine);
   return (
     <>
-      <h2 id="method-title" className={cn(SIDE_HEADING, "flex items-center gap-2")}>
+      <h2 id="method-title" className={cn(SIDE_TITLE, "flex items-center gap-2")}>
         <Icon name="research" className="size-5 text-ink" />
         How this was researched
       </h2>

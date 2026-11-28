@@ -9,8 +9,9 @@ import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { PersonChip } from "@/components/ui/chip";
-import { TITLE } from "@/components/ui/page";
-import { Stat } from "@/components/ui/stat";
+import { ACTION_LINK } from "@/components/ui/layout";
+import { ContentGrid, TITLE, Welcome } from "@/components/ui/page";
+import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { RISE, stagger } from "@/lib/motion";
 import { viewOf } from "@/lib/queryState";
@@ -28,7 +29,7 @@ import { ConversationDock } from "./ConversationDock";
 import { AddDivision, OrgChart } from "./OrgChart";
 import { QuickLinks, type QuickLink } from "./QuickLinks";
 import { needLines } from "./needsYouModel";
-import { organisationSelection, scopeSummary, workerActivity, workerLabel } from "./treeModel";
+import { organisationSelection, scopeSummary, sharedNames, workerActivity, workerLabel } from "./treeModel";
 
 /** The two graphs load when their tab is first chosen: the org chart opens without them. */
 const OntologyView = lazy(() => import("./OntologyView").then((x) => ({ default: x.OntologyView })));
@@ -140,14 +141,8 @@ function crumbsFor(tree: Tree | null, selection: Selection | null, select: (s: S
 }
 
 /** A figure's share of the phone's six-column row: three across, then two (console-small 5), never one left alone. */
-function phoneSpan(i: number, count: number): string {
-  if (count === 5) return i < 3 ? "col-span-2 sm:col-span-1" : "col-span-3 sm:col-span-1";
-  if (count === 3) return "col-span-2 sm:col-span-1";
-  return "col-span-3 sm:col-span-1";
-}
-
-/** Beside a phone and below the page-wide threshold, one row of equal columns: never four and one left alone. */
-const FIGURE_COLUMNS: Record<number, string> = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4", 5: "sm:grid-cols-5" };
+/** The banner's figures as the house row: on a phone two or four in pairs, three or five as 3 + 2, never one alone; wider, one level line. */
+const figureColumns = (n: number): 2 | 3 | 4 => (n <= 2 ? 2 : n === 4 ? 4 : 3);
 
 function Organisation({
   tree,
@@ -170,6 +165,7 @@ function Organisation({
   // The banner says the level selected (console-desktop 4); at the top, the organisation and its own people.
   const summary = scopeSummary(tree, isRootSelected ? root : at) ?? { kind: "Organisation", name: org.name, figures: [], line: null };
   const atOrganisation = isRootSelected && root.kind === "organisation";
+  const shared = sharedNames(tree);
   return (
     <>
       {/* The banner: white, the level's name as the title, its figures beside it where the page has the room, its people as chips. */}
@@ -199,14 +195,16 @@ function Organisation({
           </div>
           {/* Its figures, grouped beside the name (console-desktop 6): under it where the page is narrower. An empty organisation shows no row of zeros. */}
           {!empty && summary.figures.length > 0 && (
-            <div data-org-figures="" className={cn("order-last grid basis-full grid-cols-6 gap-x-4 gap-y-3 sm:gap-x-8 page-wide:order-none page-wide:flex page-wide:basis-auto page-wide:flex-wrap page-wide:gap-x-10 page-wide:self-end", FIGURE_COLUMNS[summary.figures.length])}>
-              {summary.figures.map((f, i) => (
-                <Stat key={f.label} plain label={f.label} value={f.value} className={cn("flex-col-reverse justify-end sm:min-w-16", phoneSpan(i, summary.figures.length))} />
-              ))}
+            <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:basis-auto page-wide:self-end">
+              <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className="sm:flex sm:flex-wrap sm:gap-x-10">
+                {summary.figures.map((f) => (
+                  <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} className="sm:min-w-16" />
+                ))}
+              </StatRow>
             </div>
           )}
           {!empty && (
-            <Link href={paths.start()} className={cn(buttonVariants({ size: "lg" }), "ml-auto shrink-0")}>
+            <Link href={paths.start()} className={cn(buttonVariants(), "ml-auto shrink-0")}>
               New idea
             </Link>
           )}
@@ -219,6 +217,7 @@ function Organisation({
                 key={w.id}
                 name={w.name}
                 id={w.id}
+                place={shared.has(w.name) ? org.name : undefined}
                 // Always "name · role": what they are doing is a dot, said in the tooltip and to a screen reader (real-stack 6).
                 label={workerLabel(w)}
                 title={workerActivity(w) ? `${workerLabel(w)}: ${workerActivity(w)}` : workerLabel(w)}
@@ -250,7 +249,7 @@ function Organisation({
           </span>
           <h2 className="font-display text-xl font-semibold text-ink">{org.name} has nothing in it yet</h2>
           <p className="max-w-prose text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
-          <Link href={paths.start()} className={buttonVariants({ size: "lg" })}>
+          <Link href={paths.start()} className={buttonVariants()}>
             Describe your first idea
           </Link>
         </section>
@@ -345,9 +344,11 @@ function NeedsYouGrid({ cards }: { cards: ReactNode[] }) {
   return (
     <section aria-label="Needs you" className={cn("flex flex-col gap-3", RISE, stagger(1))}>
       {/* Cards in a row are one height (the grid stretches them), so a headline that wraps leaves no neighbour short. */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">{all || !more ? cards : cards.slice(0, NEEDS_SHOWN)}</div>
+      <ContentGrid equal className="gap-4 sm:grid-cols-2 2xl:grid-cols-3 3xl:grid-cols-3">
+        {all || !more ? cards : cards.slice(0, NEEDS_SHOWN)}
+      </ContentGrid>
       {more && (
-        <button type="button" aria-expanded={all} onClick={() => setAll((x) => !x)} className="min-h-touch self-start rounded-xs font-semibold text-primary-link hover:text-primary-hover">
+        <button type="button" aria-expanded={all} onClick={() => setAll((x) => !x)} className={cn(ACTION_LINK, "min-h-touch self-start rounded-xs")}>
           {all ? "Show fewer" : `Show all ${cards.length}`}
         </button>
       )}
@@ -493,29 +494,31 @@ function ChartViews({ tree, selection, onSelect }: { tree: Tree; selection: Sele
 /** Signed in, with no role anywhere, after the first organisation exists: organisations are FrostAura's to set up (ORG-03). */
 function NotInvited({ email }: { email: string | null }) {
   return (
-    <section aria-label="No organisation yet" className={cn("flex flex-col items-start gap-4 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10", RISE)}>
-      <Icon name="organisation" tinted className="size-8" />
-      <h1 className={cn(TITLE, "max-w-prose")}>Organisations are set up by FrostAura</h1>
-      <p className="max-w-prose text-ink-body">
+    <Welcome label="No organisation yet" className={RISE} mark={<Icon name="organisation" tinted className="size-8" />} title="Organisations are set up by FrostAura">
+      <p>
         {email ? `You are signed in as ${email}, ` : "You are signed in, "}but you hold no role in any organisation yet, and an organisation cannot be started here. FrostAura sets one up for each
-        person it invites. If you were invited, sign in with the invitation code you were sent; if someone already works here, ask them to give you a role.
+        person it invites.
       </p>
-    </section>
+      <p>If you were invited, sign in with the invitation code you were sent; if someone already works here, ask them to give you a role.</p>
+    </Welcome>
   );
 }
 
 function FirstRun() {
   return (
-    <section aria-label="Get started" className={cn("flex flex-col items-start gap-5 rounded-lg border bg-surface px-6 py-10 shadow-card sm:px-10", RISE)}>
-      <img src="/brand/endgame-mark.svg" alt="" width={56} height={56} className="size-14 rounded-sm" />
-      <h1 className={cn(TITLE, "max-w-prose text-balance")}>Name your organisation, then describe your first idea.</h1>
-      <p className="max-w-prose text-base text-ink-body">
-        Everything you make lives under it. Endgame researches the idea first, tells you plainly whether it is worth building, then builds and runs it.
-      </p>
-      <Link href={paths.start()} className={buttonVariants({ size: "lg" })}>
-        Start
-      </Link>
-    </section>
+    <Welcome
+      label="Get started"
+      className={RISE}
+      mark={<img src="/brand/endgame-mark.svg" alt="" width={56} height={56} className="size-14 rounded-sm" />}
+      title="Name your organisation, then describe your first idea."
+      action={
+        <Link href={paths.start()} className={buttonVariants()}>
+          Start
+        </Link>
+      }
+    >
+      <p>Everything you make lives under it. Endgame researches the idea first, tells you plainly whether it is worth building, then builds and runs it.</p>
+    </Welcome>
   );
 }
 

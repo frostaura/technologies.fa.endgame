@@ -36,7 +36,7 @@ export function OperatorHome() {
           <span className="text-sm font-semibold text-ink-muted">God mode</span>
           <h1 className={cn(TITLE, "max-w-prose")}>You run Endgame for FrostAura. Every organisation is one step away.</h1>
           <p className="max-w-prose text-ink-body">List them, set one up for an invited Owner, top one up or enter it. Each entry is written where that organisation&rsquo;s Owner can read it.</p>
-          <Link href={paths.operator()} className={buttonVariants({ size: "lg" })}>
+          <Link href={paths.operator()} className={buttonVariants()}>
             Every organisation
           </Link>
         </div>

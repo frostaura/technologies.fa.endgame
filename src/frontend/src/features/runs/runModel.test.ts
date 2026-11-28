@@ -97,6 +97,11 @@ describe("deriveRun", () => {
 });
 
 describe("describeEvent", () => {
+  it("says a run the budget stopped ran out of budget, not that it did not succeed", () => {
+    expect(describeEvent(e(30, "run.finished", { outcome: "failed", reason: "budget_exhausted", summary: "The credit budget ran out." }), "normal")?.title).toBe("Stopped: the budget ran out");
+    expect(describeEvent(e(31, "run.finished", { outcome: "failed", summary: "Planning did not produce a plan." }), "normal")?.title).toBe("Stopped: it did not succeed");
+  });
+
   it("names who took on a task and what it is, never 'Someone took on a task'", () => {
     expect(describeEvent(e(20, "task.claimed", { taskId: "t", holder: "Theo", summary: "Keep the club's books" }), "normal")?.title).toBe("Theo took on: Keep the club's books");
     expect(describeEvent(e(21, "task.claimed", { taskId: "t", holder: "Theo" }), "normal")?.title).toBe("Theo took on a task");

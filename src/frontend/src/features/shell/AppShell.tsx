@@ -179,7 +179,20 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
           */}
           <div data-page-frame="" className={cn("flex min-w-0 flex-1 flex-col", docked && dock.full && "hidden")}>
             <div data-page-column="" className={cn("mx-auto flex w-full min-w-0 max-w-frame flex-1 flex-col", besideFrom === "lg" ? "lg:flex-row" : "3xl:flex-row")}>
-              <main id="main" tabIndex={-1} className="page-column flex min-w-0 flex-1 flex-col gap-6 px-4 py-6 outline-none max-sm:gap-5 max-sm:py-5 sm:px-8 sm:py-8 lg:py-10 rail:gap-4 rail:px-5 rail:py-4">
+              {/*
+                Where the side cards sit UNDER the page (below lg; below 3xl beside the open pane), the page ends with its
+                content, so a short page leaves no dead band above them (console-small 45). With nothing under it, it fills
+                the frame (a page that centres itself, such as "not found").
+              */}
+              <main
+                id="main"
+                tabIndex={-1}
+                className={cn(
+                  "page-column flex min-w-0 flex-1 flex-col gap-6 px-4 py-6 outline-none max-sm:gap-5 max-sm:py-5 sm:px-8 sm:py-8 lg:py-10 rail:gap-4 rail:px-5 rail:py-4",
+                  aside && "max-lg:flex-none",
+                  aside && besideFrom === "3xl" && "lg:max-3xl:flex-none",
+                )}
+              >
                 {children}
               </main>
               {aside && (
@@ -193,15 +206,13 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
             <DockLayoutContext.Provider value={dock}>
               <aside
                 aria-label="Conversation pane"
-                data-dock={dock.full ? "full" : dock.collapsed ? "collapsed" : dock.wide || dock.overlay ? "wide" : "narrow"}
-                data-overlay={dock.overlay || undefined}
+                data-dock={dock.full ? "full" : dock.collapsed ? "collapsed" : dock.wide ? "wide" : "narrow"}
                 className={cn(
                   "sticky top-chrome z-20 flex h-dock shrink-0 flex-col self-start border-l bg-surface",
                   dock.full ? "flex-1" : dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide" : "w-dock",
                 )}
               >
-                {/* Wider on a window under 1,500 px: a drawer over the page's edge, so the page keeps its width. */}
-                {dock.overlay ? <div className="absolute inset-y-0 right-0 flex w-dock-wide flex-col border-l bg-surface shadow-raised">{talk.content}</div> : talk.content}
+                {talk.content}
               </aside>
             </DockLayoutContext.Provider>
           )}

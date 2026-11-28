@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
+import { CheckRow, Radio } from "@/components/ui/check";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -9,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LINK_ALONE } from "@/components/ui/layout";
-import { Input } from "@/components/ui/field";
+import { filled, Input } from "@/components/ui/field";
 import { capitalise, formatCredits, formatDate, formatDuration, formatNumber, headlineNumber, plural, timeAgo } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -447,7 +448,7 @@ function OpenTheApp({ app }: { app: AppDetail }) {
   const why = notOpenable(app);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:-order-3">
-      <a href={app.addresses.subdomain ?? app.addresses.path} target="_blank" rel="noreferrer noopener" className={cn(buttonVariants({ variant: why ? "secondary" : "primary", size: "lg" }), "max-sm:w-full")}>
+      <a href={app.addresses.subdomain ?? app.addresses.path} target="_blank" rel="noreferrer noopener" className={cn(buttonVariants({ variant: why ? "secondary" : "primary" }), "max-sm:w-full")}>
         Open the app
       </a>
       {/* A phone or a tablet: the button that opens this app's conversation, beside "Open the app" (under it on a phone), the
@@ -655,7 +656,7 @@ function Sharing({ app }: { app: AppDetail }) {
             aria-describedby={invalid ? `${emailId}-problem` : undefined}
             className="flex-1"
           />
-          <Button type="submit" className="shrink-0" disabled={!typed || invalid || inviting}>
+          <Button type="submit" className="shrink-0" disabled={!filled(email) || inviting}>
             {inviting ? "Inviting…" : "Invite"}
           </Button>
         </div>
@@ -852,18 +853,18 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
  */
 function Choice({ name, value, checked, disabled, onChange, children }: { name: string; value: string; checked: boolean; disabled: boolean; onChange: () => void; children: ReactNode }) {
   return (
-    <label
+    <CheckRow
       data-chosen={checked || undefined}
+      control={<Radio name={name} value={value} checked={checked} disabled={disabled} onChange={onChange} />}
       className={cn(
-        "flex gap-3 rounded-sm border px-4 py-3 transition-colors motion-reduce:transition-none",
+        "rounded-sm border px-4 py-3 transition-colors motion-reduce:transition-none",
         checked ? "border-primary bg-primary-tint ring-1 ring-primary" : "border-border-strong bg-surface",
-        disabled ? "cursor-default" : "cursor-pointer",
+        disabled && "cursor-default",
         !disabled && !checked && "hover:border-ink",
       )}
     >
-      <input type="radio" name={name} value={value} checked={checked} disabled={disabled} onChange={onChange} className="mt-0.5 size-5 shrink-0 accent-primary" />
-      <span className="flex min-w-0 flex-col gap-0.5 text-pretty">{children}</span>
-    </label>
+      {children}
+    </CheckRow>
   );
 }
 

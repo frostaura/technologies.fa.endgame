@@ -18,6 +18,13 @@ public sealed class WordingTests
         Assert.Equal(title, WebSearch.ApprovalTitle(step));
 
     [Theory]
+    [InlineData("court booking apps", "Let the agent search the web for “court booking apps”")]
+    [InlineData("  tide   clocks\nfor harbours ", "Let the agent search the web for “tide clocks for harbours”")]
+    [InlineData(null, "Let the agent search the web?")]
+    public void A_web_search_approval_names_the_search_it_asks_about(string? query, string title) =>
+        Assert.Equal(title, AgentLoop.Question(WebSearch.QueryTitle(query)));
+
+    [Theory]
     [InlineData("Looked for what they leave undone", "search the web for what they leave undone")]
     [InlineData("Looked for existing products", "search the web for existing products")]
     [InlineData("Weighed the evidence and wrote the verdict", "search the web while weighing the evidence and writing the verdict")]

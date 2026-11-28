@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MEMORY, MEMORY_CHANGES, employeeDetailFixture } from "@/test/fixtures";
 import { FakeEventSource, ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { modeSet } from "@/store/uiSlice";
+import { viewportQueries } from "@/lib/tokens";
 import { EmployeeView } from "./EmployeeView";
 
 const CREDITS = { scope: "acme", balance: 5, month: { spent: 0, ai: 0, hosting: 0 }, monthsLeftAtPace: null, budgets: [], estimates: null, notCharged: { credits: 0, repairs: 0 }, overdraft: null, topUps: [] };
@@ -242,7 +243,16 @@ describe("EmployeeView", () => {
     expect(within(screen.getByRole("list", { name: "Memory entries" })).getAllByRole("listitem")).toHaveLength(15);
   });
 
+  it("draws the actions as one row from a tablet up, with no More", async () => {
+    stub(json(employeeDetailFixture()));
+    renderWithStore(<EmployeeView employeeId="e1" />);
+    const group = await screen.findByRole("group", { name: "Actions" });
+    expect(within(group).queryByRole("button", { name: "More" })).toBeNull();
+    expect(within(group).getByRole("button", { name: "Let go" })).toBeTruthy();
+  });
+
   it("draws the actions as one group, the rest behind More on a phone, and opens that menu when a lesson points into it", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ media: query, matches: query === viewportQueries.phone, addEventListener: () => undefined, removeEventListener: () => undefined }));
     stub(json(employeeDetailFixture()));
     renderWithStore(<EmployeeView employeeId="e1" />);
     const group = await screen.findByRole("group", { name: "Actions" });
@@ -250,7 +260,7 @@ describe("EmployeeView", () => {
     expect(more.getAttribute("aria-expanded")).toBe("false");
     const menu = document.getElementById(more.getAttribute("aria-controls") ?? "") as HTMLElement;
     expect(menu.hasAttribute("data-fold-body")).toBe(true);
-    expect(within(menu).getByRole("button", { name: "Let go" }).className).toContain("border-attention-text");
+    expect(within(menu).getByRole("button", { name: "Let go", hidden: true }).className).toContain("border-attention-text");
     menu.dispatchEvent(new CustomEvent("endgame:reveal", { bubbles: true }));
     await waitFor(() => expect(more.getAttribute("aria-expanded")).toBe("true"));
     // The panel an action opens is under the header, not inside the group, so the group never moves.

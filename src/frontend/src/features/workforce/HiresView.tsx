@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber, plural } from "@/lib/format";
-import { PageHeader, SECTION, useShowAll } from "@/components/ui/page";
+import { PageHeader, SECTION, SIDE_TITLE, useShowAll } from "@/components/ui/page";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
 import { navigate, paths, useLocation } from "@/lib/router";
@@ -207,7 +207,7 @@ function RecurringRoles({ scope, tree, isAdmin }: { scope: string; tree: Tree | 
   const view = viewOf(query);
   return (
     <section aria-labelledby="recurring-title" className="flex flex-col gap-3">
-      <h2 id="recurring-title" className="text-base font-semibold">
+      <h2 id="recurring-title" className={SIDE_TITLE}>
         Contractor roles that keep coming back
       </h2>
       <p className="text-ink-body">A role briefed again and again is cheaper and better as a permanent hire, with a memory of its own.</p>
@@ -368,7 +368,7 @@ function RaiseHire({ scope, name, tree, onClose }: { scope: string; name: string
         </Field>
       </div>
       <span className="flex flex-wrap gap-2 border-t pt-4">
-        <Button type="submit" disabled={state.isLoading}>
+        <Button type="submit" disabled={!filled(draft.name, draft.role, cost, reason) || state.isLoading}>
           {state.isLoading ? "Asking…" : "Ask for this hire"}
         </Button>
         <Button variant="secondary" onClick={onClose}>
@@ -391,7 +391,7 @@ function LetGo({ scope, tree }: { scope: string; tree: Tree | undefined }) {
   const released = view.kind === "loaded" ? view.data.filter((e: Employee) => e.status === "released" && e.kind === "employee") : [];
   return (
     <section aria-labelledby="let-go-title" className="flex flex-col gap-3">
-      <h2 id="let-go-title" className="text-base font-semibold">
+      <h2 id="let-go-title" className={SIDE_TITLE}>
         People let go
       </h2>
       <p className="text-ink-body">Their memory is kept, so rehiring one is not a cold start.</p>

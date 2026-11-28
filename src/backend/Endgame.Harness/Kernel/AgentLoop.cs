@@ -635,9 +635,11 @@ public sealed class AgentLoop
     /// <summary>
     /// The approval's title is for the owner (ARCH-004): what will happen if they approve, in words; the tool, its command or
     /// its files are technical detail, kept for the detail line technical mode shows. A tool that knows its own plain words says them.
+    /// A web search names the search it asks about, so the owner knows which one they are answering.
     /// </summary>
     private static async Task<string> ApprovalTitleAsync(string name, ITool tool, JsonObject arguments, CancellationToken cancellationToken) => tool is IApprovalTitle plain ? await plain.ApprovalTitleAsync(arguments, cancellationToken) : name switch
     {
+        WebSearch.Name => WebSearch.QueryTitle(arguments["query"] is JsonValue query && query.TryGetValue<string>(out var words) ? words : null),
         "edit_file" or "write_file" => "Let the agent change part of the app",
         "run" => "Let the agent run a check on the app",
         "commit" => "Let the agent save a new version",
@@ -769,6 +771,13 @@ public static class WebSearch
     /// The approval's title: what approving does, in plain words, for the step it belongs to — named as what it is doing
     /// ("…: looking for what they leave undone?"), never by its past-tense heading (R2-9).
     /// </summary>
+    /// <summary>
+    /// The approval's title for one search: what approving does, with the words it searches for in quotes ("Let the agent
+    /// search the web for “court booking apps”"), at most 120 of them, cut at a word; with no words, the step's own title.
+    /// </summary>
+    public static string QueryTitle(string? query) =>
+        string.IsNullOrWhiteSpace(query) ? "Let the agent search the web" : $"Let the agent search the web for “{Endgame.Domain.Words.Clamp(query, 120)}”";
+
     public static string ApprovalTitle(string? step) =>
         OutputText.Truncate(string.IsNullOrWhiteSpace(step) ? "Let this step search the web?" : $"Let this step search the web: {Doing(step.Trim().TrimEnd('.', '?'))}?", 300);
 

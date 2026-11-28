@@ -73,8 +73,13 @@ export function decide(world: World, scope: string, stage: string, tool: string,
   return reading ? { verdict: "allow", rule: "default:read-only", reason: "Reading is allowed." } : { verdict: "allow", rule: "default:workspace-write", reason: "Writing inside the workspace is allowed." };
 }
 
-/** What approving a tool call does, in words (`AgentLoop.AskAsync`); the tool and its files are the detail. */
-function askTitle(tool: string): string {
+/** What approving a tool call does, in words (`AgentLoop.AskAsync`); the tool and its files are the detail. A web search names its words (`WebSearch.QueryTitle`). */
+export function askTitle(tool: string, args?: Record<string, unknown>): string {
+  if (tool === "web_search") {
+    const query = typeof args?.query === "string" ? args.query.split(/\s+/).filter(Boolean).join(" ") : "";
+    if (!query) return "Let the agent search the web?";
+    return `Let the agent search the web for “${query.length > 120 ? `${query.slice(0, query.lastIndexOf(" ", 119) > 60 ? query.lastIndexOf(" ", 119) : 119)}…` : query}”`;
+  }
   if (tool === "edit_file" || tool === "write_file") return "Let the agent change part of the app?";
   if (tool === "run") return "Let the agent run a check on the app?";
   if (tool === "git_commit") return "Let the agent save a new version?";
@@ -157,7 +162,7 @@ function cycle(
   s.ask((w, r) => {
     const d = decide(w, r.run.scope, stage, tool.name, target, reading);
     if (d.verdict !== "ask") return null;
-    return { title: askTitle(tool.name), detail: RULES_ASK, technical: `${tool.name}: ${target}. ${d.reason} Checkpoint: ${d.checkpoint ?? d.rule}.`, onApprove: { kind: "continue" }, onDecline: "continues", key };
+    return { title: askTitle(tool.name, tool.args), detail: RULES_ASK, technical: `${tool.name}: ${target}. ${d.reason} Checkpoint: ${d.checkpoint ?? d.rule}.`, onApprove: { kind: "continue" }, onDecline: "continues", key };
   });
   s.wait(250 + (call % 4) * 120);
   s.effect((w, r) => {
@@ -170,7 +175,7 @@ function cycle(
     const asked = w.approvals.filter((a) => a.runId === r.run.id && a.key === key).pop();
     if (asked?.answer === "rejected") {
       // The owner's own no, with what they declined in the words of the question (`ApprovalDetail.Declined`): "You declined: …".
-      append(w, r, "tool.denied", { name: tool.name, agent: o.agent, callId: toolCall, rule: `checkpoint:${d.checkpoint ?? d.rule}:rejected`, reason: "The owner declined this call, so it was not done. Carry on without it, or finish and say plainly that it was not done.", paths: tool.paths ?? [], command: tool.command ?? null, by: "owner", declined: declinedPhrase(askTitle(tool.name)) });
+      append(w, r, "tool.denied", { name: tool.name, agent: o.agent, callId: toolCall, rule: `checkpoint:${d.checkpoint ?? d.rule}:rejected`, reason: "The owner declined this call, so it was not done. Carry on without it, or finish and say plainly that it was not done.", paths: tool.paths ?? [], command: tool.command ?? null, by: "owner", declined: declinedPhrase(askTitle(tool.name, tool.args)) });
       return ["Run"];
     }
     permitted(w, r, asked ? { ...d, rule: `checkpoint:${d.checkpoint ?? d.rule}:approved`, reason: "The owner approved this call." } : d);
@@ -224,10 +229,10 @@ function modelsUnreachable(w: World, r: DemoRun) {
 }
 
 /** The run ends without finishing: Endgame says why in plain words (`RunExecutor.FinishAsync`). */
-function stop(w: World, r: DemoRun, forOwner: string, summary: string) {
+function stop(w: World, r: DemoRun, forOwner: string, summary: string, reason?: string) {
   append(w, r, "estimate.scored", { ratio: 0, modelCalls: 0, actualCredits: Math.round(r.run.spentCredits * 1e6) / 1e6, expectedCredits: r.run.estimateCredits ?? 0, nonBillableCredits: 0 });
   append(w, r, "message", { from: "runner", title: "Stopped", text: forOwner, milestone: "finished" });
-  append(w, r, "run.finished", { outcome: "failed", summary, totals: { credits: Math.round(r.run.spentCredits * 1e6) / 1e6 } });
+  append(w, r, "run.finished", { outcome: "failed", summary, totals: { credits: Math.round(r.run.spentCredits * 1e6) / 1e6 }, ...(reason ? { reason } : {}) });
 }
 
 /** The gateway refuses to hold credits for the next call: the run is marked budget-exhausted and stops, keeping what was finished (RUN-10). */
@@ -237,7 +242,8 @@ function budgetStop(s: Script, prefix: string, onStop?: (w: World, r: DemoRun) =
     r.run.budgetExhausted = true;
     append(w, r, "message", { code: "budget_exhausted", text: "The credit budget is exhausted, so this run cannot call a model again. Top up or raise the budget; what was finished is kept, and the work can then be tried again." });
     onStop?.(w, r);
-    stop(w, r, "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept.", "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept.");
+    // Why it stopped, in run.finished (`WorkflowOutcome.BudgetReason`), so the run's last step says the budget ran out.
+    stop(w, r, "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept.", "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept.", "budget_exhausted");
     return ["Run", "Tree", "Credits", "Idea"];
   }, `${prefix}:budget-stopped`);
 }
@@ -1197,7 +1203,7 @@ defineScript("conversation", (world, run) => {
     if (headroomAt(w, r.run.scope) >= 0.5) return;
     r.run.budgetExhausted = true;
     append(w, r, "message", { from: "runner", code: "budget_exhausted", title: "No reply: the budget ran out", text: "The credit budget ran out before a reply could be written, so nothing was answered and nothing more was charged. Top up or raise the budget, then ask again." });
-    append(w, r, "run.finished", { outcome: "failed", summary: "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept.", totals: { credits: 0, modelCalls: 0, nonBillableCredits: 0 } });
+    append(w, r, "run.finished", { outcome: "failed", reason: "budget_exhausted", summary: "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept.", totals: { credits: 0, modelCalls: 0, nonBillableCredits: 0 } });
     return ["Run", "Conversation"];
   }, "conversation:budget-stopped");
   cycle(s, run, { agent: "conversation", employeeId: who?.id ?? null, taskType: who?.jobDescription.modelTier ?? "chat", credits: 0.012, tool: { name: "read_organisation", args: { scope, what: "contents" }, result: contentsRead(world, scope) } });

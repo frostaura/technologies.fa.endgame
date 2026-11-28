@@ -48,8 +48,8 @@ known monthly cost, with a job description and a track record the owner can read
 | --- | --- | --- | --- |
 | Research first reaches a scope | `stage` · `stage:research:<scope>` | Market researcher (Iris) | the idea's scope |
 | Placement creates a division | `division` · `division:<division path>` | Division lead (Sol) | the division |
-| A project enters its build | `stage` · `stage:build:<project path>` | Software engineer (Theo) | the project |
-| A project enters evaluation | `stage` · `stage:evaluate:<project path>` | QA engineer (Nadia) | the project |
+| A project enters its build | `stage` · `stage:build:<project path>` | Software engineer (the first free name of the pool: Theo, then Ines, …) | the project |
+| A project enters evaluation | `stage` · `stage:evaluate:<project path>` | QA engineer (the next free name: Nadia, then Marek, …) | the project |
 | A published app declares a recurring job | `recurring` · `recurring:<app path>` | Operations engineer (Ravi) | the app |
 
 Expected monthly credits per role are `Runner:MonthlyCredits`. Research contractors are registered with `briefedBy` the

@@ -40,6 +40,62 @@ public static class Workforce
 
     public static readonly IReadOnlyList<string> ReaderTools = ["read_file", "list_files", "search", "git_diff", "run", "notes", "remember"];
 
+    /// <summary>The names the factory gives the people it hires, in the order it gives them.</summary>
+    public static readonly IReadOnlyList<string> NamePool =
+        ["Theo", "Nadia", "Ines", "Marek", "Priya", "Jonas", "Amara", "Felix", "Leni", "Rafael", "Saoirse", "Tariq", "Elin", "Bruno", "Yara", "Kofi", "Maren", "Dario", "Hana", "Lucas", "Zofia", "Emeka", "Ilse", "Otto"];
+
+    /// <summary>
+    /// <paramref name="count"/> names nobody in the organisation already goes by (<paramref name="taken"/>, compared without
+    /// case), the first free ones of <see cref="NamePool"/> in order — so every project does not get its own Theo and Nadia.
+    /// Deterministic: the same organisation gives the same names. Past the pool, a pool name with a number ("Theo 2").
+    /// </summary>
+    public static IReadOnlyList<string> FreshNames(IEnumerable<string> taken, int count)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+        var used = new HashSet<string>(taken.Select(t => t.Trim()), StringComparer.OrdinalIgnoreCase);
+        var names = new List<string>(count);
+        for (var round = 1; names.Count < count; round++)
+        {
+            foreach (var name in NamePool)
+            {
+                var candidate = round == 1 ? name : string.Create(CultureInfo.InvariantCulture, $"{name} {round}");
+                if (names.Count < count && used.Add(candidate))
+                {
+                    names.Add(candidate);
+                }
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// Names for the people a run hires, chosen once and journaled under <paramref name="step"/> (so a resumed run asks for
+    /// the same people): the first free names of the pool, skipping every name already in the run's organisation.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> NamesForHiresAsync(RunContext run, string step, int count, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (run.Journal.Get(step) is { } recorded && recorded["names"] is JsonArray kept && kept.Count == count)
+        {
+            return kept.Select(n => n!.GetValue<string>()).ToList();
+        }
+
+        IReadOnlyList<EmployeeInfo> staff;
+        try
+        {
+            staff = await run.ControlPlane.EmployeesAsync(run.Run.Scope.Split('/')[0], cancellationToken);
+        }
+        catch (ServiceProblemException)
+        {
+            staff = [];
+        }
+
+        var names = FreshNames(staff.Select(e => e.Name), count);
+        await run.Journal.RecordAsync(step, new JsonObject { ["names"] = new JsonArray(names.Select(n => (JsonNode)JsonValue.Create(n)).ToArray()) }, cancellationToken);
+        return names;
+    }
+
     /// <summary>
     /// The employee for a need: hired at once (auto-mode, within budget) or already on the payroll for the
     /// same need. Null when the hire waits for the owner: the work then goes ahead unattributed, and the
@@ -231,6 +287,24 @@ public static class Sentences
         return s.Length == 0 || ".!?…".Contains(s[^1], StringComparison.Ordinal) || s.EndsWith(".)", StringComparison.Ordinal) ? s : s + ".";
     }
 
+    /// <summary>
+    /// What a person reads in full, at most <paramref name="max"/> characters: flattened, and where it is longer, ended at
+    /// its last whole sentence that fits (or, with none past half the room, at a word, ending "…") — never a cut-off marker
+    /// such as "[862 characters cut]".
+    /// </summary>
+    public static string Clamp(string? text, int max)
+    {
+        var flat = Flatten(text, int.MaxValue);
+        if (flat.Length <= max)
+        {
+            return End(flat);
+        }
+
+        var room = flat[..max];
+        var stop = Math.Max(room.LastIndexOf(". ", StringComparison.Ordinal), Math.Max(room.LastIndexOf("! ", StringComparison.Ordinal), room.LastIndexOf("? ", StringComparison.Ordinal)));
+        return stop > max / 2 ? flat[..(stop + 1)] : Flatten(flat, max);
+    }
+
     /// <summary>The first sentence of a text, at most <paramref name="max"/> characters.</summary>
     public static string First(string? text, int max)
     {
@@ -272,7 +346,7 @@ public sealed class RememberTool(ControlPlaneClient controlPlane, Guid employeeI
         var kind = Json.Str(call.Arguments, "kind") is "fact" or "practice" or "preference" or "lesson" ? Json.Str(call.Arguments, "kind")! : "lesson";
         try
         {
-            await controlPlane.RememberAsync(employeeId, runId, [new MemoryNote(OutputText.Truncate(Json.Str(call.Arguments, "title")!, 120), OutputText.Truncate(Json.Str(call.Arguments, "body")!, 1000), kind, scope)], cancellationToken);
+            await controlPlane.RememberAsync(employeeId, runId, [new MemoryNote(Sentences.Flatten(Json.Str(call.Arguments, "title"), 120), Sentences.Clamp(Json.Str(call.Arguments, "body"), 1000), kind, scope)], cancellationToken);
             return new ToolOutcome("Kept.");
         }
         catch (ServiceProblemException e)

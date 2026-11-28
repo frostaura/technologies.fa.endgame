@@ -238,7 +238,7 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
   - A contractor that returns no usable report is counted as "It did not report back in the agreed form, so its work is not counted."; one whose report was cut off at its length limit (twice: it is asked once more with twice the room, not charged) as "Its report was too long to finish, so its work is not counted."
   - A verdict cut off at its length limit is asked for once more with twice the room, then sent back once to be written more tightly; cut off throughout, the run fails with "The verdict was too long to finish, so none was recorded and nothing will be built. Try again to research it afresh."
   - With no connection to the AI models (no key, a key refused, the provider down), the run stops at once: "Endgame could not reach its AI models, so no research was done and nothing was charged. Try again; if it keeps happening, tell FrostAura." No step is corrected or sent back; a contractor that could not reach a model says "It could not reach Endgame's AI models, so it found nothing."
-  - With a rule on web search at the research stage (AUTO-05): "May not" means the researchers are not given web search at all, and each says so; "Asks you first" raises one approval per researcher before its first search, titled "Let this step search the web: {what the step is doing}?" (for example "…: looking for what they leave undone?"); declined, that researcher works without searching.
+  - With a rule on web search at the research stage (AUTO-05): "May not" means the researchers are not given web search at all, and each says so; "Asks you first" raises one approval per researcher before its first search, titled "Let this step search the web: {what the step is doing}?" (for example "…: looking for what they leave undone?"); declined, that researcher works without searching. An approval asked for one search names that search: "Let the agent search the web for “{its words}”", so the conversation's approval card says which search it is asking about.
   - Whenever the run ends — finished, failed, cancelled or out of budget — its contractors are finished with it, so none stays "Working".
   - Each contractor is named by its role ("Demand researcher (contractor)"); the step's title ("Looked for evidence people will pay") is what it did.
 - **Where:** `RunView.tsx`, `timeline.ts`; `ResearchWorkflow.cs`, `VerdictBuilder.cs`.
@@ -626,7 +626,7 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
 - **Steps:**
   1. The gateway refuses to hold credits for the next call, and the run is marked budget-exhausted.
   2. A message reads "The credit budget is exhausted, so this run cannot call a model again. Top up or raise the budget; what was finished is kept, and the work can then be tried again." (it shows as "Update", because no speaker is set).
-  3. The run fails with "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept."
+  3. The run fails with "The credit budget ran out, so the work stopped. Top up or raise the budget, then try it again; what was finished is kept." Its last step reads "Stopped: the budget ran out" (`run.finished` carries the reason `budget_exhausted`), never "Stopped: it did not succeed".
   4. Above the cost panel: "The credit budget ran out, so this work stopped. What was finished is kept, and nothing more was charged." with **"See credits"** and, for research, a build or a change, **"Try again"** (CHG-03).
 - **You know it worked when:** the badge reads "Stopped by its budget", the panel says the budget ran out (once: the outcome does not repeat it), and "Try again" is offered.
 - **Variations and refusals:** for other kinds of work (a conversation, a review) only "See credits" is offered.
@@ -739,8 +739,7 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 - **Needs:** a need raised by the factory:
   - "Iris", market researcher (research reaching a scope);
   - "Sol", division lead (a new division);
-  - "Theo", software engineer;
-  - "Nadia", QA engineer;
+  - a software engineer and a QA engineer for each project entering its build, named from a pool ("Theo", "Nadia", "Ines", "Marek", …) with the first names nobody in the organisation already has, so a second project never gets another Theo and Nadia;
   - "Ravi", operations engineer (a recurring job).
 - **Level:** Core. **Learn first:** BLD-01; hiring and the workforce (another reader's area).
 - **What you learn:** the workforce is hired as needs appear: at once within budget, or waiting for you.

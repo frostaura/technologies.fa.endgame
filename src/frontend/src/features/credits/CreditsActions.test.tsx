@@ -39,13 +39,14 @@ function stub(extra = {}) {
 
 describe("the Owner's own overdraft", () => {
   it("never lets it go deeper than FrostAura allows, and says so", async () => {
-    stub();
+    const api = stub();
     renderWithStore(<CreditsView />);
     fireEvent.click(await screen.findByRole("button", { name: "Change your limit" }));
     expect(screen.getByText("FrostAura allows at most 2,000 below zero. Yours can be tighter, never deeper.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("How far below zero you may go"), { target: { value: "2500" } });
     expect(screen.getByText("That is deeper than the 2,000 FrostAura allows.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Save my limit" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Save my limit" }));
+    expect(api.calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
   it("saves a tighter limit at once and rolls it back when refused", async () => {

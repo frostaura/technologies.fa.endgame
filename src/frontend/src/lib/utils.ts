@@ -2,13 +2,13 @@ import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
 /**
- * tailwind-merge, taught the token layer's own class names. Without this it reads `text-hero`
+ * tailwind-merge, taught the token layer's own class names. Without this it reads `text-eyebrow`
  * as a colour and silently drops the real colour beside it.
  */
 const twMerge = extendTailwindMerge<"animation-delay">({
   extend: {
     classGroups: {
-      "font-size": [{ text: ["hero", "balance", "eyebrow"] }],
+      "font-size": [{ text: ["eyebrow"] }],
       "bg-image": [{ bg: ["stripe", "shimmer"] }],
       "animation-delay": [{ "animate-delay": ["1", "2", "3", "4", "5"] }],
     },

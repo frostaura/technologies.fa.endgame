@@ -207,6 +207,14 @@ describe("one button (ARCH-011)", () => {
     expect(button).not.toMatch(/disabled:opacity/);
   });
 
+  it("asks for no retired height: no Button or buttonVariants passes size lg (it draws as md)", () => {
+    const offenders = sources()
+      .filter((s) => s.file !== "src/components/ui/button.tsx")
+      .filter((s) => /<Button\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*\bsize="lg"/.test(s.text) || /buttonVariants\(\{[^)]*size: "lg"/.test(s.text))
+      .map((s) => s.file);
+    expect(offenders).toEqual([]);
+  });
+
   it("keeps the retired variant names to the conversation lane's files", () => {
     const offenders = sources()
       .filter((s) => !s.file.startsWith("src/features/conversation/") && !s.file.startsWith("src/features/home/ConversationDock") && !s.file.startsWith("src/demo/hosted/"))
@@ -221,6 +229,21 @@ describe("one confirmation (ARCH-011)", () => {
     const offenders = sources()
       .filter((s) => s.file !== "src/components/ui/confirm.tsx" && /variant(?:=|: )"danger"/.test(s.text))
       .map((s) => s.file);
+    expect(offenders).toEqual([]);
+  });
+
+  it("draws every control that asks to remove, delete, let go, revoke or stop sharing as danger-outline, never a plain link", () => {
+    const ASKS = /^(?:Remove|Delete|Let go|Revoke|Stop sharing)\b/;
+    const offenders: string[] = [];
+    for (const s of sources().filter((x) => !x.file.startsWith("src/demo/"))) {
+      for (const m of s.text.matchAll(/<(Button|button|Link|a)\b((?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*)>([\s\S]*?)<\/\1>/g)) {
+        // What it says on its face: words read out only (`sr-only`) do not count — a chip's × is the chip's own.
+        const face = (m[3] ?? "").replace(/<span className="sr-only">[\s\S]*?<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+        if (!ASKS.test(face)) continue;
+        if (m[1] === "Button" && /variant="danger-outline"/.test(m[2] ?? "")) continue;
+        offenders.push(`${s.file}:${s.text.slice(0, m.index).split("\n").length} ${face.slice(0, 40)}`);
+      }
+    }
     expect(offenders).toEqual([]);
   });
 
@@ -408,10 +431,36 @@ function iconsInH1(file: string, text: string): string[] {
   return out;
 }
 
+describe("a card's title is in the display face (ARCH-011)", () => {
+  it("never sets a card's or a side card's h2 in the body face by leaving the face out (SIDE_TITLE)", () => {
+    const offenders = sources()
+      .filter((s) => !s.file.startsWith("src/demo/"))
+      .flatMap((s) =>
+        [...s.text.matchAll(/<h2\b[^>]*className="([^"]*)"/g)]
+          .filter((m) => /\btext-(?:base|lg)\b/.test(m[1] ?? "") && /\bfont-semibold\b/.test(m[1] ?? "") && !/\bfont-(?:display|sans)\b/.test(m[1] ?? ""))
+          .map((m) => `${s.file}:${s.text.slice(0, m.index).split("\n").length}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+
+  it("reads text-balance as how a heading wraps, never as a size that replaces its own (the orphaned \"idea.\")", async () => {
+    const { cn } = await import("./lib/utils");
+    expect(cn("text-3xl", "text-balance").split(" ")).toEqual(["text-3xl", "text-balance"]);
+    const { typography } = await import("./lib/tokens");
+    expect(Object.keys(typography.fontSize)).not.toContain("balance");
+  });
+
+  it("draws an avatar's initial in the body face", () => {
+    const avatar = readFileSync(join(root, "src/components/Avatar.tsx"), "utf8");
+    expect(avatar).toContain("font-sans");
+    expect(avatar).not.toContain("font-display");
+  });
+});
+
 describe("the page column is a container (ARCH-011)", () => {
   it("names the shell's page column `page`, with thresholds from the token layer only", () => {
     const shell = readFileSync(join(root, "src/features/shell/AppShell.tsx"), "utf8");
-    expect(shell).toMatch(/<main id="main"[^>]*className="page-column /);
+    expect(shell).toMatch(/<main\s+id="main"[^>]*?className=(?:"|\{cn\(\s*")page-column /);
     const config = readFileSync(join(root, "tailwind.config.ts"), "utf8");
     expect(config).toContain('containerName: "page"');
     expect(config).toContain("@container page (min-width: ${at})");
@@ -487,6 +536,22 @@ describe("the token layer holds nothing dead (ARCH-011)", () => {
 // ---------------------------------------------------------------------------------------------
 
 describe("a field and its button (ARCH-011)", () => {
+  it("draws every check box and radio as the house's own (Checkbox, Radio), never the browser's", () => {
+    const offenders = sources()
+      .filter((s) => s.file !== "src/components/ui/check.tsx" && !s.file.startsWith("src/demo/"))
+      // A switch (role="switch") is its own control and draws its own track.
+      .flatMap((s) => [...s.text.matchAll(/<input\b[^>]*\btype="(?:checkbox|radio)"[^>]*>/g)].filter((m) => !/role="switch"/.test(m[0])).map((m) => `${s.file}:${s.text.slice(0, m.index).split("\n").length}`));
+    expect(offenders).toEqual([]);
+  });
+
+  it("gates a form's primary on filled(...), never on a hand-written emptiness check", () => {
+    const offenders = sources()
+      .filter((s) => !s.file.startsWith("src/demo/"))
+      .flatMap((s) => [...s.text.matchAll(/\b(?:disabled|busy)=\{[^}]*\.trim\(\)/g)].map((m) => `${s.file}:${s.text.slice(0, m.index).split("\n").length}`));
+    expect(offenders).toEqual([]);
+  });
+
+
   it("draws a text box and a select at the default button's height, and both at a thumb's on touch", () => {
     const field = readFileSync(join(root, "src/components/ui/field.tsx"), "utf8");
     const input = field.match(/export const inputClass = "([^"]+)"/)?.[1] ?? "";
@@ -495,19 +560,15 @@ describe("a field and its button (ARCH-011)", () => {
   });
 });
 
-/**
- * Files that still draw a menu with the `MENU` look in place, rather than through the top-layer `Popover` (which a card or
- * a sticky header can never paint over). The list may only shrink; a new menu is a `Popover`.
- */
-const MENU_IN_PLACE_ALLOWED = new Set(["src/features/home/QuickLinks.tsx", "src/features/workforce/EmployeeView.tsx", "src/features/shell/NotificationsBell.tsx"]);
-
 describe("one menu, in the top layer (ARCH-011)", () => {
   it("draws every menu through Popover, which renders above the page and flips upward when there is no room below", () => {
     const offenders = sources()
       .filter((s) => !s.file.startsWith("src/demo/") && !["src/components/ui/layout.ts", "src/components/ui/popover.tsx"].includes(s.file))
-      .filter((s) => /\bMENU\b(?!_ITEM)/.test(s.text) && !/<Popover\b/.test(s.text) && !MENU_IN_PLACE_ALLOWED.has(s.file))
+      .filter((s) => /\bMENU\b(?!_ITEM)/.test(s.text) && !/<Popover\b/.test(s.text))
       .map((s) => s.file);
     expect(offenders).toEqual([]);
+    // Nor a menu drawn by hand: the menu's lift is the menu's alone.
+    expect(sources().filter((s) => s.file !== "src/components/ui/layout.ts" && /\bshadow-menu\b/.test(s.text)).map((s) => s.file)).toEqual([]);
     const popover = readFileSync(join(root, "src/components/ui/popover.tsx"), "utf8");
     expect(popover).toContain("createPortal");
     expect(popover).toMatch(/above > below/);

@@ -1,6 +1,6 @@
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Fold } from "@/components/Fold";
-import { PageHeader } from "@/components/ui/page";
+import { PageHeader, SIDE_TITLE } from "@/components/ui/page";
 import { Empty } from "@/components/states";
 import { RISE } from "@/lib/motion";
 import { paths } from "@/lib/router";
@@ -36,7 +36,7 @@ function WhatYouAreToldAbout() {
   return (
     <Fold title="What you are told about" summary="Verdicts, approvals, hires, budgets, credits, apps and security">
     <section aria-label="What you are told about" className="flex flex-col gap-2 text-ink-body">
-      <h2 className="text-base font-semibold text-ink">What you are told about</h2>
+      <h2 className={SIDE_TITLE}>What you are told about</h2>
       <ul className="flex list-disc flex-col gap-1 pl-5">
         <li>A verdict waiting for your call</li>
         <li>An approval the work is waiting on</li>

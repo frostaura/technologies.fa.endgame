@@ -3,7 +3,7 @@ import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Textarea } from "@/components/ui/field";
 import { formatDate } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { useAppSelector } from "@/store";
@@ -70,7 +70,7 @@ export function ContextPanel({ scope, name, level, canWrite, nameOf }: { scope: 
       )}
       {canWrite ? (
         adding ? (
-          <ContextForm scope={scope} name={name} onDone={() => setAdding(false)} onRefused={setRefused} />
+          <ContextForm scope={scope} name={name} flat onDone={() => setAdding(false)} onRefused={setRefused} />
         ) : (
           <Button variant="secondary" size="sm" className="self-start" onClick={() => setAdding(true)}>
             Say something about {name}
@@ -176,7 +176,7 @@ function ContextRow({ entry, scope, name, label, canWrite, nameOf, onChange }: {
   );
 }
 
-function ContextForm({ scope, name, entry, onDone, onRefused }: { scope: string; name: string; entry?: CascadeValue; onDone: () => void; onRefused: (reason: string | null) => void }) {
+function ContextForm({ scope, name, entry, flat = false, onDone, onRefused }: { scope: string; name: string; entry?: CascadeValue; flat?: boolean; onDone: () => void; onRefused: (reason: string | null) => void }) {
   const [save, saving] = useSetCascadeMutation();
   const [label, setLabel] = useState(entry ? contextLabel(entry.key) : "");
   const [text, setText] = useState(entry ? contextText(entry.value) : "");
@@ -203,7 +203,8 @@ function ContextForm({ scope, name, entry, onDone, onRefused }: { scope: string;
       confirm={entry ? "Save it" : "Add it"}
       cancel="Cancel"
       destructive={false}
-      busy={!isContextKey(key) || !text.trim() || text.length > VALUE_LIMIT || saving.isLoading}
+      flat={flat}
+      busy={!filled(entry ? key : label, text) || saving.isLoading}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
     >

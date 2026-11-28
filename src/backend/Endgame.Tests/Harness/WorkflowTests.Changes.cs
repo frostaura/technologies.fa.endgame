@@ -264,6 +264,8 @@ public sealed partial class WorkflowTests
         var notice = cp.Events.Single(e => e.Type == "message" && e.Payload["code"]?.GetValue<string>() == "budget_exhausted" && e.Payload["from"]?.GetValue<string>() == "runner").Payload;
         Assert.Contains("ran out before a reply could be written", notice["text"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.DoesNotContain(cp.Events, e => e.Type == "message" && e.Payload["from"]?.GetValue<string>() == "assistant");
+        // run.finished says why it stopped, so the run's last step reads "the budget ran out", not "it did not succeed".
+        Assert.Equal(WorkflowOutcome.BudgetReason, cp.Payload("run.finished")!["reason"]!.GetValue<string>());
     }
 
     [Fact]

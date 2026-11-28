@@ -54,6 +54,9 @@ function anchorToTrigger(el: HTMLElement | null) {
  * into view, above a phone's bottom bar.
  *
  * `onSubmit` makes it a form, for a confirmation that takes a field (`children`), such as a reason.
+ *
+ * `flat`: inside a card already drawn (Manage's add forms), it is part of that card — the card's own padding, no edge,
+ * lift or fill of its own — never a card in a card.
  */
 export function ConfirmCard({
   label,
@@ -68,6 +71,7 @@ export function ConfirmCard({
   destructive = true,
   role = "group",
   focus = false,
+  flat = false,
   className,
   children,
 }: {
@@ -86,6 +90,8 @@ export function ConfirmCard({
   role?: "group" | "alertdialog";
   /** Move the focus to the card when it opens. */
   focus?: boolean;
+  /** Inside a card already drawn: part of that card, not a raised card of its own. */
+  flat?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
@@ -117,7 +123,11 @@ export function ConfirmCard({
       </div>
     </>
   );
-  const look = cn("flex w-full max-w-form shrink-0 scroll-mb-nav-safe scroll-mt-4 flex-col gap-2 rounded-md border border-border-strong bg-surface p-4 text-left shadow-raised outline-none", className);
+  const look = cn(
+    "flex w-full max-w-form shrink-0 scroll-mb-nav-safe scroll-mt-4 flex-col gap-2 text-left outline-none",
+    flat ? "pt-2" : "rounded-md border border-border-strong bg-surface p-4 shadow-raised",
+    className,
+  );
   const keys = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
   return onSubmit ? (
     <form ref={ref as RefObject<HTMLFormElement>} data-confirm="" aria-label={label} tabIndex={-1} onKeyDown={keys} onSubmit={onSubmit} className={look}>

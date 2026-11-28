@@ -5,9 +5,9 @@ import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/field";
+import { filled, Input } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { PageHeader, SECTION } from "@/components/ui/page";
+import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { timeAgo } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, errorStatus, viewOf, type ViewState } from "@/lib/queryState";
@@ -230,7 +230,7 @@ function SecretRow({ secret, scope, nameOf, notice, onNotice }: { secret: Secret
 function AddSecret({ scope, where, existing, notice, onNotice }: { scope: string; where: string; existing: SecretName[] } & NoticeProps) {
   return (
     <section aria-label="Add a secret" className={cn("flex flex-col gap-3", RISE)}>
-      <h2 className="text-base font-semibold">Add a secret</h2>
+      <h2 className={SIDE_TITLE}>Add a secret</h2>
       <p className="text-ink-body">It applies to {where} and everything beneath it. Saving a name that already applies here replaces it.</p>
       <SecretForm scope={scope} existing={existing} at="add" onNotice={onNotice} />
       <NoticeLine notice={notice} at="add" />
@@ -311,7 +311,7 @@ function SecretForm({ scope, fixedName, existing = [], at, onNotice, onSaved }: 
       </div>
       {/* Greyed out while the form is empty, as every other empty form's primary is (console-desktop 18); once something
           is typed it says what is missing ("Type the value to store."). */}
-      <Button type="submit" className="self-start" disabled={saving || (name.trim().length === 0 && value.length === 0)}>
+      <Button type="submit" className="self-start" disabled={saving || (!filled(name) && value.length === 0)}>
         {saving ? "Saving…" : replacing ? "Replace the secret" : "Save the secret"}
       </Button>
     </form>

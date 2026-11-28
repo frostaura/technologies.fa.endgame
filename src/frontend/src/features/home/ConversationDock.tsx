@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { markdownToPlain } from "@/lib/markdown";
 import { Skeleton } from "@/components/states";
+import { Popover } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -548,12 +549,15 @@ function HeaderButton({ label, onClick, pressed, children }: { label: string; on
   );
 }
 
-/** The work under way here as a count (a low window, a phone's sheet); opened, who is doing what. */
+/** The work under way here as a count (a low window, a phone's sheet); opened, who is doing what, in the one popover. */
 function BusyCount({ busy }: { busy: Busy[] }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
   return (
-    <div className="relative shrink-0">
+    <div className="shrink-0">
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
@@ -565,8 +569,8 @@ function BusyCount({ busy }: { busy: Busy[] }) {
         <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
         {busy.length} at work
       </button>
-      {open && (
-        <ul className="absolute right-0 top-full z-30 mt-1 flex w-popover max-w-popover flex-col gap-1.5 rounded-md border bg-surface p-3 text-sm text-ink-body shadow-menu">
+      <Popover anchor={trigger} open={open} onClose={close} aria-label="At work here" className="w-popover max-w-popover gap-1.5 p-3 text-sm text-ink-body">
+        <ul className="flex flex-col gap-1.5">
           {busy.map((w) => (
             <li key={w.id} className="flex items-start gap-2">
               <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
@@ -574,7 +578,7 @@ function BusyCount({ busy }: { busy: Busy[] }) {
             </li>
           ))}
         </ul>
-      )}
+      </Popover>
     </div>
   );
 }
