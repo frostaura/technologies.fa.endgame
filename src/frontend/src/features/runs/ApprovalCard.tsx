@@ -53,7 +53,9 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
   };
 
   return (
-    <div data-testid="approval-card" className={compact ? "flex flex-col gap-2.5 rounded-md border bg-surface px-4 py-3 shadow-card" : "flex flex-col gap-3 rounded-md border bg-surface px-5 py-4 shadow-card"}>
+    // On the run's page the question the work stops for carries the accent's edge and full-size answers, so it reads as the one
+    // thing to do here (desktop 33); its words keep a reading measure.
+    <div data-testid="approval-card" className={compact ? "flex flex-col gap-2.5 rounded-md border bg-surface px-4 py-3 shadow-card" : "flex flex-col gap-3 rounded-md border border-l-4 border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 [&>*]:max-w-prose"}>
       <StatusTag state="approval-asked" className="self-start">
         Needs you
       </StatusTag>
@@ -73,10 +75,11 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
             </label>
             <Input id={noteId} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
           </div>
-          {/* On a phone the answer stays in reach above the bottom bar while the card is on screen. */}
-          <div className="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-nav-safe max-sm:z-10 max-sm:-mx-4 max-sm:grid max-sm:grid-cols-2 max-sm:border-t max-sm:bg-surface max-sm:px-4 max-sm:py-2">
-            <Button onClick={() => void decide("approve")}>Approve</Button>
-            <Button variant="secondary" onClick={() => void decide("reject")}>
+          {/* On a phone the answer stays in reach above the bottom bar while the card is on screen: a bar with a firm edge the
+              card's words pass under, never a line drawn through them (small 38). */}
+          <div className="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-nav-safe max-sm:z-10 max-sm:-mx-4 max-sm:grid max-sm:grid-cols-2 max-sm:border-t max-sm:border-border-strong max-sm:bg-surface max-sm:px-4 max-sm:py-3">
+            <Button size={compact ? "md" : "lg"} onClick={() => void decide("approve")}>Approve</Button>
+            <Button size={compact ? "md" : "lg"} variant="secondary" onClick={() => void decide("reject")}>
               Decline
             </Button>
           </div>

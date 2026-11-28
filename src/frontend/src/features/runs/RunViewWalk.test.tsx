@@ -103,9 +103,10 @@ describe("RunView after the real-stack walk", () => {
       ["estimate.made", { credits: 4.8, stage: "plan" }],
       ["model.replied", { settledCredits: 2.4 }],
     ]);
+    // The big number is the figure the shares beside it use (real-stack 56); the first estimate is its caption.
     const tile = stat("Estimate");
-    expect(tile.textContent).toContain("10 credits");
-    expect(tile.textContent).toContain("4.8 once planned");
+    expect(tile.textContent).toContain("4.8 credits");
+    expect(tile.textContent).toContain("10 before planning");
     expect(stat("Spent so far").textContent).toContain("50% of 4.8 planned");
     cleanup();
     FakeEventSource.instances = [];
@@ -122,8 +123,8 @@ describe("RunView after the real-stack walk", () => {
   it("R2-8: the server's two figures stand over the log", async () => {
     await open({ ...RUN, kind: "build", estimateCredits: 4.8, firstEstimateCredits: 10, planEstimateCredits: 4.8 });
     feed([["model.replied", { settledCredits: 2.4 }]]);
-    expect(stat("Estimate").textContent).toContain("10 credits");
-    expect(stat("Estimate").textContent).toContain("4.8 once planned");
+    expect(stat("Estimate").textContent).toContain("4.8 credits");
+    expect(stat("Estimate").textContent).toContain("10 before planning");
     expect(stat("Spent so far").textContent).toContain("50% of 4.8 planned");
   });
 
@@ -131,7 +132,7 @@ describe("RunView after the real-stack walk", () => {
     await open({ ...RUN, estimateCredits: 12 });
     feed([["model.replied", { settledCredits: 6 }]]);
     expect(stat("Estimate").textContent).toContain("12 credits");
-    expect(stat("Estimate").textContent).not.toContain("once planned");
+    expect(stat("Estimate").textContent).not.toContain("before planning");
     expect(stat("Spent so far").textContent).toContain("50% of 12");
     expect(stat("Estimate").textContent).toContain("Before it began");
   });

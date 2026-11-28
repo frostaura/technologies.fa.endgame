@@ -330,3 +330,8 @@ function generic(name: string): Story {
     finding: null,
   };
 }
+
+/** The `n`th of `of` shares of `total`, as whole numbers that add up to it: a verdict's strands split its search count. */
+export function shareOf(total: number, n: number, of: number): number {
+  return Math.floor(total / of) + (n < total % of ? 1 : 0);
+}

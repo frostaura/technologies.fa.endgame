@@ -27,7 +27,7 @@ export function ResearchTrace({ runId, stopped }: { runId: string; stopped: bool
       {lines.length === 0 ? (
         <p className="text-ink-muted">{stopped ? "Research stopped before it began looking." : "Research is starting; its first strand shows here when it begins."}</p>
       ) : (
-        <ol aria-label="Research steps" className="flex flex-col divide-y border-y">
+        <ol aria-label="Research steps" className="flex flex-col divide-y border-t">
           {shown.map((l) => (
             <li key={l.key} data-state={l.state} className="flex min-w-0 items-start gap-3 py-2.5">
               <span aria-hidden className="mt-0.5 flex size-5 shrink-0 items-center justify-center">

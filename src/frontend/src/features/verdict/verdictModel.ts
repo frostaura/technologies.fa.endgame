@@ -297,6 +297,27 @@ export function nothingSearched(verdict: Verdict): boolean {
   return (m.searchCount ?? 0) === 0 && strandSearches === 0 && (m.searchCount === 0 || m.strands.some((x) => x.searches === 0));
 }
 
+/**
+ * How many web searches research ran, said so it agrees with its strands (desktop 26): when every strand counted its own,
+ * the total is their sum; otherwise research's own count.
+ */
+export function searchTotal(verdict: Verdict): number | null {
+  const strands = verdict.method.strands;
+  if (strands.length > 0 && strands.every((x) => x.searches !== null)) return strands.reduce((n, x) => n + (x.searches ?? 0), 0);
+  return verdict.method.searchCount;
+}
+
+/**
+ * The strands worth listing beside the verdict: over a red line research looked at no market, so a strand for the market
+ * (existing products, the gap, demand) is not shown as if it had been researched.
+ */
+export function shownStrands(verdict: Verdict): Verdict["method"]["strands"] {
+  if (!notResearched(verdict)) return verdict.method.strands;
+  return verdict.method.strands.filter((x) => !MARKET_STRANDS.has(x.id));
+}
+
+const MARKET_STRANDS = new Set(["existing", "gap", "demand"]);
+
 /** How many sources research read: its list, or what its strands counted when it kept no list. */
 export function sourceCount(verdict: Verdict): number {
   const listed = new Set(verdict.method.sources).size;
