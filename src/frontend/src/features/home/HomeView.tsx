@@ -206,7 +206,7 @@ function Organisation({
             </div>
           )}
           {!empty && (
-            <Link href={paths.start()} className={cn(buttonVariants({ size: "lg" }), "ml-auto shrink-0")}>
+            <Link href={paths.start()} className={cn(buttonVariants(), "ml-auto shrink-0")}>
               New idea
             </Link>
           )}
@@ -250,7 +250,7 @@ function Organisation({
           </span>
           <h2 className="font-display text-xl font-semibold text-ink">{org.name} has nothing in it yet</h2>
           <p className="max-w-prose text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
-          <Link href={paths.start()} className={buttonVariants({ size: "lg" })}>
+          <Link href={paths.start()} className={buttonVariants()}>
             Describe your first idea
           </Link>
         </section>
@@ -512,7 +512,7 @@ function FirstRun() {
       <p className="max-w-prose text-base text-ink-body">
         Everything you make lives under it. Endgame researches the idea first, tells you plainly whether it is worth building, then builds and runs it.
       </p>
-      <Link href={paths.start()} className={buttonVariants({ size: "lg" })}>
+      <Link href={paths.start()} className={buttonVariants()}>
         Start
       </Link>
     </section>

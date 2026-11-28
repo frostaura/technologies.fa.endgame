@@ -659,7 +659,7 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
         {options.flatMap((o) => [
           <Button
             key={o.choice}
-            size="lg"
+           
             variant={o.variant}
             disabled={state.isLoading}
             aria-expanded={o.choice === "build" ? undefined : confirming === o.choice}
@@ -669,7 +669,7 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
           </Button>,
           // On a "change" verdict research's own change can be accepted and built in, without another round of research (VERD-06).
           o.choice === "build" && withChange ? (
-            <Button key="with-change" size="lg" variant="secondary" disabled={state.isLoading} onClick={() => void submit("build", undefined, true)}>
+            <Button key="with-change" variant="secondary" disabled={state.isLoading} onClick={() => void submit("build", undefined, true)}>
               Build it with this change
             </Button>
           ) : null,

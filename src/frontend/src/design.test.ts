@@ -207,6 +207,14 @@ describe("one button (ARCH-011)", () => {
     expect(button).not.toMatch(/disabled:opacity/);
   });
 
+  it("asks for no retired height: no Button or buttonVariants passes size lg (it draws as md)", () => {
+    const offenders = sources()
+      .filter((s) => s.file !== "src/components/ui/button.tsx")
+      .filter((s) => /<Button\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*\bsize="lg"/.test(s.text) || /buttonVariants\(\{[^)]*size: "lg"/.test(s.text))
+      .map((s) => s.file);
+    expect(offenders).toEqual([]);
+  });
+
   it("keeps the retired variant names to the conversation lane's files", () => {
     const offenders = sources()
       .filter((s) => !s.file.startsWith("src/features/conversation/") && !s.file.startsWith("src/features/home/ConversationDock") && !s.file.startsWith("src/demo/hosted/"))

@@ -184,7 +184,7 @@ export function SignInView() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" size="lg" disabled={!supported || !filled(displayName, email) || busy !== null}>
+              <Button type="submit" disabled={!supported || !filled(displayName, email) || busy !== null}>
                 {busy === "register" ? "Waiting for your device…" : "Create passkey"}
               </Button>
               <Button variant="quiet" onClick={() => setCreating(false)} disabled={busy !== null}>
@@ -194,7 +194,7 @@ export function SignInView() {
           </form>
         ) : (
           <div className="flex max-w-form flex-col items-start gap-4">
-            <Button size="lg" onClick={() => void signIn()} disabled={!supported || busy !== null}>
+            <Button onClick={() => void signIn()} disabled={!supported || busy !== null}>
               <Icon name="secrets" />
               {busy === "login" ? "Waiting for your device…" : "Sign in with a passkey"}
             </Button>

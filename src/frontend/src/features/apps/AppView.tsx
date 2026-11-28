@@ -448,7 +448,7 @@ function OpenTheApp({ app }: { app: AppDetail }) {
   const why = notOpenable(app);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:-order-3">
-      <a href={app.addresses.subdomain ?? app.addresses.path} target="_blank" rel="noreferrer noopener" className={cn(buttonVariants({ variant: why ? "secondary" : "primary", size: "lg" }), "max-sm:w-full")}>
+      <a href={app.addresses.subdomain ?? app.addresses.path} target="_blank" rel="noreferrer noopener" className={cn(buttonVariants({ variant: why ? "secondary" : "primary" }), "max-sm:w-full")}>
         Open the app
       </a>
       {/* A phone or a tablet: the button that opens this app's conversation, beside "Open the app" (under it on a phone), the

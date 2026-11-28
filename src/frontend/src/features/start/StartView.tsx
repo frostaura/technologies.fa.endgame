@@ -285,7 +285,7 @@ export function StartView() {
                   stagger(5),
                 )}
               >
-                <Button type="submit" size="lg" disabled={!ready || submitting} className="phone:shrink-0">
+                <Button type="submit" disabled={!ready || submitting} className="phone:shrink-0">
                   {submitting ? "Starting research…" : "Research this idea"}
                 </Button>
                 <span className="text-ink-muted phone:text-sm">
