@@ -100,9 +100,10 @@ export function ContextPanel({ scope, name, level, canWrite, nameOf }: { scope: 
                   const replaces = view.kind === "loaded" && view.data.some((x) => x.key === entry.key);
                   return (
                     <li key={`${entry.setAtPath}#${entry.key}`} className="flex flex-col gap-0.5 rounded-xs bg-ground px-3 py-2">
-                      <span className="flex flex-wrap items-center gap-2">
+                      {/* Where it is said, as words that wrap beside the name: a long division name is never a cut tag on a line of its own (console-small 28). */}
+                      <span className="break-words">
                         <span className="font-medium">{keyName(entry.key)}</span>
-                        <Badge tone={replaces ? "info" : "neutral"}>{replaces ? `${nameOf(entry.setAtPath)} replaces it` : `Only for ${nameOf(entry.setAtPath)}`}</Badge>
+                        <span className="text-sm text-ink-muted"> · {replaces ? `${nameOf(entry.setAtPath)} replaces it` : `only for ${nameOf(entry.setAtPath)}`}</span>
                       </span>
                       <span className="break-words text-sm text-ink-body">{contextText(entry.value)}</span>
                       {technical && <code className="break-all font-mono text-xs text-ink-muted">{entry.setAtPath}</code>}

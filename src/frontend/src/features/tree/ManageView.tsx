@@ -63,12 +63,21 @@ export function ManageView() {
       crumbs={[
         ...(org ? [{ label: org.name, href: entered ? paths.homeOf(entered) : paths.home() }] : []),
         // The part chosen is where you are (real-stack 52): Manage links back to the outline once a part below the top is chosen.
-        ...(selected && (step === "part" || (step === "both" && selected.level !== "organisation")) ? [{ label: "Manage", href: outlineHref }, { label: selected.name }] : [{ label: "Manage" }]),
+        // On a phone a part is a page under Manage — the organisation's own included, named for what it is — so its header's
+        // way back always reads "Manage" (console-small 29).
+        ...(selected && step === "part"
+          ? [{ label: "Manage", href: outlineHref }, { label: selected.level === "organisation" ? "Whole organisation" : selected.name }]
+          : selected && step === "both" && selected.level !== "organisation"
+            ? [{ label: "Manage", href: outlineHref }, { label: selected.name }]
+            : [{ label: "Manage" }]),
       ]}
     >
+      {/* The title names the part being managed (console-small 25); the organisation's introduction only where the whole is in view. */}
       <div className={cn("flex flex-col gap-2", RISE)}>
-        <h1 className={TITLE}>{org ? `Manage ${view.kind === "loaded" ? (view.data.organisation?.name ?? org.name) : org.name}` : "Manage the organisation"}</h1>
-        <p className="max-w-prose text-ink-body">Add divisions, projects and apps, rename them, say what each one is, and archive what you no longer use. A part&rsquo;s address is set when it is made and never changes.</p>
+        <h1 className={cn(TITLE, "break-words")}>{!org ? "Manage the organisation" : step === "part" && selected ? `Manage ${selected.name}` : `Manage ${view.kind === "loaded" ? (view.data.organisation?.name ?? org.name) : org.name}`}</h1>
+        {step !== "part" && (
+          <p className="max-w-prose text-ink-body">Add divisions, projects and apps, rename them, say what each one is, and archive what you no longer use. A part&rsquo;s address is set when it is made and never changes.</p>
+        )}
       </div>
 
       {!org && !active.isLoading && (
@@ -125,7 +134,7 @@ function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected
   return (
     <nav aria-label="Every part of the organisation" className="flex flex-col overflow-hidden rounded-md border bg-surface p-2 shadow-card md:w-72 md:shrink-0 lg:w-aside 3xl:w-aside-wide">
       <ul className="flex flex-col">
-        {nodes.map((n) => (
+        {nodes.map((n, i) => (
           <li key={n.scope}>
             <button
               type="button"
@@ -138,8 +147,9 @@ function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected
                 n.archived && "text-ink-muted",
               )}
             >
-              {Array.from({ length: Math.min(n.depth, 3) }, (_, i) => (
-                <span key={i} aria-hidden data-guide="" className={cn("absolute inset-y-0 w-px bg-border", GUIDE[i + 1])} />
+              {/* A level's guide runs on while the rows below still hang from it, and stops at the middle of its last (real-stack 35). */}
+              {Array.from({ length: Math.min(n.depth, 3) }, (_, g) => (
+                <span key={g} aria-hidden data-guide="" className={cn("absolute top-0 w-px bg-border", (nodes[i + 1]?.depth ?? 0) > g ? "bottom-0" : "h-1/2", GUIDE[g + 1])} />
               ))}
               <Icon name={ICON[n.level]} className={cn("size-4 shrink-0", n.archived ? "text-ink-muted" : "text-ink-body")} />
               {/* Names are never cut: a long one wraps under itself. */}
@@ -188,16 +198,21 @@ function NodePanel({
       <section aria-label={`${LEVEL_NAME[node.level]}: ${node.name}`} className="flex min-w-0 flex-1 flex-col gap-6 rounded-md border bg-surface px-6 py-6 shadow-card max-sm:px-4 max-sm:py-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-eyebrow font-semibold uppercase text-ink-muted">
-              {LEVEL_NAME[node.level]}
-              {parentName ? ` in ${parentName}` : ""}
+            {/* Its state sits beside what it is, in the same place at every level (console-small 27). */}
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="text-eyebrow font-semibold uppercase text-ink-muted">
+                {LEVEL_NAME[node.level]}
+                {parentName ? ` in ${parentName}` : ""}
+              </span>
+              {node.archived ? <Badge tone="neutral">Archived</Badge> : <Badge tone="good">Active</Badge>}
             </span>
             <h2 className="break-words font-display text-2xl font-semibold">{node.name}</h2>
-            <span className="break-all text-sm text-ink-muted">Its address: {node.scope}</span>
+            <span className="text-sm text-ink-muted">
+              Its address: <AddressPath path={node.scope} />
+            </span>
             {technical && <code className="break-all font-mono text-xs text-ink-muted">{node.id}</code>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {node.archived ? <Badge tone="neutral">Archived</Badge> : <Badge tone="good">Active</Badge>}
             {node.level === "app" && (
               <Link href={paths.app(node.id)} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 The app&rsquo;s page
@@ -264,16 +279,19 @@ function NodePanel({
                 <h3 id={`${node.scope}-archive`} className={SUB}>
                   Archive or delete
                 </h3>
-                {may("archive", node.level, role) ? (
-                  <ArchiveNode level={managed} id={node.id} name={node.name} archived={node.archived} published={published} tree={tree} />
-                ) : (
-                  <p className="text-sm text-ink-muted">{capital(whoMay("archive", node.level))} archives {article(node.level)} {node.level}.</p>
-                )}
-                {may("delete", node.level, role) ? (
-                  <DeleteNode level={managed} id={node.id} name={node.name} tree={tree} onDeleted={() => onSelect(node.parent ?? node.scope)} />
-                ) : (
-                  <p className="text-sm text-ink-muted">{capital(whoMay("delete", node.level))} deletes {article(node.level)} {node.level} with nothing in it.</p>
-                )}
+                {/* Archive and delete side by side, as on an app's page (real-stack 35); a confirmation takes the row's width. */}
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-3 [&>*:has([data-confirm])]:basis-full">
+                  {may("archive", node.level, role) ? (
+                    <ArchiveNode level={managed} id={node.id} name={node.name} archived={node.archived} published={published} tree={tree} />
+                  ) : (
+                    <p className="text-sm text-ink-muted">{capital(whoMay("archive", node.level))} archives {article(node.level)} {node.level}.</p>
+                  )}
+                  {may("delete", node.level, role) ? (
+                    <DeleteNode level={managed} id={node.id} name={node.name} tree={tree} onDeleted={() => onSelect(node.parent ?? node.scope)} />
+                  ) : (
+                    <p className="text-sm text-ink-muted">{capital(whoMay("delete", node.level))} deletes {article(node.level)} {node.level} with nothing in it.</p>
+                  )}
+                </div>
               </section>
             )}
           </div>
@@ -281,6 +299,25 @@ function NodePanel({
         </div>
       </section>
     </CardNotesProvider>
+  );
+}
+
+/** An address that breaks only after a "/" (console-small 26): "court-booking" is never split inside the word. */
+function AddressPath({ path }: { path: string }) {
+  const parts = path.split("/");
+  return (
+    <span className="break-normal">
+      {parts.map((part, i) => (
+        <span key={i}>
+          {part}
+          {i < parts.length - 1 && (
+            <>
+              /<wbr />
+            </>
+          )}
+        </span>
+      ))}
+    </span>
   );
 }
 

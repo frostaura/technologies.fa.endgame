@@ -272,3 +272,52 @@ export function activityLine(name: string, activity: string): string {
 export function progressLine(progress: { label: string; step: number; of: number }): string {
   return progress.of > 0 && progress.step > 0 ? `${progress.label}, step ${progress.step} of ${progress.of}` : progress.label;
 }
+
+/** What the home banner says about the level selected: its kind and where it sits, its name, and its figures. */
+export interface ScopeSummary {
+  kind: string;
+  name: string;
+  figures: { value: string; label: string }[];
+  /** A line under the name: an employee's role and what they are doing. */
+  line: string | null;
+}
+
+/** Distinct employees among some workers and everyone beneath them. */
+function employeesIn(groups: Worker[][]): number {
+  const ids = new Set<string>();
+  for (const g of groups) for (const w of g) if (w.kind === "employee") ids.add(w.id);
+  return ids.size;
+}
+
+/**
+ * The banner follows the selection (console-desktop 4): the organisation's five figures at the top; a division's projects,
+ * apps, people and month; a project's apps, people and month; an app's visits and month; an employee's role and work.
+ */
+export function scopeSummary(tree: Tree, selection: Selection | null): ScopeSummary | null {
+  const org = tree.organisation;
+  if (!org) return null;
+  const [, divSlug, projSlug, appSlug] = (selection?.scope ?? org.slug).split("/");
+  const d = divSlug ? tree.divisions.find((x) => x.slug === divSlug) : undefined;
+  const p = d && projSlug ? d.projects.find((x) => x.slug === projSlug) : undefined;
+  const a = p && appSlug ? p.apps.find((x) => x.slug === appSlug) : undefined;
+  const count = (n: number, one: string, many: string) => ({ value: formatNumber(n), label: n === 1 ? one : many });
+  const month = (credits: number) => ({ value: formatNumber(credits), label: "credits this month" });
+
+  if (selection?.kind === "employee" && selection.employeeId) {
+    const pool = [...org.workers, ...tree.divisions.flatMap((x) => [...x.workers, ...x.projects.flatMap((y) => [...y.workers, ...y.apps.flatMap((z) => z.workers)])])];
+    const w = pool.find((x) => x.id === selection.employeeId);
+    const place = selection.trail[selection.trail.length - 2] ?? org.name;
+    return { kind: `Employee in ${place}`, name: w?.name ?? selection.trail[selection.trail.length - 1] ?? "", figures: [], line: w ? [w.role, w.activity ? activityLine(w.name, w.activity) : null].filter(Boolean).join(" · ") || null : null };
+  }
+  if (a && p) return { kind: `App in ${p.name}`, name: a.name, line: null, figures: [a.visitsToday !== null ? count(a.visitsToday, "visit today", "visits today") : { value: "—", label: "visits today" }, month(a.spend.monthCredits)] };
+  if (p && d) {
+    const people = employeesIn([p.workers, ...p.apps.map((x) => x.workers)]);
+    return { kind: `Project in ${d.name}`, name: p.name, line: null, figures: [count(p.apps.length, "app", "apps"), count(people, "employee", "employees"), month(p.spend.monthCredits)] };
+  }
+  if (d) {
+    const apps = d.projects.reduce((n, x) => n + x.apps.length, 0);
+    const people = employeesIn([d.workers, ...d.projects.flatMap((x) => [x.workers, ...x.apps.map((y) => y.workers)])]);
+    return { kind: `Division in ${org.name}`, name: d.name, line: null, figures: [count(d.projects.length, "project", "projects"), count(apps, "app", "apps"), count(people, "employee", "employees"), month(d.spend.monthCredits)] };
+  }
+  return { kind: "Organisation", name: org.name, line: null, figures: orgFigures(countTree(tree), org.spend.monthCredits) };
+}

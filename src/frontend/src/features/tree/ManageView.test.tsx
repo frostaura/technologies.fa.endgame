@@ -217,7 +217,7 @@ describe("ManageView", () => {
     expect(within(list).getByText("House style")).toBeTruthy();
     expect(within(list).getByText("From Acme")).toBeTruthy();
     const below = await screen.findByRole("list", { name: "Said beneath Tools" });
-    expect(within(below).getByText("Ledger replaces it")).toBeTruthy();
+    expect(within(below).getByText(/Ledger replaces it/)).toBeTruthy();
     expect(within(below).getByText("Ledger words.")).toBeTruthy();
   });
 

@@ -35,7 +35,19 @@ export function needLines(item: NeedsYou, redLine: string | null = null): { head
 export const RED_LINE_HEADLINE = "Research refused this idea: it crosses a red line";
 
 function refusedLines(item: Extract<NeedsYou, { kind: "verdict" }>): { headline: string; line: string } {
-  return { headline: RED_LINE_HEADLINE, line: `“${quotedIdea(item.title.replace(/^a verdict is waiting:\s*/i, ""), 80)}” — drop it, or change it.` };
+  // What to do first, then the idea whole within its quote: the line ends on a closing mark, never on "…” — drop it,…" (real-stack 19).
+  return { headline: RED_LINE_HEADLINE, line: `Drop it, or change it: “${quotedIdea(item.title.replace(/^a verdict is waiting:\s*/i, ""), 70)}”` };
+}
+
+/**
+ * A hire's question as the control plane writes it, "Hire {name} as {role}?". A proposed employee with no name of their
+ * own is named for the role ("Hire Product researcher as Product researcher?"): that reads "Hire a Product researcher?".
+ */
+export function hireQuestion(title: string): string {
+  const m = /^Hire (.+?) as (?:an? )?(.+?)\?$/i.exec(title.trim());
+  if (!m || (m[1] ?? "").trim().toLowerCase() !== (m[2] ?? "").trim().toLowerCase()) return title;
+  const role = (m[2] ?? "").trim();
+  return `Hire ${/^[aeiou]/i.test(role) ? "an" : "a"} ${role}?`;
 }
 
 /**
@@ -55,11 +67,11 @@ export function quotedIdea(text: string, max = 60): string {
 function cardLines(item: NeedsYou): { headline: string; line: string } {
   switch (item.kind) {
     case "verdict": {
-      const headline = /^research says/i.test(item.title) ? shortTitle(item.title, 90) : `Research says ${SAYS[item.verdict]} “${quotedIdea(item.title.replace(/^a verdict is waiting:\s*/i, ""))}”`;
+      const headline = /^research says/i.test(item.title) ? shortTitle(item.title, 90) : `Research says ${SAYS[item.verdict]} “${quotedIdea(item.title.replace(/^a verdict is waiting:\s*/i, ""), 72)}”`;
       return { headline, line: meaningfulLine(item.detail) ?? (item.verdict === "do-not-build" ? "Read it, or overrule." : "Read it, then decide.") };
     }
     case "hire":
-      return { headline: shortTitle(item.title, 90), line: `About ${formatCredits(item.expectedMonthlyCredits)} a month.${item.detail ? ` ${meaningfulLine(item.detail, 110) ?? ""}` : ""}`.trim() };
+      return { headline: shortTitle(hireQuestion(item.title), 90), line: `About ${formatCredits(item.expectedMonthlyCredits)} a month.${item.detail ? ` ${meaningfulLine(item.detail, 110) ?? ""}` : ""}`.trim() };
     case "approval":
       return { headline: shortTitle(tidyFigures(item.title), 90), line: meaningfulLine(item.detail) ?? "It waits until you answer." };
     case "idle":

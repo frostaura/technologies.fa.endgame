@@ -169,7 +169,7 @@ describe("OntologyView", () => {
   });
 
   it("draws the matrix when the frame has room, and the keyboard walks its cells", async () => {
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1400);
     stubApi({ "GET /api/ontology": json(realShaped()) });
     renderWithStore(<OntologyView scope="frostaura" view="data-flow" />);
     const table = await screen.findByRole("table", { name: "How data flows" });

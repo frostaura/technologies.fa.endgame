@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { Icon } from "@/components/Icon";
 import type { IconName } from "@/components/iconNames";
@@ -18,7 +19,7 @@ export interface QuickLink {
 
 const ITEM = cn(buttonVariants({ variant: "quiet", size: "sm" }), "shrink-0 text-ink-body hover:text-ink");
 /** Room kept for "More" when anything is in it, and the space between two links. */
-const MORE_WIDTH = 96;
+const MORE_WIDTH = 84;
 const GAP = 4;
 
 /**
@@ -99,11 +100,42 @@ function WideLinks({ links, className }: { links: QuickLink[]; className?: strin
   );
 }
 
-/** "More": the links that did not fit, in a list that opens under it. Escape, a click elsewhere or a choice closes it. */
+/** The room the More list keeps from the window's edges, and from its trigger (the house menu's 8 px). */
+const EDGE = 12;
+const OFFSET = 8;
+
+interface Place {
+  top: number;
+  right: number;
+  maxHeight: number;
+  above: boolean;
+}
+
+/**
+ * Where the open list sits: fixed to the window, under "More" with its right edges aligned — or above it when there is
+ * more room there than below (console-desktop 1, real-stack 1). It is drawn in the page's top layer (a portal on the
+ * body), so no card later in the page can paint over it, whatever stacking context the bar is in.
+ */
+function placeUnder(trigger: DOMRect, height: number, ceiling: number): Place {
+  const below = window.innerHeight - trigger.bottom - OFFSET - EDGE;
+  const above = trigger.top - OFFSET - Math.max(EDGE, ceiling);
+  const up = height > below && above > below;
+  const room = Math.max(120, up ? above : below);
+  return {
+    top: up ? Math.max(Math.max(EDGE, ceiling), trigger.top - OFFSET - Math.min(height, room)) : trigger.bottom + OFFSET,
+    right: Math.max(EDGE, window.innerWidth - trigger.right),
+    maxHeight: room,
+    above: up,
+  };
+}
+
+/** "More": the links that did not fit, in a list that opens under it (or over it). Escape, a click elsewhere or a choice closes it. */
 function MoreMenu({ links }: { links: QuickLink[] }) {
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<Place | null>(null);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = panel.current;
@@ -112,12 +144,34 @@ function MoreMenu({ links }: { links: QuickLink[] }) {
     el.addEventListener("endgame:reveal", reveal);
     return () => el.removeEventListener("endgame:reveal", reveal);
   }, []);
+  // Placed before it is painted, and again whenever the page under it scrolls or the window changes size.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const t = trigger.current?.getBoundingClientRect();
+      // Never over the shell's sticky header: flipped up, it ends under it.
+      const ceiling = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      if (t) setPlace(placeUnder(t, panel.current?.scrollHeight ?? 0, ceiling));
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, links.length]);
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!root.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
     };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", key);
     return () => {
@@ -125,24 +179,36 @@ function MoreMenu({ links }: { links: QuickLink[] }) {
       document.removeEventListener("keydown", key);
     };
   }, [open]);
+  const list = (
+    <div
+      ref={panel}
+      id={id}
+      data-fold-body=""
+      data-more-menu=""
+      data-above={place?.above || undefined}
+      hidden={!open}
+      style={place ? { position: "fixed", top: place.top, right: place.right, maxHeight: place.maxHeight, marginTop: 0 } : { position: "fixed", top: 0, right: 0, marginTop: 0 }}
+      className={cn(MENU, "min-w-60")}
+    >
+      <ul className="flex flex-col">
+        {links.map((l) => (
+          <li key={l.key}>
+            <Link href={l.href} onClick={() => setOpen(false)} className={MENU_ITEM}>
+              <Icon name={l.icon} className="size-4" />
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
   return (
-    <div ref={root} className="relative ml-auto shrink-0">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((x) => !x)} className={cn(ITEM, open && "bg-ground")}>
+    <div ref={root} className="ml-auto shrink-0">
+      <button ref={trigger} type="button" data-more-trigger="" aria-expanded={open} aria-controls={id} onClick={() => setOpen((x) => !x)} className={cn(ITEM, open && "bg-ground")}>
         More
         <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
       </button>
-      <div ref={panel} id={id} data-fold-body="" hidden={!open} className={cn(MENU, "absolute right-0 top-full min-w-60")}>
-        <ul className="flex flex-col">
-          {links.map((l) => (
-            <li key={l.key}>
-              <Link href={l.href} onClick={() => setOpen(false)} className={MENU_ITEM}>
-                <Icon name={l.icon} className="size-4" />
-                {l.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {typeof document === "undefined" ? list : createPortal(list, document.body)}
     </div>
   );
 }
