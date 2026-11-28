@@ -659,7 +659,6 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
         {options.flatMap((o) => [
           <Button
             key={o.choice}
-           
             variant={o.variant}
             disabled={state.isLoading}
             aria-expanded={o.choice === "build" ? undefined : confirming === o.choice}
