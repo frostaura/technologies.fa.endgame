@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, isValidElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "../Avatar";
 
@@ -31,6 +31,7 @@ export function PersonChip({
   name,
   id,
   label,
+  place,
   selected,
   onSelect,
   title,
@@ -42,6 +43,11 @@ export function PersonChip({
   id: string;
   /** What the chip says; their name by default ("Ruth · Software engineer"). */
   label?: string;
+  /**
+   * Where they work, after their name in muted type ("Theo · Dive Trip Ready"): given wherever two people of one name can
+   * meet on a screen, so they are told apart by more than their colour.
+   */
+  place?: string;
   selected?: boolean;
   onSelect?: () => void;
   title?: string;
@@ -49,17 +55,21 @@ export function PersonChip({
   className?: string;
 }) {
   const text = label ?? name;
+  const whole = place ? `${text} · ${place}` : text;
   const body = (
     <>
       <Avatar name={name} seed={id} size="xs" />
-      <span className="min-w-0 truncate">{text}</span>
+      <span className="min-w-0 truncate">
+        {text}
+        {place && <span className="text-ink-muted"> · {place}</span>}
+      </span>
       {after}
     </>
   );
   const look = cn(CHIP, "h-8 pl-1 pr-3", onSelect && "touch:h-auto touch:min-h-touch", className);
   if (!onSelect)
     return (
-      <span title={title ?? text} className={look}>
+      <span title={title ?? whole} className={look}>
         {body}
       </span>
     );
@@ -68,10 +78,35 @@ export function PersonChip({
       type="button"
       aria-pressed={selected}
       onClick={onSelect}
-      title={title ?? text}
+      title={title ?? whole}
       className={cn(look, "relative z-10 transition-colors hover:bg-primary-tint", selected && "bg-primary-tint ring-2 ring-primary")}
     >
       {body}
     </button>
+  );
+}
+
+/**
+ * A row of chips and tags: they wrap inline, side by side, one under another only when the row is full — never one per
+ * line. `limit`: at most that many show, and the rest are one "+N" chip, every name in its tooltip.
+ */
+export function ChipRow({ children, limit, label, className }: { children: ReactNode; limit?: number; label?: string; className?: string }) {
+  const items = Children.toArray(children);
+  const shown = limit !== undefined && items.length > limit ? items.slice(0, Math.max(0, limit - 1)) : items;
+  const hidden = items.length - shown.length;
+  const names = items
+    .slice(shown.length)
+    .map((c) => (isValidElement<{ title?: string; children?: ReactNode }>(c) ? (c.props.title ?? (typeof c.props.children === "string" ? c.props.children : "")) : ""))
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <div role={label ? "group" : undefined} aria-label={label} data-chip-row="" className={cn("flex min-w-0 flex-wrap items-center gap-1.5", className)}>
+      {shown}
+      {hidden > 0 && (
+        <span title={names || undefined} className={cn(CHIP, "h-6 px-2.5 text-xs font-semibold text-ink-muted")}>
+          +{hidden}
+        </span>
+      )}
+    </div>
   );
 }

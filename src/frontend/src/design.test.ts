@@ -195,12 +195,13 @@ describe("one button (ARCH-011)", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("offers the five variants and the three heights, with one radius and one disabled look", () => {
+  it("offers the five variants and TWO heights (round four: the retired `lg` draws as `md`), with one radius and one disabled look", () => {
     const button = readFileSync(join(root, "src/components/ui/button.tsx"), "utf8");
     for (const v of ["primary:", "secondary:", "quiet:", "danger:", '"danger-outline":']) expect(button).toContain(v);
     expect(button).toContain('sm: "h-8');
     expect(button).toContain('md: "h-10');
-    expect(button).toContain('lg: "h-12');
+    expect(button).toContain('lg: "h-10');
+    expect(button).not.toMatch(/\bh-12\b|\btext-base\b/);
     expect(new Set(button.match(/\brounded-(?:xs|sm|md|lg|full)\b/g))).toEqual(new Set(["rounded-xs"]));
     expect(button).toContain("disabled:bg-quiet");
     expect(button).not.toMatch(/disabled:opacity/);
@@ -477,5 +478,69 @@ describe("the token layer holds nothing dead (ARCH-011)", () => {
   it("would catch one", () => {
     expect(used("grid-cols-step")).toBe(false);
     expect(used("grid-cols-step-wide")).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Round four (ARCH-011): a field the height of its button, one menu in the top layer, two link styles, a header that
+// never moves between pages, a bar with no holes, and avatars whose initials can be read.
+// ---------------------------------------------------------------------------------------------
+
+describe("a field and its button (ARCH-011)", () => {
+  it("draws a text box and a select at the default button's height, and both at a thumb's on touch", () => {
+    const field = readFileSync(join(root, "src/components/ui/field.tsx"), "utf8");
+    const input = field.match(/export const inputClass = "([^"]+)"/)?.[1] ?? "";
+    expect(input.split(/\s+/)).toEqual(expect.arrayContaining(["h-10", "touch:h-11"]));
+    expect(input).not.toMatch(/\bmin-h-touch\b/);
+  });
+});
+
+/**
+ * Files that still draw a menu with the `MENU` look in place, rather than through the top-layer `Popover` (which a card or
+ * a sticky header can never paint over). The list may only shrink; a new menu is a `Popover`.
+ */
+const MENU_IN_PLACE_ALLOWED = new Set(["src/features/home/QuickLinks.tsx", "src/features/workforce/EmployeeView.tsx", "src/features/shell/NotificationsBell.tsx"]);
+
+describe("one menu, in the top layer (ARCH-011)", () => {
+  it("draws every menu through Popover, which renders above the page and flips upward when there is no room below", () => {
+    const offenders = sources()
+      .filter((s) => !s.file.startsWith("src/demo/") && !["src/components/ui/layout.ts", "src/components/ui/popover.tsx"].includes(s.file))
+      .filter((s) => /\bMENU\b(?!_ITEM)/.test(s.text) && !/<Popover\b/.test(s.text) && !MENU_IN_PLACE_ALLOWED.has(s.file))
+      .map((s) => s.file);
+    expect(offenders).toEqual([]);
+    const popover = readFileSync(join(root, "src/components/ui/popover.tsx"), "utf8");
+    expect(popover).toContain("createPortal");
+    expect(popover).toMatch(/above > below/);
+  });
+});
+
+describe("two link styles (ARCH-011)", () => {
+  it("keeps a link in a sentence the sentence's height, and gives a link standing alone a thumb's", async () => {
+    const { LINK, ACTION_LINK, LINK_ALONE } = await import("./components/ui/layout");
+    expect(LINK).not.toMatch(/min-h|inline-flex/);
+    expect(LINK).toContain("underline");
+    expect(ACTION_LINK).toContain("touch:min-h-touch");
+    expect(ACTION_LINK).toContain("no-underline");
+    expect(LINK_ALONE).toBe(ACTION_LINK);
+    const config = readFileSync(join(root, "tailwind.config.ts"), "utf8");
+    expect(config).toContain('"a[data-in-text]"');
+  });
+});
+
+describe("the frame at every page (ARCH-011)", () => {
+  it("runs the header the window's width on every page, so it never moves sideways between pages", () => {
+    const shell = readFileSync(join(root, "src/features/shell/AppShell.tsx"), "utf8");
+    const header = shell.slice(shell.indexOf('<header className="border-b bg-surface">'), shell.indexOf("</header>"));
+    expect(header).not.toContain("max-w-frame");
+  });
+
+  it("gives the bottom bar one slot per item: no hole for a missing tab, no badge over an icon", () => {
+    const nav = readFileSync(join(root, "src/components/BottomNav.tsx"), "utf8");
+    expect(nav).not.toMatch(/col-start-5|grid-cols-5|badge/);
+    expect(nav).toContain("repeat(${items.length}");
+  });
+
+  it("draws every avatar's white initial at 4.5:1 on its fill", () => {
+    for (const [name, fill] of Object.entries(roles.avatar)) expect(contrastRatio(roles.primary.ink, fill), name).toBeGreaterThanOrEqual(4.5);
   });
 });

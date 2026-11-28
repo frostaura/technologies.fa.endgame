@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { Children, createContext, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  *
  * Two looks only: boxed (a tile of its own) and `plain` (in a hero or a card already drawn). A value is
  * NEVER cut with an ellipsis: when its slot is too narrow its type steps down until it fits. A label wraps
- * rather than being cut. A caption is one line from `sm` up (cut with its whole text in the tooltip, the
+ * rather than being cut, and only between words: a word too long for its slot steps the label's type down instead. A caption is one line from `sm` up (cut with its whole text in the tooltip, the
  * explanation belonging in the alert or text beside it); on a phone, where there is no tooltip to read, it
  * wraps instead and is never cut. It is the tile's last slot, so a caption that wraps moves nothing above it:
  * sibling tiles keep their tops, their values and their meters on the same lines.
@@ -67,6 +67,7 @@ export function Stat({
   const row = useContext(RowContext);
   const reserve = meter != null || row?.meters;
   const valueRef = useFitValue();
+  const labelRef = useFitWords();
   return (
     <div
       data-testid={testId}
@@ -76,7 +77,9 @@ export function Stat({
         className,
       )}
     >
-      <span className="break-words text-sm text-ink-muted">{label}</span>
+      <span ref={labelRef} data-stat-label="" className="block break-normal text-sm text-ink-muted">
+        {label}
+      </span>
       <Value
         ref={valueRef}
         data-stat-value=""
@@ -129,6 +132,32 @@ function useFitValue() {
 }
 
 /**
+ * A label that wraps only between words: a word is never broken inside itself ("employee / s"). While one word is wider
+ * than its slot, the label's type steps down (to no less than 11px) until it fits.
+ */
+function useFitWords() {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize) || 14;
+      while (el.scrollWidth > el.clientWidth + 0.5 && size > 11) {
+        size = Math.max(11, size - 0.5);
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  return ref;
+}
+
+/**
  * A meter is drawn at its real width from the first frame — a page captured, printed or seen as it opens never shows an
  * empty track — and eases to a new width when its value changes (no motion under reduced motion). Exported for the tests.
  */
@@ -153,15 +182,65 @@ const COLS = {
 } as const;
 
 /**
+ * Where a row's tiles would leave one stranded on a line of its own, they are laid out as three, then twos: an odd
+ * number of tiles on two columns becomes 3 + 2 (+ 2…) on six, and five tiles on three columns 3 + 2. Literal strings, so
+ * the token layer's scanner sees every class.
+ */
+function balanced(cols: keyof typeof COLS, n: number): string | null {
+  const oddOnTwo = n > 1 && n % 2 === 1;
+  if (cols === 2) return oddOnTwo ? "grid-cols-6 [&>*]:col-span-3 [&>*:nth-child(-n+3)]:col-span-2" : null;
+  if (cols === 3) {
+    const phone = oddOnTwo ? "max-sm:grid-cols-6 max-sm:[&>*]:col-span-3 max-sm:[&>*:nth-child(-n+3)]:col-span-2" : "";
+    const wide = n % 3 === 2 && n > 3 ? "sm:grid-cols-6 sm:[&>*]:col-span-3 sm:[&>*:nth-child(-n+3)]:col-span-2" : n === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "";
+    return [phone, wide].filter(Boolean).join(" ") || null;
+  }
+  return oddOnTwo ? "max-xl:grid-cols-6 max-xl:[&>*]:col-span-3 max-xl:[&>*:nth-child(-n+3)]:col-span-2" : null;
+}
+
+/**
  * A row of figure tiles with a fixed number of equal slots. `meters`: some tile in the row has a meter,
- * so every tile keeps its place and the captions stay aligned.
+ * so every tile keeps its place and the captions stay aligned. Tiles side by side keep their labels the same height —
+ * the label that wraps to two lines makes room on the others — so their figures stand on one line. An odd number of
+ * tiles never leaves one alone on a line (see {@link balanced}); a page that sets its own columns keeps them.
  */
 export function StatRow({ cols, meters = false, label, className, children }: { cols: keyof typeof COLS; meters?: boolean; label?: string; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useLevelLabels(ref);
+  const n = Children.toArray(children).length;
+  const own = className && /\bgrid-cols-/.test(className) ? null : balanced(cols, n);
   return (
     <RowContext.Provider value={{ meters }}>
-      <section aria-label={label} className={cn("grid items-stretch gap-3 sm:gap-4", COLS[cols], className)}>
+      <section ref={ref} data-stat-row="" aria-label={label} className={cn("grid items-stretch gap-3 sm:gap-4", COLS[cols], own, className)}>
         {children}
       </section>
     </RowContext.Provider>
   );
+}
+
+/** The labels of tiles that stand side by side are given the height of the tallest of them, kept current as the row resizes. */
+function useLevelLabels(row: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const level = () => {
+      const labels = [...el.querySelectorAll<HTMLElement>("[data-stat-label]")].filter((l) => l.closest("[data-stat-row]") === el);
+      for (const l of labels) l.style.minHeight = "";
+      const lines = new Map<number, HTMLElement[]>();
+      for (const l of labels) {
+        const top = Math.round(l.getBoundingClientRect().top);
+        const key = [...lines.keys()].find((k) => Math.abs(k - top) <= 2) ?? top;
+        lines.set(key, [...(lines.get(key) ?? []), l]);
+      }
+      for (const line of lines.values()) {
+        if (line.length < 2) continue;
+        const tallest = Math.max(...line.map((l) => l.getBoundingClientRect().height));
+        for (const l of line) if (l.getBoundingClientRect().height < tallest - 0.5) l.style.minHeight = `${tallest}px`;
+      }
+    };
+    level();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(level);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 }

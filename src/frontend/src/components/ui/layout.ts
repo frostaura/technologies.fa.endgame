@@ -7,14 +7,25 @@
 export const SCROLL_ROW = "no-scrollbar flex flex-wrap gap-2 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4";
 
 /**
- * The one link style (ARCH-011): the link colour, medium weight, underlined (so a link in a sentence is told
- * apart by more than colour), darker on hover. A breadcrumb's steps and a nav's rows are navigation, not links
- * in text, and keep their own look.
+ * The two link styles (ARCH-011), and nothing else:
+ *
+ * - `LINK`, a link IN A SENTENCE: the link colour, medium weight, underlined (so it is told apart by more than colour),
+ *   darker on hover. Drawn by `Link` among a sentence's words, its tap area grows by an invisible `::after`
+ *   (`data-in-text`), never by its own height, so it never pulls apart the lines of the sentence it sits in.
+ * - `ACTION_LINK` (also `LINK_ALONE`), a link STANDING ON ITS OWN — "See all", "Show all 11", "Open the app", "Manage",
+ *   a card's way on: the link colour, semibold, no underline until hovered, and a thumb's height wherever it is worked
+ *   by touch. Put into a sentence by mistake, `Link` notices and draws it inline (`data-in-text`), so it still never
+ *   tears the line spacing.
+ *
+ * A breadcrumb's steps and a nav's rows are navigation, not links in text, and keep their own look.
  */
 export const LINK = "font-medium text-primary-link underline decoration-primary-link/40 underline-offset-2 hover:text-primary-hover hover:decoration-current";
 
-/** The same link standing on its own (not a word in a sentence): a thumb's height wherever it is worked by touch. */
-export const LINK_ALONE = `${LINK} touch:inline-flex touch:min-h-touch touch:items-center`;
+/** A link standing on its own: see {@link LINK}. */
+export const ACTION_LINK = "font-semibold text-primary-link no-underline underline-offset-2 hover:text-primary-hover hover:underline touch:inline-flex touch:min-h-touch touch:items-center";
+
+/** The same as {@link ACTION_LINK}: the older name. */
+export const LINK_ALONE = ACTION_LINK;
 
 /**
  * The one menu and popover look (ARCH-011): a defined edge, a clear lift, inner padding, 8px off its trigger,

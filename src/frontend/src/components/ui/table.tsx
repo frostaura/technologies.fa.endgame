@@ -1,6 +1,7 @@
 import { createContext, useContext, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { tableTracks, type tableAt } from "@/lib/tokens";
+import { NO_VALUE } from "./stat";
 
 /**
  * The one table (ARCH-011). A header row and one row per item, every column in the same place, with one
@@ -13,6 +14,10 @@ import { tableTracks, type tableAt } from "@/lib/tokens";
  * Column sizing is fixed by kind, never by content, so every row lines up with the header:
  * `grow` (the name: twice a text column), `text`, `figure` (right-aligned, tabular), `status` (a tag),
  * `date`, `action` (what ends the row, right-aligned). `track` overrides one column's width when a page must.
+ *
+ * A figure column has tabular figures and ONE right edge: everything in a figure cell — the number, a bar under it, a
+ * note — ends at the column's edge. An empty cell shows the one empty mark, "—" (`NO_VALUE`), muted — never "–", "-" or
+ * a blank: pass `null`. A word in a cell wraps whole, hyphenated at a syllable if it must, never cut at a letter.
  */
 export type ColumnKind = "grow" | "text" | "figure" | "status" | "date" | "action";
 
@@ -53,7 +58,7 @@ export function Table({
       <div data-table="" data-at={at} data-testid={testId} style={style} className={cn("tbl-frame overflow-hidden rounded-md border bg-surface shadow-card", className)}>
         <div aria-hidden className="tbl-head gap-x-5 border-b bg-ground px-5 py-2.5 text-sm font-medium text-ink-muted">
           {columns.map((c) => (
-            <span key={c.key} data-kind={c.kind ?? "text"} className="min-w-0 break-words leading-snug">
+            <span key={c.key} data-kind={c.kind ?? "text"} className="min-w-0 break-words leading-snug hyphens-auto">
               {c.hideHeader ? "" : c.header}
             </span>
           ))}
@@ -83,14 +88,24 @@ export function TableRow({ children, after, className, ...rest }: HTMLAttributes
  * One cell, in column `col`. In the card form it shows its column's name before it, unless it is the row's
  * `primary` cell (the title) or an action.
  */
-export function Cell({ col, primary = false, className, children }: { col: string; primary?: boolean; className?: string; children: ReactNode }) {
+export function Cell({ col, primary = false, className, children }: { col: string; primary?: boolean; className?: string; children?: ReactNode }) {
   const column = useContext(Columns).find((c) => c.key === col);
   const kind = column?.kind ?? "text";
   const labelled = !primary && kind !== "action" && !!column?.header;
+  const empty = children === null || children === undefined || children === false || children === "";
   return (
     <div data-kind={kind} data-primary={primary || undefined} className={cn("tbl-cell min-w-0", className)}>
       {labelled && <span className="tbl-cell-label text-sm text-ink-muted">{column?.header}</span>}
-      <div className="min-w-0">{children}</div>
+      <div className="tbl-value min-w-0">
+        {empty ? (
+          <span data-empty="" className="text-ink-muted">
+            <span aria-hidden>{NO_VALUE}</span>
+            <span className="sr-only">None</span>
+          </span>
+        ) : (
+          children
+        )}
+      </div>
     </div>
   );
 }
