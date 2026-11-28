@@ -1,3 +1,4 @@
+import { timeAgo } from "@/lib/format";
 import { paths } from "@/lib/router";
 import { plainDetail } from "@/lib/plain";
 import type { NotificationItem } from "@/store/types";
@@ -47,7 +48,8 @@ const KIND: Record<string, string> = {
 export function notificationLines(n: NotificationItem): { kind: string; title: string; line: string | null; technical: string | null } {
   const { detail, technical } = plainDetail(n.detail, n.technical);
   const line = meaningfulLine(detail, 2000);
-  return { kind: KIND[n.kind] ?? "Update", title: noticeTitle(n.title), line: line ? excerpt(plainFigures(withoutScope(line, n.scope)), 150) : null, technical };
+  // The line quotes a run's name as the title does: curly marks, no run kind, and every quotation it opens closed (real-stack 19).
+  return { kind: KIND[n.kind] ?? "Update", title: noticeTitle(n.title), line: line ? closeQuotes(excerpt(withoutRunKind(curlyQuotes(plainFigures(withoutScope(line, n.scope)))), 150)) : null, technical };
 }
 
 /** "… spent this month at northwind/technologies." — the title already names the place, so its path is dropped (rule 12). */
@@ -208,4 +210,15 @@ export function byDay<T extends { createdAt: string }>(items: readonly T[], now:
     else groups.push({ day, items: [item] });
   }
   return groups;
+}
+
+/**
+ * When a notice came, said the way its day group can agree with (real-stack 20): under "Today", how long ago; under
+ * "Yesterday" or a date, the time of day — never "2 days ago" under "Yesterday".
+ */
+export function noticeTime(iso: string, now: Date = new Date()): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  const sameDay = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+  return sameDay ? timeAgo(iso, now) : at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }

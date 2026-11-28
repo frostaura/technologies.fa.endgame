@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useGetNotificationsQuery, useMarkAllReadMutation, useMarkReadMutation } from "@/store/api";
 import type { NotificationItem } from "@/store/types";
-import { byDay, notificationHref, notificationLines, PHONE_PAGE, phoneShown, settledLabel } from "./notificationModel";
+import { byDay, notificationHref, notificationLines, noticeTime, PHONE_PAGE, phoneShown, settledLabel } from "./notificationModel";
 import { NOTIFICATIONS_POLL_MS } from "./useUnread";
 
 /** The feed of what needs the person, newest first: each links to what it is about, and can be marked read. */
@@ -118,9 +118,6 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
   // An answered notice is settled: its title already says what happened, so it is never new and has nothing to mark (D40).
   const unread = !item.read && !item.resolved;
   const settled = settledLabel(item);
-  // Every row has one shape at every size (real-stack 16): the time at the top right beside the title, and the
-  // tags with "Mark read" at the end of the line under it. Only the bell's narrow popover puts the time on the tag line.
-  const inline = compact;
   const read = async () => {
     setProblem(null);
     try {
@@ -129,20 +126,24 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
       setProblem(`Not marked read: ${describeError(e as never)}`);
     }
   };
+  // Every row has one shape (real-stack 16), each part drawn once and placed by the row's grid: narrow, the title with
+  // the time at the end of its first line, its line under it, then the tags with "Mark read" at the end of their line;
+  // where the page is wide, the tags, the time and "Mark read" sit on the title's line at the row's end, so a wide row
+  // never strands its time a screen from its words or puts "Mark read" on a line by itself (real-stack 21). The bell's
+  // narrow popover puts the time on the tag line.
+  const time = compact ? timeAgo(item.createdAt) : noticeTime(item.createdAt);
   return (
     <li
       data-notification={item.id}
       data-read={item.read || item.resolved}
       data-resolved={item.resolved}
-      className={cn("grid min-w-0 grid-cols-dot-grow gap-x-3 gap-y-1 py-3", compact ? "px-3" : "px-4 sm:px-5")}
+      className={cn("grid min-w-0 grid-cols-dot-grow gap-x-3 py-3", compact ? "px-3" : "px-4 sm:px-5")}
     >
       {/* The dot sits on the title's first line: a line box of the title's height, the dot centred in it (real-stack 18). */}
       <span className="flex h-6 items-center touch:mt-2.5">
         <span className={cn("size-2 rounded-full", unread ? "bg-primary" : "bg-transparent")}>{unread && <span className="sr-only">Unread</span>}</span>
       </span>
-      <div className="flex min-w-0 flex-col gap-1">
-        {/* The title, and the time at the end of its first line, in every row (real-stack 16). */}
-        <div className="flex min-w-0 items-start justify-between gap-x-3">
+      <div className={cn("grid min-w-0 items-start gap-x-3", compact ? ROW_COMPACT : ROW)}>
         <Link
           href={notificationHref(item)}
           onClick={() => {
@@ -150,29 +151,36 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             onNavigate?.();
           }}
           // Worked by touch the title is a thumb's height: its words at the top with even room above and below one line.
-          className={cn("min-w-0 break-words hover:text-primary-hover", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
+          className={cn("min-w-0 max-w-prose break-words [grid-area:title] hover:text-primary-hover", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
         >
           {lines.title}
         </Link>
-        {!inline && <Time at={item.createdAt} />}
-        </div>
-        {lines.line && <p className="break-words text-sm text-ink-body">{lines.line}</p>}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+        {lines.line && <p className="mt-1 max-w-prose break-words text-sm text-ink-body [grid-area:line]">{lines.line}</p>}
+        {technical && (
+          <span className="mt-1 flex min-w-0 flex-col gap-0.5 [grid-area:tech]">
+            <code className="font-mono text-xs text-ink-muted">{item.kind}</code>
+            {lines.technical && <code className="break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
+          </span>
+        )}
+        <span className={cn("mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center [grid-area:tags]", !compact && "page-wide:mt-0.5 page-wide:self-start page-wide:flex-nowrap page-wide:justify-end")}>
           <Badge tone={!item.resolved && item.severity === "urgent" ? "warn" : "neutral"}>{lines.kind}</Badge>
           {item.resolved && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
-          {item.emailedAt && <span className="text-xs text-ink-muted">Also e-mailed</span>}
-          {technical && <code className="font-mono text-xs text-ink-muted">{item.kind}</code>}
-          {technical && lines.technical && <code className="basis-full break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
-          {/* "Mark read" ends the tag's line, at every width; narrow, the time joins it instead of taking a column of its own. */}
-          {(inline || unread) && (
-            <span className="ml-auto flex shrink-0 items-center gap-1">
-              {inline && <Time at={item.createdAt} />}
-              {unread && <MarkRead onClick={() => void read()} />}
-            </span>
-          )}
-        </div>
+          {item.emailedAt && <span className="whitespace-nowrap text-xs text-ink-muted">Also e-mailed</span>}
+        </span>
+        <time
+          dateTime={item.createdAt}
+          title={item.createdAt}
+          className={cn("whitespace-nowrap text-xs tabular-nums text-ink-muted [grid-area:time]", compact ? "mt-1.5 self-center" : "pt-1 touch:pt-3 page-wide:pt-1.5 page-wide:touch:pt-3")}
+        >
+          {time}
+        </time>
+        {unread && (
+          <span className={cn("flex [grid-area:mark]", compact ? "mt-1.5 self-center" : "mt-1.5 self-center page-wide:mt-0 page-wide:self-start")}>
+            <MarkRead onClick={() => void read()} />
+          </span>
+        )}
         {problem && (
-          <p role="alert" className="text-sm text-attention-text">
+          <p role="alert" className="mt-1 text-sm text-attention-text [grid-area:problem]">
             {problem}
           </p>
         )}
@@ -181,13 +189,10 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
   );
 }
 
-function Time({ at }: { at: string }) {
-  return (
-    <time dateTime={at} title={at} className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-ink-muted touch:pt-3">
-      {timeAgo(at)}
-    </time>
-  );
-}
+/** The row's places, narrow and (where the page is wide) on one line; the popover's, with the time on the tag line. */
+const ROW =
+  "grid-cols-grow-end [grid-template-areas:'title_time'_'line_line'_'tech_tech'_'tags_mark'_'problem_problem'] page-wide:grid-cols-[minmax(0,1fr)_auto_auto_auto] page-wide:[grid-template-areas:'title_tags_time_mark'_'line_._._.'_'tech_._._.'_'problem_problem_problem_problem']";
+const ROW_COMPACT = "grid-cols-[minmax(0,1fr)_auto_auto] [grid-template-areas:'title_title_title'_'line_line_line'_'tech_tech_tech'_'tags_time_mark'_'problem_problem_problem']";
 
 function MarkRead({ onClick }: { onClick: () => void }) {
   return (
