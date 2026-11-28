@@ -66,7 +66,7 @@ export function History({ app, canRestore }: { app: AppDetail; canRestore: boole
           <Icon name="publish" tinted />
           History
         </h2>
-        {canRestore && <span className="text-sm text-ink-muted">Any version can be brought back.</span>}
+        <span className="text-sm text-ink-muted">Any version can be brought back.</span>
       </div>
       {problem && (
         <p role="alert" data-state="failed" className="rounded-xs border border-attention-line bg-attention-tint px-4 py-3 text-attention-text">
