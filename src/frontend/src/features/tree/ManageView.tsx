@@ -74,8 +74,8 @@ export function ManageView() {
     >
       {/* The title names the part being managed (console-small 25); the organisation's introduction only where the whole is in view. */}
       <div className={cn("flex flex-col gap-2", RISE)}>
-        <h1 className={cn(TITLE, "break-words")}>{!org ? "Manage the organisation" : step === "part" && selected ? `Manage ${selected.name}` : `Manage ${view.kind === "loaded" ? (view.data.organisation?.name ?? org.name) : org.name}`}</h1>
-        {step !== "part" && (
+        <h1 className={cn(TITLE, "break-words")}>{!org ? "Manage the organisation" : step !== "outline" && selected ? `Manage ${selected.name}` : `Manage ${view.kind === "loaded" ? (view.data.organisation?.name ?? org.name) : org.name}`}</h1>
+        {(step === "outline" || (step === "both" && selected?.level === "organisation")) && (
           <p className="max-w-prose text-ink-body">Add divisions, projects and apps, rename them, say what each one is, and archive what you no longer use. A part&rsquo;s address is set when it is made and never changes.</p>
         )}
       </div>
@@ -306,9 +306,10 @@ function NodePanel({
 function AddressPath({ path }: { path: string }) {
   const parts = path.split("/");
   return (
-    <span className="break-normal">
+    <span>
+      {/* Each segment is one unbreakable box (a hyphen is no place to break it), cut only when it alone is wider than the line. */}
       {parts.map((part, i) => (
-        <span key={i}>
+        <span key={i} className="inline-block max-w-full break-words">
           {part}
           {i < parts.length - 1 && (
             <>

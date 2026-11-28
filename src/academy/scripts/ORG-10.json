@@ -19,13 +19,13 @@
       "act": [
         {
           "click": {
-            "selector": "ul[aria-label='Apps in Court booking'] a"
+            "selector": "article[aria-label='Court booking'] a[aria-label='Manage Court booking']"
           }
         }
       ],
       "highlight": {
         "text": "Court booking",
-        "note": "Open the app goes to the app's own page."
+        "note": "Manage goes to the app's own page; Open the app opens the app itself, in a new tab."
       }
     }
   ],

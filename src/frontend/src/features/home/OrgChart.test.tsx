@@ -5,7 +5,7 @@ import { ME, json, renderWithStore, stubApi } from "@/test/harness";
 import { AddDivision, OrgChart } from "./OrgChart";
 import { tidyFigures } from "./needsYouModel";
 import { nodeName } from "./ontologyModel";
-import { activityLine, appChips, appNote, progressLine, saysSame, stageChip, workerActivity, workerLabel } from "./treeModel";
+import { activityLine, appChips, appNote, progressLine, saysSame, scopeSummary, stageChip, workerActivity, workerLabel } from "./treeModel";
 
 const app = { id: "a1", slug: "web", name: "Ledger web", health: "healthy", running: "awake", access: "private", sharedWith: 0, visitsToday: 1, lastVisitAt: null, spend: { monthCredits: 1 }, workers: [], status: "archived" };
 const TREE = {
@@ -271,5 +271,33 @@ describe("the chart's shape", () => {
     expect(more.closest("li")?.querySelector("[data-wire]")?.className).toContain("h-8");
     fireEvent.click(more);
     expect(within(tools).getAllByRole("article")).toHaveLength(12);
+  });
+});
+
+describe("scopeSummary (console-desktop 4)", () => {
+  const worker = { id: "w1", name: "Kit", role: "Engineer", kind: "employee", activity: null, status: "idle", idle: false };
+  const tree = {
+    ...TREE,
+    divisions: [
+      { ...TREE.divisions[0], workers: [worker], projects: [{ ...(TREE.divisions[0]?.projects[0] as object), workers: [worker] }] },
+      TREE.divisions[1],
+    ],
+  } as unknown as Tree;
+
+  it("says the organisation at the top, with its five figures", () => {
+    const s = scopeSummary(tree, null);
+    expect(s?.kind).toBe("Organisation");
+    expect(s?.figures.map((f) => f.label)).toEqual(["divisions", "project", "app", "employee", "credit this month"]);
+  });
+
+  it("says the division selected, with its own figures, counting each person once", () => {
+    const s = scopeSummary(tree, { scope: "acme/tools", kind: "division", trail: ["Acme", "Tools"] });
+    expect(s).toMatchObject({ kind: "Division in Acme", name: "Tools" });
+    expect(s?.figures.map((f) => `${f.value} ${f.label}`)).toEqual(["1 project", "1 app", "1 employee", "1 credit this month"]);
+  });
+
+  it("says a project, and an employee by their role", () => {
+    expect(scopeSummary(tree, { scope: "acme/tools/ledger", kind: "project", trail: ["Acme", "Tools", "Ledger"] })).toMatchObject({ kind: "Project in Tools", name: "Ledger" });
+    expect(scopeSummary(tree, { scope: "acme/tools", kind: "employee", trail: ["Acme", "Tools", "Kit"], employeeId: "w1" })).toMatchObject({ kind: "Employee in Tools", name: "Kit", line: "Engineer", figures: [] });
   });
 });

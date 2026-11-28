@@ -240,8 +240,8 @@ function DivisionColumn({
             {projects.length === 0 ? (
               <p data-state="empty" className="px-1 py-2 text-ink-muted">No projects in {division.name} yet.</p>
             ) : (
-              // Two across wherever the page column holds two cards, three where it holds three (real-stack 12), each row one height.
-              <div className="grid grid-cols-1 items-stretch gap-3.5 page-medium:grid-cols-2 page-split:grid-cols-3">
+              // Two across from a tablet up (real-stack 12), three where the page column holds three, each row one height.
+              <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 page-split:grid-cols-3">
                 {projects.map((project) => (
                   <ProjectCard key={project.id} project={project} scope={`${scope}/${project.slug}`} trail={[...trail, project.name]} selection={selection} onSelect={onSelect} manage={manage} />
                 ))}

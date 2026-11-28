@@ -225,7 +225,7 @@ export function orgFigures(counts: OrgCounts, monthCredits: number): { value: st
     { value: formatNumber(counts.projects), label: counts.projects === 1 ? "project" : "projects" },
     { value: formatNumber(counts.apps), label: counts.apps === 1 ? "app" : "apps" },
     { value: formatNumber(counts.employees), label: counts.employees === 1 ? "employee" : "employees" },
-    { value: formatNumber(monthCredits), label: "credits this month" },
+    { value: formatNumber(monthCredits), label: formatNumber(monthCredits) === "1" ? "credit this month" : "credits this month" },
   ];
 }
 
@@ -301,7 +301,7 @@ export function scopeSummary(tree: Tree, selection: Selection | null): ScopeSumm
   const p = d && projSlug ? d.projects.find((x) => x.slug === projSlug) : undefined;
   const a = p && appSlug ? p.apps.find((x) => x.slug === appSlug) : undefined;
   const count = (n: number, one: string, many: string) => ({ value: formatNumber(n), label: n === 1 ? one : many });
-  const month = (credits: number) => ({ value: formatNumber(credits), label: "credits this month" });
+  const month = (credits: number) => ({ value: formatNumber(credits), label: formatNumber(credits) === "1" ? "credit this month" : "credits this month" });
 
   if (selection?.kind === "employee" && selection.employeeId) {
     const pool = [...org.workers, ...tree.divisions.flatMap((x) => [...x.workers, ...x.projects.flatMap((y) => [...y.workers, ...y.apps.flatMap((z) => z.workers)])])];

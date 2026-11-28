@@ -104,8 +104,10 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
      - the eyebrow "Organisation";
      - the organisation's name as a large button (selects the whole organisation, ORG-07);
      - chips for any employee placed at organisation level (for example the standing Security reviewer), each "{Name} · {Role}" and "— {activity}" when it is working;
-     - five figures across the band, each said once (the server's summary line of the same counts is not shown again): "{n} division(s)", "{n} project(s)", "{n} app(s)", "{n} employee(s)", "{n} credits this month";
-     - a white "New idea" button, which goes to `/start`.
+     - five figures grouped together, each said once (the server's summary line of the same counts is not shown again): "{n} division(s)", "{n} project(s)", "{n} app(s)", "{n} employee(s)", "{n} credits this month" — beside the name where the page column is 60 rem or wider, under it otherwise, three then two on a phone;
+     - a "New idea" button, which goes to `/start`.
+
+     The band follows the selection (ORG-07): with a division selected it reads "Division in {organisation}", the division's name, and its projects, apps, employees and credits this month; a project, "Project in {division}" with its apps, employees and credits; an employee, "Employee in {place}" with their role and what they are doing. Below the top it offers **"Back to {organisation}"** beside the eyebrow.
   3. Every 15 seconds the tree is fetched again while the tab is in focus, so status, spend and who is working stay live.
 - **You know it worked when:** the band shows your organisation's name and its five figures.
 - **Variations and refusals:**
@@ -126,14 +128,14 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Needs:** an organisation exists.
 - **Level:** Foundation · **Learn first:** ORG-04 · **What you learn:** anything waiting on a person surfaces here, and each card leads to where you act on it.
 - **Steps:**
-  1. Under the band, a grid of cards appears. Each card has a badge, a headline and one line. There are four kinds:
+  1. Under the band, a grid of cards appears. Each card has a badge, a headline and a line (each at most two lines). There are four kinds:
 
      | Kind | Badge | Headline | Line | Goes to |
      | --- | --- | --- | --- | --- |
-     | Verdict | "Verdict waiting" | "Research says build \| change \| do not build “{title}”" — a title over 60 characters is quoted up to its first clause break (colon, comma, full stop, dash), or else cut at a word with "…" | first meaningful sentence of the verdict summary, or else "Read it, then decide." (for do-not-build, "Read it, or overrule.") | `/ideas/{id}` |
-     | Verdict refused over a red line | "Refused" | "Research refused this idea: it crosses a red line" | "“{title}” — drop it, or change it." (nothing else can be decided: VERD-06) | `/ideas/{id}` |
+     | Verdict | "Verdict waiting" | "Research says build \| change \| do not build “{title}”" — a title over 72 characters is quoted up to its first clause break (colon, comma, full stop, dash), or else cut at a word with "…" | first meaningful sentence of the verdict summary, or else "Read it, then decide." (for do-not-build, "Read it, or overrule.") | `/ideas/{id}` |
+     | Verdict refused over a red line | "Refused" | "Research refused this idea: it crosses a red line" | "Drop it, or change it: “{title}”" (nothing else can be decided: VERD-06) | `/ideas/{id}` |
      | Approval | "Approval needed" | the approval's title, for example "Start researching an idea: …?" | the detail, or "It waits until you answer." | `/runs/{runId}` |
-     | Hire | "Hire proposed" | "Hire {Name} as {Role}?" | "About {credits} a month. {reason}" | `/hires/{id}` |
+     | Hire | "Hire proposed" | "Hire {Name} as {Role}?" — "Hire a {Role}?" when the proposed employee has no name of their own | "About {credits} a month. {reason}" | `/hires/{id}` |
      | Idle employee | "Nothing to do" | "{Name} has had no work for {n} days" | "Keep them on, give them work, or release them; released employees keep their memory archived." | `/employees/{id}` |
 
   2. The person selects a card and is taken to that page (other areas).
@@ -205,14 +207,14 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Starts at:** `/`, the "The organisation" tab.
 - **Needs:** at least one division.
 - **Level:** Foundation · **Learn first:** ORG-04 · **What you learn:** a division groups projects, and its spend is the sum beneath it.
-- **Steps:** the chart is a masonry of columns — as many as its width holds, up to four — and each division stacks under whichever column is shortest, so a short division leaves no hole. Once every division is drawn, the chart keeps the layout whose columns end most nearly level: one column fewer, or the tallest division placed first, when that closes a hole under a short one (three divisions in three columns would leave one ending far above the others). Each division shows:
+- **Steps:** the chart is a masonry of columns — as many as its width holds, up to four, never fewer because the data would balance better — and the divisions keep the organisation's order: the first row is always the first divisions, left to right, at every width, and each one after stacks under whichever column is shortest, so a short division leaves no hole. Each division shows:
   - its letter in an ink badge (one look for every division);
   - "Division" and its name; a long name wraps to at most two lines, the whole name in its tooltip;
   - "· {credits}", this month's spend summed beneath it, beside "Division", and "Manage" (TREE-13) — on a phone "Manage" is its mark alone (read out as "Manage {division}"), so the name keeps the row;
   - its own employees as chips;
   - a wire down to its projects: each project (and the row of the division's own people) hangs off it with the same node, and the wire ends at the last project. A lone division takes the full width, with its projects side by side.
 
-  Admins and the Owner see **"Add a division"** at the end of the chart's header row, beside the view tabs (TREE-02).
+  Admins and the Owner see **"Add a division"** at the end of the chart's header row, beside the view tabs, while "The organisation" is the view shown (TREE-02).
 - **You know it worked when:** the column shows its name and spend.
 - **Variations and refusals:**
   - With no projects: "No projects in {division} yet."
@@ -230,7 +232,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Steps:**
   1. The card shows its name (a selection button) and "Manage".
   2. A stage chip appears unless the project is live with apps. The stages the server sends are "Researching", "Reviewing", "Building", "Planning", "Live" and "Paused".
-  3. Under its name the card shows its stage chip and "{credits} this month" (by the one number rule: "0.05 credits this month", "<0.01 credits this month" for under a hundredth, "1 credit this month" only for exactly 1), then an optional note: "Waiting for your approval.", "Work here is paused.", "The last piece of work failed." or "Archived.". A live project with apps has no chip at all. A project that is one app of the same name, with the same spend, says its name and spend once: the app's row carries its chips, **"Open the app"** (always at its top right, the chips flowing beside and under it) and its two figures. An app with no version yet (never built, or its build stopped before anything was published) has nothing to open there: the row says a muted "No version yet" in place of "Open the app".
+  3. Under its name the card shows its stage chip and "{credits} this month" (by the one number rule: "0.05 credits this month", "<0.01 credits this month" for under a hundredth, "1 credit this month" only for exactly 1), then an optional note: "Waiting for your approval.", "Work here is paused.", "The last piece of work failed." or "Archived.". A live project with apps has no chip at all. A project that is one app of the same name, with the same spend, says its name and spend once: its "Manage" opens the app's own page (`/apps/{id}`), and the app's row carries its tags, its two figures and **"Open the app"**. An app with no version yet (never built, or its build stopped before anything was published) has nothing to open: its tag says "Not built yet" (or "Not built") and the row offers no "Open the app". A paused project whose apps all say "Paused" on their own rows shows no stage tag of its own (said once).
   4. If work is under way: "{stage}, step {x} of {y}" — {x} the step under way, counted from 1 (`progress.step`) — (just "{stage}" until a step of the plan has begun: never "step 0 of {y}"), then "{spent} of an estimated {estimate}" (or "{spent} so far" when there is no estimate, or an estimate of 0), a moving progress bar once there is a plan, filled by the finished steps (`progress.done`), and the link "Watch the work", which goes to `/runs/{id}`.
   5. Below that: its apps (ORG-10) and its people (ORG-11).
 - **You know it worked when:** "Watch the work" opens the live run.
@@ -248,16 +250,18 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Level:** Foundation · **Learn first:** ORG-09 · **What you learn:** each app shows its health, whether it is awake, who may open it, and what it costs.
 - **Steps:**
   1. The row shows:
-     - the app's name with an app icon (a link);
+     - the app's name with an app icon (a link to its page), when its project holds more than one app;
+     - its tags on one line, in this order; those that do not fit fold into a "+{n}" tag whose tooltip names them;
      - a health chip: "Healthy", "Struggling", "Down" or "Health unknown";
      - a running chip: "Always on", "Awake", "Asleep", "Waking" or "Paused";
      - an app that was never built (a draft, or its first build under way) shows the single chip "Not built yet" in place of these; one whose build stopped before anything was published (`notBuilt`) shows "Not built", with the control plane's line beneath it ("Not built — the build was cancelled."), and its project's stage reads "Not built" with the same line;
      - an app paused behind Edge's holding page (health `paused`) shows "Paused" in place of its health, with the reason beneath it ("Paused: a monthly budget above it is spent. …"); when its project already gives the same reason, it is said once, on the project's card, in the fuller of the two wordings (likewise "Not built — …");
      - an access chip: "Public", "Shared with {n}", "Shared" or "Private";
-     - "Visits today" {n} (or "Last visit" {time ago}, or "—" captioned "Not measured" when nothing has been measured);
+     - "Visits" {n} captioned "Today" (or {time ago} captioned "Last visit", or "—" captioned "Not measured" when nothing has been measured);
      - "Credits" {n}, captioned "This month" — written by the one precision rule (ARCH-011): whole from 10, up to two decimals below, "<0.01" for an amount under a hundredth.
-  2. Selecting the name opens `/apps/{id}` (APP-01).
-- **You know it worked when:** the app page opens.
+  2. **"Open the app"**, under the figures, opens the app itself at its own address (its subdomain address, else its path address) in a new tab — read from the app's record, so it appears once that is read.
+  3. The app's name, or "Manage" on a card that is one app, opens `/apps/{id}` (APP-01).
+- **You know it worked when:** the app page opens; "Open the app" opens the hosted app in a new tab.
 - **Variations and refusals:** an app paused by overdraft or an exhausted budget shows "Paused" and "Health unknown". An archived app shows the single chip "Archived" (TREE-08).
 - **Where:** `OrgChart.tsx` (`AppRow`), `treeModel.ts`.
 - **Reachable from:** UI.
@@ -454,7 +458,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Steps:**
   1. On the chart's header row, beside the view tabs, **"Add a division"**.
   2. It opens "Manage" with the organisation chosen and the form "A new division in {organisation}" open as a card headed by those words, with **"Name"** and **"Its address"**, and **"Add the division"** beside an outlined **"Not now"** of the same size.
-  3. Type the name. "Its address" fills itself from it (`Field Trips` → `field-trips`); its hint reads "{organisation}/{slug}. It cannot be changed once it is made." You may change the address before pressing the button.
+  3. Type the name. "Its address" fills itself from it (`Field Trips` → `field-trips`); its hint reads "{organisation}/{slug} — it cannot be changed once it is made." You may change the address before pressing the button.
   4. Press **"Add the division"**. The new division is listed in "Every part of the organisation" and chosen.
   5. On its next refresh the org chart shows its column: "No projects in {name} yet."
 - **You know it worked when:** the division appears in "Every part of the organisation" and is chosen.
@@ -629,7 +633,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Level:** Core · **Learn first:** TREE-11 · **What you learn:** each value says which level set it, and removing one brings the inherited one back.
 - **Steps:**
   1. Each entry says "Said here" or "From {level}", and "Set {date}".
-  2. "Said differently beneath it" lists what lower levels set, each with "{level} replaces it" (it replaces an entry that applies here) or "Only for {level}".
+  2. "Said differently beneath it" lists what lower levels set, each name followed by "· {level} replaces it" (it replaces an entry that applies here) or "· only for {level}", words that wrap rather than a tag.
   3. **"Say it differently here"** on an inherited entry, then **"Save it"**: it is now "Said here", with "Replaces what {level} says".
   4. **"Remove it; {level}'s applies again"** (or "Remove it", when nothing is inherited) asks first — "Remove {entry} from {name}?", with what follows — and **"Yes, remove it"** removes the entry set here ("Keep it" or Escape keeps it); the inherited one shows again.
 - **You know it worked when:** after removing, the entry from above is listed with "From {level}".
@@ -645,10 +649,10 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Level:** Core · **Learn first:** ORG-06, ORG-07 · **What you learn:** everything about one level is managed from the page that takes it as its level.
 - **Steps:**
   1. On the chart, a division's header has "Manage" (read out as "Manage {division}").
-  2. It opens "Manage {organisation}". The outline "Every part of the organisation" lists the organisation, its divisions, projects and apps, each level indented under the one above on a guide line; an app's row says "App" (an app usually shares its project's name); archived ones are marked "Archived". With a part below the organisation chosen, the trail reads "{organisation} / Manage / {part}", "Manage" leading back to the outline.
-  3. The panel for the chosen part shows its level and parent ("Division in {organisation}"), its name, "Its address: {path}", and the badge "Active" or "Archived".
+  2. It opens "Manage {part}" — the page's title names the part chosen ("Manage Technologies"); the introduction is shown only with the organisation chosen. The outline "Every part of the organisation" lists the organisation, its divisions, projects and apps, each level indented under the one above on a guide line that ends at its last child; an app's row says "App" (an app usually shares its project's name); archived ones are marked "Archived". With a part below the organisation chosen, the trail reads "{organisation} / Manage / {part}", "Manage" leading back to the outline; on a phone a part is a page of its own whose header always leads back to "Manage" (the organisation itself is named "Whole organisation" there).
+  3. The panel for the chosen part shows its level and parent ("Division in {organisation}") with the badge "Active" or "Archived" beside it, its name, and "Its address: {path}", which breaks only after a "/".
   4. "Its name" (TREE-06), and "What is in it", with **"Add a {level}"** (TREE-02 to TREE-04).
-  5. "Archive or delete" (TREE-07 to TREE-09).
+  5. "Archive or delete" (TREE-07 to TREE-09): the two side by side where they fit.
   6. "What this is" (TREE-11, TREE-12): in the same card, beside the rest on a wide screen and under it on a narrower one. The page is two panes — the outline (as wide as a side panel from 1024, narrower on a portrait tablet), and the part chosen filling the rest — from 768 wide up.
   7. Autonomy, hiring, people and secrets stay on their own screens, from the shortcut row (ORG-06); budgets on `/credits`.
 - **You know it worked when:** the panel shows the part chosen.
@@ -683,11 +687,11 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Level:** Core · **Learn first:** ONT-01 · **What you learn:** who is responsible for what, and who reports to whom.
 - **Steps:**
   1. While loading: a skeleton (label "Drawing the organisation").
-  2. A key names each mark drawn below, and only those: an arrow for "Works on", the elbow a report hangs from ("Reports to the person above", when anyone reports to anyone) and the accent dot ("Working now", when anyone is); then "Generated {time}."
-  3. One card per team, in the organisation's order: "Across the organisation" ({organisation}: the people whose work is the whole organisation), then each division that has people ("Division", its full name), then "Members" ("People who sign in", when the read includes members). Each card says how many people it holds ("2 people").
+  2. A key names each mark drawn below, and only those: an arrow for "Works on", the elbow a report hangs from ("Reports to the person above", when anyone reports to anyone) and the accent dot ("Working now", when anyone is); then, at the key's end, "Updated {time ago}" ("Updated just now"), its clock time in the tooltip.
+  3. One card per team, in the organisation's order: "Across the organisation" ({organisation}: the people whose work is the whole organisation), then each division that has people ("Division", its full name), then "Members" ("People who sign in", when the read includes members). Each card leads with its name, then what it is and how many people it holds ("Division · 3 people").
   4. In a card, each person: an avatar, their name (a link to their page for employees and contractors), their role (left out when it is their name, as for "Security reviewer"), "Working" with the accent dot while at work, and one line per place they work on — "→ Court booking · Project", "→ Northwind · Whole organisation" — and, while on a run elsewhere, "Now on {run} · {place}" in the accent.
   5. A report sits indented under the person they report to, on a rule; a contractor briefed by an employee sits under them with "Briefed by {name}". Contractors alike in every way (same role, place and briefing) are one row with "× {count}", not a link. A reporting line that loops is cut where it closes.
-  6. The cards fill the width: as many 20 rem columns as fit (never more than there are teams), each card whole and the columns balanced; one column on a phone. Nothing is cut short — a long name wraps — and nothing scrolls sideways.
+  6. The cards fill the width: as many 20 rem columns as fit (never more than there are teams, at most four), each card whole; the first row is the first teams in order, and each after hangs under the shortest column, as the chart's divisions do; one column on a phone. Nothing is cut short — a long name wraps — and nothing scrolls sideways.
 - **You know it worked when:** you see your employees, each under the person they report to, beside what they work on.
 - **Variations and refusals:** empty state "Nobody works on anything yet" when nobody works on anything (divisions alone do not hide it). Secrets and places nobody works on are not shown here: the chart shows the tree, and "Secrets for {name}" the secrets.
 - **Where:** `OntologyView.tsx` (`WhoWorksOnWhat`), `ontologyModel.ts` (`teamsOf`); `GET /api/ontology` (`OntologyService.BuildAsync`).
@@ -703,11 +707,11 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Needs:** as ONT-02.
 - **Level:** Core · **Learn first:** ONT-01 · **What you learn:** which platform services each app relies on, and what travels in and out.
 - **Steps:**
-  1. The key names each mark drawn: an arrow out of a filled accent circle ("The app sends it"), an arrow in, outlined in ink ("The app receives it"), and a hollow ring ("Relies on it; nothing travels") — each only when some cell carries it.
-  2. A matrix: a row per app (its name a link to the app), a column per platform service any app has used, in the order Sign-in, Stored data, AI inside apps, Email, Secrets, Health and traffic, Scheduled jobs, Incoming data. Each column heading says how many apps use it ("3 of 5 apps"). Services are named by what they do in normal mode; the internal name follows in brackets in technical mode.
-  3. Each cell lists what travels, each on its own line after its mark: "Prompts", "Stored records", "Signed-in people", "Outbound mail", "Operational telemetry"; a declared webhook or schedule appears in its service's column as "Inbound calls ({name})" or "Scheduled calls ({name})". A service an app does not use is "–" ("Not used" to a screen reader).
+  1. The key names each mark drawn: an arrow out of a filled accent circle ("The app sends it"), an arrow in, outlined in ink ("The app receives it"), and a hollow ring ("Relies on it; nothing travels") — each only when some cell carries it — then "Updated {time ago}". Under it, what the counts are over: "{n} of {m} apps here use a platform service. {app} uses none yet." (or "All {m} apps here use a platform service."), so the band's app count and this view agree.
+  2. A matrix: a row per app (its name a link to the app), a column per platform service any app has used, in the order Sign-in, Stored data, AI inside apps, Email, Secrets, Health and traffic, Scheduled jobs, Incoming data. Each column heading says how many of all the apps here use it ("3 of 6 apps"). Services are named by what they do in normal mode; the internal name follows in brackets in technical mode.
+  3. Each cell lists what travels, each on its own line after its mark: "Prompts", "Stored records", "Signed-in people", "Outbound mail", "Operational telemetry"; a declared webhook or schedule appears in its service's column as "Inbound calls ({name})" or "Scheduled calls ({name})". A service an app does not use is "—" ("Not used" to a screen reader).
   4. Pointing at a cell, or reaching it with the arrow keys (the cells are one tab stop, moved between with the arrows), lights its row and column; its tooltip, and what a screen reader reads, is the cell as a sentence: "{app} relies on Sign-in, and receives signed-in people from it."
-  5. Where the matrix would not fit (each service needs 120 px beside a 176 px app column) — a phone, a tablet, or a desktop with the conversation open and many services — each app is a card instead: its name, how many services it uses, and a line per service with the same marks and words.
+  5. Where the matrix would not fit (each service needs 156 px beside a 176 px app column, so no word is broken inside a cell) — a phone, a tablet, or a desktop with the conversation open and many services — each app is a card instead: its name, then "App · {n} services", and a line per service with the same marks and words.
 - **You know it worked when:** the cell where an app meets "AI inside apps" says "Prompts" after the arrow out.
 - **Variations and refusals:** empty state "No data flows yet" with "Once an app signs people in, sends mail, calls a model or receives data, the flow appears here."
 - **Where:** `OntologyView.tsx` (`DataFlow`, `FlowMatrix`, `FlowCards`), `ontologyModel.ts` (`flowOf`, `cellSentence`).

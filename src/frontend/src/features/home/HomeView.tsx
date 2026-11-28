@@ -6,7 +6,7 @@ import { useViewport } from "@/lib/useViewport";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
-import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
+import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { PersonChip } from "@/components/ui/chip";
 import { TITLE } from "@/components/ui/page";
@@ -141,10 +141,13 @@ function crumbsFor(tree: Tree | null, selection: Selection | null, select: (s: S
 
 /** A figure's share of the phone's six-column row: three across, then two (console-small 5), never one left alone. */
 function phoneSpan(i: number, count: number): string {
-  if (count === 5) return i < 3 ? "col-span-2" : "col-span-3";
-  if (count === 3) return "col-span-2";
-  return "col-span-3";
+  if (count === 5) return i < 3 ? "col-span-2 sm:col-span-1" : "col-span-3 sm:col-span-1";
+  if (count === 3) return "col-span-2 sm:col-span-1";
+  return "col-span-3 sm:col-span-1";
 }
+
+/** Beside a phone and below the page-wide threshold, one row of equal columns: never four and one left alone. */
+const FIGURE_COLUMNS: Record<number, string> = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4", 5: "sm:grid-cols-5" };
 
 function Organisation({
   tree,
@@ -173,7 +176,15 @@ function Organisation({
       <section aria-label="Organisation" data-scope-kind={at.kind} className={cn("flex flex-col gap-5 rounded-lg border bg-surface px-6 py-6 shadow-card max-sm:gap-4 max-sm:px-5 max-sm:py-5 sm:px-8", RISE)}>
         <div className="flex flex-wrap items-start gap-x-12 gap-y-5">
           <div className="flex min-w-0 max-w-prose flex-1 flex-col gap-1.5 page-wide:flex-none">
-            <span className="text-eyebrow font-semibold uppercase text-ink-muted">{summary.kind}</span>
+            {/* What it is, and — below the top — the way back up beside it, so the banner's actions stay one button. */}
+            <span className="flex flex-wrap items-center gap-x-1">
+              <span className="text-eyebrow font-semibold uppercase text-ink-muted">{summary.kind}</span>
+              {!isRootSelected && (
+                <Button variant="quiet" size="sm" onClick={() => onSelect(root)}>
+                  Back to {root.trail[root.trail.length - 1] ?? org.name}
+                </Button>
+              )}
+            </span>
             <h1 className={cn(TITLE, "break-words")}>
               {isRootSelected ? (
                 <button type="button" aria-pressed onClick={() => onSelect(root)} className="rounded-xs text-left touch:min-h-touch">
@@ -188,24 +199,17 @@ function Organisation({
           </div>
           {/* Its figures, grouped beside the name (console-desktop 6): under it where the page is narrower. An empty organisation shows no row of zeros. */}
           {!empty && summary.figures.length > 0 && (
-            <div data-org-figures="" className="order-last grid basis-full grid-cols-6 gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10 page-wide:order-none page-wide:basis-auto page-wide:self-end">
+            <div data-org-figures="" className={cn("order-last grid basis-full grid-cols-6 gap-x-4 gap-y-3 sm:gap-x-8 page-wide:order-none page-wide:flex page-wide:basis-auto page-wide:flex-wrap page-wide:gap-x-10 page-wide:self-end", FIGURE_COLUMNS[summary.figures.length])}>
               {summary.figures.map((f, i) => (
                 <Stat key={f.label} plain label={f.label} value={f.value} className={cn("flex-col-reverse justify-end sm:min-w-16", phoneSpan(i, summary.figures.length))} />
               ))}
             </div>
           )}
-          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-            {!isRootSelected && (
-              <Button variant="quiet" size="lg" onClick={() => onSelect(root)}>
-                Back to {root.trail[root.trail.length - 1] ?? org.name}
-              </Button>
-            )}
-            {!empty && (
-              <Link href={paths.start()} className={buttonVariants({ size: "lg" })}>
-                New idea
-              </Link>
-            )}
-          </div>
+          {!empty && (
+            <Link href={paths.start()} className={cn(buttonVariants({ size: "lg" }), "ml-auto shrink-0")}>
+              New idea
+            </Link>
+          )}
         </div>
         {atOrganisation && org.workers.length > 0 && (
           // The organisation's own people: a few chips that wrap, each cut short with its whole label as a tooltip.
@@ -240,10 +244,15 @@ function Organisation({
 
       {empty ? (
         // One empty state, in the chart's place, with the one thing to do (console-desktop 7, console-small 24).
-        <section aria-label="Organisation chart" className={cn("flex flex-col items-start gap-4 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10", RISE)}>
-          <Empty icon="division" title={`${org.name} has nothing in it yet`} action={<Link href={paths.start()} className={buttonVariants({ size: "lg" })}>Describe your first idea</Link>}>
-            Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.
-          </Empty>
+        <section aria-label="Organisation chart" data-state="empty" className={cn("flex flex-col items-center gap-4 rounded-lg border bg-surface px-6 py-14 text-center shadow-card sm:px-10", RISE)}>
+          <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-primary-tint">
+            <Icon name="division" className="size-7 text-primary" />
+          </span>
+          <h2 className="font-display text-xl font-semibold text-ink">{org.name} has nothing in it yet</h2>
+          <p className="max-w-prose text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
+          <Link href={paths.start()} className={buttonVariants({ size: "lg" })}>
+            Describe your first idea
+          </Link>
         </section>
       ) : (
         <ChartViews tree={tree} selection={at} onSelect={onSelect} />
@@ -428,12 +437,17 @@ function ChartViews({ tree, selection, onSelect }: { tree: Tree; selection: Sele
   const head = useRef<HTMLDivElement>(null);
   // On a phone the views start far down the page (console-small 16): choosing one brings its tabs to the top, so what
   // changed is in view rather than a screen below.
+  const [chosen, setChosen] = useState(0);
   const choose = (v: ChartView) => {
     setView(v);
-    if (!phone || !head.current) return;
+    setChosen((n) => n + 1);
+  };
+  // Once the view chosen is drawn (the panel keeps a screen's height on a phone, so there is room to scroll to it).
+  useEffect(() => {
+    if (!phone || chosen === 0 || !head.current) return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     head.current.scrollIntoView?.({ block: "start", behavior: reduced ? "auto" : "smooth" });
-  };
+  }, [chosen, phone]);
   // The graphs ask at the level selected, which is always one the person holds a role at (ORG-19).
   const scope = selection.scope;
   return (
@@ -461,7 +475,7 @@ function ChartViews({ tree, selection, onSelect }: { tree: Tree; selection: Sele
       {/* Adding a division belongs to the chart it adds to, not to the two readings of it (console-desktop 11). */}
       {view === "chart" && <AddDivision tree={tree} />}
       </div>
-      <div id="chart-panel" role="tabpanel" aria-labelledby={`view-${view}`} className="min-w-0">
+      <div id="chart-panel" role="tabpanel" aria-labelledby={`view-${view}`} className="min-w-0 max-sm:min-h-screen">
         <ErrorBoundary name={VIEWS.find((v) => v.value === view)?.label ?? "The chart"} resetKey={view}>
           {view === "chart" ? (
             <OrgChart tree={tree} selection={selection} onSelect={onSelect} />

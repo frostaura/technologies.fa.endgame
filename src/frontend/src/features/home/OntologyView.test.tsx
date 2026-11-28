@@ -101,6 +101,14 @@ describe("flowOf", () => {
     expect(flow.columns.find((c) => c.name === "AI inside apps")?.uses).toBe(3);
   });
 
+  it("names the apps that use no service, so the counts state their basis (real-stack 17)", () => {
+    const g = realShaped();
+    const unbuilt: OntologyNode = { id: "app:new", type: "app", name: "Gift Card Shop", scope: null, status: null, attributes: null };
+    const flow = flowOf([...g.nodes, unbuilt], g.edges, "normal");
+    expect(flow.rows).toHaveLength(5);
+    expect(flow.unused.map((n) => n.name)).toEqual(["Gift Card Shop"]);
+  });
+
   it("says a cell as a sentence", () => {
     expect(cellSentence("Court booking", "Sign-in", { relies: true, sends: [], receives: ["signed-in people"] })).toBe("Court booking relies on Sign-in, and receives signed-in people from it.");
     expect(cellSentence("Court booking", "AI inside apps", { relies: true, sends: ["prompts"], receives: [] })).toBe("Court booking relies on AI inside apps, and sends it prompts.");
