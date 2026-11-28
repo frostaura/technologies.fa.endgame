@@ -57,7 +57,7 @@
       "act": [
         {
           "click": {
-            "label": "Back to Northwind"
+            "text": "Back to Northwind"
           }
         }
       ],
