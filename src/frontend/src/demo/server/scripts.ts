@@ -1426,7 +1426,7 @@ function richAnswer(world: World, scope: string, q: string, who: Employee | unde
       `### Apps\n${apps.map((a) => `- ${appChip(a)} — ${a.health === "down" ? "**down**: it crashed, and its last good version can be restored" : a.running === "paused" ? "**paused**: a budget above it is spent" : !a.publishedAt ? "not built yet" : a.running === "asleep" ? "live, asleep until someone opens it" : "live and healthy"}`).join("\n")}`,
       people.length ? `### Who works here\n${people.slice(0, 6).map((e) => `- ${personChip(e)}, ${e.role.toLowerCase()}${e.status === "working" ? ", working now" : ""}`).join("\n")}` : "",
       `### What is under way\n${working.length ? working.map((r) => `- [${r.run.kind === "research" ? "the research" : r.run.kind === "build" ? "the build" : "the change"}](/runs/${r.run.id}): ${shortTitle(r.run.title)}`).join("\n") : "- Nothing is running right now."}`,
-      ideas.length ? `### Waiting for you\n${ideas.slice(0, 4).map((i) => `- [the idea](/ideas/${i.id}) “${shortTitle(i.title)}” has its verdict, and waits for your decision`).join("\n")}` : "",
+      ideas.length ? `### Waiting for you\n${ideas.slice(0, 4).map((i) => `- [${shortTitle(i.title)}](/ideas/${i.id}) has its verdict, and waits for your decision`).join("\n")}` : "",
       trouble.length ? `**Worth a look first:** ${trouble.map((a) => appChip(a)).join(" and ")}.` : "Nothing needs fixing right now.",
     ].filter(Boolean);
   }
@@ -1438,7 +1438,7 @@ function richAnswer(world: World, scope: string, q: string, who: Employee | unde
     if (ideas.length === 0 && asks.length === 0) return ["Nothing is waiting for you right now."];
     return [
       `${ideas.length + asks.length} ${ideas.length + asks.length === 1 ? "thing waits" : "things wait"} for you:`,
-      [...ideas.map((i) => `- **A verdict:** [the idea](/ideas/${i.id}) “${shortTitle(i.title)}”`), ...asks.map(({ a, r }) => `- **An approval** in [the ${r?.run.kind === "research" ? "research" : r?.run.kind === "build" ? "build" : "work"}](/runs/${r?.run.id}): ${a.title}`)].join("\n"),
+      [...ideas.map((i) => `- **A verdict:** [${shortTitle(i.title)}](/ideas/${i.id})`), ...asks.map(({ a, r }) => `- **An approval** in [the ${r?.run.kind === "research" ? "research" : r?.run.kind === "build" ? "build" : "work"}](/runs/${r?.run.id}): ${a.title}`)].join("\n"),
       "Each opens where you decide it.",
     ];
   }

@@ -11,26 +11,6 @@
       "act": [
         {
           "click": {
-            "text": "Make the pane wider"
-          }
-        },
-        {
-          "wait": {
-            "selector": "[data-dock=wide]"
-          }
-        }
-      ],
-      "highlight": {
-        "selector": "[data-dock=wide]",
-        "note": "The conversation is docked at the right edge. Wider, and kept that way next time."
-      }
-    },
-    {
-      "step": 2,
-      "kind": "demo",
-      "act": [
-        {
-          "click": {
             "text": "Open full width"
           }
         },
@@ -42,11 +22,11 @@
       ],
       "highlight": {
         "text": "Back to the page",
-        "note": "Full width: the conversation alone, centred. “Back to the page” returns."
+        "note": "Full width: the conversation alone, its thread at reading width. “Back to the page” returns."
       }
     },
     {
-      "step": 3,
+      "step": 2,
       "kind": "demo",
       "act": [
         {
@@ -67,7 +47,27 @@
       ],
       "highlight": {
         "text": "Open the conversation with Northwind",
-        "note": "Collapsed to a rail; select it to open the conversation again."
+        "note": "Collapsed to a rail, flush at the window’s edge, kept that way next time."
+      }
+    },
+    {
+      "step": 3,
+      "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "text": "Open the conversation with Northwind"
+          }
+        },
+        {
+          "wait": {
+            "selector": "[data-dock=narrow]"
+          }
+        }
+      ],
+      "highlight": {
+        "selector": "[data-dock=narrow]",
+        "note": "Open again, docked at the right edge. On a window 1,500 px or wider, “Make the pane wider” widens it too."
       }
     }
   ]
