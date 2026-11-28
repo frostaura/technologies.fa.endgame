@@ -67,15 +67,16 @@ export function Cover() {
           <a href={href("/learn")} className={`${ui.primary} px-6 text-base`}>Start learning</a>
           <a href={href("/demo")} className={`${ui.outline} px-6 text-base`}>Open the live demo</a>
         </div>
-        {/* The figures under the way in, then the card to hand it on: the left column ends with the right one. */}
-        <Figures className="mt-10 max-w-read" />
+        {/* The card to hand it on, then the downloads under it; the figures sit under the paths, so the two columns end together. */}
         {wide && <ShareCard className="mt-10 max-w-read" />}
+        {wide && <PdfLinks className="mt-4 max-w-read" />}
       </div>
       <div className="min-w-0 lg:col-span-5 lg:col-start-8">
         <h2 className="font-display text-xl font-semibold text-ink">Four paths, in order</h2>
         <p className="mt-1 text-sm text-ink-muted">Each puts every “learn first” ahead of the flow that needs it.</p>
         <PathRows className="mt-4" />
-        <PdfLinks className="mt-6" />
+        <Figures className="mt-8" />
+        {!wide && <PdfLinks className="mt-6" />}
       </div>
       {/* Below a wide screen the card to hand the academy on comes after the paths: one card, in one place. */}
       {!wide && <ShareCard />}

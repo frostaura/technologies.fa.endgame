@@ -58,7 +58,7 @@ const PRINT_QUALITY = Number(process.env.PRINT_QUALITY ?? 0.12);
  * sits under one line naming the branch, and the lesson's steps carry the detail — at about the
  * screen's own density, so the steps' sharper pictures fit in the download.
  */
-const VARIATION_PRINT = 0.72;
+const VARIATION_PRINT = 0.64;
 const PRINT_TEXT_PX = Number(process.env.PRINT_TEXT_PX ?? 15);
 export const printScale = (font: number) => (font > 0 ? Math.min(1.5, Math.max(1.05, PRINT_TEXT_PX / font)) : 1.2);
 /**

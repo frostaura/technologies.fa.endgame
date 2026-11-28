@@ -71,9 +71,13 @@ const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null
  * shape. A long block may run on to the next page between lines, never through one.
  */
 function Code({ text }: { text: string }) {
+  const lines = text.split("\n");
+  // A block whose every line fits the column needs no hanging indents: one run of text, as the
+  // tagged PDF carries it most cheaply. (About 90 characters of this type fit across the column.)
+  if (lines.every((l) => l.length <= 88)) return <pre className="mt-2 whitespace-pre-wrap break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">{text}</pre>;
   return (
     <pre className="mt-2 break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">
-      {text.split("\n").map((line, i) => {
+      {lines.map((line, i) => {
         const indent = line.length - line.trimStart().length;
         return (
           <span key={i} className="block whitespace-pre-wrap" style={{ paddingLeft: `${indent + 2}ch`, textIndent: "-2ch" }}>
@@ -225,7 +229,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
               <article key={f.id} id={`flow-${f.id}`} className={`${n ? "mt-10 border-t pt-6" : "mt-6"}`}>
                 <div className="break-inside-avoid">
                   <p className="font-mono text-xs font-semibold text-primary-link">{f.id}</p>
-                  <h3 className="mt-1 whitespace-pre-wrap wrap-balance font-display text-2xl font-semibold"><Spaced text={f.title} fits={44} /></h3>
+                  <h3 className="mt-1 whitespace-pre-wrap wrap-balance font-display text-2xl font-semibold"><Spaced text={f.title} fits={54} /></h3>
                   {f.whatYouLearn && <p className="mt-2 text-base text-ink-body"><Inline text={sentence(f.whatYouLearn)} plainIds /></p>}
                   {f.who && <p className="mt-2 text-xs text-ink-muted">Who: <Inline text={f.who} plainIds /> · Starts at: <Inline text={f.startsAt} plainIds /></p>}
                   {first && <ol className="mt-4">{first.words ?? first.item}</ol>}
