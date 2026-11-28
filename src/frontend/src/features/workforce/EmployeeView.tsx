@@ -487,7 +487,6 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
             )
           }
           disabled={busy}
-         
         >
           Pause
         </Button>
