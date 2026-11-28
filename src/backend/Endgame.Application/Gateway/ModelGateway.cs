@@ -173,7 +173,18 @@ public sealed class ModelGateway(
             throw EndgameProblem.Invalid("A model call needs at least one message.");
         }
 
-        var modelMax = route.Models.Min(m => options.Models[m].MaxOutputTokens);
+        // An image is billed by its pixels, never by its base64 text: its bytes are left out and it is reserved at a fixed figure.
+        // A call that carries one goes only to the route's models that read images; the text-only fallbacks are left out of
+        // this call's list, and the output clamp and parameters below are worked out on the models it can actually go to.
+        var (messageBytes, images) = PromptMeasure.Of(messages);
+        var models = options.ModelsFor(route, images > 0);
+        if (models.Count == 0)
+        {
+            throw new EndgameProblem(422, "images_not_accepted", "This task type cannot look at images",
+                "No model on this route accepts images (ModelEntry.InputModalities), so a call carrying one is refused before it is sent. Send the text only.");
+        }
+
+        var modelMax = models.Min(m => options.Models[m].MaxOutputTokens);
         int maxTokens;
         try
         {
@@ -210,14 +221,6 @@ public sealed class ModelGateway(
             searchFeesUsd = results * search.FeePerResultUsd;
         }
 
-        // An image is billed by its pixels, never by its base64 text: its bytes are left out and it is reserved at a fixed figure.
-        var (messageBytes, images) = PromptMeasure.Of(messages);
-        if (images > 0 && !options.AcceptsImages(route))
-        {
-            throw new EndgameProblem(422, "images_not_accepted", "This task type cannot look at images",
-                "Not every model on this route accepts images (ModelEntry.InputModalities), so a call carrying one is refused before it is sent. Send the text only.");
-        }
-
         var promptBytes = messageBytes + (request.Tools is null ? 0 : Encoding.UTF8.GetByteCount(request.Tools.ToJsonString()));
         var promptTokens = ReservationFormula.EstimatePromptTokens(promptBytes, messages.Count) + ((long)images * ReservationFormula.ImageTokens);
         var ceiling = new PriceCeiling(route.MaxPromptPerMillionUsd, route.MaxCompletionPerMillionUsd, route.MaxRequestUsd);
@@ -233,9 +236,9 @@ public sealed class ModelGateway(
             maxPrice["request"] = route.MaxRequestUsd;
         }
 
-        // Only what every model on the route accepts is sent (ARCH-006): require_parameters is on, so
+        // Only what every model this call may go to accepts is sent (ARCH-006): require_parameters is on, so
         // one parameter a model lacks would leave no provider to serve the call.
-        bool All(string parameter) => route.Models.All(m => options.Models[m].Supports(parameter));
+        bool All(string parameter) => models.All(m => options.Models[m].Supports(parameter));
         var provider = new JsonObject
         {
             ["max_price"] = maxPrice,
@@ -255,7 +258,7 @@ public sealed class ModelGateway(
 
         var body = new JsonObject
         {
-            ["model"] = route.Models[0],
+            ["model"] = models[0],
             ["messages"] = messages.DeepClone(),
             ["max_tokens"] = maxTokens,
             ["provider"] = provider,
@@ -272,9 +275,9 @@ public sealed class ModelGateway(
                     : new JsonObject { ["effort"] = route.Reasoning };
         }
 
-        if (route.Models.Count > 1)
+        if (models.Count > 1)
         {
-            body["models"] = new JsonArray(route.Models.Select(m => (JsonNode)JsonValue.Create(m)!).ToArray());
+            body["models"] = new JsonArray(models.Select(m => (JsonNode)JsonValue.Create(m)!).ToArray());
         }
 
         if (tools.Count > 0)
@@ -319,7 +322,7 @@ public sealed class ModelGateway(
             }
         }
 
-        return new PreparedCall(body, maxTokens, promptTokens, worstUsd, credits.ToCreditsCeiling(worstUsd));
+        return new PreparedCall(body, maxTokens, promptTokens, worstUsd, credits.ToCreditsCeiling(worstUsd), models);
     }
 
     private async Task<AdmittedCall> AdmitAsync(ChatRequest request, bool stream, CancellationToken cancellationToken)
@@ -350,7 +353,7 @@ public sealed class ModelGateway(
         var billable = !request.Repair;
         var expiresAt = clock.GetUtcNow().AddMinutes(credits.ReservationMinutes);
         var admission = await ledger.AdmitAsync(
-            new ReservationRequest(attribution, request.TaskType, string.Join(",", route.Models), prepared.ReservedCredits, prepared.WorstCaseUsd, billable, expiresAt, request.IdempotencyKey, request.AppMonthlyCap),
+            new ReservationRequest(attribution, request.TaskType, string.Join(",", prepared.Models), prepared.ReservedCredits, prepared.WorstCaseUsd, billable, expiresAt, request.IdempotencyKey, request.AppMonthlyCap),
             cancellationToken);
 
         if (admission is Refused refused)
@@ -371,8 +374,8 @@ public sealed class ModelGateway(
             await context.AppendEventAsync(attribution.OrganisationId, run, RunEventTypes.ModelRequested, new JsonObject
             {
                 ["taskType"] = request.TaskType,
-                ["model"] = route.Models[0],
-                ["models"] = new JsonArray(route.Models.Select(m => (JsonNode)JsonValue.Create(m)!).ToArray()),
+                ["model"] = prepared.Models[0],
+                ["models"] = new JsonArray(prepared.Models.Select(m => (JsonNode)JsonValue.Create(m)!).ToArray()),
                 ["maxTokens"] = prepared.MaxTokens,
                 ["estimatedPromptTokens"] = prepared.PromptTokens,
                 ["reservedCredits"] = admitted.Credits,
@@ -623,5 +626,8 @@ public static class PromptMeasure
         part is JsonObject p && p["type"] is JsonValue t && t.GetValueKind() == JsonValueKind.String && t.GetValue<string>() == "image_url";
 }
 
-/// <summary>A call ready to send: the upstream body and what was reserved for it.</summary>
-public sealed record PreparedCall(JsonObject Body, int MaxTokens, long PromptTokens, decimal WorstCaseUsd, decimal ReservedCredits);
+/// <summary>
+/// A call ready to send: the upstream body, what was reserved for it, and the models it may go to — the route's own, or for
+/// a call that carries an image only those of them that read one.
+/// </summary>
+public sealed record PreparedCall(JsonObject Body, int MaxTokens, long PromptTokens, decimal WorstCaseUsd, decimal ReservedCredits, IReadOnlyList<string> Models);

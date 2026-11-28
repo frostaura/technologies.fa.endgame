@@ -162,7 +162,7 @@ public sealed class AttachmentChecksTests
     // ------------------------------------------------------------------ the gateway and images
 
     [Fact]
-    public void The_catalogue_says_which_models_take_images_and_a_route_does_only_when_all_of_its_models_do()
+    public void The_catalogue_says_which_models_take_images_and_a_route_does_when_at_least_one_of_its_models_does()
     {
         var options = Shipped();
         Assert.Empty(options.Validate());
@@ -170,10 +170,15 @@ public sealed class AttachmentChecksTests
         Assert.True(options.Models["qwen/qwen3.7-flash"].Accepts("image"));
         Assert.False(options.Models["openai/gpt-oss-20b"].Accepts("image"));
         Assert.False(options.Models["z-ai/glm-5.2"].Accepts("image"));
-        Assert.False(options.AcceptsImages("chat"));
+        // chat and plan each carry one model that reads images beside one that does not; build-t2 is glm-5.2 alone.
+        Assert.True(options.AcceptsImages("chat"));
         Assert.True(options.AcceptsImages("research"));
-        Assert.False(options.AcceptsImages("plan"));
+        Assert.True(options.AcceptsImages("plan"));
+        Assert.False(options.AcceptsImages("build-t2"));
         Assert.False(options.AcceptsImages("no-such-route"));
+        Assert.Equal(["qwen/qwen3.7-flash"], options.ImageModels(options.Routes["chat"]));
+        Assert.Equal(["qwen/qwen3.7-flash", "openai/gpt-oss-20b"], options.ModelsFor(options.Routes["chat"], images: false));
+        Assert.Empty(options.ModelsFor(options.Routes["build-t2"], images: true));
     }
 
     [Fact]
@@ -221,17 +226,55 @@ public sealed class AttachmentChecksTests
     }
 
     [Fact]
-    public void A_route_that_cannot_look_at_images_refuses_a_call_carrying_one_before_it_is_sent()
+    public void A_route_none_of_whose_models_can_look_at_images_refuses_a_call_carrying_one_before_it_is_sent()
     {
         var options = Shipped();
-        var request = new ChatRequest
-        {
-            TaskType = "chat",
-            Messages = [new JsonObject { ["role"] = "user", ["content"] = new JsonArray(new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = "data:image/png;base64,AAAA" } }) }],
-        };
-        var refused = Assert.Throws<EndgameProblem>(() => ModelGateway.Prepare(options, new CreditOptions(), request, options.Routes["chat"], stream: false));
+        var refused = Assert.Throws<EndgameProblem>(() => ModelGateway.Prepare(options, new CreditOptions(), Picture("build-t2"), options.Routes["build-t2"], stream: false));
         Assert.Equal((422, "images_not_accepted"), (refused.Status, refused.Code));
+        Assert.Contains("No model on this route accepts images", refused.Detail, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_call_with_a_picture_on_a_mixed_route_goes_only_to_the_models_that_read_pictures_and_is_priced_on_them()
+    {
+        var options = Shipped();
+        var credits = new CreditOptions { CreditsPerUsd = 100m };
+        var route = options.Routes["chat"];
+        // The text-only fallback could produce less output than the picture-reader: the clamp is then the picture-reader's own.
+        options.Models["openai/gpt-oss-20b"].MaxOutputTokens = 1000;
+        var picture = ModelGateway.Prepare(options, credits, Picture("chat", maxTokens: 4000), route, stream: false);
+        Assert.Equal("qwen/qwen3.7-flash", picture.Body["model"]!.GetValue<string>());
+        // One model left: no fallback list at all, so OpenRouter cannot fall back to the text-only one.
+        Assert.Null(picture.Body["models"]);
+        Assert.Equal(["qwen/qwen3.7-flash"], picture.Models);
+        Assert.Equal(4000, picture.MaxTokens);
+        // The price ceiling and everything else about the route are unchanged.
+        var maxPrice = picture.Body["provider"]!["max_price"]!;
+        Assert.Equal((route.MaxPromptPerMillionUsd, route.MaxCompletionPerMillionUsd), (maxPrice["prompt"]!.GetValue<decimal>(), maxPrice["completion"]!.GetValue<decimal>()));
+        Assert.Equal(route.Sort, picture.Body["provider"]!["sort"]!.GetValue<string>());
+
+        // A text-only call on the same route still lists every model, clamped to the least any of them produces.
+        var text = ModelGateway.Prepare(options, credits, new ChatRequest { TaskType = "chat", Messages = [new JsonObject { ["role"] = "user", ["content"] = "Hello" }], Limits = new ChatLimits { MaxTokens = 4000 } }, route, stream: false);
+        Assert.Equal("qwen/qwen3.7-flash", text.Body["model"]!.GetValue<string>());
+        Assert.Equal(["qwen/qwen3.7-flash", "openai/gpt-oss-20b"], text.Body["models"]!.AsArray().Select(m => m!.GetValue<string>()));
+        Assert.Equal(1000, text.MaxTokens);
+    }
+
+    [Fact]
+    public void A_picture_keeps_every_model_on_the_route_that_reads_one_in_the_route_s_order()
+    {
+        var options = Shipped();
+        options.Routes["chat"].Models = ["qwen/qwen3.7-flash", "openai/gpt-oss-20b", "deepseek/deepseek-v4.1-flash"];
+        var picture = ModelGateway.Prepare(options, new CreditOptions(), Picture("chat"), options.Routes["chat"], stream: false);
+        Assert.Equal(["qwen/qwen3.7-flash", "deepseek/deepseek-v4.1-flash"], picture.Body["models"]!.AsArray().Select(m => m!.GetValue<string>()));
+    }
+
+    private static ChatRequest Picture(string taskType, int? maxTokens = null) => new()
+    {
+        TaskType = taskType,
+        Messages = [new JsonObject { ["role"] = "user", ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "What is in this picture?" }, new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = "data:image/png;base64,AAAA" } }) }],
+        Limits = maxTokens is { } m ? new ChatLimits { MaxTokens = m } : null,
+    };
 
     [Fact]
     public void A_prompt_without_images_is_measured_exactly_as_before()
