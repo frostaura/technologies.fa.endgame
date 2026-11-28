@@ -68,15 +68,22 @@ export function messageCostLine(credits: number, ceiling: number | null): string
 }
 
 /**
+ * A ceiling as the short line says it: rounded UP to a round figure, so it stays a true "at most" and never reads as an
+ * odd figure ("8.67", real-stack 8): to a tenth under 10, a whole credit from 10.
+ */
+export function roundCeiling(ceiling: number): number {
+  if (ceiling < 10) return Math.ceil(ceiling * 10 - 1e-9) / 10;
+  return Math.ceil(ceiling - 1e-9);
+}
+
+/**
  * The same, as one short line under the composer (finding 23): the figures only, the same words before and after a
- * reload; the full sentence ({@link messageCostLine}) is its tooltip.
+ * reload; the full sentence ({@link messageCostLine}) is its tooltip. A ceiling far above the usual figure is left to the
+ * tooltip: "never over 169" beside "under 1 credit" only alarms.
  */
 export function messageCostShort(credits: number, ceiling: number | null): string {
   if (ceiling === null) return `A message here is estimated at ${approxCredits(credits)}.`;
-  if (ceiling > 20 * Math.max(credits, 0.01)) {
-    const usual = credits < 1 ? "under 1 credit" : `about ${formatCredits(credits)}`;
-    return `Usually ${usual} a message, never over ${formatNumber(ceiling)}.`;
-  }
+  if (ceiling > 20 * Math.max(credits, 0.01)) return credits < 1 ? "Usually under 1 credit a message." : `Usually about ${formatCredits(credits)} a message.`;
   const usual = credits < 0.1 ? "less than 0.1" : `about ${formatNumber(credits)}`;
-  return `A message here costs at most ${formatCredits(ceiling)}, usually ${usual}.`;
+  return `A message here costs at most ${formatCredits(roundCeiling(ceiling))}, usually ${usual}.`;
 }

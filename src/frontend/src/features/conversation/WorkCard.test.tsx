@@ -53,7 +53,7 @@ function stream() {
 describe("the work card", () => {
   it("shows the plan as a track, the part being worked on open with who holds its task, and the credits against the estimate", async () => {
     renderWithStore(<WorkCard runId="w1" kind="change" />);
-    await screen.findByText("let members join a waitlist");
+    await screen.findByText("Let members join a waitlist");
     const send = stream();
     act(() => {
       FakeEventSource.latest().open();
@@ -82,7 +82,7 @@ describe("the work card", () => {
 
   it("asks inside the card, and ends with the outcome and what to do next", async () => {
     renderWithStore(<WorkCard runId="w1" kind="change" />);
-    await screen.findByText("let members join a waitlist");
+    await screen.findByText("Let members join a waitlist");
     const send = stream();
     act(() => {
       FakeEventSource.latest().open();
@@ -91,9 +91,16 @@ describe("the work card", () => {
       send("approval.requested", { approvalId: "a1", title: "Carry out this plan?", detail: "It is built part by part." });
       flushRunStreams();
     });
-    expect(screen.getByText("The plan, waiting for you")).toBeTruthy();
+    // One status, said once: the card's tag; the plan and the question inside it carry none of their own (conversation 33).
+    expect(screen.getByText("The plan")).toBeTruthy();
+    expect(screen.queryByText("The plan, waiting for you")).toBeNull();
     expect(screen.getByTestId("approval-card").textContent).toContain("Carry out this plan?");
-    expect(screen.getByText("Waiting for you")).toBeTruthy();
+    expect(screen.getAllByText("Waiting for you")).toHaveLength(1);
+    expect(screen.queryByText("Needs you")).toBeNull();
+    // Nothing in a plan waiting for its answer has started: no part is open, so no empty box stands in for one (conversation 32).
+    expect(document.querySelector("[data-open-part]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Part 1 of 1:/ }));
+    expect(document.querySelector("[data-part-body]")?.textContent).toBe("Not started: it starts once you accept the plan.");
     act(() => {
       send("approval.answered", { approvalId: "a1", answer: "approved" });
       send("evaluation.passed", { item: "r1", summary: "Checked and working." });
@@ -105,6 +112,49 @@ describe("the work card", () => {
     expect(screen.getByRole("region", { name: "How it ended" }).dataset.result).toBe("finished");
     expect(document.querySelector("[data-work-card]")?.getAttribute("data-status")).toBe("finished");
     expect(screen.getByRole("link", { name: "See the whole run" }).getAttribute("href")).toBe("/runs/w1");
+  });
+});
+
+describe("the card's ends (conversation 36, 38)", () => {
+  it("over its estimate: the bar is ink to a tick at the estimate and red past it, the figures in one precision", async () => {
+    renderWithStore(<WorkCard runId="w1" kind="change" />);
+    await screen.findByText("Let members join a waitlist");
+    const send = stream();
+    act(() => {
+      FakeEventSource.latest().open();
+      send("run.started");
+      send("estimate.made", { credits: 15 });
+      send("model.replied", { settledCredits: 22.55 });
+      flushRunStreams();
+    });
+    expect(screen.getByText(/23 of about 15 credits · 8 over/)).toBeTruthy();
+    expect(document.querySelector("[data-credit-meter=over] [data-estimate-tick]")).toBeTruthy();
+    expect(document.querySelector("[data-overrun]")).toBeTruthy();
+  });
+
+  it("names the part that did not pass in a titled callout, and keeps the plan's track in sight while folded", async () => {
+    renderWithStore(<WorkCard runId="w1" kind="change" />);
+    await screen.findByText("Let members join a waitlist");
+    const send = stream();
+    act(() => {
+      FakeEventSource.latest().open();
+      send("run.started");
+      send("plan.proposed", { items: [{ id: "r1", text: "Members can join a waitlist", detail: "" }, { id: "r2", text: "Everything still works", detail: "" }] });
+      send("plan.accepted");
+      send("evaluation.passed", { item: "r1", summary: "Checked." });
+      send("evaluation.failed", { item: "r2", final: true, summary: "League bookings broke." });
+      send("run.finished", { outcome: "failed", summary: "League block bookings no longer hold their four courts." });
+      flushRunStreams();
+    });
+    expect(document.querySelector("[data-failure]")?.textContent).toContain("Part 2 of 2 did not pass: Everything still works");
+    expect(document.querySelector("[data-failure]")?.textContent).toContain("League block bookings no longer hold their four courts.");
+    expect(document.querySelector("[data-plan=summary] [data-plan-track]")).toBeTruthy();
+    // The toggle sits in the plan's header, open or folded (conversation 37).
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(document.querySelector("[data-plan=stepper]")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hide" }).closest("section")?.getAttribute("data-plan")).toBe("stepper");
+    // "See the whole run" is one link on every card (conversation 38).
+    expect(screen.getByRole("link", { name: "See the whole run" })).toBeTruthy();
   });
 });
 
@@ -120,7 +170,7 @@ describe("a long build stays smooth", () => {
         <WorkCard runId="w1" kind="change" />
       </Profiler>,
     );
-    await screen.findByText("let members join a waitlist");
+    await screen.findByText("Let members join a waitlist");
     const send = stream();
     const items = Array.from({ length: 8 }, (_, i) => ({ id: `r${i + 1}`, text: `Part ${i + 1}`, detail: "" }));
     act(() => {

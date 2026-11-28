@@ -87,6 +87,18 @@ describe("the composer", () => {
     expect(input.value).toBe("");
   });
 
+  it("takes the tool's \"/\" or \"@\" out of the box again when its menu closes with nothing chosen (conversation 19)", async () => {
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    const input = await box();
+    fireEvent.change(input, { target: { value: "Hello", selectionStart: 5 } });
+    const actions = screen.getByRole("button", { name: "Actions" });
+    fireEvent.click(actions);
+    expect(actions.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input.value).toBe("Hello");
+    expect(actions.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("offers the actions it can take here under /, and puts the chosen one's words in the box", async () => {
     renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
     const input = await box();
