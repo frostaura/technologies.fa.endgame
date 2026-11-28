@@ -10,7 +10,7 @@ import { RequestPanel } from "./RequestPanel.tsx";
 import { EmailCard } from "./EmailCard.tsx";
 import { CodePanel } from "./CodePanel.tsx";
 import { Facts } from "./Facts.tsx";
-import { chooseConsole, type Arrangement, type FrameFit } from "./geometry.ts";
+import { chooseConsole, fitFrame, DESK_MOST, FLOOR_SCALE, PLAYER, stackSpace, type Arrangement, type FrameFit } from "./geometry.ts";
 import { Inline } from "../components/Inline.tsx";
 import { shotFor } from "../lib/data.ts";
 import { ui } from "../components/ui.ts";
@@ -18,6 +18,8 @@ import type { ConsoleSize } from "../theme/tokens.ts";
 
 /** Said once a visit, the first time the live console cannot be reached. */
 let toldUnavailable = false;
+/** A phone on its side: the learner chose to see the small console anyway, for this visit. */
+let shownSideways = false;
 
 /** A branch from "What else can happen" being played instead of the flow's own steps. */
 export interface Branch {
@@ -30,11 +32,13 @@ export interface Branch {
 
 /**
  * How the player is laid out: `desk`, the frame beside a side column with everything in view;
- * `tablet`, a tablet held upright, the desk's console across the page with the steps under it;
- * `phone`, a phone held upright, the phone frame as the hero; `landscape`, a phone on its side,
- * the frame the whole height with a slim strip of controls beside it.
+ * `stack`, a laptop window too small for that at 0.8 — the laptop's console across the page, a
+ * one-line title over it, the steps under it and the caption and controls in a bar fixed to the
+ * window's foot; `tablet`, a tablet held upright, the phone's console beside its caption with the
+ * steps under it; `phone`, a phone held upright, the phone frame as the hero; `landscape`, a phone
+ * on its side, the frame the whole height with a slim strip of controls beside it.
  */
-export type PlayerMode = "desk" | "tablet" | "phone" | "landscape";
+export type PlayerMode = "desk" | "stack" | "tablet" | "phone" | "landscape";
 
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -52,7 +56,7 @@ export interface StageStatus {
   replayable: boolean;
 }
 
-export function Stage({ flow, script, active, run, interactive, onTry, onBack, branch, nav, mode, device, big = false, onBig, stepText, onStatus, reserve = 0, captured = (n) => shotFor(flow.id, n) }: {
+export function Stage({ flow, script, active, run, interactive, onTry, onBack, branch, nav, extra, mode, device, big = false, onBig, stepText, onStatus, reserve = 0, captured = (n) => shotFor(flow.id, n) }: {
   flow: Flow;
   script: StepScript | undefined;
   active: number;
@@ -63,8 +67,14 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   /** Ends "Try it yourself": the console goes back to the lesson's step. */
   onBack: () => void;
   branch?: Branch;
-  /** Previous, the step bar, the actions and Next, under the caption (desk and tablet, and the larger console). */
-  nav?: ReactNode;
+  /**
+   * Previous, the step bar, the actions and Next: beside the caption in the bar under a laptop's
+   * console, under the caption beside a phone's on a wide window, in the larger console's foot.
+   * `labels` says whether the row has the room for the actions' words.
+   */
+  nav?: (labels: boolean) => ReactNode;
+  /** Another control for the bar under a laptop's console when the steps are under the frame: "Steps". */
+  extra?: ReactNode;
   mode: PlayerMode;
   /** Which fixed console this flow is taught on. */
   device: ConsoleSize;
@@ -134,6 +144,8 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   const [choice, setChoice] = useState<{ fit: FrameFit; arrangement: Arrangement } | null>(null);
   const fit = choice?.fit ?? null;
   const beside = choice?.arrangement === "beside";
+  // The laptop's console is always drawn over one bar: its caption beside the step controls.
+  const laptop = device === "desk";
   const fill = mode === "desk" || mode === "landscape" || big || full;
   useLayoutEffect(() => {
     const el = slot.current;
@@ -142,6 +154,20 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     const measure = () => {
       const gap = 10;
       const banner = bannerRef.current ? bannerRef.current.getBoundingClientRect().height + gap : 0;
+      if (laptop) {
+        // Beside the steps (and in full screen), the largest console its column holds over its bar;
+        // with the steps under it, the largest the window holds under the title row and over the bar
+        // fixed to the window's foot — never under 0.75, where the page scrolls instead.
+        const r = box.getBoundingClientRect();
+        const pad = full ? 32 : 0;
+        const bar = PLAYER.bar + PLAYER.barGap;
+        const stacked = stackSpace({ width: document.documentElement.clientWidth, height: window.innerHeight });
+        const next = full || mode !== "stack"
+          ? chooseConsole({ width: r.width - pad, height: r.height - banner - pad, caption: 0, nav: bar }, "desk")
+          : { fit: fitFrame({ width: stacked.width, height: stacked.height - banner }, "desk", DESK_MOST, FLOOR_SCALE), arrangement: "stacked" as const };
+        setChoice((was) => (was && was.fit.width === next.fit.width && was.fit.height === next.fit.height && was.fit.device === next.fit.device ? was : next));
+        return;
+      }
       const nav = navRef.current ? navRef.current.getBoundingClientRect().height + gap : 0;
       // The caption strip's own height: fixed by its class (`h-caption-sm`, `4xl:h-caption`), so the same whatever the step.
       const caption = mode === "landscape" && !big ? 0 : (mode !== "phone" && window.matchMedia("(min-width: 2000px)").matches ? 76 : 60) + gap;
@@ -174,7 +200,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       ro?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [device, fill, full, big, mode, reserve]);
+  }, [device, laptop, fill, full, big, mode, reserve]);
 
   // The console the frame draws now: when it changes (the window grew past the size where the
   // laptop's reads), the lesson is played again on it from the start.
@@ -244,7 +270,10 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   // On the phone's console a step can name a laptop's control: the strip says so, rather than leave a picture with nothing ringed.
   const elsewhere = laptopOnly !== null && laptopOnly === request?.key && fit?.device === "phone" && media === "demo" && !interactive && !unavailable;
 
-  const address = media === "demo" ? `endgame${route && !route.startsWith("/__app/") ? route : ""}`
+  // A hosted app draws its own address bar inside the console (with its way back to Endgame): the
+  // frame's bar then names no address of its own, so the two never read as two browsers stacked.
+  const hosted = media === "demo" && !!route?.startsWith("/__app/");
+  const address = hosted ? undefined : media === "demo" ? `endgame${route ?? ""}`
     : step?.kind === "terminal" ? `terminal · ${step.cwd ?? "technologies.fa.endgame"}`
       : step?.kind === "request" ? `request · ${step.method} ${step.path}`
         : step?.kind === "email" ? `inbox · ${step.to}`
@@ -298,7 +327,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     <button
       type="button"
       onClick={() => (onBig ? onBig(true) : toggleFull())}
-      className={`${ui.icon} -my-2 -mr-2 self-center`}
+      className={`${ui.icon} ${laptop ? "" : "-my-2 -mr-2"} self-center`}
       aria-label={onBig ? "Larger console" : full ? "Leave full screen" : "Full screen"}
     >
       <Icon d={full ? SHRINK : EXPAND} />
@@ -307,6 +336,74 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
 
   // Laptop only: the step's subject is a laptop's control the phone's console does not have.
   const laptopChip = elsewhere ? <span className={`${ui.chip} mr-1.5 align-middle`} data-testid="laptop-only">On a laptop</span> : null;
+  const markerDot = <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-ink" aria-hidden="true">{marker}</span>;
+
+  // A phone on its side draws the phone's console at about half its size: too small to read. The
+  // learner is asked to hold the phone upright, and can still see it here if they choose.
+  const [sideways, setSideways] = useState(shownSideways);
+  const turnUpright = mode === "landscape" && !big && !sideways && media === "demo" && !unavailable;
+
+  if (laptop && fit) {
+    // The laptop's console, over one bar: the step's number and caption on two lines, then the
+    // step controls in one group beside it — under the frame and as wide as it, so the caption and
+    // the controls always follow the frame's bottom edge. With the steps under the frame (`stack`),
+    // the bar is fixed to the window's foot, like a phone's.
+    const stacked = mode === "stack" && !full;
+    const room = fit.width - (extra ? 96 : 0);
+    const bar = (
+      <div
+        className={`flex min-w-0 items-center gap-3 ${stacked ? "h-full px-1" : "h-bar rounded-md border bg-surface px-3"} ${interactive ? (stacked ? "rounded-md bg-primary-tint px-3" : "border-primary bg-primary-tint") : ""}`}
+        data-testid="caption-strip"
+        data-arrangement="bar"
+        data-print="hide"
+      >
+        {interactive ? (
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug text-ink" aria-live="polite" data-testid="caption">
+              <span className="font-semibold">You're driving.</span> Nothing you do here is kept.
+            </p>
+            <button type="button" onClick={onBack} className={`${ui.primary} shrink-0 px-4`}>Back to the lesson</button>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {markerDot}
+            <p className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{lead}</p>
+          </div>
+        )}
+        {fullButton}
+        {extra}
+        {nav && (
+          <>
+            <span className="h-8 w-px shrink-0 bg-border" aria-hidden="true" />
+            <div className="shrink-0">{nav(room >= 1100)}</div>
+          </>
+        )}
+      </div>
+    );
+    return (
+      <div
+        ref={root}
+        className={full ? "flex h-full flex-col items-center justify-center gap-2.5 bg-surface p-4" : `flex min-h-0 flex-col gap-2.5 ${mode === "desk" ? "h-full" : ""}`}
+        data-testid="stage"
+        data-mode={mode}
+        data-full={full || undefined}
+        data-console="desk"
+      >
+        {banner}
+        <div ref={slot} className={`relative shrink-0 ${mode === "desk" && !full ? "" : "mx-auto"}`} style={{ width: `${fit.width}px`, height: `${fit.height}px`, maxWidth: "100%" }} data-testid="stage-media">
+          {frame}
+        </div>
+        {stacked ? (
+          // The bar's height holds its own edge, so the frame keeps its 8 px above it.
+          <div className="fixed inset-x-0 bottom-0 z-30 h-bar border-t bg-surface pb-safe-0 shadow-raised" data-testid="stage-bar">
+            <div className="mx-auto h-full px-6" style={{ width: `${fit.width + 48}px`, maxWidth: "100%" }}>{bar}</div>
+          </div>
+        ) : (
+          <div className={`shrink-0 ${mode === "desk" && !full ? "" : "mx-auto"}`} style={{ width: `${fit.width}px`, maxWidth: "100%" }} data-testid="stage-bar">{bar}</div>
+        )}
+      </div>
+    );
+  }
 
   // The caption: under the frame on one fixed height (two lines; three where the frame leaves room
   // at 2000 and wider), its words balanced; or, beside a phone's console, a card in the column next to it.
@@ -334,7 +431,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       ) : (
         <>
           <div className={`flex min-w-0 ${beside ? "items-start gap-3" : "flex-1 items-center gap-3"}`}>
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-ink" aria-hidden="true">{marker}</span>
+            {markerDot}
             <div className="min-w-0 flex-1">
               <p
                 className={`text-balance leading-snug text-ink ${beside ? "text-base" : "text-sm 4xl:text-base"} ${expanded || beside ? "" : phoneWords ? "line-clamp-2" : "line-clamp-2 4xl:line-clamp-3"}`}
@@ -390,6 +487,15 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       <div className={beside ? `flex min-h-0 gap-6 ${fill ? "flex-1" : ""}` : "contents"}>
         <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside ? "min-h-0 flex-1" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
           {frame}
+          {turnUpright && fit && (
+            // Over the small console, in the phone's own frame: hold the phone upright, or see it here anyway.
+            <div className="absolute inset-0 mx-auto flex flex-col items-center justify-center gap-3 rounded-xl border-4 border-ink bg-surface p-4 text-center" style={{ width: `${fit.width}px` }} data-testid="turn-upright">
+              <svg viewBox="0 0 24 24" className="size-8 text-primary" aria-hidden="true"><path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm3 15h2M3 9a6 6 0 0 1 3-5M21 15a6 6 0 0 1-3 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <p className="text-sm font-semibold text-ink">Turn your phone upright</p>
+              <p className="text-xs leading-snug text-ink-muted">The console is a phone's screen: on its side it is too small to read.</p>
+              <button type="button" onClick={() => { shownSideways = true; setSideways(true); }} className={`${ui.small} px-3 text-xs`}>Show it here anyway</button>
+            </div>
+          )}
         </div>
         {/* Beside a phone's console, its caption in the column next to it; else under the frame. A phone on its side gives the frame the whole height: the step's words are in the strip beside it. */}
         {beside ? (
@@ -407,7 +513,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       {/* Under the frame and as wide as it (or as wide as the controls need), so the three line up. */}
       {nav && (
         <div ref={navRef} className={`w-full shrink-0 ${mode === "desk" && !full ? "" : "mx-auto"}`} style={fit && !big && !beside ? { maxWidth: `${Math.max(fit.width, 720)}px` } : undefined} data-print="hide">
-          {nav}
+          {nav(!big && (fit?.width ?? 0) >= 640)}
         </div>
       )}
     </div>

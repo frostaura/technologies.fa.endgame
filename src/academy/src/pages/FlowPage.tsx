@@ -8,7 +8,7 @@ import { resumeStep, type FlowProgress } from "../progress/model.ts";
 import { milestones, nextInPath, trackStats, type Milestone } from "../progress/derive.ts";
 import { useReducedMotion } from "../lib/motion.ts";
 import { useMedia, useSplit } from "../lib/media.ts";
-import { SHORT_QUERY, type ConsoleSize } from "../theme/tokens.ts";
+import { LAPTOP_QUERY, SHORT_QUERY, SIDE_QUERY, type ConsoleSize } from "../theme/tokens.ts";
 import { useSwipe } from "../lib/swipe.ts";
 import { StepPager, type StageActions } from "../components/StepPager.tsx";
 import { Crumbs } from "../components/PageHeader.tsx";
@@ -20,7 +20,8 @@ import { sentence } from "../content/text.ts";
 import { variationScript } from "../content/scripts.ts";
 import { stepOf } from "../bridge/player.ts";
 import { Stage, type PlayerMode, type StageStatus } from "../stage/Stage.tsx";
-import { fitFrame } from "../stage/geometry.ts";
+import { DESK_MOST, fitFrame, PLAYER } from "../stage/geometry.ts";
+import { Sheet } from "../components/Sheet.tsx";
 import { DoneTick, DoneToggle } from "../components/DoneToggle.tsx";
 import { Medal } from "../components/ProgressMarks.tsx";
 import { mediaOf, type Media } from "../stage/media.ts";
@@ -60,10 +61,17 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const short = useMedia(SHORT_QUERY);
   const narrow = useMedia("(max-width: 639px)");
   const wide = useMedia("(min-width: 1024px)");
-  const mode: PlayerMode = short && !wide ? "landscape" : split ? "desk" : narrow ? "phone" : "tablet";
-  // One fixed console per device: a laptop's for a desk or tablet, a phone's for a phone either
-  // way up — and a phone's at every size for a flow about the phone itself.
-  const device: ConsoleSize = script?.device ?? (mode === "phone" || mode === "landscape" ? "phone" : "desk");
+  // A desktop or laptop window (1,100 px and wider) always gets the laptop's console, at 0.8 or more:
+  // beside the steps where that layout gives it 0.8 (`SIDE_QUERY`), else across the page with the
+  // steps under it (`stack`) — the page changes shape, never the console (ARCH-010).
+  const laptopWindow = useMedia(LAPTOP_QUERY);
+  const sideFits = useMedia(SIDE_QUERY);
+  // One fixed console per device: a laptop's for a laptop window, a phone's for a phone either way
+  // up and a tablet (narrower than 1,100) — and a phone's at every size for a flow about the phone itself.
+  const device: ConsoleSize = script?.device ?? (laptopWindow ? "desk" : "phone");
+  const mode: PlayerMode = short && !wide ? "landscape" : laptopWindow && device === "desk" ? (sideFits ? "desk" : "stack") : split ? "desk" : narrow ? "phone" : "tablet";
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const titleRef = useRef<HTMLDivElement>(null);
   // The larger console (a phone): the stage over the whole screen, with a visible close.
   const [big, setBig] = useState(false);
   const [status, setStatus] = useState<StageStatus>({ frame: "loading", live: false, replayable: false });
@@ -84,7 +92,6 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
    * frame, at any window size.
    */
   const [frameW, setFrameW] = useState<number | null>(null);
-  const [atEnd, setAtEnd] = useState(false);
   const [run, setRun] = useState(0);
   // "Try it yourself" hands the console over on one step; any other step takes it back.
   const [interactiveAt, setInteractiveAt] = useState<number | null>(null);
@@ -103,6 +110,17 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const desk = mode === "desk";
 
   const stepAddress = useCallback((n: number) => `/flow/${f.id}/step/${n}`, [f.id]);
+
+  /**
+   * Where the page rests while a lesson plays: its top, or — with the steps under a laptop's console
+   * (`stack`) — the flow's title row, so the site's header has scrolled away and the title, the
+   * whole frame and the bar fixed under it are in view together.
+   */
+  const stackRef = useRef(mode === "stack");
+  useLayoutEffect(() => {
+    stackRef.current = mode === "stack";
+  }, [mode]);
+  const playTop = useCallback(() => (stackRef.current && titleRef.current ? Math.max(0, Math.round(titleRef.current.getBoundingClientRect().top + window.scrollY)) : 0), []);
 
   // An address with no step names the first; it is written out, so the step can be linked to.
   useEffect(() => {
@@ -131,21 +149,12 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   // On a phone or tablet the controls are fixed to the bottom edge: the page leaves their height
   // free under its last line, so the footer is never under them.
   useEffect(() => {
-    if (mode !== "phone" && mode !== "tablet") return;
-    document.body.style.paddingBottom = `${pagerH}px`;
+    if (mode !== "phone" && mode !== "tablet" && mode !== "stack") return;
+    document.body.style.paddingBottom = mode === "stack" ? `${PLAYER.bar + 8}px` : `${pagerH}px`;
     return () => {
       document.body.style.paddingBottom = "";
     };
   }, [mode, pagerH]);
-
-  // The end of the flow is in view: Next then takes the learner on to the next flow.
-  useEffect(() => {
-    const el = finishRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setAtEnd(!!e?.isIntersecting), { root: desk ? colRef.current : null, threshold: 0.35 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [total, desk]);
 
   /** Where, inside the side column, a step sits to be "the one being read". */
   const readingLine = useCallback(() => Math.round((colRef.current?.clientHeight ?? window.innerHeight) * 0.3), []);
@@ -178,7 +187,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     scrolling.current = true;
     const col = colRef.current;
     // A flow opened at its first step starts at the top, wherever the last one was left.
-    if (first) window.scrollTo({ top: 0, behavior: "auto" });
+    if (first) window.scrollTo({ top: playTop(), behavior: "auto" });
     if (first && active <= 1) col?.scrollTo({ top: 0, behavior: "auto" });
     else scrollToStep(active, !first && !reduced);
     // Web fonts can reflow the steps after the first scroll; land again once they are in.
@@ -204,7 +213,14 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       window.clearInterval(watch);
       scrolling.current = false;
     };
-  }, [active, total, reduced, scrollToStep]);
+  }, [active, total, reduced, scrollToStep, playTop]);
+
+  // A window resized into the steps-under layout (or a font arriving) rests on the title row again.
+  useEffect(() => {
+    if (mode !== "stack") return;
+    window.scrollTo({ top: playTop(), behavior: "auto" });
+    void document.fonts?.ready.then(() => window.scrollY < playTop() && window.scrollTo({ top: playTop(), behavior: "auto" }));
+  }, [mode, playTop]);
 
   // Scrolling the side column moves the step: the first step crossing its reading line is the one in the address.
   useEffect(() => {
@@ -286,11 +302,15 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
-    if (!desk || !grid || !total) return;
+    // A phone's console beside the steps (a window under 1,100 px, a flow about the phone) sits beside its caption: the grid's own columns.
+    if (!desk || !grid || !total || device !== "desk") {
+      setFrameW(null);
+      return;
+    }
     const measure = () => {
-      const slot = grid.querySelector<HTMLElement>('[data-testid="stage-media"]');
-      const h = slot?.getBoundingClientRect().height ?? 0;
-      if (h > 0) setFrameW(fitFrame({ width: 100_000, height: h }, device).width);
+      const column = grid.querySelector<HTMLElement>('[data-testid="frame-column"]');
+      const h = (column?.getBoundingClientRect().height ?? 0) - PLAYER.bar - PLAYER.barGap;
+      if (h > 0) setFrameW(fitFrame({ width: 100_000, height: h }, device, DESK_MOST).width);
     };
     measure();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
@@ -305,7 +325,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   // A sideways swipe over the stage or the steps walks them, as the arrow keys do.
   useSwipe(gridRef, { onLeft: nextStep, onRight: prevStep, enabled: total > 1 && !interactive });
 
-  const toTop = () => window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  const toTop = () => window.scrollTo({ top: playTop(), behavior: reduced ? "auto" : "smooth" });
 
   const toFinish = () => {
     setFinishedHere(true);
@@ -347,11 +367,13 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const next = nextInPath(progress, f.level ? track(f.level) : undefined, catalogue, f.id);
 
   const endClass = `${ui.primary} w-full min-w-0 px-3`;
-  const end = atEnd && next ? (
+  // The last step's button says the same at every size: "Finish" (which brings in "You know it
+  // worked when"), then — once pressed — "Next flow", which names the flow in its accessible name.
+  const end = finishedHere && next ? (
     <a href={href(`/flow/${next.flow.id}`)} className={endClass} aria-label={`Next flow: ${next.flow.id} ${next.flow.title}`}>
-      <span className="truncate">{mode === "phone" ? "Next flow" : `Next: ${next.flow.id}`}</span>
+      <span className="truncate">Next flow</span>
     </a>
-  ) : atEnd ? (
+  ) : finishedHere ? (
     <a href={href("/progress")} className={endClass}><span className="truncate">Your progress</span></a>
   ) : (
     <button type="button" onClick={toFinish} className={endClass}>Finish</button>
@@ -360,6 +382,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   // What the step's ring is about, in the script's words: beside the frame of a phone on its side.
   const played = stepOf(branchScript ?? script, branch && branchScript ? branch.step : active);
   const stepNote = played?.note ?? (played?.kind === "demo" ? played.highlight?.note : undefined);
+  // What the flow's steps show (a kind is named under a step only where a flow shows its steps more than one way).
+  const kinds = new Set(f.steps.map((s) => mediaOf(f, script, s.n)));
   const actions: StageActions = {
     onTry: () => setInteractiveAt(active),
     canTry: status.live && status.frame === "ready",
@@ -369,8 +393,19 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       setRun((r) => r + 1);
     },
     canReplay: status.replayable && !interactive,
+    // A flow whose steps are all requests or terminals has no console to try; one of requests alone, nothing to play again.
+    hasTry: kinds.has("demo"),
+    hasReplay: kinds.has("demo") ? !!script : kinds.has("terminal") || kinds.has("code"),
   };
-  const pager = (variant: "bar" | "inline" | "side") =>
+  const resumedStep = resumeShown && resumedFrom !== null ? resumedFrom : null;
+  // Beside the side column and under a laptop's console the bar has no room for it: the offer stands over the steps instead.
+  const resumeLine = resumedStep !== null && (mode === "desk" || mode === "stack") ? (
+    <p className="mb-4 flex flex-wrap items-center justify-between gap-x-3 rounded-md bg-primary-tint px-4 py-1 text-sm text-ink-body" data-print="hide">
+      <span>Picked up where you left off, at step {resumedStep}.</span>
+      <button type="button" onClick={() => goTo(1)} className={`inline-flex min-h-touch items-center ${ui.textLink}`}>Start from the beginning</button>
+    </p>
+  ) : null;
+  const pager = (variant: "bar" | "inline" | "side", labels = false) =>
     total > 0 ? (
       <StepPager
         variant={variant}
@@ -381,7 +416,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         onNext={nextStep}
         end={end}
         actions={branch ? undefined : actions}
-        resumed={resumeShown && resumedFrom !== null ? { step: resumedFrom, onRestart: () => goTo(1) } : undefined}
+        resumed={resumedStep !== null ? { step: resumedStep, onRestart: () => goTo(1) } : undefined}
+        labels={labels}
       />
     ) : null;
 
@@ -392,7 +428,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   ];
   const chips = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
-      {mode !== "phone" && <span data-print="hide"><Crumbs items={[...crumbs, { label: f.id }]} /></span>}
+      {mode !== "phone" && mode !== "tablet" && <span data-print="hide"><Crumbs items={[...crumbs, { label: f.id }]} /></span>}
       {f.aliases.length > 0 && <span className={ui.chip}>also {f.aliases[f.aliases.length - 1]}</span>}
       {f.reach !== "screen" && <ReachChip reach={f.reach} />}
       {prereqs.length > 0 && (
@@ -406,8 +442,6 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     </div>
   );
   const lead = f.whatYouLearn ? <Inline text={sentence(f.whatYouLearn)} self={f.id} /> : null;
-  // A kind named under a step only where a flow shows its steps more than one way.
-  const kinds = new Set(f.steps.map((s) => mediaOf(f, script, s.n)));
 
   const steps = total > 0 && (
     <section aria-labelledby="steps-h">
@@ -473,7 +507,13 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       }
       captured={(n) => (branch && variation ? (n === variation.steps.length ? shotFor(f.id, `v${branch.index + 1}`) : undefined) : shotFor(f.id, n))}
       run={run}
-      nav={mode === "desk" ? pager("inline") : big ? pager("side") : undefined}
+      nav={mode === "desk" || mode === "stack" ? (labels) => pager("inline", labels) : big ? () => pager("side") : undefined}
+      extra={mode === "stack" ? (
+        <button type="button" onClick={() => setStepsOpen(true)} aria-haspopup="dialog" className={`${ui.small} shrink-0 px-4`} data-testid="steps-button">
+          <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden="true"><path d="M6 4h7M6 8h7M6 12h7M3 4h.01M3 8h.01M3 12h.01" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          Steps
+        </button>
+      ) : undefined}
       big={big}
       onBig={mode === "phone" ? setBig : undefined}
       stepText={stepText}
@@ -495,7 +535,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     </h1>
   );
 
-  if (desk && total === 0) {
+  if ((desk || mode === "stack") && total === 0) {
     // A flow with no steps to play (reached by no screen): what the product does today beside what
     // else can happen and where it comes from — two columns that use the width, not one card over an empty page.
     return (
@@ -521,14 +561,14 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         <header className="shrink-0 py-3 xl:py-4">
           {chips}
           <div className="mt-1.5">{title("line-clamp-2 max-w-5xl text-player-title")}</div>
-          {/* On a window of laptop height the lede goes to the top of the side column, so the console keeps the height. */}
-          {lead && <p className="mt-1 line-clamp-2 max-w-5xl text-pretty text-base text-ink-body compact:hidden">{lead}</p>}
         </header>
         <div ref={gridRef} className={`grid min-h-0 flex-1 gap-6 pb-4 ${total > 0 ? "grid-cols-player-sm 2xl:grid-cols-player-xl xl:gap-8" : ""}`} style={total > 0 && frameW ? ({ gridTemplateColumns: `minmax(0, ${frameW}px) minmax(22rem, 1fr)` } as CSSProperties) : undefined} data-testid="player-grid">
           {stage && <div className="flex min-h-0 min-w-0 flex-col" data-print="hide" data-testid="frame-column">{stage}</div>}
           <div className="relative flex min-h-0 min-w-0 flex-col">
             <div ref={colRef} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 pr-1 pt-2" data-testid="side-column">
-              {lead && <p className="mb-5 hidden text-pretty text-base text-ink-body compact:block">{lead}</p>}
+              {/* The lede heads the side column, so the band over the console is one line and the console keeps the height. */}
+              {lead && <p className="mb-5 text-pretty text-base text-ink-body">{lead}</p>}
+              {resumeLine}
               {noSteps}
               {steps}
               {finish}
@@ -559,6 +599,55 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
             )}
           </div>
         </div>
+      </article>
+    );
+  }
+
+  if (mode === "stack") {
+    return (
+      // A laptop window too small to give the console 0.8 beside the steps: the console across the
+      // page instead. A one-line title row over it (the site's header has scrolled away), the bar of
+      // caption and controls fixed to the window's foot, and the steps under the frame — reached by
+      // scrolling, or from "Steps" in the bar.
+      <article className="w-full" style={{ minHeight: `calc(100svh + ${PLAYER.header}px)` }} data-testid="player" data-mode="stack">
+        <div className="mx-auto flex w-fit max-w-full flex-col px-6">
+          <div ref={titleRef} className="flex h-title-row w-0 min-w-full items-center gap-3" data-testid="title-row">
+            <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-primary-ink">{f.id}</span>
+            {title("truncate text-player-title-sm")}
+          </div>
+          <div className="mt-2">{stage}</div>
+        </div>
+        <div className={`${ui.container} pb-10 pt-10`}>
+          <header className="pb-6">
+            {chips}
+            {lead && <p className="mt-3 max-w-read text-pretty text-lead-sm text-ink-body">{lead}</p>}
+          </header>
+          {resumeLine}
+          <div className="grid gap-10 lg:grid-cols-2">
+            <div className="min-w-0">{noSteps}{steps}{finish}</div>
+            <div className="min-w-0 space-y-6">{variations}{about}</div>
+          </div>
+        </div>
+        <Sheet open={stepsOpen} onClose={() => setStepsOpen(false)} title={total === 1 ? "1 step" : `${total} steps`}>
+          <ol className="mt-4 space-y-1" aria-label="Steps" data-testid="steps-sheet">
+            {f.steps.map((s) => (
+              <li key={s.n}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStepsOpen(false);
+                    goTo(s.n);
+                  }}
+                  aria-current={s.n === active ? "step" : undefined}
+                  className={`flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left text-sm leading-snug ${s.n === active ? "bg-primary-tint text-ink" : "text-ink-body hover:bg-ground"}`}
+                >
+                  <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${s.n === active ? "bg-primary text-primary-ink" : "bg-quiet text-quiet-text"}`}>{s.n}</span>
+                  <span className="line-clamp-2 min-w-0 flex-1 pt-0.5"><Inline text={s.text} self={f.id} /></span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </Sheet>
       </article>
     );
   }
@@ -600,8 +689,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   return (
     <article className="w-full" data-testid="player" data-mode={mode}>
       <div ref={gridRef} className={`${ui.container} pt-3`}>
-        {mode === "tablet" && <div className="mb-2">{chips}</div>}
-        {mode === "phone" && (
+        {/* One line over the title on a phone and a tablet alike, so what is above the console never changes its size. */}
+        {(mode === "phone" || mode === "tablet") && (
           // One line above the title: the flow's id, then where it sits, cut short rather than broken over lines.
           <nav aria-label="Breadcrumb" className="-mt-1 flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-ink-muted" data-testid="phone-crumbs">
             <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-primary-ink">{f.id}</span>
@@ -613,18 +702,18 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
             ))}
           </nav>
         )}
-        <div className="mb-3">{title(mode === "tablet" ? "text-title-sm" : "line-clamp-3 text-xl leading-snug")}</div>
-        {mode === "tablet" && lead && <p className="-mt-1 mb-3 max-w-read text-pretty text-base text-ink-body">{lead}</p>}
+        {/* On a phone the title takes two lines whatever its length, so the console is one size on every flow. */}
+        <div className="mb-3">{title(mode === "tablet" ? "line-clamp-2 h-title-tablet text-title-sm" : `line-clamp-2 h-title-phone leading-snug ${f.title.length > 56 ? "text-lg" : "text-xl"}`)}</div>
         {stage}
       </div>
       <div className={`${ui.container} pb-10`}>
-        {mode === "phone" && (
+        {(mode === "phone" || mode === "tablet") && (
           <header className="pb-4 pt-6">
             {chips}
             {lead && <p className="mt-3 max-w-read text-pretty text-lead-sm text-ink-body">{lead}</p>}
           </header>
         )}
-        <div className={`grid gap-10 lg:grid-cols-2 ${mode === "tablet" ? "pt-8" : ""}`}>
+        <div className="grid gap-10 lg:grid-cols-2">
           <div className="min-w-0">
             {noSteps}
             {steps}
@@ -637,7 +726,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         </div>
       </div>
       {pager("bar") && !big && (
-        <div ref={pagerRef} className="fixed inset-x-0 bottom-0 z-30">{pager("bar")}</div>
+        <div ref={pagerRef} className="fixed inset-x-0 bottom-0 z-30">{pager("bar", mode === "tablet")}</div>
       )}
     </article>
   );
