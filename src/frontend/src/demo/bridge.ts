@@ -438,7 +438,7 @@ function reveal(el: Element, smooth: boolean, subject: Element = el) {
   const s = shift(subject.getBoundingClientRect());
   const n = shift(el.getBoundingClientRect());
   const by = snapScroll(s, n, { left: 0, right: win.innerWidth, top: bars.top, bottom: bars.bottom });
-  // What sits in a fixed layer (the docked conversation pane) does not move with the page: the page
+  // What sits in a layer stuck to the window (the docked conversation pane) does not move with the page: the page
   // behind it is left where it is, so a step about the pane never scrolls the page under it.
   if (by && !inFixedLayer(el)) win.scrollBy({ top: by, behavior });
   const frame = win.frameElement;
@@ -446,15 +446,14 @@ function reveal(el: Element, smooth: boolean, subject: Element = el) {
 }
 
 /**
- * Whether the element is drawn in a layer the page's scroll does not move: one fixed to the window,
- * or one stuck to it, nearly the window's height and wholly inside it (the docked conversation pane).
+ * Whether the element is drawn in a layer the page's scroll does not move: one stuck to the window,
+ * nearly the window's height and wholly inside it (the docked conversation pane).
  */
 function inFixedLayer(el: Element): boolean {
   const win = windowOf(el);
   for (let box: Element | null = el; box && box !== el.ownerDocument.body; box = box.parentElement) {
-    const position = win.getComputedStyle(box).position;
-    if (position === "fixed") return true;
-    if (position === "sticky") {
+    // A fixed layer is not counted: a menu fixed to the window follows its anchor in the page as it scrolls.
+    if (win.getComputedStyle(box).position === "sticky") {
       // Stuck whole inside the view: the page scrolls under it. Taller than the view, it scrolls with the page.
       const r = box.getBoundingClientRect();
       if (r.height >= 0.8 * win.innerHeight && r.top >= 0 && r.bottom <= win.innerHeight + 1) return true;

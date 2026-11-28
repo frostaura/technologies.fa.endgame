@@ -58,18 +58,6 @@
     },
     {
       "flow": "SHL-03",
-      "step": 1,
-      "size": "phone",
-      "reason": "The header's mark and breadcrumb are a laptop's: a phone's header is one row (Up to, where you are, your account), which step 5 and SHL-07 teach."
-    },
-    {
-      "flow": "SHL-03",
-      "step": 2,
-      "size": "phone",
-      "reason": "The header's mark and breadcrumb are a laptop's: a phone's header is one row (Up to, where you are, your account), which step 5 and SHL-07 teach."
-    },
-    {
-      "flow": "SHL-03",
       "step": 3,
       "size": "phone",
       "reason": "The header's mark and breadcrumb are a laptop's: a phone's header is one row (Up to, where you are, your account), which step 5 and SHL-07 teach."
