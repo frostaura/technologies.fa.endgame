@@ -22,8 +22,12 @@ const TEXT_EXTENSIONS = [
 ];
 export const EXTENSIONS = [...IMAGE_EXTENSIONS, ".pdf", ...TEXT_EXTENSIONS];
 
-/** Model tiers whose every model takes images (`ModelEntry.InputModalities`); the `chat` route reads text only. */
-const IMAGE_TIERS = new Set(["research", "build", "build-t1", "build-t3"]);
+/**
+ * Model tiers none of whose models takes images (`ModelEntry.InputModalities`): `build-t2` is `z-ai/glm-5.2` alone. Every
+ * other route carries at least one model that reads pictures, and a call with a picture goes only to those
+ * (`ModelGatewayOptions.ModelsFor`), so it takes them — `chat`, Endgame's own assistant, among them.
+ */
+const TEXT_ONLY_TIERS = new Set(["build-t2"]);
 /** Tiers whose route searches the web (`ModelRoute.WebSearch`). */
 const SEARCH_TIERS = new Set(["research"]);
 
@@ -124,9 +128,9 @@ export function view(a: DemoAttachment): ConversationAttachment {
   return { id: a.id, name: a.name, contentType: a.contentType, kind: a.kind, bytes: a.bytes, pages: a.pages, characters: a.characters, runId: a.runId };
 }
 
-/** Whoever answers at a tier can look at images. */
+/** Whoever answers at a tier can look at images: at least one model on its route reads them. */
 export function takesImages(tier: string): boolean {
-  return IMAGE_TIERS.has(tier);
+  return !TEXT_ONLY_TIERS.has(tier);
 }
 
 const SKILLS: ConversationCapabilities["skills"] = [

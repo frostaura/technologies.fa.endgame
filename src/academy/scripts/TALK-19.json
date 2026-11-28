@@ -24,6 +24,10 @@
               {
                 "name": "members.csv",
                 "text": "name,joined\nAda,2024-01-02\nBo,2024-03-04\n"
+              },
+              {
+                "name": "booking-screen.png",
+                "base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mNk+M9Qz0AEYBxVSF+FAP5FDvcfRYWgAAAAAElFTkSuQmCC"
               }
             ]
           }
@@ -36,7 +40,7 @@
       ],
       "highlight": {
         "text": "court-rules.md",
-        "note": "Attach, drop or paste files: each is a chip, uploaded as it is added."
+        "note": "Attach, drop or paste files — pictures too: each is a chip, uploaded as it is added."
       }
     },
     {
@@ -90,7 +94,7 @@
     {
       "title": "A picture where whoever answers reads text only",
       "persona": "owner",
-      "scenario": "established",
+      "scenario": "talk-text-only-employee",
       "start": "/",
       "steps": [
         {
@@ -100,6 +104,16 @@
             {
               "wait": {
                 "text": "A message here costs at most"
+              }
+            },
+            {
+              "click": {
+                "text": "Kasper · Software engineer"
+              }
+            },
+            {
+              "wait": {
+                "text": "Talking to Kasper"
               }
             },
             {
@@ -120,7 +134,7 @@
           ],
           "highlight": {
             "text": "reads text only",
-            "note": "A picture where whoever answers reads text only is refused before sending."
+            "note": "Kasper thinks on a model that reads text only, so a picture for him is refused before sending."
           }
         }
       ]

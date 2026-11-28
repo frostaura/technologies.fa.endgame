@@ -160,24 +160,54 @@ describe("the composer", () => {
     expect(screen.queryByText("Wait for the files to be added.")).toBeNull();
   });
 
-  it("says before sending that an image cannot go to an answerer that reads text only", async () => {
-    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
-    await box();
+  it("says before sending that an image cannot go to an answerer that reads text only, and never offers a PDF instead", async () => {
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }));
+    // An employee whose thinking power is build-t2: its only model reads text only.
+    const textOnly: ConversationCapabilities = { ...CAPS, answerer: { kind: "employee", name: "Glen", role: "Software engineer", employeeId: "e-glen", tier: "build-t2" } };
     stub = stubApi({
       "GET /api/me": json(ME),
       "GET /api/tree": json(TREE),
       "GET /api/conversations": json({ scope: "acme", conversationId: null, employeeId: null, messages: [], turns: [] }),
-      "GET /api/conversations/capabilities": json(CAPS),
+      "GET /api/conversations/capabilities": json(textOnly),
       "POST /api/conversations/estimate": json({ credits: 0.5, ceiling: 1.4, basis: "" }),
       "POST /api/conversations/attachments": json({ id: "f2", name: "shot.png", contentType: "image/png", kind: "image", bytes: 70, pages: null, characters: null, runId: null }, 201),
     });
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    await box();
     const picker = document.querySelector("input[type=file]") as HTMLInputElement;
     await act(async () => {
       fireEvent.change(picker, { target: { files: [new File([new Uint8Array([137, 80, 78, 71])], "shot.png", { type: "image/png" })] } });
     });
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("reads text only"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Glen reads text only"));
+    const said = screen.getByRole("alert").textContent ?? "";
+    // A PDF is read for its words alone, so a picture inside one would not be seen: it is not offered as a way round.
+    expect(said).toContain("a picture inside a PDF is not seen either");
+    expect(said).not.toContain("put it in a PDF");
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("lets a picture go to an answerer one of whose models can look at it", async () => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }));
+    const sees: ConversationCapabilities = { ...CAPS, attachments: { ...LIMITS, images: true } };
+    stub = stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/tree": json(TREE),
+      "GET /api/conversations": json({ scope: "acme", conversationId: null, employeeId: null, messages: [], turns: [] }),
+      "GET /api/conversations/capabilities": json(sees),
+      "POST /api/conversations/estimate": json({ credits: 0.5, ceiling: 1.4, basis: "" }),
+      "POST /api/conversations/attachments": json({ id: "f3", name: "shot.png", contentType: "image/png", kind: "image", bytes: 70, pages: null, characters: null, runId: null }, 201),
+      "POST /api/conversations": json({ id: "r1" }, 201),
+    });
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    const input = await box();
+    const picker = document.querySelector("input[type=file]") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(picker, { target: { files: [new File([new Uint8Array([137, 80, 78, 71])], "shot.png", { type: "image/png" })] } });
+    });
+    await waitFor(() => expect(document.querySelector("[data-attachment-chip=ready]")).toBeTruthy());
+    expect(screen.queryByText(/reads text only/)).toBeNull();
+    fireEvent.change(input, { target: { value: "What is this?" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
   });
 });
 

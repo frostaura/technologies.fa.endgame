@@ -329,8 +329,10 @@ area("WorkEndpoints", {
     const worker = employeeId ? world.employees.find((e) => e.id === employeeId && e.status !== "released") : undefined;
     if (employeeId && !worker) throw notFound("The employee");
     if (worker?.status === "paused") throw conflict(`${worker.name} is paused, so they are given no new work. Resume them first.`);
-    if (files.some((f) => f.kind === "image") && !takesImages(worker?.jobDescription.modelTier ?? "chat"))
-      throw new Refusal(problem(422, "images_not_accepted", "Images cannot be sent here", `${worker?.name ?? "Endgame’s assistant"} reads text only, so an image cannot be sent to it. Take the image off, or attach it as a PDF.`));
+    // In the control plane's words (`ConversationAttachmentService.ForSendAsync`).
+    const image = files.find((f) => f.kind === "image");
+    if (image && !takesImages(worker?.jobDescription.modelTier ?? "chat"))
+      throw new Refusal(problem(422, "images_not_accepted", "Whoever answers here cannot look at images", `${image.name} is an image, and whoever answers here reads text only. Remove it, or describe what it shows in words.`));
     const narrowBody = (req.body.narrow ?? {}) as Record<string, unknown>;
     const narrow = { ...(narrowBody.noWebSearch === true ? { noWebSearch: true } : {}), ...(narrowBody.answerOnly === true ? { answerOnly: true } : {}) };
     const given = str(req.body, "conversationId");
