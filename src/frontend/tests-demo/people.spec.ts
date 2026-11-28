@@ -65,12 +65,19 @@ test.describe("the people pages on a wide desktop", () => {
     // The one table: every proposal's state in the same column.
     const tags = page.locator("[data-table] .tbl-row > [data-kind='status']");
     await expect(tags).toHaveCount(3);
-    const rights = await tags.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(new Set(rights).size).toBe(1);
+    for (const table of await page.locator("[data-table]").all()) {
+      const lefts = await table.locator(".tbl-row > [data-kind='status']").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+      expect(new Set(lefts).size).toBe(1);
+    }
+    // The two lists side by side where the page has the room, their tops level, neither a row a screen wide (console-desktop 32).
+    const waitingBox = await page.getByRole("region", { name: "Waiting for you" }).boundingBox();
+    const decidedBox = await page.getByRole("region", { name: "Decided" }).boundingBox();
+    expect(Math.abs((waitingBox?.y ?? 0) - (decidedBox?.y ?? -9))).toBeLessThanOrEqual(1);
+    expect(waitingBox?.width ?? 9999).toBeLessThan(900);
     // A waiting proposal says whether it fits the budget, not "Waiting for you" again under that heading (real-stack 47).
     const waiting = page.getByRole("region", { name: "Waiting for you" });
     await expect(waiting.getByText("Waiting for you", { exact: true })).toHaveCount(0);
-    await expect(waiting.getByText("More than the budget has room for")).toBeVisible();
+    await expect(waiting.getByText("Over budget", { exact: true })).toBeVisible();
     // The recurring role is a row of its card, never a card inside a card.
     const recurring = page.getByRole("list", { name: "Recurring roles" }).locator("li").first();
     expect(await recurring.evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe("0px");
@@ -190,5 +197,93 @@ test.describe("the people pages on a portrait tablet", () => {
     await open(page, "default", "/people?scope=northwind");
     const terms = await page.locator("section[aria-labelledby='roles-title'] dt").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(new Set(terms).size).toBe(2);
+  });
+});
+
+test.describe("round four", () => {
+  test("a memory reads as words: no harness marker, three lines at most, the evidence whole behind a press (real-stack 50)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "s4-employee-long-record");
+    const memory = page.getByRole("list", { name: "Memory entries" });
+    await expect(memory).not.toContainText("characters cut");
+    const first = memory.getByRole("listitem").first();
+    await expect(first.getByRole("button", { name: "Show the evidence" })).toBeVisible();
+    await first.getByRole("button", { name: "Show the evidence" }).click();
+    const evidence = first.getByLabel("The evidence");
+    await expect(evidence).toContainText("PUT api/bookings/");
+    expect(await evidence.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/mono/i);
+    // Every entry's words are three lines at most.
+    const lines = await memory.locator("span.line-clamp-3").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))));
+    expect(Math.max(...lines)).toBeLessThanOrEqual(3);
+    await expect(page.getByText("Free", { exact: true })).toHaveCount(0);
+  });
+
+  test("People: both tables' columns stand at the same places, and a role not changed here is the field's own box (console-desktop 35, 44)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "default", "/people?scope=northwind");
+    const heads = await page.locator("[data-table] .tbl-head").evaluateAll((hs) => hs.map((h) => [...h.children].slice(0, 4).map((c) => Math.round(c.getBoundingClientRect().left))));
+    expect(heads.length).toBe(2);
+    expect(heads[0]).toEqual(heads[1]);
+    const role = page.locator("[data-table] .tbl-row > [data-kind='text']:nth-child(2)");
+    const boxes = await role.evaluateAll((els) => els.map((e) => {
+      const box = (e.querySelector("[data-select], [data-role-fixed]") as HTMLElement).getBoundingClientRect();
+      return [Math.round(box.left), Math.round(box.height)];
+    }));
+    expect(new Set(boxes.map((b) => b[0])).size).toBe(1);
+    expect(new Set(boxes.map((b) => b[1])).size).toBe(1);
+  });
+
+  test("hiring: the action beside the title (console-desktop 36)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "s4-hiring");
+    const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+    const ask = await page.getByRole("button", { name: "Ask for a hire" }).boundingBox();
+    expect(Math.abs((ask?.y ?? 0) - (title?.y ?? 0))).toBeLessThanOrEqual(8);
+  });
+
+  test("an employee's page ends in one card: the job and the contractors together (console-desktop 37)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "s4-employee-long-record");
+    const job = page.locator("section[aria-labelledby='job-title']");
+    const briefed = page.locator("section[aria-labelledby='contractors-title']");
+    const card = await job.locator("xpath=ancestor::aside[1]/div/*[1]").boundingBox();
+    const inner = await briefed.boundingBox();
+    expect((inner?.y ?? 0) + (inner?.height ?? 0)).toBeLessThanOrEqual((card?.y ?? 0) + (card?.height ?? 0) + 1);
+  });
+});
+
+test.describe("round four on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test("forty pieces of work stay a few screens, two lines each (console-small 43)", async ({ page }) => {
+    await open(page, "s4-employee-long-record");
+    await page.getByRole("button", { name: "Show all 40 pieces of work" }).click();
+    const list = await page.getByRole("list", { name: "Tasks" }).boundingBox();
+    expect(list?.height ?? 99999).toBeLessThan(4600);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("the employee's More is a menu over the page, never a block that pushes it down (console-small 44)", async ({ page }) => {
+    await open(page, "s4-employee-long-record");
+    const before = await page.getByRole("region", { name: "Track record" }).boundingBox();
+    await page.getByRole("group", { name: "Actions" }).getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("button", { name: "Reassign" })).toBeVisible();
+    const after = await page.getByRole("region", { name: "Track record" }).boundingBox();
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Reassign" })).toBeHidden();
+  });
+
+  test("your account: the three figures share a line in the header card, none stranded (console-small 5)", async ({ page }) => {
+    await open(page, "account");
+    const tops = await page.getByRole("region", { name: "Your account at a glance" }).locator(":scope > *").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.length).toBe(3);
+    expect(new Set(tops).size).toBe(1);
+  });
+
+  test("a hire's state is a word or two, never cut (console-small 6)", async ({ page }) => {
+    await open(page, "s4-hiring");
+    const tags = page.getByRole("main").locator("[data-table] .tbl-row [data-kind='status'] span");
+    expect(await tags.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]);
   });
 });

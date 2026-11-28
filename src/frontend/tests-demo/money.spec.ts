@@ -349,3 +349,98 @@ test.describe("round three", () => {
     }
   });
 });
+
+test.describe("round four", () => {
+  test("credits on a phone: every level a block with its two figures in the same two places, a 44 px fold (console-small 2)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, "default", "/credits");
+    await page.getByRole("button", { name: /Every level/ }).click();
+    const rows = page.getByRole("list", { name: "Budgets" }).locator(":scope > li");
+    expect(await rows.count()).toBeGreaterThan(8);
+    const spentX = new Set<number>();
+    const capX = new Set<number>();
+    for (const row of await rows.all()) {
+      const [spent, cap] = await row.locator("dd").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+      spentX.add(spent ?? -1);
+      capX.add(cap ?? -1);
+    }
+    expect(spentX.size, "the spent figures wander").toBe(1);
+    expect(capX.size, "the caps wander").toBe(1);
+    for (const fold of await page.getByRole("button", { name: /what is in/ }).all()) {
+      const box = await fold.boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    }
+    await noSideways(page);
+  });
+
+  test("credits on a desktop: each column's figures end on one edge, whatever the row's action says (console-desktop 39, real-stack 23)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "default", "/credits");
+    const rows = page.getByRole("list", { name: "Budgets" }).locator(":scope > li");
+    const spent = await rows.locator('[data-kind="text"] span.tabular-nums').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+    const caps = await rows.locator('[data-kind="figure"] span.whitespace-nowrap').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+    expect(new Set(spent).size).toBe(1);
+    expect(new Set(caps).size).toBe(1);
+  });
+
+  test("notifications: a day group's times agree with it, and a wide row keeps its time and 'Mark read' on the title's line (real-stack 20–21)", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await open(page, "default", "/notifications");
+    const groups = page.getByRole("main").getByRole("list", { name: "Notifications" }).locator(":scope > li");
+    for (const group of await groups.all()) {
+      const day = (await group.locator("h2").textContent()) ?? "";
+      for (const time of await group.locator("time").allTextContents()) {
+        if (day === "Today") expect(time).toMatch(/ago|just now/);
+        else expect(time, `${day}: ${time}`).toMatch(/^\d\d:\d\d$/);
+      }
+    }
+    const row = page.getByRole("main").locator('li[data-notification][data-read="false"]').first();
+    const title = await row.getByRole("link").first().boundingBox();
+    const mark = await row.getByRole("button", { name: "Mark read" }).boundingBox();
+    expect(Math.abs((mark?.y ?? 0) - (title?.y ?? 0))).toBeLessThanOrEqual(12);
+    expect(title?.width ?? 9999).toBeLessThanOrEqual(740);
+  });
+
+  test("God mode: no figure's caption is cut, and a phone's card actions are a grid (console-desktop 38, console-small 46)", async ({ page }) => {
+    for (const width of [1440, 1512, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "god-mode", undefined, "operator");
+      expect(await cut(page, "[data-org] span.truncate, [data-org] p.truncate, [data-org] .sm\\:truncate"), `${width}: a caption is cut`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, "god-mode", undefined, "operator");
+    const card = page.locator("[data-org]").first();
+    const top = await card.getByRole("button", { name: "Top up" }).boundingBox();
+    const deepest = await card.getByRole("button", { name: "Deepest overdraft" }).boundingBox();
+    expect(Math.abs((top?.y ?? 0) - (deepest?.y ?? -99))).toBeLessThanOrEqual(1);
+  });
+
+  test("System in technical mode: what is not answering first, each card ending with its content (console-desktop 41)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "status-unhealthy", "/system", "owner", true);
+    const cards = page.getByRole("list", { name: "Services" }).locator("[data-service]");
+    expect(await cards.first().getAttribute("data-state")).not.toBe("healthy");
+    const heights = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(Math.min(...heights)).toBeLessThan(Math.max(...heights));
+  });
+
+  test("sign-in is one centred composition at laptop widths (console-desktop 40)", async ({ page }) => {
+    for (const width of [1280, 1512]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "fresh-install", undefined, "signed-out");
+      const card = await page.getByRole("heading", { name: "Sign in" }).locator("xpath=ancestor::div[contains(@class,'shadow-card')][1]").boundingBox();
+      const aside = await page.getByRole("complementary", { name: "What Endgame does" }).boundingBox();
+      const left = card?.x ?? 0;
+      const right = width - ((aside?.x ?? 0) + (aside?.width ?? 0));
+      expect(Math.abs(left - right), `${width}: lopsided`).toBeLessThanOrEqual(40);
+    }
+  });
+
+  test("an empty operator log on a phone has what it would hold straight under it (console-small 45)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, "s4-operator-log-empty");
+    const empty = await page.getByText("If anyone does, it is written here first.").boundingBox();
+    const note = await page.getByRole("heading", { name: "What is written here" }).boundingBox();
+    expect((note?.y ?? 9999) - ((empty?.y ?? 0) + (empty?.height ?? 0))).toBeLessThan(80);
+  });
+});

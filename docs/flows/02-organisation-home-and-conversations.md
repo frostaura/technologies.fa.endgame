@@ -1230,13 +1230,13 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
   4. Each row shows:
      - a blue dot when unread (read aloud as "Unread"), with the title in bold — the only way unread is marked; a read row has neither;
      - the title as a link, cut at a word and never inside a quotation — where the server cut it inside one, the quotation is closed after the "…"; its quotation marks are always curly, a quotation inside one single ("‘Done by’"), and a run's raw label inside a quoted title ("Change Web: ", "Build: ") is dropped;
-     - one line of detail, cut the same way — a notice raised before details were written plainly, whose detail is a raw tool line ("adjust_setting: …", "try_again: …") with no technical line beside it, shows no detail in normal mode; technical mode shows that line;
+     - one line of detail, cut the same way, its quotation marks curly and every quotation it opens closed — a notice raised before details were written plainly, whose detail is a raw tool line ("adjust_setting: …", "try_again: …") with no technical line beside it, shows no detail in normal mode; technical mode shows that line;
      - a tag: "Verdict", "Approval", "Hire", "Budget", "Credits", "Overdraft", "App", "Security" or "Top-up request" (anything else "Update"); amber for an urgent one not yet answered, grey otherwise;
      - "Answered" (green) when what it asked is already answered — or "Closed" (grey) for an approval whose work ended before anyone answered it; such a row has no dot and no "Mark read", and its title is plain;
      - "Also e-mailed" when it was;
      - in technical mode, the raw kind;
-     - "Mark read", a quiet button at the end of the tag line, when unread — at every width;
-     - how long ago, at the end of the title's first line, in every row at every width (in the bell's narrow list, at the end of the tag line, before "Mark read");
+     - "Mark read", a quiet button at the end of the tag line, when unread; where the page is wide (from about 960 px of page), the tags, the time and "Mark read" sit together at the end of the title's line;
+     - when it came, at the end of the title's first line: how long ago under "Today", the time of day ("17:52") under "Yesterday" or a date, so a row never contradicts its group (in the bell's narrow list, how long ago, at the end of the tag line, before "Mark read");
      - the detail's figures written the console's way ("361 of 450 credits", "−402"), without the scope path the title already names.
   5. An aside "What you are told about" (on a phone a folded row, "Verdicts, approvals, hires, budgets, credits, apps and security") lists: "A verdict waiting for your call", "An approval the work is waiting on", "A hire proposed", "A budget at 80% and at its cap", "Credits at zero, halfway to the overdraft limit, and at it", "An app that stopped working", "A security review that found a problem", "For FrostAura’s operators: an Owner asking for a top-up". It adds: "Owners and Admins are told about what their grant covers; others see an empty feed."
 - **You know it worked when:** the page lists your notices, newest first.
@@ -1384,7 +1384,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Steps:**
   1. Heading "System status", with "Every service, asked directly whether it is healthy." and a "Check again" button. On first load: "Checking every service…".
   2. A white summary card across the page shows "All services healthy" with a green tick and the tag "Healthy", or "{n} of {m} services unhealthy" with a warning sign and the tag "Needs attention", and "Checked at {hh:mm:ss}", on the 24-hour clock ("Checked at 14:05:09").
-  3. Beneath it, one card per configured service (two, three or four across as the screen widens), in this order: "Control plane", "Edge", "Runner", "Dock", "Database", "Console", "Cloudflare and backups", "Telemetry collector", then any extras. Each shows its latency ("{n} ms" or "{n.n} s"), a "Healthy" / "Unhealthy" badge, and any detail.
+  3. Beneath it, one card per configured service (two, then four across as the screen widens), each ending with its content: every service not answering first, then in this order: "Control plane", "Edge", "Runner", "Dock", "Database", "Console", "Cloudflare and backups", "Telemetry collector", then any extras. Each shows its latency ("{n} ms" or "{n.n} s"), a "Healthy" / "Unhealthy" tag, and any detail. "Check again" stands on the heading's line.
   4. The page re-checks every 10 seconds while focused. "Check again" forces a check, spinning while it runs.
 - **You know it worked when:** "All services healthy" with one card per service.
 - **Variations and refusals:**
