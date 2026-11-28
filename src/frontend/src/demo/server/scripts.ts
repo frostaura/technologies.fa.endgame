@@ -1,5 +1,5 @@
 import type { Employee } from "@/store/types";
-import { storyFor, type PlanItemStory, type Story } from "../world/story";
+import { shareOf, storyFor, type PlanItemStory, type Story } from "../world/story";
 import { append, defineScript, settle, Script } from "./engine";
 import { contractor, ensureNode, hireEmployee, newApp, notify, setStage, startRun } from "./mutations";
 import { clampWords, oneLine, quotedWords, titleOf } from "./http";
@@ -360,7 +360,10 @@ defineScript("research", (world, run) => {
     const i = w.ideas.find((x) => x.id === p.ideaId);
     if (!i) return;
     const method = (story.verdict.method ?? {}) as Record<string, unknown>;
-    i.verdict = { ...story.verdict, method: { ...method, strands: story.strands.map((st) => ({ id: st.id, title: st.title, sources: st.sources.length + 4, searches: 7, confidence: "medium" })), sources: story.strands.flatMap((st) => st.sources) } } as never;
+    // Each strand's searches are its share of the research's own count, and its sources are the ones it read: the verdict's
+    // totals are the sum of its strands.
+    const total = typeof method.searches === "number" ? method.searches : 7 * story.strands.length;
+    i.verdict = { ...story.verdict, method: { ...method, strands: story.strands.map((st, n, all) => ({ id: st.id, title: st.title, sources: st.sources.length, searches: shareOf(total, n, all.length), confidence: "medium" })), sources: story.strands.flatMap((st) => st.sources) } } as never;
     const rl = story.verdict.redLines as { breached?: boolean; line?: string } | undefined;
     i.redLine = rl?.breached ? (rl.line ?? "a red line") : null;
     i.status = "verdict";

@@ -174,9 +174,13 @@ describe("RunView", () => {
     // A folded part draws none of its hundreds of technical lines until it is opened.
     expect(screen.queryByText("Model call: vendor/small for research")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Getting ready/ }));
-    expect(screen.getByText("Model call: vendor/small for research")).toBeTruthy();
+    // A call and its answer are one line (real-stack 47): the model call with its reply, the tool call with its refusal.
+    expect(screen.getByText(/^Model call: vendor\/small for research/)).toBeTruthy();
     expect(screen.getByText("Denied: shell.exec")).toBeTruthy();
-    expect(screen.getByText("Rule: protected floor")).toBeTruthy();
+    expect(screen.getByText(/Rule: protected floor/)).toBeTruthy();
+    expect(screen.queryByText(/^Raw event/)).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: /^Event #/ })[0] as HTMLElement);
+    expect(screen.getByRole("button", { name: "Hide the event" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Trace" })).toBeTruthy();
   });
 

@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { normaliseVerdict, searchTotal, shownStrands } from "./verdictModel";
+
+const strand = (id: string, searches: number | null) => ({ id, title: id, searches, sources: 3, confidence: "high" });
+
+describe("a verdict's research totals (desktop 26)", () => {
+  it("adds the strands up when every strand counted its searches", () => {
+    const v = normaliseVerdict({ outcome: "change", method: { searches: 13, strands: [strand("existing", 7), strand("gap", 7), strand("demand", 7)] } }, "v");
+    expect(searchTotal(v)).toBe(21);
+  });
+
+  it("keeps research's own count when a strand did not count", () => {
+    const v = normaliseVerdict({ outcome: "build", method: { searches: 13, strands: [strand("existing", 7), strand("gap", null)] } }, "v");
+    expect(searchTotal(v)).toBe(13);
+  });
+
+  it("lists no market strand over a red line, where the market was not researched", () => {
+    const v = normaliseVerdict(
+      {
+        outcome: "do-not-build",
+        existing: { evidence: "Not looked into further once the red line was found." },
+        gap: { evidence: "Not looked into." },
+        demand: { evidence: "No evidence was gathered for an idea that crosses a red line." },
+        method: { strands: [strand("existing", 1), strand("red-lines", 3)] },
+      },
+      "v",
+    );
+    expect(shownStrands(v).map((x) => x.id)).toEqual(["red-lines"]);
+  });
+});

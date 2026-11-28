@@ -199,6 +199,31 @@ test.describe("a verdict's layout", () => {
   });
 });
 
+test.describe("a verdict's figures and headline (round four)", () => {
+  test.use({ viewport: { width: 1512, height: 900 } });
+
+  test("the headline uses the hero's width, and the research totals are the sum of its strands (desktop 25, 26)", async ({ page }) => {
+    expect(await open(page, "verdict-change")).toEqual([]);
+    const h1 = page.getByRole("heading", { level: 1 });
+    const lines = await h1.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+    expect(lines).toBe(1);
+    const method = page.locator("[data-side-panel]").getByRole("region", { name: "How this was researched" });
+    const total = Number(((await method.getByText(/\d+ searches ·/).first().textContent()) ?? "").match(/(\d+) searches/)?.[1]);
+    const strands = await method.getByRole("list", { name: "Strands" }).locator("li").allTextContents();
+    const sum = strands.reduce((n, t) => n + Number(t.match(/(\d+) searches?/)?.[1] ?? 0), 0);
+    expect(total).toBe(sum);
+    // Never a card holding only its heading.
+    await expect(page.getByRole("region", { name: "Red-line screen" }).locator("p")).toHaveCount(1);
+  });
+
+  test("over a red line no market strand is listed as researched (desktop 26)", async ({ page }) => {
+    expect(await open(page, "verdict-red-line")).toEqual([]);
+    const method = page.locator("[data-side-panel]").getByRole("region", { name: "How this was researched" });
+    await expect(method.getByText("Looked for existing products")).toHaveCount(0);
+    await expect(method.getByText("Suggested home")).toHaveCount(0);
+  });
+});
+
 test.describe("a new idea", () => {
   test("at 1920 sets the form two across beside what happens next, what research costs and ideas to start from", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -208,7 +233,11 @@ test.describe("a new idea", () => {
     expect(Math.abs((idea?.y ?? 0) - (where?.y ?? 999))).toBeLessThanOrEqual(2);
     expect((where?.x ?? 0) - (idea?.x ?? 0)).toBeGreaterThan(400);
     const side = page.locator("[data-side-panel]");
-    await expect(side.getByRole("list", { name: "Steps" }).locator(":scope > li")).toHaveCount(6);
+    // What happens next is the page's own, under the form, three across; the side holds the costs and ideas (real-stack 27).
+    const next = page.locator("main").getByRole("region", { name: "What happens next" });
+    await expect(next.getByRole("list", { name: "Steps" }).locator(":scope > li")).toHaveCount(6);
+    const stepTops = await next.getByRole("list", { name: "Steps" }).locator(":scope > li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(stepTops).size).toBe(2);
     await expect(side.getByText("What research costs here")).toBeVisible();
     await expect(side.getByText("Start from what you run")).toBeVisible();
     // The constraint chips are chips: the standard height with a mouse.
@@ -218,6 +247,20 @@ test.describe("a new idea", () => {
     await side.getByRole("button").first().click();
     await expect(page.getByLabel("The idea")).not.toHaveValue("");
   });
+
+  for (const width of [1512, 1920]) {
+    test(`at ${width} the page and its side end near each other: no short form beside a long column (real-stack 27)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(await open(page, "default", "/start")).toEqual([]);
+      const form = await page.locator("main form").boundingBox();
+      const side = await page.locator("[data-side-panel]").boundingBox();
+      const formEnd = (form?.y ?? 0) + (form?.height ?? 0);
+      const sideEnd = (side?.y ?? 0) + (side?.height ?? 0);
+      expect(sideEnd - formEnd, "the side runs far past the page").toBeLessThan(200);
+      // What it says it can spend says what it counts.
+      await expect(page.locator("[data-side-panel]").getByText(/Can be spent here/)).toBeVisible();
+    });
+  }
 
   for (const width of [1280, 1512, 1920, 2560]) {
     test(`at ${width} fills the page column in one order: the idea beside how it starts, no gutter before the side panel`, async ({ page }) => {

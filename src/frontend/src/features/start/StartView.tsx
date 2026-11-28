@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { TAP } from "@/lib/touch";
 import { Link } from "@/components/Link";
-import { Failed, Loading, Skeleton } from "@/components/states";
+import { Failed, Loading, Skeleton, Spinner } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { CHIP } from "@/components/ui/chip";
 import { Input, Select, Textarea } from "@/components/ui/field";
@@ -133,18 +133,17 @@ export function StartView() {
     <AppShell
       crumbs={org ? [{ label: org.name, href: active.entered ? paths.homeOf(org.slug) : paths.home() }, { label: "New idea" }] : [{ label: "Start" }]}
       aside={
+        // Beside the form: what research costs here, and ideas to start from. What happens next is the page's own, under the
+        // form, so the page and its side end near each other rather than a short form beside a long column (real-stack 27).
         refused ? undefined : (
           [
-            <SideCard key="next" label="What happens next">
-              <NextSteps scope={firstRun ? null : (scope ?? null)} division={place && place.scope !== org?.slug ? place.label : null} />
-            </SideCard>,
             !firstRun && scope && (
-              <SideCard key="costs" title="What research costs here">
+              <SideCard key="costs" title={<span className="font-display">What research costs here</span>}>
                 <Costs scope={scope} estimate={estimate.kind === "loaded" ? estimate.estimate.credits : null} />
               </SideCard>
             ),
             !firstRun && org && <Examples key="examples" organisation={org.slug} tree={tree.data ?? null} onPick={startFrom} />,
-          ]
+          ].filter(Boolean)
         )
       }
     >
@@ -166,7 +165,7 @@ export function StartView() {
           </Link>
         </section>
       ) : (
-        <form onSubmit={(e) => void submit(e)} className="flex w-full max-w-form flex-col gap-8 xl:max-w-page" aria-describedby={submitError ? "start-error" : undefined}>
+        <form onSubmit={(e) => void submit(e)} className="flex w-full max-w-page flex-col gap-8" aria-describedby={submitError ? "start-error" : undefined}>
           <PageHeader className={RISE} title="What do you want to build?" lead="Describe it the way you would to a friend. Endgame researches it first, tells you plainly whether it is worth building, then builds and runs it." />
 
           {/*
@@ -296,6 +295,10 @@ export function StartView() {
               </div>
             </div>
           </div>
+
+          <section aria-label="What happens next" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4 sm:p-6", RISE, stagger(6))}>
+            <NextSteps scope={firstRun ? null : (scope ?? null)} division={place && place.scope !== org?.slug ? place.label : null} />
+          </section>
         </form>
       )}
     </AppShell>
@@ -329,9 +332,9 @@ function EstimatePanel({ state, scope, firstRun }: { state: EstimateState; scope
           </span>
         )}
         {state.kind === "loading" && (
-          <span role="status" data-state="loading" className="flex items-center gap-2 text-ink-muted">
-            <Skeleton className="h-4 w-28" />
-            <span className="sr-only">Estimating</span>
+          <span role="status" data-state="loading" className="flex items-center gap-2 text-sm text-ink-muted">
+            <Spinner />
+            Working out the estimate…
           </span>
         )}
       </div>
@@ -372,7 +375,7 @@ function NextSteps({ scope, division }: { scope: string | null; division: string
   const autonomy: Autonomy | null = scope ? (view.kind === "loaded" ? view.data : null) : null;
   return (
     <>
-      <h2 className="text-base font-semibold">What happens next</h2>
+      <h2 className="font-display text-lg font-semibold">What happens next</h2>
       {scope && view.kind === "loading" && (
         <Loading label="Loading how much happens on its own here" className="flex flex-col gap-4">
           <Skeleton className="h-12" />
@@ -382,11 +385,12 @@ function NextSteps({ scope, division }: { scope: string | null; division: string
       )}
       {scope && view.kind === "failed" && <Failed title="What happens next could not be worked out" reason={view.reason} status={view.status} onRetry={() => void query.refetch()} />}
       {(!scope || view.kind === "loaded") && (
-        <ol aria-label="Steps" className="flex flex-col">
+        // One column of steps joined by a line; where the page has the room, three across in two rows, read left to right.
+        <ol aria-label="Steps" className="flex flex-col page-medium:grid page-medium:grid-cols-2 page-medium:gap-x-8 page-medium:gap-y-5 page-wide:grid-cols-3">
           {nextSteps(autonomy, division).map(([title, text], i, all) => (
-            <li key={title} className={cn("relative flex gap-3.5 pb-4 last:pb-0", RISE, stagger(i))}>
-              {/* The line that joins each step to the next. */}
-              {i < all.length - 1 && <span aria-hidden className="absolute bottom-0 left-3.5 top-8 w-px -translate-x-1/2 bg-border-strong" />}
+            <li key={title} className={cn("relative flex gap-3.5 pb-4 last:pb-0 page-medium:pb-0", RISE, stagger(i))}>
+              {/* The line that joins each step to the next, in the one column only. */}
+              {i < all.length - 1 && <span aria-hidden className="absolute bottom-0 left-3.5 top-8 w-px -translate-x-1/2 bg-border-strong page-medium:hidden" />}
               <span
                 aria-hidden
                 className={cn(
@@ -415,6 +419,9 @@ function Costs({ scope, estimate }: { scope: string; estimate: number | null }) 
   if (!credits.data) return <p className="text-sm text-ink-muted">The figures could not be read just now. The estimate is still shown before anything is charged.</p>;
   const c = credits.data;
   const room = roomFor(c, scope);
+  // The room counts the overdraft the organisation may still use, so it can be more than the balance the header shows: it says
+  // so, rather than reading as a second balance (real-stack 26).
+  const overdraft = Number.isFinite(room) && room > Math.max(0, c.balance - (c.heldCredits ?? 0)) + 0.5;
   return (
     <StatRow cols={2}>
       <Stat
@@ -425,9 +432,9 @@ function Costs({ scope, estimate }: { scope: string; estimate: number | null }) 
       />
       <Stat
         plain
-        label="To spend here"
+        label="Can be spent here"
         value={c.neverToppedUp ? "0" : Number.isFinite(room) ? formatNumber(Math.floor(room)) : NO_VALUE}
-        caption={c.neverToppedUp ? "none added yet" : "credits left here"}
+        caption={c.neverToppedUp ? "none added yet" : overdraft ? "overdraft included" : "credits left here"}
       />
       {c.estimates && c.estimates.pieces > 0 && (
         <Stat plain className="col-span-2" label="Estimates here" value={estimateFigure(c.estimates)} caption={`across ${plural(c.estimates.pieces, "piece")} of work`} />
@@ -443,7 +450,7 @@ function Examples({ organisation, tree, onPick }: { organisation: string; tree: 
   const examples = exampleIdeas(open, tree);
   if (examples.length === 0) return null;
   return (
-    <SideCard title="Start from what you run">
+    <SideCard title={<span className="font-display">Start from what you run</span>}>
       <ul className="flex flex-col gap-2">
         {examples.map((e) => (
           <li key={e.idea}>
@@ -458,8 +465,9 @@ function Examples({ organisation, tree, onPick }: { organisation: string; tree: 
           </li>
         ))}
       </ul>
+      {/* The ideas above are mostly ones around the apps it runs; the link says how many the portfolio itself holds (real-stack 28). */}
       <Link href={paths.suggestions(organisation)} className={cn(LINK, "self-start", TAP)}>
-        Ideas from your portfolio
+        Ideas from your portfolio{open.length > 0 ? ` (${formatNumber(open.length)} open)` : ""}
       </Link>
     </SideCard>
   );

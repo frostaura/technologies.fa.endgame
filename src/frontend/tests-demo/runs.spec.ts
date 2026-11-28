@@ -91,13 +91,21 @@ for (const width of [375, 768, 1024, 1512, 1920, 2560]) {
     if (width >= 1920) expect(split, "the plan stands beside the steps").toBe(1);
     if (width <= 1512) expect(split).toBe(0);
     if (split) {
-      const steps = await page.getByRole("heading", { name: "Step by step" }).boundingBox();
-      const plan = await page.locator("#plan-title").boundingBox();
-      expect(plan && steps && plan.x > steps.x + 300, "the plan is beside the steps").toBe(true);
-      // The steps keep a readable width beside it: never a squeezed column with its tags cut.
+      // The plan and the steps share the main column, at its width; how it ended and the figures stand beside them (desktop 32).
+      const steps = await page.locator("ol[aria-label='Steps']").boundingBox();
+      const plan = await page.locator("section[aria-labelledby='plan-title']").boundingBox();
+      const ended = await page.getByRole("region", { name: "How it ended" }).boundingBox();
+      const cost = await page.getByRole("region", { name: "Cost" }).boundingBox();
+      expect(plan && steps && Math.abs(plan.x - steps.x) <= 2 && plan.y < steps.y, "the plan is above the steps, in one column").toBe(true);
+      expect(ended && steps && ended.x > steps.x + 300 && Math.abs(ended.y - (plan?.y ?? 0)) <= 24, "how it ended stands beside the plan, tops level").toBe(true);
+      expect(cost && ended && Math.abs(cost.x - ended.x) <= 2 && cost.y > ended.y, "the figures are under how it ended").toBe(true);
       const list = await page.locator("ol[aria-label='Steps']").boundingBox();
+      const planBox = await page.locator("section[aria-labelledby='plan-title']").boundingBox();
       expect(list?.width ?? 0).toBeGreaterThan(600);
+      expect(planBox?.width ?? 0, "the plan is never squeezed into a side column").toBeGreaterThan(600);
     }
+    // The title is never clamped to a narrow measure beside empty room: on one line from 1512 (desktop 32).
+    if (width >= 1512) expect(lines).toBe(1);
     expect(problems).toEqual([]);
   });
 }
@@ -113,6 +121,47 @@ test("a plan waiting on a phone: the decision first, its note before its answers
   const cardBox = await card.boundingBox();
   expect(note && approve && note.y < approve.y).toBe(true);
   expect(cardBox && pause && cardBox.y < pause.y, "the decision comes before the controls").toBe(true);
+});
+
+test("a run waiting for its plan's sign-off is not shown as live or working (small 37)", async ({ page }) => {
+  for (const [w, h] of [[375, 812], [1512, 900]] as const) {
+    await open(page, "build-waiting-on-plan", w, h);
+    await expect(page.getByText("Waiting for you", { exact: true }).first()).toBeVisible();
+    await expect(page.locator("[data-live]")).toHaveCount(0);
+    await expect(page.locator("ol[aria-label='Steps'] > li").getByText("Working", { exact: true })).toHaveCount(0);
+  }
+});
+
+test("a failed run says so first, with no offer of a control the page does not have (real-stack 44)", async ({ page }) => {
+  await open(page, "build-failed", 1512);
+  const ended = page.getByRole("region", { name: "How it ended" });
+  await expect(ended.getByRole("heading", { name: "It did not succeed" })).toBeVisible();
+  await expect(ended).toHaveAttribute("data-tone", "bad");
+});
+
+test("a run its budget stopped says why once, in the budget's own tag (desktop 31)", async ({ page }) => {
+  await open(page, "s3-budget-runs-out", 1512);
+  await page.evaluate(() => (window as unknown as { endgameDemo: { clock: (a: { seek: number }) => Promise<void> } }).endgameDemo.clock({ seek: 120000 }));
+  await expect(page.getByText("Stopped by its budget", { exact: true })).toBeVisible();
+  await expect(page.getByText("Did not succeed", { exact: true })).toHaveCount(0);
+  const ended = page.getByRole("region", { name: "How it ended" });
+  await expect(ended.getByText(/credit budget ran out/)).toHaveCount(1);
+});
+
+test("a researcher with no steps yet offers nothing to open (desktop 30)", async ({ page }) => {
+  await open(page, "research-running", 1512);
+  await expect(page.getByText("Hide its steps")).toHaveCount(0);
+  const empty = page.locator("li[data-group]").filter({ hasText: "Its first step shows here" });
+  expect(await empty.count()).toBeGreaterThan(0);
+  await expect(empty.first().locator("button")).toHaveCount(0);
+});
+
+test("on a narrow page column the four cost figures sit two by two, every caption whole (small 1)", async ({ page }) => {
+  await open(page, "run-long", 1024, 768);
+  const cut = await page.getByRole("region", { name: "Cost" }).locator(".truncate").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  expect(cut).toEqual([]);
+  const tops = await page.getByRole("region", { name: "Cost" }).locator(":scope > *").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(2);
 });
 
 test("a paused run shows no live pulse", async ({ page }) => {

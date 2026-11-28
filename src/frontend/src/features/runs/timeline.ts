@@ -22,6 +22,9 @@ export interface TimelineStep extends TraceStep {
   progress?: boolean;
   /** The tasks this one line made, when several were made at once. */
   tasks?: string[];
+  /** Technical mode: the event type this line ends with, and the later event folded into it (a model call and its reply). */
+  event?: string;
+  pairedSeq?: number;
 }
 
 /** The work before the plan's parts: placing it, hiring, planning. */
@@ -616,8 +619,15 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
       const step = describeEvent(e, "technical", planItem);
       if (!step) continue;
       if (kind) step.title = `${kind}${str(p, "agent") ? ` · ${str(p, "agent")}` : ""}${str(p, "step") ? ` · ${str(p, "step")}` : ""}`;
+      // A call and what answered it are one line: the model call with its reply, a tool call with its permission and its
+      // result — so the trace reads as calls, not as two or three rows for each (real-stack 47).
+      const last = containerOf(owner).items.at(-1);
+      if (last && last.kind === "step" && last.event && PAIRS[e.type]?.includes(last.event)) {
+        foldInto(last, e.type, step);
+        continue;
+      }
       // A sub-agent's own start sits inside its group; the group is its heading.
-      push(owner, step);
+      push(owner, { ...step, ...(PAIRS_OPEN.has(e.type) ? { event: e.type } : {}) } as TraceStep);
       continue;
     }
 
@@ -730,6 +740,38 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
   // Older research runs wrote their strands as workflow agents, never as `subagent.started`: each counts as one.
   const briefed = subagents > 0 ? subagents : [...groups.values()].length;
   return { items: top.items, actions: toolCalls + briefed, modelCalls: modelCalls > 0 ? modelCalls : replies, toolCalls, denials, declined, partCredits };
+}
+
+/** Technical mode: which event closes a call opened by which. */
+const PAIRS: Record<string, readonly string[]> = {
+  "model.replied": ["model.requested"],
+  "tool.permitted": ["tool.requested"],
+  "tool.denied": ["tool.requested"],
+  "tool.result": ["tool.requested", "tool.permitted"],
+};
+/** The events that open a call (or keep it open for its result). */
+const PAIRS_OPEN = new Set(["model.requested", "tool.requested", "tool.permitted"]);
+
+/** A call's answer folded into the call's line: its words, its cost, its event kept for the raw view. */
+function foldInto(line: TimelineStep, type: string, answer: TraceStep) {
+  if (type === "model.replied") {
+    line.title = `${line.title} · replied`;
+    line.detail = answer.detail ?? line.detail;
+    line.credits = answer.credits ?? line.credits;
+  } else if (type === "tool.permitted") {
+    line.title = `${line.title} · allowed`;
+    line.detail = [line.detail, answer.detail].filter(Boolean).join("\n") || null;
+  } else if (type === "tool.denied") {
+    line.title = answer.title;
+    line.tone = answer.tone;
+    line.icon = answer.icon;
+    line.detail = [line.detail, answer.detail].filter(Boolean).join("\n") || null;
+  } else {
+    line.detail = [line.detail, answer.detail ? `Result: ${answer.detail}` : null].filter(Boolean).join("\n") || null;
+  }
+  line.raw = [line.raw, answer.raw].filter(Boolean).join("\n\n");
+  line.pairedSeq = answer.seq;
+  line.event = PAIRS_OPEN.has(type) ? type : undefined;
 }
 
 /**

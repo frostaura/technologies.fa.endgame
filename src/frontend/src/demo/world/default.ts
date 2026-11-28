@@ -2,7 +2,7 @@ import type { AppTelemetry, Employee, Idea, MemoryEntry, RunEvent, RunningCost, 
 import { blankTrackRecord, notEnoughHistory } from "../server/mutations";
 import { titleOf } from "../server/http";
 import { DEFAULT_PRICING, WORLD_VERSION, ago, uuidFor, type DemoApp, type DemoNode, type DemoRun, type World } from "../server/world";
-import { STORIES, storyFor } from "./story";
+import { shareOf, STORIES, storyFor } from "./story";
 
 /**
  * The default story world: Northwind, an invented squash and social club with a café, a
@@ -360,7 +360,7 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
   idea(IDS.ideaTides, "A tide-times board for the harbour café: the next high and low water beside our opening hours, on the screen by the door.", ["Readable from across the room"], `${ORG}/learning`, { scope: null,  status: "researching", verdict: null, research: { estimatedCredits: 12, spentCredits: 0, by: wren.name }, runId: IDS.runResearchTides });
   const rl = idea(IDS.ideaReadingList, "A reading list for the supper club: members sign in, add books with a title, author and a one-line note, mark a book as reading or finished, and see what everyone is reading now.", ["Members sign in", "Works on a phone"], ORG, {
     status: "decided",
-    verdict: { ...STORIES["reading-list"]?.verdict, method: { strands: (STORIES["reading-list"]?.strands ?? []).map((s) => ({ id: s.id, title: s.title, sources: s.sources.length + 4, searches: 7, confidence: "high" })), searches: 14, confidence: "high" } } as never,
+    verdict: { ...STORIES["reading-list"]?.verdict, method: { strands: (STORIES["reading-list"]?.strands ?? []).map((s, n, all) => ({ id: s.id, title: s.title, sources: s.sources.length, searches: shareOf(14, n, all.length), confidence: "high" })), searches: 14, confidence: "high", sources: (STORIES["reading-list"]?.strands ?? []).flatMap((s) => s.sources) } } as never,
     decision: { choice: "build", at: a(2), by: PEOPLE.owner.displayName, overruled: false, runId: IDS.runBuildReadingList, via: "person" },
     research: { estimatedCredits: 12, spentCredits: 10.4, by: wren.name },
   });
@@ -628,13 +628,14 @@ export function brokenQuestion(a: (m: number) => string): SavedQuestion & { appI
 }
 
 function verdictDocs() {
-  const method = (searches: number, confidence: string) => ({
+  // Each strand's own count, and the totals as their sum: a verdict's figures agree with the strands under them.
+  const method = (searches: [number, number, number], confidence: string) => ({
     strands: [
-      { id: "existing", title: "Looked for existing products", sources: 9, searches: 7, confidence },
-      { id: "gap", title: "Looked for what they leave undone", sources: 6, searches: 7, confidence },
-      { id: "demand", title: "Looked for evidence people will pay", sources: 5, searches: 7, confidence },
+      { id: "existing", title: "Looked for existing products", sources: 9, searches: searches[0], confidence },
+      { id: "gap", title: "Looked for what they leave undone", sources: 6, searches: searches[1], confidence },
+      { id: "demand", title: "Looked for evidence people will pay", sources: 5, searches: searches[2], confidence },
     ],
-    searches,
+    searches: searches[0] + searches[1] + searches[2],
     confidence,
   });
   return {
@@ -650,7 +651,7 @@ function verdictDocs() {
       wouldChange: { text: "If the café moved its dishes into a till system that already prints allergen labels, this would no longer be worth building.", changeLabel: null, estimateCredits: null },
       placement: { division: "technologies", project: "allergen-labels", app: "web", name: "Allergen Labels" },
       redLines: { breached: false, line: null, reasoning: "Labels that keep diners safe harm no one." },
-      method: method(15, "high"),
+      method: method([5, 5, 5], "high"),
     },
     change: {
       outcome: "change",
@@ -664,7 +665,7 @@ function verdictDocs() {
       wouldChange: { text: "If the waiting list passes 60 families, paid online booking would be worth researching again.", changeLabel: null, estimateCredits: null },
       placement: { division: "learning", project: "cookery-club", app: "web", name: "Cookery Club" },
       redLines: { breached: false, line: null, reasoning: null },
-      method: method(13, "medium"),
+      method: method([5, 4, 4], "medium"),
     },
     doNotBuild: {
       outcome: "do-not-build",
@@ -677,7 +678,7 @@ function verdictDocs() {
       suggestedChange: null,
       wouldChange: { text: "If the delivery firm stopped sharing its map, this would be worth researching again.", changeLabel: null, estimateCredits: null },
       redLines: { breached: false, line: null, reasoning: "Van positions are the business's own; no one is watched." },
-      method: method(12, "high"),
+      method: method([4, 4, 4], "high"),
       rulesApplied: ["No evidence of demand was found, so the verdict is do not build."],
     },
     redLine: {
@@ -691,7 +692,8 @@ function verdictDocs() {
       suggestedChange: null,
       wouldChange: { text: "Nothing would change this verdict while it watches people without their consent. A clear conflict-of-interest policy, agreed with staff, answers the worry without watching anyone.", changeLabel: null, estimateCredits: null },
       redLines: { breached: true, line: "surveillance", reasoning: "Following employees' phones after hours to see who else they work for is surveillance and authoritarian tooling: it watches people without their meaningful consent." },
-      method: method(3, "high"),
+      // Research stops at a red line: its one strand is the screen, and the market was never searched.
+      method: { strands: [{ id: "red-lines", title: "Checked the idea against FrostAura's red lines", searches: 3, sources: 2, confidence: "high" }], searches: 3, confidence: "high" },
       rulesApplied: ["A red line was found, so nothing may be built."],
     },
   };

@@ -25,8 +25,8 @@
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "text": "Outcome",
-        "note": "The outcome repeats the reason; “Try again” carries on from the work saved."
+        "text": "It did not succeed",
+        "note": "The card says it did not succeed, and why; “Try again” carries on from the work saved."
       }
     }
   ]

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CircleAlert } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { Disclosure, Fold } from "@/components/Fold";
+import { Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
 import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
 import { Icon } from "@/components/Icon";
@@ -36,6 +36,7 @@ import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
 import { curlyQuotes, fullRequest, kindWord, shortRunName } from "./runHeading";
+import { hasMarkdown, plainMarkdown, withoutTryAgain } from "./runWords";
 import { hasLooseTasks, partOfTask, partTasks, TASK_STATUS, taskPhrases } from "./runTasks";
 
 const STATUS: Record<RunStatus, { label: string; tone: BadgeTone }> = {
@@ -52,6 +53,8 @@ const STATUS: Record<RunStatus, { label: string; tone: BadgeTone }> = {
 const DECLINED = { label: "You declined to start this", tone: "neutral" as BadgeTone };
 /** A plan the owner declined: their own decision, never a red "did not succeed". */
 const PLAN_DECLINED = { label: "Declined by you", tone: "neutral" as BadgeTone };
+/** Work its budget stopped: held, as a budget pause is (ARCH-011), never the red a real failure wears. */
+const BUDGET_STOPPED = { label: "Stopped by its budget", tone: STATES["paused-by-budget"].tone as BadgeTone };
 
 
 /** The events that change a run's state: once one arrives after a control, the log is the status again. */
@@ -174,7 +177,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const lastPlain = [...derived.messages].reverse().find((m) => m.from !== "owner" && plainOrNull(m.text))?.text ?? null;
   const said = reply ?? plainOrNull(derived.finishedSummary) ?? (derived.finishedSummary ? lastPlain : null);
   const outcome = mode === "technical" ? [derived.finishedSummary, derived.finishedDetail ?? run.detail].filter(Boolean).join("\n\n") || null : said && curlyQuotes(said);
-  const badge = declined ? DECLINED : planDeclined ? PLAN_DECLINED : STATUS[status];
+  const budgetStopped = terminal && status !== "finished" && !!run.budgetExhausted;
+  const badge = declined ? DECLINED : planDeclined ? PLAN_DECLINED : budgetStopped ? BUDGET_STOPPED : STATUS[status];
   const kind = kindWord(run);
   // The figure shown before the work began, and the plan's re-estimate beside it (R2-8); a log with no estimate yet
   // leaves the run's own single figure standing in.
@@ -237,7 +241,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
 
   const stopped = terminal && status !== "finished" && (run.budgetExhausted || run.canTryAgain);
   // A cancel or a decline is said once, by the offer to start again: its closing line ("Cancelled.") adds nothing.
-  const shownOutcome = stopped && (declined || planDeclined || status === "cancelled") ? null : outcome;
+  // A budget stop is said once, by its panel; an outcome that offers "Try again" says so only where the control is.
+  const shownOutcome = stopped && (declined || planDeclined || status === "cancelled" || budgetStopped) ? null : outcome && !run.canTryAgain && mode !== "technical" ? withoutTryAgain(outcome) : outcome;
   const tasks = hasLooseTasks(derived) ? <TasksCard derived={derived} /> : null;
   // Only research ends in a verdict: a build run started from an idea carries its ideaId too, and offers none. Research that
   // stopped has no verdict to read, so the link says what is there: the idea (D59). It closes the card that says how the work
@@ -279,7 +284,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
           go of its box there, so its parts take their own places in the page). */}
       <header className={cn("flex flex-col gap-2 max-sm:contents", RISE)}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-sm:contents">
-          <div className="flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3">
+          {/* The title takes the row's room (balanced over at most two lines), never a column narrower than its words need;
+              the controls wrap under it only when the row cannot hold both. */}
+          <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 sm:grow sm:basis-96">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Badge tone={badge.tone}>{badge.label}</Badge>
               {kind && <span className="text-sm text-ink-muted">{kind}</span>}
@@ -299,7 +306,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
             {terminal && run.finishedAt && ` · ended ${sameDay(run.startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
           </p>
           {mode === "technical" && (
-            <code className="break-all font-mono text-xs text-ink-muted">
+            <code className="break-words font-mono text-xs text-ink-muted">
               {run.kind} run {run.id} · scope {run.scope}
               {run.employeeId ? ` · employee ${run.employeeId}` : ""} · last event #{run.lastSeq}
             </code>
@@ -324,19 +331,19 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
 
       <Approvals runId={run.id} approvals={derived.approvals} />
 
-      {/* Where the page has the room, two columns: how it ended and the steps at the left, the figures and the plan at the
-          right; narrower, one column in that order of reading (the order of the markup, so a keyboard and a screen reader
-          follow it too). The room is the page column's own width — the container query `page-split:` (`pageAt.split`), not
-          the window's: beside the docked conversation a 1920 window leaves the page far less. The rows are "auto, then the
-          rest": the right-hand column spans both, so how it ended sits straight on the steps under it, with no gap. */}
+      {/* Where the page has the room (the page column's own width — the container query `page-split:`, `pageAt.split`, not the
+          window's), two columns: the plan, then the steps, in the main one, where their words have the width they need; beside
+          them, spanning both rows and in view while the page scrolls, how it ended (with "Try again") and the figures. Narrower,
+          one column in the order of reading — how it ended, the figures, the plan, the steps — which is the order of the markup,
+          so a keyboard and a screen reader follow it too (desktop 32). */}
       <div data-split="" className="flex flex-col gap-6 page-split:grid page-split:grid-cols-run-wide page-split:grid-rows-lead-rest page-split:items-start">
-        {endCard && <div className="flex min-w-0 flex-col page-split:col-start-1 page-split:row-start-1">{endCard}</div>}
-        <div data-split-side="" className="flex min-w-0 flex-col gap-6 page-split:col-start-2 page-split:row-span-2 page-split:row-start-1">
+        <div data-split-side="" className="flex min-w-0 flex-col gap-6 page-split:sticky page-split:top-6 page-split:col-start-2 page-split:row-span-2 page-split:row-start-1">
+          {endCard}
           {cost}
-          {plan}
           {inline && tasks}
         </div>
-        <div className={cn("flex min-w-0 flex-col page-split:col-start-1", endCard ? "page-split:row-start-2" : "page-split:row-span-2 page-split:row-start-1")}>{trace}</div>
+        {plan && <div className="flex min-w-0 flex-col page-split:col-start-1 page-split:row-start-1">{plan}</div>}
+        <div data-split-main="" className={cn("flex min-w-0 flex-col page-split:col-start-1", plan ? "page-split:row-start-2" : "page-split:row-span-2 page-split:row-start-1")}>{trace}</div>
       </div>
     </>
   );
@@ -394,14 +401,17 @@ export function BuiltAppActions({ appId }: { appId: string }) {
   );
 }
 
-/** "Live" only while the stream is open on work that is under way: never on paused, ended or still-loading work. */
+/**
+ * The live dot only while the stream is open on work that is moving: never on paused or ended work, and never on work
+ * waiting for an answer — nothing is happening there until someone gives it. One dot beside the status, not a second word.
+ */
 function StreamBadge({ stream, status }: { stream: StreamStatus; status: RunStatus }) {
-  if (status !== "running" && status !== "waiting" && status !== "queued") return null;
+  if (status !== "running" && status !== "queued") return null;
   if (stream === "open")
     return (
-      <span className="flex items-center gap-1.5 text-sm text-ink-muted">
-        <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-success motion-reduce:animate-none" />
-        Live
+      <span data-live="" title="Followed live" className="flex items-center">
+        <span aria-hidden className="size-2 animate-pulse rounded-full bg-success motion-reduce:animate-none" />
+        <span className="sr-only">Followed live</span>
       </span>
     );
   if (stream === "reconnecting") return <span className="text-sm text-attention-text">Reconnecting…</span>;
@@ -417,7 +427,15 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
   const parts = [
     outcome ? (
       <div key="outcome" className="flex flex-col gap-2">
-        <h2 className={SECTION}>Outcome</h2>
+        {tone === "bad" ? (
+          // A failure says so first, in its own colour, so it is never read as one more green line.
+          <h2 className={cn(SECTION, "flex items-center gap-2 text-attention-text")}>
+            <CircleAlert aria-hidden className="size-5 shrink-0" />
+            It did not succeed
+          </h2>
+        ) : (
+          <h2 className={SECTION}>Outcome</h2>
+        )}
         {technical ? <p className="max-w-prose whitespace-pre-line break-words text-ink-body">{outcome}</p> : <Markdown text={outcome} className="max-w-prose text-ink-body" />}
       </div>
     ) : null,
@@ -425,7 +443,7 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
     after ? <div key="after">{after}</div> : null,
   ].filter(Boolean);
   return (
-    <section aria-label="How it ended" data-tone={tone} className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", tone === "bad" && "border-attention-line")}>
+    <section aria-label="How it ended" data-tone={tone} className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", tone === "bad" && "border-l-4 border-attention-line")}>
       {parts.map((part, i) => (
         <div key={i} className={cn("flex flex-col", i > 0 && "border-t pt-4")}>
           {part}
@@ -467,8 +485,9 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
   const estimateTile = (
     <Stat
       label="Estimate"
-      value={estimate !== null ? headlineCredits(estimate) : NO_VALUE}
-      caption={estimate === null ? "Not yet made" : replanned !== null ? `${formatNumber(replanned)} once planned` : "Before it began"}
+      // The big number is the figure the tiles beside it compare against: the plan's, once there is one (real-stack 56).
+      value={against !== null ? headlineCredits(against) : NO_VALUE}
+      caption={estimate === null ? "Not yet made" : replanned !== null ? `${formatNumber(estimate)} before planning` : "Before it began"}
     />
   );
   // Work declined at its start never began: there is nothing to score its estimate against (D19).
@@ -488,8 +507,9 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
   const scoredWord = scored ? accuracy(scored.estimated, scored.actual) : null;
   // Four slots, always, in the same order: what was estimated, what is spent, the third figure (held now; scored once done), and what was not charged.
   return (
-    // Two by two on a phone and in the side column of a split page (`page-split:`); four across in a page's full width.
-    <StatRow cols={4} meters={spentFigure.meter !== null} label="Cost" className="lg:grid-cols-4 page-split:grid-cols-2">
+    // Two by two wherever the page column is narrow (a phone, a 1024 laptop beside the conversation: small 1) and in the side
+    // column of a split page; four across only where the page column itself has the room — never the window's width.
+    <StatRow cols={2} meters={spentFigure.meter !== null} label="Cost" className="page-wide:grid-cols-4 page-split:grid-cols-2">
       {estimateTile}
       <Stat label={spentFigure.label} value={formatCredits(spent)} caption={spentCaption} meter={spentFigure.meter} />
       {scored && scoredWord ? (
@@ -712,13 +732,43 @@ function sectionsOf(items: TimelineItem[], plan: DerivedPlan, mode: Mode, tasks:
     if (item) {
       if (item.result === "passed") s.state = { label: "Done", tone: "good" };
       else if (task?.status === "failed" || (item.result === "failed" && terminal)) s.state = { label: "Did not succeed", tone: "bad" };
-      else if (current && !terminal) s.state = status === "paused" ? { label: "Paused", tone: "warn" } : { label: "Working", tone: "info" };
+      else if (current && !terminal) s.state = underWayState(status);
       else if (item.result === "failed") s.state = { label: "Sent back", tone: "warn" };
       else s.state = current && terminal ? (declined || status === "cancelled" ? { label: "Ended", tone: "neutral" } : { label: "Stopped", tone: "bad" }) : { label: "Done", tone: "good" };
-    } else if (current && !terminal) s.state = status === "paused" ? { label: "Paused", tone: "warn" } : { label: "Working", tone: "info" };
+    } else if (current && !terminal) s.state = underWayState(status);
     else if (current && status !== "finished") s.state = declined || status === "cancelled" ? { label: "Ended", tone: "neutral" } : { label: "Stopped", tone: "bad" };
   });
-  return sections;
+  return withPartsBefore(sections, plan, mode);
+}
+
+/** The part the work is on, as its state: waiting for an answer is not working (small 37), and a pause is a pause. */
+function underWayState(status: RunStatus): { label: string; tone: BadgeTone } {
+  if (status === "paused") return { label: "Paused", tone: "warn" };
+  if (status === "waiting") return { label: "Waiting for you", tone: "warn" };
+  return { label: "Working", tone: "info" };
+}
+
+/**
+ * Every part of the plan before the last one the log reached, in order, even one this attempt recorded nothing for: a part an
+ * earlier attempt finished (carried over) reads "Done before", one never reached "Not reached" — so the list never starts at
+ * "Part 2 of 5" with Part 1 missing (real-stack 49).
+ */
+function withPartsBefore(sections: Section[], plan: DerivedPlan, mode: Mode): Section[] {
+  const indexOf = (key: string) => plan.items.findIndex((i) => i.id === key);
+  const reached = Math.max(-1, ...sections.map((x) => indexOf(x.key)));
+  if (reached < 0) return sections;
+  const missing = plan.items.slice(0, reached).flatMap((item, index): Section[] =>
+    sections.some((x) => x.key === item.id)
+      ? []
+      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: item.result === "passed" ? { label: "Done before", tone: "good" } : { label: "Not reached", tone: "neutral" }, credits: 0, freeCredits: 0, first: "", last: "" }],
+  );
+  if (missing.length === 0) return sections;
+  const out = [...sections];
+  for (const m of missing) {
+    const at = out.findIndex((x) => x.key === PART_FINISH || (indexOf(x.key) >= 0 && indexOf(x.key) > indexOf(m.key)));
+    out.splice(at < 0 ? out.length : at, 0, m);
+  }
+  return out;
 }
 
 function Trace({ events, mode, derived, stream, status, replaying, declined }: { events: RunEvent[]; mode: Mode; derived: DerivedRun; stream: StreamStatus; status: RunStatus; replaying: boolean; declined: boolean }) {
@@ -788,7 +838,8 @@ function Trace({ events, mode, derived, stream, status, replaying, declined }: {
  */
 function PartSection({ section, last, technical }: { section: Section; last: boolean; technical: boolean }) {
   const [toggled, setToggled] = useState<boolean | null>(null);
-  const open = toggled ?? last;
+  const empty = section.items.length === 0;
+  const open = !empty && (toggled ?? last);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = body.current;
@@ -800,31 +851,39 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
   const lines = section.items.reduce((n, item) => n + (item.kind === "group" ? 1 : (item.repeat ?? 1)), 0);
   const credits = section.credits > 0 || section.freeCredits > 0 ? formatCredits(section.credits) : null;
   const free = section.freeCredits > 0 ? `+${formatNumber(section.freeCredits)} not charged` : null;
+  const summary = (
+    <>
+      {/* The fold's mark sits in the same square every other row's icon does, so the words start in one column (small 40). */}
+      <span aria-hidden className="flex size-8 items-center justify-center rounded-xs bg-ground text-ink-muted">
+        {empty ? <Icon name="plan" className="size-4" /> : <ChevronDown className={cn("size-5 transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />}
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        {/* The part's own words wrap to two lines beside its number, never cut to one (desktop old 22). */}
+        <span title={section.label ?? undefined} className="line-clamp-2 min-w-0 break-words text-ink-body">
+          <span className="font-semibold text-ink">{section.heading}</span>
+          {section.label && <> {section.label}</>}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
+          <Badge tone={section.state.tone}>{section.state.label}</Badge>
+          {!empty && <span>{plural(lines, "line")}</span>}
+        </span>
+        <MetaLine credits={credits} free={free} at={section.first || null} until={section.last} />
+      </span>
+      <Meta credits={credits} free={free} at={section.first || null} until={section.last} />
+    </>
+  );
   return (
-    <li data-part={section.key} data-open={open || undefined} className="border-b last:border-b-0">
-      <button type="button" aria-expanded={open} onClick={() => setToggled(!open)} className={cn(ROW, "min-h-touch w-full bg-surface px-4 py-3 text-left hover:bg-ground sm:px-5", open && "border-b")}>
-        <span aria-hidden className="flex size-8 items-center justify-center">
-          <ChevronDown className={cn("size-5 text-ink-muted transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />
-        </span>
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
-            <span className="shrink-0 font-semibold text-ink">{section.heading}</span>
-            {section.label && (
-              <span title={section.label} className="min-w-0 truncate text-ink-body">
-                {section.label}
-              </span>
-            )}
-          </span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
-            <Badge tone={section.state.tone}>{section.state.label}</Badge>
-            <span>{plural(lines, "line")}</span>
-          </span>
-          <MetaLine credits={credits} free={free} at={section.first} until={section.last} />
-        </span>
-        <Meta credits={credits} free={free} at={section.first} until={section.last} />
-      </button>
+    <li data-part={section.key} data-open={open || undefined} data-empty={empty || undefined} className="border-b last:border-b-0">
+      {empty ? (
+        // Nothing this attempt recorded for it: a line that says so, with nothing to open.
+        <div className={cn(ROW, "w-full px-4 py-3 sm:px-5")}>{summary}</div>
+      ) : (
+        <button type="button" aria-expanded={open} onClick={() => setToggled(!open)} className={cn(ROW, "min-h-touch w-full bg-surface px-4 py-3 text-left hover:bg-ground sm:px-5", open && "border-b")}>
+          {summary}
+        </button>
+      )}
       <div ref={body} data-fold-body="" hidden={!open}>
-        <PartWords.Provider value={section.label}>{(open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
+        <PartWords.Provider value={section.label}>{!empty && (open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
       </div>
     </li>
   );
@@ -847,7 +906,7 @@ function Meta({ credits, free, at, until }: { credits: string | null; free?: str
     <span className="text-sm tabular-nums text-ink-muted max-sm:hidden sm:contents">
       <span className="flex flex-col items-end gap-0.5 pt-0.5 text-right">
         <span className="whitespace-nowrap text-ink-body">{credits}</span>
-        {free && <span className="whitespace-nowrap text-xs">{free}</span>}
+        {free && <span className="whitespace-nowrap">{free}</span>}
       </span>
       <span className="pt-0.5 text-right">
         {at && <time dateTime={at}>{formatTime(at)}</time>}
@@ -925,8 +984,10 @@ function StepRow({ item }: { item: TimelineStep }) {
   const [whole, setWhole] = useState(false);
   const words = useContext(PartWords);
   // A step quotes the work's own words; straight quotes are set as typographic ones, as the heading and outcome are.
-  const title = curlyQuotes(inPart(item.title, words));
+  // A line the work wrote in Markdown is drawn from it, as the outcome is (real-stack 54); cut short, its marks are taken out.
+  const title = curlyQuotes(inPart(plainMarkdown(item.title), words));
   const detail = item.detail && curlyQuotes(inPart(item.detail, words));
+  const [raw, setRaw] = useState(false);
   const phone = useContext(OnPhone);
   const long = !!detail && (detail.length > (phone ? LONG_DETAIL / 2 : LONG_DETAIL) || detail.split("\n").length > 3);
   return (
@@ -943,16 +1004,25 @@ function StepRow({ item }: { item: TimelineStep }) {
             </span>
           )}
         </span>
-        {detail && <p className={cn("max-w-prose whitespace-pre-line break-words text-ink-body", !whole && long && "line-clamp-3")}>{detail}</p>}
+        {detail &&
+          (hasMarkdown(detail) && (whole || !long) && !item.raw ? (
+            <Markdown text={detail} className="max-w-prose text-ink-body" />
+          ) : (
+            <p className={cn("max-w-prose whitespace-pre-line break-words text-ink-body", !whole && long && "line-clamp-3")}>{item.raw ? detail : plainMarkdown(detail)}</p>
+          ))}
         {long && (
           <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className="self-start rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch">
             {whole ? "Show less" : "Show all of it"}
           </button>
         )}
+        {/* Technical mode: the event as recorded, a press away on the line itself rather than a fold under every line (real-stack 47). */}
         {item.raw && item.raw !== "{}" && (
-          <Disclosure title={`Raw event #${item.seq}`} className="mt-1">
-            <pre className="max-h-96 overflow-auto rounded-xs bg-ground p-3 font-mono text-xs">{item.raw}</pre>
-          </Disclosure>
+          <>
+            <button type="button" aria-expanded={raw} onClick={() => setRaw((x) => !x)} className="self-start rounded-xs font-mono text-xs text-primary-link hover:text-primary-hover touch:min-h-touch">
+              {raw ? "Hide the event" : `Event #${item.seq}${item.pairedSeq ? ` and #${item.pairedSeq}` : ""}`}
+            </button>
+            {raw && <pre className="max-h-96 overflow-auto rounded-xs bg-ground p-3 font-mono text-xs">{item.raw}</pre>}
+          </>
         )}
         <MetaLine credits={item.credits} at={item.at || null} />
       </div>
@@ -983,29 +1053,45 @@ function GroupRow({ group }: { group: TimelineGroup }) {
   const words = useContext(PartWords);
   // A check that found the part not working did its job, but what it found is a send-back, never a green "Done".
   const status = group.status === "done" && group.outcome && /^Found (it does not work|\d+ problems?)/.test(group.outcome) ? { label: "Sent back", tone: "warn" as BadgeTone } : GROUP_STATUS[group.status];
-  // Open while it works, folded once done, unless the person opened or folded it. A folded piece draws none of its steps.
+  // Open while it works, folded once done, unless the person opened or folded it. A folded piece draws none of its steps; a
+  // piece with no steps yet offers nothing to open (desktop 30, small 39).
   const [toggled, setToggled] = useState<boolean | null>(null);
-  const open = toggled ?? group.status === "working";
+  const steps = group.items.length;
+  const open = steps > 0 && (toggled ?? group.status === "working");
+  const summary = (
+    <>
+      <span className="flex size-8 items-center justify-center rounded-xs bg-ground text-ink-body">
+        <Icon name="contractors" className="size-4" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="break-words font-medium">{inPart(group.title, words)}</span>
+        {/* What it came back with, on a line of its own; then its tag, searches and steps on one line, as a part's row is. */}
+        {group.outcome && <span className="min-w-0 break-words text-ink-body">{inPart(group.outcome, words)}</span>}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <Badge tone={status.tone}>{status.label}</Badge>
+          {group.searches > 0 && <span className="text-ink-muted">{plural(group.searches, "search", "searches")}</span>}
+          {steps > 0 ? (
+            <span className="text-primary-link">{open ? "Hide its steps" : `Show its ${plural(steps, "step")}`}</span>
+          ) : (
+            group.status === "working" && <span className="text-ink-muted">Its first step shows here</span>
+          )}
+        </span>
+        <MetaLine credits={credits} free={free} at={group.at || null} />
+      </span>
+      <Meta credits={credits} free={free} at={group.at || null} />
+    </>
+  );
   return (
     <li data-group={group.agent} data-open={open || undefined} className="border-b last:border-b-0">
-      {/* A disclosure row (the timeline's own fold, as a part's is): the whole line opens and folds its steps. */}
-      <button type="button" aria-expanded={open} onClick={() => setToggled(!open)} className={cn(ROW, "min-h-touch w-full px-4 py-3 text-left hover:bg-ground sm:px-5")}>
-        <span className="flex size-8 items-center justify-center rounded-xs bg-ground text-ink-body">
-          <Icon name="contractors" className="size-4" />
-        </span>
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="break-words font-medium">{inPart(group.title, words)}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <Badge tone={status.tone}>{status.label}</Badge>
-            {group.outcome && <span className="min-w-0 break-words text-ink-body">{inPart(group.outcome, words)}</span>}
-            {group.searches > 0 && <span className="text-ink-muted">{plural(group.searches, "search", "searches")}</span>}
-            <span className="text-primary-link">{open ? "Hide its steps" : `Show its ${plural(group.items.length, "step")}`}</span>
-          </span>
-          <MetaLine credits={credits} free={free} at={group.at || null} />
-        </span>
-        <Meta credits={credits} free={free} at={group.at || null} />
-      </button>
-      {open && group.items.length > 0 && (
+      {steps > 0 ? (
+        // A disclosure row (the timeline's own fold, as a part's is): the whole line opens and folds its steps.
+        <button type="button" aria-expanded={open} onClick={() => setToggled(!open)} className={cn(ROW, "min-h-touch w-full px-4 py-3 text-left hover:bg-ground sm:px-5")}>
+          {summary}
+        </button>
+      ) : (
+        <div className={cn(ROW, "w-full px-4 py-3 sm:px-5")}>{summary}</div>
+      )}
+      {open && (
         <ol aria-label={`Steps: ${group.title}`} className="ml-8 flex flex-col border-l-2 border-border sm:ml-10">
           {group.items.map((item) => (
             <TimelineRow key={item.key} item={item} />
@@ -1089,7 +1175,7 @@ function TasksCard({ derived }: { derived: DerivedRun }) {
     <Fold title="Tasks" summary={`${formatNumber(done)} of ${plural(loose.length, "task")} done`}>
       <SideCard>
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="tasks-title" className="text-base font-semibold">
+          <h2 id="tasks-title" className="font-display text-base font-semibold">
             Tasks
           </h2>
           <span className="text-sm text-ink-muted">{`${formatNumber(done)} of ${formatNumber(loose.length)} done`}</span>
@@ -1121,7 +1207,7 @@ function TaskRow({ task }: { task: DerivedTask }) {
         </span>
         {(task.holder || more) && (
           <span className="flex items-center gap-1 text-xs text-ink-muted">
-            {task.holder}
+            {task.holder ?? (more ? "What it found" : null)}
             {more && <ChevronDown aria-hidden className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} />}
           </span>
         )}

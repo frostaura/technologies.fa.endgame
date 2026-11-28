@@ -29,9 +29,12 @@ import { useDockState } from "../conversation/dockLayout";
 import { TryAgain } from "../runs/TryAgain";
 import { ResearchTrace } from "./ResearchTrace";
 import { namesFor } from "../home/treeModel";
-import { decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs, plainProductName, redLineBreached, sameText, shortSummary, sourceCount, sourceLabel, sourceSites, titleCase, wordClamp } from "./verdictModel";
+import { decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs, plainProductName, redLineBreached, sameText, searchTotal, shortSummary, shownStrands, sourceCount, sourceLabel, sourceSites, titleCase } from "./verdictModel";
 
 const OUTCOME: Record<VerdictOutcome, string> = { build: "Build", change: "Change", "do-not-build": "Do not build" };
+
+/** A side card's heading: the display face every card heading on the page uses, at the side card's size (desktop 27). */
+const SIDE_HEADING = "font-display text-base font-semibold";
 
 /** While research is still running the verdict page waits on it, so it is polled. */
 const RESEARCH_POLL_MS = 5_000;
@@ -178,7 +181,7 @@ function NoVerdictYet({ idea }: { idea: Idea }) {
         {failed ? "Research stopped before it reached a verdict. Where it got to is below." : "The case against the idea is argued first. Each step shows below as it happens."}
       </p>
       <p className="max-w-prose text-ink-muted">“{idea.text}”</p>
-      <div className="flex flex-wrap items-start gap-3 phone:w-full phone:flex-col phone:items-stretch">
+      <div className="flex flex-wrap items-start gap-3">
         <Link href={paths.run(idea.runId)} className={buttonVariants({ variant: failed && idea.tryAgain ? "secondary" : "primary" })}>
           {failed ? "See what happened" : "Watch the research"}
         </Link>
@@ -245,8 +248,8 @@ function VerdictBody({ idea, verdict, desktop }: { idea: Idea; verdict: Verdict;
 
       {/* The decision: under the verdict on a tablet or a phone; beside the page on a desktop. */}
       {!desktop && (
-        <section aria-label="Your decision" className={cn("flex flex-col gap-3", !phone && "rounded-md border bg-surface p-5 shadow-card")}>
-          {!phone && <h2 className={SECTION}>Your decision</h2>}
+        <section aria-label="Your decision" className={cn("flex flex-col gap-3 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", phone && !idea.decision && "border-0 bg-transparent p-0 shadow-none max-sm:p-0")}>
+          {(!phone || idea.decision) && <h2 className={SECTION}>{idea.decision ? "Decided" : "Your decision"}</h2>}
           <ErrorBoundary name="Your decision">
             <Decisions idea={idea} verdict={verdict} redLine={redLine} />
           </ErrorBoundary>
@@ -335,11 +338,9 @@ function VerdictBody({ idea, verdict, desktop }: { idea: Idea; verdict: Verdict;
         {!redLine && verdict.redLines && (
           <Fold title="No red line is crossed">
             <section aria-label="Red-line screen" className={cn("flex min-w-0 flex-col gap-2 rounded-md border bg-surface p-5 shadow-card", RISE, stagger(6))}>
-              <h2 className={cn(SECTION, "flex items-center gap-2")}>
-                <Icon name="health" className="size-5 text-ink" />
-                No red line is crossed
-              </h2>
-              {verdict.redLines.reasoning && <p className="text-ink-body">{verdict.redLines.reasoning}</p>}
+              <h2 className={SECTION}>No red line is crossed</h2>
+              {/* Never a card holding only its heading (desktop 28): what was checked is said when research gave no reason. */}
+              <p className="text-ink-body">{verdict.redLines.reasoning ?? "Research checked the idea against FrostAura's red lines before anything else, and it crosses none of them."}</p>
             </section>
           </Fold>
         )}
@@ -402,7 +403,8 @@ function methodFacts(idea: Idea): string | undefined {
   if (!verdict?.method) return undefined;
   const m = verdict.method;
   const sources = sourceCount(verdict);
-  return [m.searchCount !== null ? plural(m.searchCount, "search", "searches") : null, sources > 0 ? plural(sources, "source") : "no sources recorded", m.confidence ? `${m.confidence} confidence` : null].filter(Boolean).join(" · ") || undefined;
+  const searches = searchTotal(verdict);
+  return [searches !== null ? plural(searches, "search", "searches") : null, sources > 0 ? plural(sources, "source") : "no sources recorded", m.confidence ? `${m.confidence} confidence` : null].filter(Boolean).join(" · ") || undefined;
 }
 
 /**
@@ -433,14 +435,16 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
 
   return (
     <section aria-label="The verdict" className={cn("flex flex-col gap-6 rounded-lg border bg-surface px-6 py-6 shadow-card max-sm:gap-4 max-sm:px-5 max-sm:py-5 sm:px-8 sm:py-7 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start xl:gap-10", RISE)}>
-      <div className="flex min-w-0 max-w-prose flex-col gap-3">
+      {/* The headline takes the hero's width, balanced so no word is left alone on its line (desktop 25); the reasoning under it
+          keeps a reading measure. */}
+      <div className="flex min-w-0 flex-col gap-3 [&>p]:max-w-prose">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <Badge tone={stamp}>
             Verdict · {OUTCOME[verdict.outcome].toLowerCase()}
           </Badge>
           <ResearchLine idea={idea} />
         </div>
-        <h1 className={TITLE}>{verdict.headline}</h1>
+        <h1 className={cn(TITLE, "[text-wrap:balance]")}>{verdict.headline}</h1>
         {short &&
           (open ? (
             <div id="full-reasoning" aria-label="The full reasoning" role="region" className="flex flex-col gap-3">
@@ -594,7 +598,7 @@ function DecisionCard({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
   const redLine = redLineBreached(verdict, idea.redLine);
   return (
     <section aria-label="Your decision" className="flex min-w-0 flex-col gap-3">
-      <h2 className="text-base font-semibold">{idea.decision ? "Decided" : "Your decision"}</h2>
+      <h2 className={SIDE_HEADING}>{idea.decision ? "Decided" : "Your decision"}</h2>
       <ErrorBoundary name="Your decision">
         <Decisions idea={idea} verdict={verdict} redLine={redLine} stacked />
       </ErrorBoundary>
@@ -721,23 +725,29 @@ function Method({ idea }: { idea: Idea }) {
   // With no web search there is nothing to count: the hero says so, once; here only the confidence remains.
   const unsearched = nothingSearched(verdict);
   const line = unsearched ? (method.confidence ? `${titleCase(method.confidence)} confidence` : null) : methodFacts(idea);
+  const strands = shownStrands(verdict);
+  const redLine = redLineBreached(verdict, idea.redLine);
   return (
     <>
-      <h2 id="method-title" className="flex items-center gap-2 text-base font-semibold">
+      <h2 id="method-title" className={cn(SIDE_HEADING, "flex items-center gap-2")}>
         <Icon name="research" className="size-5 text-ink" />
         How this was researched
       </h2>
       {line && <p className="text-ink-body">{line}</p>}
+      {/* The way to every step sits with the counts it explains, not under a long list's "Show fewer" (small 36). */}
+      <Link href={paths.run(idea.runId)} className={cn(LINK, "inline-flex min-h-touch items-center self-start -mt-2")}>
+        See every step
+      </Link>
       {method.summary && <p className="text-ink-body">{method.summary}</p>}
       {(method.argued || method.contractors !== null) && (
         <p className="text-sm text-ink-muted">{[method.argued ? `The case ${method.argued}` : null, method.contractors !== null ? `${plural(method.contractors, "contractor")} briefed` : null].filter(Boolean).join(" · ")}</p>
       )}
-      {method.strands.length > 0 && (
+      {strands.length > 0 && (
         <ul aria-label="Strands" className="flex flex-col divide-y border-y">
-          {method.strands.map((x) => (
+          {strands.map((x) => (
             <li key={x.id} className="flex min-w-0 flex-col py-2">
               <span className="font-medium">{strandLabel(x.title)}</span>
-              {!unsearched && method.strands.length > 1 && (x.searches !== null || x.sources !== null || x.confidence) && (
+              {!unsearched && strands.length > 1 && (x.searches !== null || x.sources !== null || x.confidence) && (
                 <span className="text-sm text-ink-muted">
                   {[x.searches !== null ? plural(x.searches, "search", "searches") : null, x.sources !== null ? plural(x.sources, "source") : null, x.confidence ? `${x.confidence} confidence` : null].filter(Boolean).join(" · ")}
                 </span>
@@ -746,7 +756,13 @@ function Method({ idea }: { idea: Idea }) {
           ))}
         </ul>
       )}
-      {verdict.placement && <p className="text-ink-body">Suggested home: {verdict.placement.name ?? verdict.placement.project}</p>}
+      {/* Where it would live, as a labelled fact; an idea over a red line has no home to suggest (real-stack 30). */}
+      {verdict.placement && !redLine && (
+        <p className="flex flex-col gap-0.5">
+          <span className="text-sm text-ink-muted">Suggested home</span>
+          <span className="font-medium text-ink">{verdict.placement.name ?? verdict.placement.project}</span>
+        </p>
+      )}
       {verdict.rulesApplied.length > 0 && (
         <ul aria-label="Rules applied" className="flex flex-col gap-1 text-sm text-ink-body">
           {verdict.rulesApplied.map((rule, i) => (
@@ -764,9 +780,6 @@ function Method({ idea }: { idea: Idea }) {
         </ul>
       )}
       {method.sources.length > 0 && <EverySource sources={method.sources} />}
-      <Link href={paths.run(idea.runId)} className={cn(LINK, "inline-flex min-h-touch items-center self-start")}>
-        See every step
-      </Link>
     </>
   );
 }
@@ -790,7 +803,8 @@ function EverySource({ sources }: { sources: string[] }) {
         {shown.map((x) => (
           <li key={x.url} className="flex min-w-0 items-baseline justify-between gap-3">
             <SourceLink url={x.url} />
-            {x.pages > 1 && <span className="shrink-0 text-sm tabular-nums text-ink-muted">{plural(x.pages, "page")}</span>}
+            {/* Said on every row once any site gave more than one page, so the column reads straight down (real-stack 30). */}
+            {sites.some((y) => y.pages > 1) && <span className="shrink-0 text-sm tabular-nums text-ink-muted">{plural(x.pages, "page")}</span>}
           </li>
         ))}
       </ul>
@@ -884,8 +898,8 @@ function Overrules({ idea }: { idea: Idea }) {
           {shown.map((o) => (
             <li key={o.ideaId}>
               <Link href={paths.idea(o.ideaId)} className="flex min-w-0 flex-col gap-0.5 rounded-xs py-2.5 text-ink hover:text-primary-link">
-                <span className="font-semibold" title={titleCase(o.title)}>
-                  {wordClamp(titleCase(o.title))}
+                <span className="line-clamp-2 break-words font-semibold" title={titleCase(o.title)}>
+                  {titleCase(o.title)}
                 </span>
                 <span className="text-sm text-ink-body">
                   Research said {OUTCOME[o.verdict].toLowerCase()}. {overruledOutcome(o.outcome)}
