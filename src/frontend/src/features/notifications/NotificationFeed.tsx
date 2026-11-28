@@ -137,7 +137,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
       data-notification={item.id}
       data-read={item.read || item.resolved}
       data-resolved={item.resolved}
-      className={cn("grid min-w-0 grid-cols-dot-grow gap-x-3 py-3", compact ? "px-3" : "px-4 sm:px-5")}
+      className={cn("grid min-w-0 grid-cols-dot-grow gap-x-3 py-3 touch:py-2", compact ? "px-3" : "px-4 sm:px-5")}
     >
       {/* The dot sits on the title's first line: a line box of the title's height, the dot centred in it (real-stack 18). */}
       <span className="flex h-6 items-center touch:mt-2.5">
