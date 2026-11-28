@@ -47,8 +47,8 @@ const NOW = new Date("2026-11-25T10:00:00Z");
 /**
  * Print copies: JPEG quality, and how many pixels the smallest text in each gets. The screen is
  * captured at twice its pixels and drawn down so its smallest text is `PRINT_TEXT_PX` pixels high
- * (never more than 1.5 pixels per CSS pixel, never under 1.05): 12 px console text keeps 15 px, so
- * a picture prints at about 180 ppi and its words stay sharp on paper. JPEG at a low quality
+ * (never more than 1.5 pixels per CSS pixel, never under 1.05): 12 px console text keeps 14 px, so
+ * a picture prints at about 170 ppi and its words stay sharp on paper. JPEG at a low quality
  * carries that many pixels in fewer bytes than fewer pixels at a higher one — text edges are what
  * the eye reads, and they survive — which, with crops cut to the card alone, is what keeps
  * academy.pdf a download (at most 15 MB) rather than a payload.
@@ -60,7 +60,7 @@ const PRINT_QUALITY = Number(process.env.PRINT_QUALITY ?? 0.12);
  * screen's own density, so the steps' sharper pictures fit in the download.
  */
 const VARIATION_PRINT = 0.64;
-const PRINT_TEXT_PX = Number(process.env.PRINT_TEXT_PX ?? 15);
+const PRINT_TEXT_PX = Number(process.env.PRINT_TEXT_PX ?? 14);
 export const printScale = (font: number) => (font > 0 ? Math.min(1.5, Math.max(1.05, PRINT_TEXT_PX / font)) : 1.2);
 /**
  * The print copies' shape: the crop rules, the print scale and the encoding. When any of them
