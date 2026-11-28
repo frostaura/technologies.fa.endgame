@@ -28,12 +28,15 @@ import { askToOpenTalkOnArrival } from "./talkContext";
  */
 export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: boolean }) {
   const [trail, setTrail] = useState(false);
+  const { pathname } = useLocation();
   const tucked = useTuckOnScroll();
   const titleAway = useTitleScrolledAway();
   const here = crumbs[crumbs.length - 1];
   const above = crumbs.slice(0, -1);
   const parent = above[above.length - 1];
-  const up = [...above].reverse().find((c) => c.href || c.onSelect);
+  // A page the bottom bar reaches in one tap (Alerts, Credits) is a top level of its own: no way "up" from it.
+  const tab = pathname === paths.notifications() || pathname === paths.credits();
+  const up = tab ? undefined : [...above].reverse().find((c) => c.href || c.onSelect);
   // One name, never the page's own title twice: the parent while the page's title is in view, then — once the
   // title has scrolled under the header — this place's short name.
   const shown = titleAway ? (here ? crumbShort(here) : null) : parent ? crumbShort(parent) : null;
@@ -119,12 +122,34 @@ function useTuckOnScroll() {
     let last = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
+      // Near the top it is always there; any move up brings it back.
+      if (y <= 80) {
+        setTucked(false);
+        last = y;
+        return;
+      }
       if (Math.abs(y - last) < 6) return;
-      setTucked(y > last && y > 80 && !document.documentElement.hasAttribute("data-sheet-open"));
+      setTucked(y > last && !document.documentElement.hasAttribute("data-sheet-open"));
       last = y;
     };
+    // A finger drawn down the screen asks to go back up: the header returns at once, even where the page cannot scroll
+    // further (the top's bounce) or the browser holds its scroll events until a fling ends.
+    let fingerY: number | null = null;
+    const onTouchStart = (e: TouchEvent) => {
+      fingerY = e.touches[0]?.clientY ?? null;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const y = e.touches[0]?.clientY;
+      if (fingerY !== null && y !== undefined && y - fingerY > 12) setTucked(false);
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+    };
   }, []);
   return tucked;
 }
@@ -229,9 +254,12 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { credit
       ? [
           {
             key: "credits",
-            // The tab is "Credits"; the balance stays in sight as a small value on its icon, red only at a real limit.
+            // The tab is "Credits"; the balance stands in the icon's place, red only at a real limit. An organisation never
+            // topped up has no balance to show: the icon, not a "0" that reads like a count.
             label: "Credits",
-            badge: balance !== undefined ? { text: compactNumber(balance), tone: credits.data && !credits.data.neverToppedUp && credits.data.available <= 0 ? ("bad" as const) : ("neutral" as const) } : undefined,
+            ...(balance !== undefined && !credits.data?.neverToppedUp
+              ? { figure: { text: compactNumber(balance), tone: credits.data && credits.data.available <= 0 ? ("bad" as const) : ("neutral" as const) } }
+              : {}),
             icon: <Icon name="credits" className="size-5" />,
             href: paths.credits(),
             name: balance !== undefined ? `Credits: ${formatNumber(balance)} left` : credits.isError ? "Credits: the balance could not be read" : "Credits",
@@ -249,7 +277,7 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { credit
   );
 }
 
-/** A balance short enough for a badge on an icon: "1,840", "12k", "−120". */
+/** A balance short enough for a bar's slot: "1,840", "12k", "−120". */
 function compactNumber(n: number): string {
   return Math.abs(n) >= 10_000 ? `${n < 0 ? "\u2212" : ""}${Math.round(Math.abs(n) / 1000)}k` : formatNumber(n);
 }
@@ -262,7 +290,7 @@ interface Destination {
   note?: string;
 }
 
-/** Everything the bar has no room for: the organisation's pages, then you — your account, the mode, signing out. */
+/** Everything the bar has no room for: the organisation's pages and System status first, then you — your account, the mode, signing out. */
 function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const me = useGetMeQuery(undefined);
   const active = useActiveOrganisation();
@@ -288,29 +316,12 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       ]
     : [];
   if (me.data?.isOperator) pages.push({ key: "operator", label: "God mode: every organisation", icon: "god-mode", href: paths.operator() });
-  if (technical) pages.push({ key: "system", label: "System status", icon: "health", href: paths.system() });
+  // "Is Endgame working?" in either mode: the one place a phone reaches it from.
+  pages.push({ key: "system", label: "System status", icon: "health", href: paths.system(), ...(technical ? {} : { note: "Is Endgame working?" }) });
   return (
     <Sheet open={open} onClose={onClose} title="More">
-      <div className="flex flex-col gap-5">
-        {/* You first — your account, the mode, signing out — so they are on the first screen of the sheet; the pages follow. */}
-        <section aria-label="You" className="flex flex-col gap-3 rounded-md bg-ground p-4">
-          {me.data && (
-            <Link href={paths.account()} onClick={onClose} className="flex min-h-touch items-center gap-3 rounded-xs">
-              <Icon name="employee" tinted className="size-5" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium">Your account</span>
-                <span className="truncate text-sm text-ink-muted">{me.data.user.email}</span>
-              </span>
-              <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
-            </Link>
-          )}
-          <OrganisationSwitcher />
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Mode</span>
-            <ModeToggle />
-          </div>
-          {me.data && <SignOut className={cn(buttonVariants({ variant: "secondary" }), "w-full")} />}
-        </section>
+      <div className="flex flex-col gap-4">
+        {/* Where to go first — the organisation's pages — then you: your account, the mode, signing out. */}
         {pages.length > 0 && (
           <nav aria-label="Pages">
             <ul className="flex flex-col">
@@ -329,6 +340,24 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             </ul>
           </nav>
         )}
+        <section aria-label="You" className="flex flex-col gap-3 rounded-md bg-ground p-4">
+          {me.data && (
+            <Link href={paths.account()} onClick={onClose} className="flex min-h-touch items-center gap-3 rounded-xs">
+              <Icon name="employee" tinted className="size-5" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-medium">Your account</span>
+                <span className="truncate text-sm text-ink-muted">{me.data.user.email}</span>
+              </span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
+            </Link>
+          )}
+          <OrganisationSwitcher />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">Mode</span>
+            <ModeToggle fill />
+          </div>
+          {me.data && <SignOut className={cn(buttonVariants({ variant: "secondary" }), "w-full")} />}
+        </section>
       </div>
     </Sheet>
   );

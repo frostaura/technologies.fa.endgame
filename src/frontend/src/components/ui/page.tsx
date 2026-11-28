@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { formatTime, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,6 +19,8 @@ import { cn } from "@/lib/utils";
 /** The one heading scale. `TITLE` is the page's h1; `SECTION` a section's h2. */
 export const TITLE = "font-display text-3xl font-semibold leading-tight tracking-tight max-sm:text-2xl";
 export const SECTION = "font-display text-lg font-semibold";
+/** A card's own title (a side card's, a fold's): the display face, as every heading is — one face per heading level. */
+export const SIDE_TITLE = "font-display text-base font-semibold";
 
 export function PageHeader({
   title,
@@ -55,8 +58,10 @@ export function PageHeader({
  * Independent sections: one column, then two across at 1600 and wider. `masonry`: sections of very
  * different heights flow down two columns, each under the one before it, instead of sitting in rows
  * where a short section beside a long one leaves a hole — read in order, top to bottom, left then right.
+ * `equal`: sibling cards in one row are the same height (each card fills its cell; pin what ends a card to its foot
+ * with `mt-auto`), for a grid of like things — never ragged bottoms along a row.
  */
-export function ContentGrid({ className, masonry = false, label, children }: { className?: string; masonry?: boolean; label?: string; children: ReactNode }) {
+export function ContentGrid({ className, masonry = false, equal = false, label, children }: { className?: string; masonry?: boolean; equal?: boolean; label?: string; children: ReactNode }) {
   if (masonry)
     return (
       <div aria-label={label} role={label ? "group" : undefined} className={cn("flex flex-col gap-6 3xl:block 3xl:columns-2 3xl:gap-6 3xl:[&>*]:mb-6 3xl:[&>*]:break-inside-avoid 3xl:[&>*:last-child]:mb-0", className)}>
@@ -64,7 +69,7 @@ export function ContentGrid({ className, masonry = false, label, children }: { c
       </div>
     );
   return (
-    <div aria-label={label} role={label ? "group" : undefined} className={cn("grid grid-cols-1 items-start gap-6 3xl:grid-cols-2", className)}>
+    <div aria-label={label} role={label ? "group" : undefined} className={cn("grid grid-cols-1 gap-6 3xl:grid-cols-2", equal ? "items-stretch [&>*]:h-full" : "items-start", className)}>
       {children}
     </div>
   );
@@ -74,7 +79,7 @@ export function ContentGrid({ className, masonry = false, label, children }: { c
 export function SideCard({ title, label, className, children, testId }: { title?: ReactNode; label?: string; className?: string; children: ReactNode; testId?: string }) {
   return (
     <section aria-label={label} data-testid={testId} className={cn("flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", className)}>
-      {title && <h2 className="text-base font-semibold">{title}</h2>}
+      {title && <h2 className={SIDE_TITLE}>{title}</h2>}
       {children}
     </section>
   );
@@ -121,4 +126,23 @@ export function useFitsScreen<T extends HTMLElement>(top = 24) {
     };
   }, [measure]);
   return { ref, fits };
+}
+
+/**
+ * When something was last read, said plainly and kept current: "Updated just now", "Updated 3 minutes ago" — muted,
+ * the exact time in its tooltip. Never a bare clock ("Generated 13:18:34.") that reads like debug output. Place it at the
+ * end of what it dates (right-aligned in a header or a footer row).
+ */
+export function Updated({ at, className, verb = "Updated" }: { at: string | number | Date; className?: string; verb?: string }) {
+  const iso = new Date(at).toISOString();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(tick);
+  }, []);
+  return (
+    <time dateTime={iso} title={`${verb} at ${formatTime(iso)}`} data-updated="" className={cn("text-sm text-ink-muted", className)}>
+      {verb} {timeAgo(iso, now)}
+    </time>
+  );
 }

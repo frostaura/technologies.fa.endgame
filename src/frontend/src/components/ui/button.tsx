@@ -7,15 +7,23 @@ import { cn } from "@/lib/utils";
  * The one button (ARCH-011). A label never runs out of its column: a button is at most as wide as its
  * column (`max-w-column`, measured with the button's own margins, so a quiet button pulled to its column's edge by a
  * negative margin keeps every word), and only a label really too long for that column (an app's 200-character
- * name) is cut with an ellipsis, the whole of it in the tooltip. Three heights — `sm` 32, `md` 40, `lg` 48 — each at least 44 wherever the
- * screen is worked by touch; one corner radius (`rounded-xs`); one label size per height; five variants;
- * one disabled look (a grey fill and muted words, never a faded colour). A pill is a chip, never a button.
+ * name) is cut with an ellipsis, the whole of it in the tooltip. TWO heights, each with its role, each at least 44
+ * wherever the screen is worked by touch:
+ *
+ * - `md` 40 (the default): every action on a page, in a card, a form, a decision or a confirmation — and the height of
+ *   every text box and select (`inputClass`), so a field and the button beside it are always the same height.
+ * - `sm` 32: only inside a dense row of other things — a table row, a toolbar, a row of chips or links.
+ *
+ * (`lg` is the retired third height: it draws as `md`.) One corner radius (`rounded-xs`); one label size (`text-sm`);
+ * five variants; one disabled look (a grey fill and muted words, never a faded colour). A pill is a chip, never a button.
  *
  * - `primary`: the one thing to do here.
  * - `secondary`: an outlined choice beside it, or a safe way back.
  * - `quiet`: words in the link colour, for a minor action in a row or under a card.
  * - `danger`: the confirm of a confirmation that removes, cancels, declines or lets go.
- * - `danger-outline`: the control that asks to remove, before its confirmation.
+ * - `danger-outline`: the control that asks to remove, before its confirmation — THE one look of every "Remove",
+ *   "Delete", "Let go", "Revoke" or "Stop sharing" a page offers (never a plain link, never red words); `size="sm"` in a
+ *   table row.
  *
  * `icon`: a square button holding only an icon (it carries an `aria-label`).
  */
@@ -39,7 +47,8 @@ const buttonVariants = cva(
       size: {
         sm: "h-8 px-3 text-sm touch:h-auto touch:min-h-touch",
         md: "h-10 px-4 text-sm touch:h-auto touch:min-h-touch",
-        lg: "h-12 px-5 text-base",
+        /** @deprecated The retired third height: drawn as `md` (two heights, ARCH-011). */
+        lg: "h-10 px-4 text-sm touch:h-auto touch:min-h-touch",
         icon: "size-10 shrink-0 p-0 touch:size-11",
       },
     },

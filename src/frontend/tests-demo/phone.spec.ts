@@ -462,7 +462,7 @@ test.describe("a phone on its side", () => {
     await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^More/ }).click();
     const sheet = await page.getByRole("dialog", { name: "More" }).boundingBox();
     expect(sheet?.x ?? 0, "the sheet sits at the right").toBeGreaterThan(300);
-    // Sized to what it holds, at most 85% of the screen's height (ARCH-011).
-    expect(sheet?.height ?? 999).toBeLessThanOrEqual(Math.ceil(375 * 0.85) + 1);
+    // Sized to what it holds, at most the screen's height short of its insets (ARCH-011, round four: More's pages in sight).
+    expect(sheet?.height ?? 999).toBeLessThanOrEqual(375 - 16 + 1);
   });
 });

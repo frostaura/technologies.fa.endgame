@@ -22,7 +22,7 @@ export const primitives = {
   navy: "#141B4D",
   blue: { 50: "#EEF2FF", 100: "#DCE4FF", 200: "#C6D2FF", 300: "#A9B8FF", 500: "#2F5BFF", 600: "#2447D6", 700: "#1E3FCC" },
   violet: { 50: "#F3EEFF", 500: "#6B4BF0", 600: "#5B3FD6" },
-  teal: { 600: "#0B8FA6" },
+  teal: { 600: "#0B8FA6", 700: "#0A7A8E" },
   mint: "#7DF0DC",
   green: { 50: "#E9FBF1", 500: "#12A15E", 800: "#0E6B42" },
   coral: { 50: "#FFF1EC", 200: "#FFC9BA", 25: "#FFF8F5", 500: "#D9432B", 900: "#5C2A1F" },
@@ -78,8 +78,8 @@ export const roles = {
   },
   /** The lit node of the mark. */
   live: p.mint,
-  /** Avatar fills for named employees, picked by a stable hash of the name. */
-  avatar: { a: p.blue[500], b: p.violet[500], c: p.teal[600], d: p.orange[700], e: p.magenta[600], f: p.green[800] },
+  /** Avatar fills for named employees, picked by a stable hash of the name. Each holds its white initial at 4.5:1. */
+  avatar: { a: p.blue[500], b: p.violet[500], c: p.teal[700], d: p.orange[700], e: p.magenta[600], f: p.green[800] },
 } as const;
 
 /** Corner radii: controls, cards, panels. */
@@ -137,6 +137,8 @@ export const motion = {
 /** Masks: a scrolling list's two ends fade out (`fade-y`), so a line is never cut hard at the edge. */
 export const masks = {
   "fade-y": "linear-gradient(to bottom, transparent 0, #000 1rem, #000 calc(100% - 1rem), transparent 100%)",
+  /** A sheet with more below what shows: its last visible lines fade into its foot, so the cut reads as "scroll on". */
+  "fade-b": "linear-gradient(to bottom, #000 0, #000 calc(100% - 3rem), rgb(0 0 0 / 0.15) 100%)",
 } as const;
 
 export const surfaces = {
@@ -276,6 +278,8 @@ export const layout = {
   height: {
     /** A bottom sheet's tallest: 85% of what is visible, so the page behind always shows it is a sheet. */
     sheet: "calc(var(--visible-height, 100dvh) * 0.85)",
+    /** A phone on its side: the panel at the right may use the screen's whole height, short of its insets. */
+    "sheet-side": "calc(var(--visible-height, 100dvh) - 1rem)",
     visible: "var(--visible-height, 100dvh)",
     /** The docked conversation: the viewport under the shell's sticky header (`--shell-chrome`, kept current by the shell). */
     dock: "calc(100dvh - var(--shell-chrome, 0px))",

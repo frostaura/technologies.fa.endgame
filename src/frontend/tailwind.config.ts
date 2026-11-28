@@ -62,6 +62,14 @@ const config: Config = {
   },
   plugins: [
     tokenVariables,
+    // A link among a sentence's words (`Link` marks it `data-in-text`): inline whatever look it was given, its tap area grown
+    // by an invisible `::after` (12 px above and below) so the sentence's line spacing is never torn apart.
+    plugin(({ addBase }) => {
+      addBase({
+        "a[data-in-text]": { display: "inline", minHeight: "0", position: "relative" },
+        "a[data-in-text]::after": { content: '""', position: "absolute", inset: "-0.75rem -0.125rem" },
+      });
+    }),
     // `low:` — a window with little height: the conversation pane folds its header, strip and cost line to one line each.
     plugin(({ addVariant }) => {
       addVariant("low", `@media ${lowQuery}`);
@@ -70,6 +78,7 @@ const config: Config = {
     plugin(({ addUtilities }) => {
       addUtilities({
         ".fade-y": { maskImage: masks["fade-y"], WebkitMaskImage: masks["fade-y"] },
+        ".fade-b": { maskImage: masks["fade-b"], WebkitMaskImage: masks["fade-b"] },
         ".text-vertical": { writingMode: "vertical-rl", transform: "rotate(180deg)" },
         ".wrap-balance": { textWrap: "balance" },
         // At most as wide as its column, measured with its own margins: a control pulled outside its box by a negative margin
@@ -114,6 +123,8 @@ const config: Config = {
           [`.tbl-frame[data-at="${at}"] .tbl-cell`]: { display: "block" },
           [`.tbl-frame[data-at="${at}"] .tbl-cell-label`]: { display: "none" },
           [`.tbl-frame[data-at="${at}"] [data-kind="figure"]`]: { textAlign: "right", fontVariantNumeric: "tabular-nums" },
+          // One right edge per figure column: a bar or a note under the number ends where the number ends.
+          [`.tbl-frame[data-at="${at}"] [data-kind="figure"] > .tbl-value`]: { display: "flex", flexDirection: "column", alignItems: "flex-end" },
           [`.tbl-frame[data-at="${at}"] [data-kind="action"]`]: { display: "flex", justifyContent: "flex-end" },
         },
       });
@@ -121,7 +132,8 @@ const config: Config = {
         ".tbl-frame": { containerType: "inline-size", containerName: "table" },
         ".tbl-head": { display: "none" },
         ".tbl-row": { display: "flex", flexDirection: "column", rowGap: theme("spacing.1.5") },
-        ".tbl-cell": { display: "grid", gridTemplateColumns: `${tableTracks.cardLabel} minmax(0, 1fr)`, columnGap: theme("spacing.3"), alignItems: "baseline" },
+        // A word in a cell wraps whole, hyphenated at a syllable if it must — never cut at a letter ("Operationa / l").
+        ".tbl-cell": { display: "grid", gridTemplateColumns: `${tableTracks.cardLabel} minmax(0, 1fr)`, columnGap: theme("spacing.3"), alignItems: "baseline", hyphens: "auto", fontVariantNumeric: "tabular-nums" },
         ".tbl-cell[data-primary], .tbl-cell[data-kind='action']": { display: "block" },
         // A select in a cell keeps a field's width in the card form rather than stretching across the card.
         ".tbl-cell [data-select]": { maxWidth: theme("maxWidth.xs") },

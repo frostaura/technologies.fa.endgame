@@ -63,7 +63,9 @@ console; a link on any Edge page to the console's own host does the same.
 
 - `embed=1`: no demo chrome inside the frame, and the device approves itself. Standalone, a slim
   "Demo — mock data" strip carries persona and scenario switchers, play/pause, speed and "Reset
-  the demo".
+  the demo": one row from 1,024 px; below that one 44 px bar (the persona, and "Change", which opens
+  the same controls in a sheet). It scrolls away with the page, and beside a phone on its side it
+  starts after the rail.
 - With no `#…`, the scenario's own route opens.
 
 ### Personas
