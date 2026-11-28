@@ -482,7 +482,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
       ) : (
         facts.length > 0 && (
           <div role="group" aria-label="What research found" className="hidden shrink-0 border-t pt-5 lg:block xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
-            <StatRow cols={3} className="gap-x-8 xl:w-44 xl:grid-cols-1 xl:gap-y-5 3xl:w-auto 3xl:grid-cols-3">
+            <StatRow cols={3} className="gap-x-8 xl:w-44 xl:grid-cols-1 xl:gap-y-5 page-split:w-auto page-split:grid-cols-3">
               {facts.map((f) => (
                 <Stat key={f.label} plain label={f.label} value={f.value} caption={f.caption} />
               ))}

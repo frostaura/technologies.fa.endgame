@@ -70,7 +70,8 @@ export function PersonChip({
       {after}
     </>
   );
-  const look = cn(CHIP, "h-8 pl-1 pr-3", onSelect && "touch:h-auto touch:min-h-touch", className);
+  // Beside a status the chip gives way (its words cut, whole in the tooltip), so the pair never runs past its column.
+  const look = cn(CHIP, "h-8 pl-1 pr-3", onSelect && "touch:h-auto touch:min-h-touch", status && "shrink", className);
   const chip = !onSelect ? (
     <span title={title ?? whole} className={look}>
       {body}

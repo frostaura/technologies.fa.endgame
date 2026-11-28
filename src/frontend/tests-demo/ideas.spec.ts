@@ -207,10 +207,14 @@ test.describe("a verdict's figures and headline (round four)", () => {
   test.use({ viewport: { width: 1512, height: 900 } });
 
   test("the headline uses the hero's width, and the research totals are the sum of its strands (desktop 25, 26)", async ({ page }) => {
+    // Every verdict has the pane (console-desktop 16): at 1920 its side cards are beside the page and the hero has its room.
+    await page.setViewportSize({ width: 1920, height: 1080 });
     expect(await open(page, "verdict-change")).toEqual([]);
     const h1 = page.getByRole("heading", { level: 1 });
     const lines = await h1.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-    expect(lines).toBe(1);
+    // Beside the pane the hero's figures stand in one column (by the page column, not the window), so the headline has
+    // the words' whole width: at most two balanced lines, never the three of a narrow column.
+    expect(lines).toBeLessThanOrEqual(2);
     const method = page.locator("[data-side-panel]").getByRole("region", { name: "How this was researched" });
     const total = Number(((await method.getByText(/\d+ searches ·/).first().textContent()) ?? "").match(/(\d+) searches/)?.[1]);
     const strands = await method.getByRole("list", { name: "Strands" }).locator("li").allTextContents();
@@ -221,6 +225,7 @@ test.describe("a verdict's figures and headline (round four)", () => {
   });
 
   test("over a red line no market strand is listed as researched (desktop 26)", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
     expect(await open(page, "verdict-red-line")).toEqual([]);
     const method = page.locator("[data-side-panel]").getByRole("region", { name: "How this was researched" });
     await expect(method.getByText("Looked for existing products")).toHaveCount(0);

@@ -249,7 +249,7 @@ function MemberRow({
       // A role that is not changed here is the field's own box, quiet and with no chevron: the same height, the same
       // edge and its words where a field's words start, so every row is as tall as the next and the column reads down
       // one edge (console-desktop 44, real-stack 37, console-small 42).
-      <span data-role-fixed="" className="flex min-h-touch w-full max-w-xs items-center rounded-xs border border-transparent bg-ground px-3 text-sm text-ink touch:text-base">
+      <span data-role-fixed="" className="flex h-10 w-full touch:h-11 max-w-xs items-center rounded-xs border border-transparent bg-ground px-3 text-sm text-ink touch:text-base">
         {ROLE_NAME[member.role]}
       </span>
     );

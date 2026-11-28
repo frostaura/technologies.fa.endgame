@@ -141,7 +141,7 @@ function crumbsFor(tree: Tree | null, selection: Selection | null, select: (s: S
 }
 
 /** A figure's share of the phone's six-column row: three across, then two (console-small 5), never one left alone. */
-/** The banner's figures as the house row: two or four in pairs, three or five on three columns (3 + 2), never one alone. */
+/** The banner's figures as the house row: on a phone two or four in pairs, three or five as 3 + 2, never one alone; wider, one level line. */
 const figureColumns = (n: number): 2 | 3 | 4 => (n <= 2 ? 2 : n === 4 ? 4 : 3);
 
 function Organisation({
@@ -196,9 +196,9 @@ function Organisation({
           {/* Its figures, grouped beside the name (console-desktop 6): under it where the page is narrower. An empty organisation shows no row of zeros. */}
           {!empty && summary.figures.length > 0 && (
             <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:basis-auto page-wide:self-end">
-              <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className="page-wide:flex page-wide:flex-wrap page-wide:gap-x-10">
+              <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className="sm:flex sm:flex-wrap sm:gap-x-10">
                 {summary.figures.map((f) => (
-                  <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} className="page-wide:min-w-16" />
+                  <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} className="sm:min-w-16" />
                 ))}
               </StatRow>
             </div>
