@@ -499,7 +499,7 @@ describe("a field and its button (ARCH-011)", () => {
  * Files that still draw a menu with the `MENU` look in place, rather than through the top-layer `Popover` (which a card or
  * a sticky header can never paint over). The list may only shrink; a new menu is a `Popover`.
  */
-const MENU_IN_PLACE_ALLOWED = new Set(["src/features/home/QuickLinks.tsx", "src/features/workforce/EmployeeView.tsx", "src/features/shell/NotificationsBell.tsx"]);
+const MENU_IN_PLACE_ALLOWED = new Set<string>([]);
 
 describe("one menu, in the top layer (ARCH-011)", () => {
   it("draws every menu through Popover, which renders above the page and flips upward when there is no room below", () => {
@@ -508,6 +508,8 @@ describe("one menu, in the top layer (ARCH-011)", () => {
       .filter((s) => /\bMENU\b(?!_ITEM)/.test(s.text) && !/<Popover\b/.test(s.text) && !MENU_IN_PLACE_ALLOWED.has(s.file))
       .map((s) => s.file);
     expect(offenders).toEqual([]);
+    // Nor a menu drawn by hand: the menu's lift is the menu's alone.
+    expect(sources().filter((s) => s.file !== "src/components/ui/layout.ts" && /\bshadow-menu\b/.test(s.text)).map((s) => s.file)).toEqual([]);
     const popover = readFileSync(join(root, "src/components/ui/popover.tsx"), "utf8");
     expect(popover).toContain("createPortal");
     expect(popover).toMatch(/above > below/);

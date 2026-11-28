@@ -6,8 +6,9 @@ import { MENU } from "./layout";
 /**
  * The one menu and popover (ARCH-011): drawn in the top layer of the page, over everything the page holds — a card, a
  * sticky header, the bottom bar — and placed beside the control that opened it. It opens below its trigger, 8 px off it;
- * when there is not room for it below and there is more above, it opens upward instead; and it is never taller than the
- * room it has, scrolling inside so it ends on a whole item. It follows its trigger as the page scrolls or resizes.
+ * when there is not room for it below and there is more above, it opens upward instead, ending under the page's sticky
+ * header rather than over it; and it is never taller than the room it has, scrolling inside so it ends on a whole item.
+ * It follows its trigger as the page scrolls or resizes.
  *
  * It is always mounted (hidden while closed), so a lesson can still find what it holds and ask it to open
  * (`endgame:reveal`, through `onReveal`). A press outside it and its trigger, or Escape, closes it; Escape gives the focus
@@ -104,8 +105,19 @@ export function Popover({
 }
 
 /**
+ * The bottom edge of the shell's sticky header, when the trigger is not in it: a panel opened upward from the page ends
+ * under the header, never over it. A trigger inside the header (the account menu) opens below it and needs no ceiling.
+ */
+function ceilingFor(trigger: HTMLElement): number {
+  const header = document.querySelector("header");
+  if (!header || header.contains(trigger)) return 0;
+  return Math.max(0, header.getBoundingClientRect().bottom);
+}
+
+/**
  * Where the panel goes: below its trigger, or above it when there is not room for it below and there is more above; its
- * edge lined up with the trigger's, kept 8 px inside the window; never taller than the room it has.
+ * edge lined up with the trigger's, kept 8 px inside the window and under the sticky header; never taller than the room
+ * it has.
  */
 function place(trigger: HTMLElement | null, el: HTMLElement | null, align: "start" | "end"): { side: "below" | "above"; style: CSSProperties } | null {
   if (!trigger || !el) return null;
@@ -117,7 +129,7 @@ function place(trigger: HTMLElement | null, el: HTMLElement | null, align: "star
   // Its natural height: what it holds, scrolled or not.
   const natural = el.scrollHeight;
   const below = vh - r.bottom - gap - margin;
-  const above = r.top - gap - margin;
+  const above = r.top - gap - Math.max(margin, ceilingFor(trigger));
   const up = natural > below && above > below;
   const room = Math.max(96, up ? above : below);
   const width = el.offsetWidth;

@@ -66,6 +66,23 @@ describe("the one menu (Popover)", () => {
     expect(panel?.style.top).toBe("");
   });
 
+  it("flipped upward, ends under the page's sticky header, never over it", () => {
+    place(700);
+    const header = document.createElement("header");
+    header.dataset.top = "0";
+    document.body.prepend(header);
+    try {
+      render(<MenuAt top={700} />);
+      fireEvent.click(screen.getByRole("button", { name: "More" }));
+      const panel = document.querySelector<HTMLElement>("[data-popover]");
+      expect(panel?.dataset.popover).toBe("above");
+      // 700 − 8 off the trigger − the header's 32 px bottom: never taller than the room under the header.
+      expect(panel?.style.maxHeight).toBe("660px");
+    } finally {
+      header.remove();
+    }
+  });
+
   it("closes on a press outside it and on Escape, giving the focus back to its trigger", () => {
     place(200);
     render(<MenuAt top={100} />);

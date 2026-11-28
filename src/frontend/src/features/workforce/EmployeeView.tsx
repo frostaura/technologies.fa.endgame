@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Avatar } from "@/components/Avatar";
@@ -9,6 +9,7 @@ import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { SECTION, TITLE, useShowAll } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover } from "@/components/ui/popover";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { CHIP } from "@/components/ui/chip";
 import { LINK, SCROLL_ROW } from "@/components/ui/layout";
@@ -449,7 +450,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
         </Button>
       }
     >
-      <Button variant="danger-outline" aria-expanded={open === "stop"} onClick={() => toggle("stop")} disabled={busy} className={MENU_ITEM}>
+      <Button variant="danger-outline" aria-expanded={open === "stop"} onClick={() => toggle("stop")} disabled={busy}>
         Stop this contractor
       </Button>
     </ActionGroup>
@@ -462,14 +463,14 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
       }
       note={employee.standing !== null ? "A standing hire is never let go: every organisation keeps one." : null}
     >
-      <Button variant={item} aria-expanded={open === "reassign"} onClick={() => toggle("reassign")} disabled={busy} className={MENU_ITEM}>
+      <Button variant={item} aria-expanded={open === "reassign"} onClick={() => toggle("reassign")} disabled={busy}>
         Reassign
       </Button>
-      <Button variant={item} aria-expanded={open === "budget"} onClick={() => toggle("budget")} disabled={busy} className={MENU_ITEM}>
+      <Button variant={item} aria-expanded={open === "budget"} onClick={() => toggle("budget")} disabled={busy}>
         Change budget
       </Button>
       {employee.status === "paused" ? (
-        <Button variant={item} onClick={() => void run(() => update({ id: employee.id, patch: { status: "idle" } }).unwrap(), "resume")} disabled={busy} className={MENU_ITEM}>
+        <Button variant={item} onClick={() => void run(() => update({ id: employee.id, patch: { status: "idle" } }).unwrap(), "resume")} disabled={busy}>
           Resume
         </Button>
       ) : (
@@ -486,12 +487,12 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
             )
           }
           disabled={busy}
-          className={MENU_ITEM}
+         
         >
           Pause
         </Button>
       )}
-      <Button variant="danger-outline" aria-expanded={open === "release"} onClick={() => toggle("release")} disabled={busy || employee.standing !== null} className={MENU_ITEM}>
+      <Button variant="danger-outline" aria-expanded={open === "release"} onClick={() => toggle("release")} disabled={busy || employee.standing !== null}>
         Let go
       </Button>
     </ActionGroup>
@@ -603,66 +604,49 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
   return { buttons, panel };
 }
 
-/** An action inside the group: a button in the row on a tablet or a desktop, a full-width button of the menu on a phone. */
-const MENU_ITEM = "max-sm:w-full max-sm:justify-start";
 
 /**
- * The header's actions: one row from a tablet up; on a phone, the first action beside "More", which
- * opens the rest as a menu card. The rest stay one set of buttons (not a copy), so the academy and a
- * screen reader find each once; a lesson pointing at one opens the menu (`endgame:reveal`).
+ * The header's actions: one row from a tablet up; on a phone, the first action beside "More", which opens the rest in
+ * the one menu (`Popover`, above the page, never a block that pushes it down — console-small 44). The rest are one set
+ * of buttons either way (not a copy), so the academy and a screen reader find each once; a lesson pointing at one opens
+ * the menu (`endgame:reveal`).
  */
 function ActionGroup({ first, note, children }: { first: ReactNode; note?: string | null; children: ReactNode }) {
+  const phone = useViewport() === "phone";
   const [menu, setMenu] = useState(false);
   const id = useId();
-  const box = useRef<HTMLDivElement>(null);
-  const group = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const reveal = () => setMenu(true);
-    el.addEventListener("endgame:reveal", reveal);
-    return () => el.removeEventListener("endgame:reveal", reveal);
-  }, []);
-  // A menu, not a block that pushes the page down (console-small 44): it closes on Escape and on a press outside it.
-  useEffect(() => {
-    if (!menu) return;
-    const away = (e: PointerEvent) => {
-      if (!group.current?.contains(e.target as Node)) setMenu(false);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenu(false);
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", key);
-    };
-  }, [menu]);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setMenu(false), []);
+  const reveal = useCallback(() => setMenu(true), []);
   return (
     <div className="flex min-w-0 flex-col gap-2 max-sm:w-full sm:items-end">
-      <div ref={group} role="group" aria-label="Actions" className="relative flex flex-wrap items-center gap-2 max-sm:w-full">
+      <div role="group" aria-label="Actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
         {first}
-        <Button variant="secondary" aria-expanded={menu} aria-controls={id} onClick={() => setMenu((x) => !x)} className="sm:hidden">
-          More
-          <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", menu && "rotate-180")} />
-        </Button>
-        <div
-          ref={box}
-          id={id}
-          data-fold-body=""
-          className={cn(
-            "sm:contents",
-            menu ? "max-sm:flex" : "max-sm:hidden",
-            "max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:z-40 max-sm:mt-2 max-sm:flex-col max-sm:gap-0.5 max-sm:rounded-md max-sm:border max-sm:border-border-strong max-sm:bg-surface max-sm:p-1.5 max-sm:shadow-menu",
-          )}
-          onClick={(e) => {
-            // A choice made from the menu closes it; the panel it opens is under the header.
-            if ((e.target as HTMLElement).closest("button")) setMenu(false);
-          }}
-        >
-          {children}
-        </div>
+        {phone ? (
+          <>
+            <Button ref={trigger} variant="secondary" aria-expanded={menu} aria-controls={id} onClick={() => setMenu((x) => !x)}>
+              More
+              <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", menu && "rotate-180")} />
+            </Button>
+            <Popover
+              id={id}
+              anchor={trigger}
+              open={menu}
+              onClose={close}
+              onReveal={reveal}
+              data-fold-body=""
+              className="w-72 gap-0.5 [&>*]:w-full [&>*]:justify-start"
+              onClick={(e) => {
+                // A choice made from the menu closes it; the panel it opens is under the header.
+                if ((e.target as HTMLElement).closest("button")) setMenu(false);
+              }}
+            >
+              {children}
+            </Popover>
+          </>
+        ) : (
+          children
+        )}
       </div>
       {note && <span className="text-sm text-ink-muted">{note}</span>}
     </div>
