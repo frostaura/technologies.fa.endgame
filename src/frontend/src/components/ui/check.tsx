@@ -35,9 +35,9 @@ Radio.displayName = "Radio";
  * A check box or radio and its words, as one pressable row: the box at the top of the first line, the words beside it
  * (a title, and a line about it), at least a thumb's height where it is worked by touch.
  */
-export function CheckRow({ control, children, className }: { control: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function CheckRow({ control, children, className, ...rest }: { control: React.ReactNode; children: React.ReactNode } & Omit<React.LabelHTMLAttributes<HTMLLabelElement>, "children">) {
   return (
-    <label className={cn("flex min-h-10 cursor-pointer items-start gap-3 py-2 touch:min-h-touch", className)}>
+    <label className={cn("flex min-h-10 cursor-pointer items-start gap-3 py-2 touch:min-h-touch", className)} {...rest}>
       {control}
       <span className="flex min-w-0 flex-col gap-0.5 text-pretty">{children}</span>
     </label>

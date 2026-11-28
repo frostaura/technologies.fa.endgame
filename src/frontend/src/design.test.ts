@@ -502,6 +502,14 @@ describe("the token layer holds nothing dead (ARCH-011)", () => {
 // ---------------------------------------------------------------------------------------------
 
 describe("a field and its button (ARCH-011)", () => {
+  it("draws every check box and radio as the house's own (Checkbox, Radio), never the browser's", () => {
+    const offenders = sources()
+      .filter((s) => s.file !== "src/components/ui/check.tsx" && !s.file.startsWith("src/demo/"))
+      // A switch (role="switch") is its own control and draws its own track.
+      .flatMap((s) => [...s.text.matchAll(/<input\b[^>]*\btype="(?:checkbox|radio)"[^>]*>/g)].filter((m) => !/role="switch"/.test(m[0])).map((m) => `${s.file}:${s.text.slice(0, m.index).split("\n").length}`));
+    expect(offenders).toEqual([]);
+  });
+
   it("gates a form's primary on filled(...), never on a hand-written emptiness check", () => {
     const offenders = sources()
       .filter((s) => !s.file.startsWith("src/demo/"))

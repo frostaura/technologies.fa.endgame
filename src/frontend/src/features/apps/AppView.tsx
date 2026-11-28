@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
+import { CheckRow, Radio } from "@/components/ui/check";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -852,18 +853,18 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
  */
 function Choice({ name, value, checked, disabled, onChange, children }: { name: string; value: string; checked: boolean; disabled: boolean; onChange: () => void; children: ReactNode }) {
   return (
-    <label
+    <CheckRow
       data-chosen={checked || undefined}
+      control={<Radio name={name} value={value} checked={checked} disabled={disabled} onChange={onChange} />}
       className={cn(
-        "flex gap-3 rounded-sm border px-4 py-3 transition-colors motion-reduce:transition-none",
+        "rounded-sm border px-4 py-3 transition-colors motion-reduce:transition-none",
         checked ? "border-primary bg-primary-tint ring-1 ring-primary" : "border-border-strong bg-surface",
-        disabled ? "cursor-default" : "cursor-pointer",
+        disabled && "cursor-default",
         !disabled && !checked && "hover:border-ink",
       )}
     >
-      <input type="radio" name={name} value={value} checked={checked} disabled={disabled} onChange={onChange} className="mt-0.5 size-5 shrink-0 accent-primary" />
-      <span className="flex min-w-0 flex-col gap-0.5 text-pretty">{children}</span>
-    </label>
+      {children}
+    </CheckRow>
   );
 }
 

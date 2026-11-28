@@ -2,8 +2,12 @@ import { useId } from "react";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { useAppSelector } from "@/store";
 import type { Tree } from "@/store/types";
-import { CHECK_BOX, CHECK_ROW, GROWING } from "./layout";
+import { Checkbox, CheckRow } from "@/components/ui/check";
+import { GROWING } from "./layout";
 import { KNOWN_SERVICES, KNOWN_TOOLS, THINKING_POWERS, groupedTools, personLabels, serviceLabel, tierLabel, toolLabel, type JobDraftShape } from "./workforceModel";
+
+/** A choice in a list of many: the house row, tinted under the pointer, its box in line with the column's words. */
+const HOVER_ROW = "-mx-2 rounded-xs px-2 hover:bg-ground";
 
 /** A job description being edited: what a hire is drafted with and an employee works to. */
 export type JobDraft = JobDraftShape;
@@ -96,10 +100,9 @@ export function JobFields({
             <div key={g.title} className="flex min-w-0 flex-col">
               <span className="pb-1 text-sm font-semibold text-ink-muted">{g.title}</span>
               {g.tools.map((t) => (
-                <label key={t} className={CHECK_ROW}>
-                  <input type="checkbox" checked={draft.tools.includes(t)} onChange={() => set({ tools: toggle(draft.tools, t) })} className={CHECK_BOX} />
+                <CheckRow key={t} className={HOVER_ROW} control={<Checkbox checked={draft.tools.includes(t)} onChange={() => set({ tools: toggle(draft.tools, t) })} />}>
                   {toolLabel(t, mode)}
-                </label>
+                </CheckRow>
               ))}
             </div>
           ))}
@@ -111,10 +114,9 @@ export function JobFields({
         </legend>
         <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
           {KNOWN_SERVICES.map((x) => (
-            <label key={x} className={CHECK_ROW}>
-              <input type="checkbox" checked={draft.services.includes(x)} onChange={() => set({ services: toggle(draft.services, x) })} className={CHECK_BOX} />
+            <CheckRow key={x} className={HOVER_ROW} control={<Checkbox checked={draft.services.includes(x)} onChange={() => set({ services: toggle(draft.services, x) })} />}>
               {serviceLabel(x, mode)}
-            </label>
+            </CheckRow>
           ))}
         </div>
       </fieldset>
