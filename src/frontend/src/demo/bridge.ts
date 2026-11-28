@@ -447,14 +447,18 @@ function reveal(el: Element, smooth: boolean, subject: Element = el) {
 
 /**
  * Whether the element is drawn in a layer the page's scroll does not move: one fixed to the window,
- * or one stuck to it as tall as the window (the docked conversation pane, `sticky` the height of the view).
+ * or one stuck to it, nearly the window's height and wholly inside it (the docked conversation pane).
  */
 function inFixedLayer(el: Element): boolean {
   const win = windowOf(el);
   for (let box: Element | null = el; box && box !== el.ownerDocument.body; box = box.parentElement) {
     const position = win.getComputedStyle(box).position;
     if (position === "fixed") return true;
-    if (position === "sticky" && box.getBoundingClientRect().height >= 0.8 * win.innerHeight) return true;
+    if (position === "sticky") {
+      // Stuck whole inside the view: the page scrolls under it. Taller than the view, it scrolls with the page.
+      const r = box.getBoundingClientRect();
+      if (r.height >= 0.8 * win.innerHeight && r.top >= 0 && r.bottom <= win.innerHeight + 1) return true;
+    }
   }
   return false;
 }

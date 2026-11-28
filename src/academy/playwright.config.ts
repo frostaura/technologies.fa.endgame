@@ -26,7 +26,8 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}${BASE_PATH}`,
     headless: true,
-    viewport: { width: 1440, height: 900 },
+    // A desktop window that keeps the steps beside the frame (1,490 × 930 and up, ARCH-010).
+    viewport: { width: 1600, height: 1000 },
     trace: "retain-on-failure",
   },
 });

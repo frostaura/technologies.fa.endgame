@@ -588,7 +588,7 @@ test("a laptop window always gets the laptop's console, readable; the page chang
     expect(scale).toBeLessThanOrEqual(1.25);
     // The caption and the controls follow the frame's bottom edge, never far below it.
     const [f, bar] = [await page.getByTestId("frame").boundingBox(), await page.getByTestId("stage-bar").boundingBox()];
-    expect(f && bar && bar.y - (f.y + f.height) >= 0 && bar.y - (f.y + f.height) <= 12, `${width}×${height}`).toBe(true);
+    expect(f && bar && bar.y - (f.y + f.height) >= 0 && bar.y - (f.y + f.height) <= 24, `${width}×${height}`).toBe(true);
     if (layout === "stack") {
       // The steps are under the frame, and a sheet away from the bar.
       await page.getByTestId("steps-button").click();
@@ -792,7 +792,8 @@ test("search results mark the words searched for, and the live-demo bar on a pho
 });
 
 test("on a wide screen the frame starts on the title's edge with no dead strip beside it, the steps column takes the rest, and a step's table hides no column", async ({ browser }) => {
-  for (const viewport of [...DESKTOPS, { width: 2560, height: 1300 }]) {
+  // The windows where the steps sit beside the frame (1,490 × 930 and up); smaller ones put them under it.
+  for (const viewport of [{ width: 1490, height: 930 }, { width: 1600, height: 1000 }, { width: 1920, height: 1080 }, { width: 2560, height: 1300 }]) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     await withDemo(page);

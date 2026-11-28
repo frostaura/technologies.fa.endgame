@@ -120,7 +120,13 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   useLayoutEffect(() => {
     stackRef.current = mode === "stack";
   }, [mode]);
-  const playTop = useCallback(() => (stackRef.current && titleRef.current ? Math.max(0, Math.round(titleRef.current.getBoundingClientRect().top + window.scrollY)) : 0), []);
+  const playTop = useCallback(() => {
+    if (!stackRef.current || !titleRef.current) return 0;
+    // A frame its width limits leaves the window room to spare: it goes above the title, so the frame still sits on the bar.
+    const frame = document.querySelector('[data-testid="frame"]')?.getBoundingClientRect().height ?? 0;
+    const spare = frame ? Math.max(0, window.innerHeight - (PLAYER.titleRow + PLAYER.stackGaps + frame + PLAYER.bar)) : 0;
+    return Math.max(0, Math.round(titleRef.current.getBoundingClientRect().top + window.scrollY - spare));
+  }, []);
 
   // An address with no step names the first; it is written out, so the step can be linked to.
   useEffect(() => {
@@ -218,8 +224,12 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   // A window resized into the steps-under layout (or a font arriving) rests on the title row again.
   useEffect(() => {
     if (mode !== "stack") return;
-    window.scrollTo({ top: playTop(), behavior: "auto" });
-    void document.fonts?.ready.then(() => window.scrollY < playTop() && window.scrollTo({ top: playTop(), behavior: "auto" }));
+    const rest = () => window.scrollTo({ top: playTop(), behavior: "auto" });
+    rest();
+    // Once the frame has its size (the next frame) and the title its typeface, rest on it again.
+    const raf = requestAnimationFrame(() => requestAnimationFrame(rest));
+    void document.fonts?.ready.then(rest);
+    return () => cancelAnimationFrame(raf);
   }, [mode, playTop]);
 
   // Scrolling the side column moves the step: the first step crossing its reading line is the one in the address.
@@ -629,7 +639,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
           </div>
         </div>
         <Sheet open={stepsOpen} onClose={() => setStepsOpen(false)} title={total === 1 ? "1 step" : `${total} steps`}>
-          <ol className="mt-4 space-y-1" aria-label="Steps" data-testid="steps-sheet">
+          {stepsOpen && <ol className="mt-4 space-y-1" aria-label="Steps" data-testid="steps-sheet">
             {f.steps.map((s) => (
               <li key={s.n}>
                 <button
@@ -646,7 +656,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
                 </button>
               </li>
             ))}
-          </ol>
+          </ol>}
         </Sheet>
       </article>
     );
