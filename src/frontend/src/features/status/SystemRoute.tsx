@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Failed, Loading, Skeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PageHeader, SECTION } from "@/components/ui/page";
+import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { formatNumber, formatTime } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
@@ -94,7 +94,7 @@ function TechnicalAside() {
   const dispatch = useAppDispatch();
   return (
     <section aria-labelledby="system-detail-title" className={cn("flex flex-col gap-2.5", RISE)}>
-      <h2 id="system-detail-title" className="text-base font-semibold">
+      <h2 id="system-detail-title" className={SIDE_TITLE}>
         Which part, and why
       </h2>
       <p className="text-ink-body">Technical mode names each part Endgame runs on, how fast it answered and what it said.</p>

@@ -19,7 +19,7 @@ import { useChangeRoleMutation, useGetMeQuery, useGetMembersQuery, useRemoveMemb
 import { inviteMember, reissueInvitation } from "@/store/sensitive";
 import type { Member, MemberInvitation, MemberRole, Tree } from "@/store/types";
 import { Fold } from "@/components/Fold";
-import { PageHeader, SECTION } from "@/components/ui/page";
+import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { AppShell } from "../shell/AppShell";
 import { placements, scopeName } from "../workforce/workforceModel";
 
@@ -434,7 +434,7 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
 function RolesAside() {
   return (
     <section aria-labelledby="roles-title" className="flex flex-col gap-3">
-      <h2 id="roles-title" className="text-base font-semibold">
+      <h2 id="roles-title" className={SIDE_TITLE}>
         What each role may do
       </h2>
       {/* Under the page on a tablet the card is the page's width: the four roles two across (console-small 17). */}

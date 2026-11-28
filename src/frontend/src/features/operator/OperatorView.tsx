@@ -5,7 +5,7 @@ import { OneTime } from "@/components/OneTime";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { PageHeader, SECTION } from "@/components/ui/page";
+import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber, isValidSlug, signedNumber, slugify, timeAgo } from "@/lib/format";
@@ -695,7 +695,7 @@ function ProvisionAside() {
 
   return (
     <section aria-labelledby="provision-title" className="flex flex-col gap-3">
-      <h2 id="provision-title" className="text-base font-semibold">
+      <h2 id="provision-title" className={SIDE_TITLE}>
         Set up an organisation
       </h2>
       <p className="text-ink-body">For a person FrostAura has invited. They become its Owner; there is no self-serve sign-up.</p>

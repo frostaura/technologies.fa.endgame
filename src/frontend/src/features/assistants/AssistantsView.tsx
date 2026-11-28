@@ -18,7 +18,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { platformOrigin, useGetMeQuery, useGetTokensQuery, useRevokeTokenMutation } from "@/store/api";
 import { createToken } from "@/store/sensitive";
 import type { AccessToken, AccessTokenCreated, TokenRole, Tree } from "@/store/types";
-import { PageHeader, SECTION, useShowAll } from "@/components/ui/page";
+import { PageHeader, SECTION, SIDE_TITLE, useShowAll } from "@/components/ui/page";
 import { AppShell } from "../shell/AppShell";
 
 const EXPIRY: { days: number | null; label: string }[] = [
@@ -280,7 +280,7 @@ function Addresses({ tree, technical }: { tree: Tree | undefined; technical: boo
   const apps = (tree?.divisions ?? []).flatMap((d) => d.projects.flatMap((p) => p.apps.map((a) => ({ id: a.id, name: a.name }))));
   return (
     <section aria-labelledby="addresses-title" className="flex flex-col gap-3">
-      <h2 id="addresses-title" className="text-base font-semibold">
+      <h2 id="addresses-title" className={SIDE_TITLE}>
         {technical ? "Endpoints" : "The addresses to give it"}
       </h2>
       <Address label={technical ? "Control plane" : "The whole organisation"} value={`${origin()}/mcp`} />

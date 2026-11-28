@@ -431,10 +431,29 @@ function iconsInH1(file: string, text: string): string[] {
   return out;
 }
 
+describe("a card's title is in the display face (ARCH-011)", () => {
+  it("never sets a card's or a side card's h2 in the body face by leaving the face out (SIDE_TITLE)", () => {
+    const offenders = sources()
+      .filter((s) => !s.file.startsWith("src/demo/"))
+      .flatMap((s) =>
+        [...s.text.matchAll(/<h2\b[^>]*className="([^"]*)"/g)]
+          .filter((m) => /\btext-(?:base|lg)\b/.test(m[1] ?? "") && /\bfont-semibold\b/.test(m[1] ?? "") && !/\bfont-(?:display|sans)\b/.test(m[1] ?? ""))
+          .map((m) => `${s.file}:${s.text.slice(0, m.index).split("\n").length}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+
+  it("draws an avatar's initial in the body face", () => {
+    const avatar = readFileSync(join(root, "src/components/Avatar.tsx"), "utf8");
+    expect(avatar).toContain("font-sans");
+    expect(avatar).not.toContain("font-display");
+  });
+});
+
 describe("the page column is a container (ARCH-011)", () => {
   it("names the shell's page column `page`, with thresholds from the token layer only", () => {
     const shell = readFileSync(join(root, "src/features/shell/AppShell.tsx"), "utf8");
-    expect(shell).toMatch(/<main id="main"[^>]*className="page-column /);
+    expect(shell).toMatch(/<main\s+id="main"[^>]*?className=(?:"|\{cn\(\s*")page-column /);
     const config = readFileSync(join(root, "tailwind.config.ts"), "utf8");
     expect(config).toContain('containerName: "page"');
     expect(config).toContain("@container page (min-width: ${at})");

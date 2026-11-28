@@ -6,7 +6,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
-import { SECTION, TITLE, useShowAll } from "@/components/ui/page";
+import { SECTION, SIDE_TITLE, TITLE, useShowAll } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
@@ -286,7 +286,7 @@ function EmployeeAside({ detail, tree }: { detail: EmployeeDetail; tree: Tree | 
     // one-line one. Under the page it is the whole row, and its parts flow into as many columns as fit.
     <div className="flex flex-col gap-5">
       <section aria-labelledby="job-title" className="flex flex-col gap-4">
-        <h2 id="job-title" className="text-base font-semibold">
+        <h2 id="job-title" className={SIDE_TITLE}>
           Job description
         </h2>
         <dl className="grid grid-cols-card-fill items-start gap-x-8 gap-y-3.5">
@@ -887,7 +887,7 @@ function ContractorsBriefed({ detail }: { detail: EmployeeDetail }) {
   if (detail.employee.kind === "contractor") {
     return detail.employee.brief ? (
       <section aria-labelledby="brief-title" className="flex flex-col gap-2">
-        <h2 id="brief-title" className="text-base font-semibold">
+        <h2 id="brief-title" className={SIDE_TITLE}>
           Its brief
         </h2>
         <p className="whitespace-pre-line text-ink-body">{detail.employee.brief}</p>
@@ -901,7 +901,7 @@ function ContractorsBriefed({ detail }: { detail: EmployeeDetail }) {
   }
   return (
     <section aria-labelledby="contractors-title" className="flex flex-col gap-3">
-      <h2 id="contractors-title" className="text-base font-semibold">
+      <h2 id="contractors-title" className={SIDE_TITLE}>
         Contractors it has briefed
       </h2>
       <p className="text-ink-body">

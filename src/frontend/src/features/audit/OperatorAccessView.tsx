@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/ui/page";
+import { PageHeader, SIDE_TITLE } from "@/components/ui/page";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { formatCredits, formatDate, formatTime } from "@/lib/format";
 import { RISE } from "@/lib/motion";
@@ -144,7 +144,7 @@ export function OperatorAccessView() {
 function WhatIsLogged() {
   return (
     <section aria-labelledby="logged-title" className={cn("flex flex-col gap-2.5", RISE)}>
-      <h2 id="logged-title" className="text-base font-semibold">
+      <h2 id="logged-title" className={SIDE_TITLE}>
         What is written here
       </h2>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-ink-body">

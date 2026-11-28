@@ -10,7 +10,7 @@ import { Alert, StatusTag } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { filled, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { ContentGrid, SECTION, SideCard, TITLE, useShowAll } from "@/components/ui/page";
+import { ContentGrid, SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatCredits, formatDate, formatNumber, percent, plural } from "@/lib/format";
@@ -34,7 +34,6 @@ import { decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs,
 const OUTCOME: Record<VerdictOutcome, string> = { build: "Build", change: "Change", "do-not-build": "Do not build" };
 
 /** A side card's heading: the display face every card heading on the page uses, at the side card's size (desktop 27). */
-const SIDE_HEADING = "font-display text-base font-semibold";
 
 /** While research is still running the verdict page waits on it, so it is polled. */
 const RESEARCH_POLL_MS = 5_000;
@@ -198,7 +197,7 @@ function DecisionHistory({ idea }: { idea: Idea }) {
   if (idea.history.length === 0) return null;
   return (
     <section aria-label="Earlier decisions" className="flex w-full flex-col gap-2 border-t pt-4 text-ink">
-      <h2 className="text-base font-semibold">Earlier decisions</h2>
+      <h2 className={SIDE_TITLE}>Earlier decisions</h2>
       <ol className="flex flex-col gap-3">
         {idea.history.map((h) => (
           <li key={h.runId} className="flex flex-col gap-0.5">
@@ -237,7 +236,7 @@ function VerdictBody({ idea, verdict, desktop }: { idea: Idea; verdict: Verdict;
       {/* A red line is a banner of its own, the width of the page: never a card inside the verdict's card. */}
       {redLine && (
         <section role="alert" aria-label="Red line" className={cn("flex flex-col gap-1.5 rounded-md border border-attention-line bg-surface px-5 py-4 shadow-card sm:px-6", RISE)}>
-          <h2 className="flex items-start gap-2 text-base font-semibold text-attention-text">
+          <h2 className={cn(SIDE_TITLE, "flex items-start gap-2 text-attention-text")}>
             <Icon name="verdict" className="mt-0.5 size-5 shrink-0" />
             <span className="min-w-0">This idea crosses a red line: {redLine}</span>
           </h2>
@@ -598,7 +597,7 @@ function DecisionCard({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
   const redLine = redLineBreached(verdict, idea.redLine);
   return (
     <section aria-label="Your decision" className="flex min-w-0 flex-col gap-3">
-      <h2 className={SIDE_HEADING}>{idea.decision ? "Decided" : "Your decision"}</h2>
+      <h2 className={SIDE_TITLE}>{idea.decision ? "Decided" : "Your decision"}</h2>
       <ErrorBoundary name="Your decision">
         <Decisions idea={idea} verdict={verdict} redLine={redLine} stacked />
       </ErrorBoundary>
@@ -728,7 +727,7 @@ function Method({ idea }: { idea: Idea }) {
   const redLine = redLineBreached(verdict, idea.redLine);
   return (
     <>
-      <h2 id="method-title" className={cn(SIDE_HEADING, "flex items-center gap-2")}>
+      <h2 id="method-title" className={cn(SIDE_TITLE, "flex items-center gap-2")}>
         <Icon name="research" className="size-5 text-ink" />
         How this was researched
       </h2>

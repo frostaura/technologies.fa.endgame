@@ -1,4 +1,5 @@
 import { useCallback, useId, useRef, useState } from "react";
+import { SIDE_TITLE } from "@/components/ui/page";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { paths } from "@/lib/router";
@@ -36,7 +37,7 @@ export function NotificationsBell({ organisation }: { organisation: string }) {
         {open && (
           <>
             <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
-              <h2 className="text-base font-semibold">Notifications</h2>
+              <h2 className={SIDE_TITLE}>Notifications</h2>
               <Link href={paths.notifications()} onClick={close} className={ACTION_LINK}>
                 See all
               </Link>

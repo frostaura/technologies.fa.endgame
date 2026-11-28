@@ -6,7 +6,7 @@ import { Empty, Failed, Loading, Skeleton, Stale, Spinner } from "@/components/s
 import { Disclosure } from "@/components/Fold";
 import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/ui/chip";
-import { PageHeader } from "@/components/ui/page";
+import { PageHeader, SIDE_TITLE } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
@@ -180,7 +180,7 @@ function AskForIdeas({ scope, here, canAsk, started, suggesting, onStarted }: { 
 
   return (
     <section aria-labelledby="ask-ideas-title" className={cn("flex flex-col gap-3", RISE)}>
-      <h2 id="ask-ideas-title" className="text-base font-semibold">
+      <h2 id="ask-ideas-title" className={SIDE_TITLE}>
         Ask for ideas
       </h2>
       <p className="text-ink-body">Endgame reads what {here} holds — its apps, projects and the ideas it has researched — and suggests up to five products that fill a gap.</p>
