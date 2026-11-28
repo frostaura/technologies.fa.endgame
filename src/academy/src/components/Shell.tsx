@@ -58,12 +58,13 @@ export function Shell({ children, operator = false, player = false }: { children
             ))}
           </nav>
           <ResumePill />
-          <div className="ml-auto hidden w-40 shrink-0 text-ink md:block lg:w-search xl:w-search-lg"><Search scope={operator ? "operator" : "client"} /></div>
-          <div className="ml-auto flex items-center md:hidden">
+          {/* A box from a laptop up, where it has the room for its words; on a tablet or phone, a button that opens it. */}
+          <div className="ml-auto hidden w-56 shrink-0 text-ink lg:block xl:w-search 2xl:w-search-lg"><Search scope={operator ? "operator" : "client"} /></div>
+          <div className="ml-auto flex items-center lg:hidden">
             <button type="button" className={ui.icon} aria-label="Search the academy" aria-haspopup="dialog" onClick={() => setMenu("search")}>
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
-            <button type="button" className={ui.icon} aria-label="Menu" aria-haspopup="dialog" aria-expanded={menu === "menu"} onClick={() => setMenu("menu")}>
+            <button type="button" className={`${ui.icon} md:hidden`} aria-label="Menu" aria-haspopup="dialog" aria-expanded={menu === "menu"} onClick={() => setMenu("menu")}>
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
           </div>

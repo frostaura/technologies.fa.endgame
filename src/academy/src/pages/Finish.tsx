@@ -14,14 +14,15 @@ import { PDFS } from "../lib/site.ts";
 export function Finish() {
   return (
     <Page>
-      <div className="grid gap-10 lg:grid-cols-about lg:items-start lg:gap-16">
+      {/* The words and the card share one middle line, so neither column hangs below the other. */}
+      <div className="grid gap-10 lg:grid-cols-about lg:items-center lg:gap-16">
         <PageHeader eyebrow="Thank you" title="Take Endgame with you" lede="Share the academy with the people in your organisation. Everything here is built from the product's own flow documents, so it changes when the product does.">
           <div className="mt-8 flex flex-wrap gap-3">
             <a href={href("/learn")} className={`${ui.primary} px-6 text-base`}>Choose another path</a>
             <a href={href("/demo")} className={`${ui.outline} px-6 text-base`}>Open the live demo</a>
           </div>
         </PageHeader>
-        <ShareCard size="md" className="lg:mt-9">
+        <ShareCard size="md">
           {PDFS && (
             <div className="mt-6 border-t pt-5">
               <p className="text-sm font-medium text-ink">Read it offline</p>

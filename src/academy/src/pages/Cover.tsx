@@ -20,9 +20,10 @@ const PdfIcon = () => (
 export function PdfLinks({ className = "" }: { className?: string }) {
   if (!PDFS) return null;
   return (
-    <p className={`flex flex-wrap gap-2 ${className}`}>
-      <a className={ui.small} href="./academy.pdf" download><PdfIcon />The academy (PDF)</a>
-      <a className={ui.small} href="./operator-handbook.pdf" download><PdfIcon />Operator handbook (PDF)</a>
+    // Two pills of one width, side by side; on a phone, stacked as wide as the column.
+    <p className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${className}`}>
+      <a className={`${ui.small} w-full whitespace-nowrap`} href="./academy.pdf" download><PdfIcon />The academy (PDF)</a>
+      <a className={`${ui.small} w-full whitespace-nowrap`} href="./operator-handbook.pdf" download><PdfIcon />Operator handbook (PDF)</a>
     </p>
   );
 }
@@ -36,9 +37,10 @@ export function Figures({ className = "" }: { className?: string }) {
     [figures.paths, "paths"],
   ];
   return (
-    <dl className={`grid grid-cols-4 gap-4 ${className}`} data-testid="figures">
+    // Four cells of one width, each with the same rule and inset, so no figure sits apart from the rest.
+    <dl className={`grid grid-cols-4 gap-2 sm:gap-4 ${className}`} data-testid="figures">
       {rows.map(([n, label]) => (
-        <div key={label} className="min-w-0 border-l pl-4 first:border-l-0 first:pl-0">
+        <div key={label} className="min-w-0 border-l pl-3 sm:pl-4">
           <dd className={`${ui.figure} text-2xl sm:text-3xl`} data-figure={label}>{n}</dd>
           <dt className="mt-1 text-sm text-ink-muted">{label}</dt>
         </div>
@@ -56,7 +58,7 @@ export function Cover() {
     <>
     <section className={`${ui.container} grid gap-10 py-8 sm:py-12 lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-20`}>
       <div className="min-w-0 animate-rise lg:col-span-7">
-        <h1 className="text-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 2xl:text-cover">The Endgame Academy</h1>
+        <h1 className="wrap-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 2xl:text-cover">The Endgame Academy</h1>
         <p className="mt-4 max-w-read text-pretty text-lead-sm text-ink-body sm:mt-5 sm:text-lead">
           Every flow in Endgame, taught step by step beside a live copy of the console, so you watch the product change and then try it yourself.
         </p>
@@ -65,14 +67,16 @@ export function Cover() {
           <a href={href("/learn")} className={`${ui.primary} px-6 text-base`}>Start learning</a>
           <a href={href("/demo")} className={`${ui.outline} px-6 text-base`}>Open the live demo</a>
         </div>
-        {wide && <ShareCard className="mt-10 w-fit max-w-read" />}
+        {/* The card to hand it on, then the downloads under it; the figures sit under the paths, so the two columns end together. */}
+        {wide && <ShareCard className="mt-10 max-w-read" />}
+        {wide && <PdfLinks className="mt-4 max-w-read" />}
       </div>
       <div className="min-w-0 lg:col-span-5 lg:col-start-8">
         <h2 className="font-display text-xl font-semibold text-ink">Four paths, in order</h2>
         <p className="mt-1 text-sm text-ink-muted">Each puts every “learn first” ahead of the flow that needs it.</p>
         <PathRows className="mt-4" />
         <Figures className="mt-8" />
-        <PdfLinks className="mt-8" />
+        {!wide && <PdfLinks className="mt-6" />}
       </div>
       {/* Below a wide screen the card to hand the academy on comes after the paths: one card, in one place. */}
       {!wide && <ShareCard />}
@@ -101,11 +105,11 @@ function StartHere() {
         <h2 id="start-here" className="font-display text-xl font-semibold text-ink">{from ? `Next on ${level}` : `Start here: ${level}`}</h2>
         <a href={href(`/path/${level}`)} className={`text-sm ${ui.textLink}`}>All {ids.length} flows on {level}</a>
       </div>
-      {/* The cards of a row share their rows (a subgrid): the titles, one line or two, end on one line, and the descriptions start on one. */}
-      <ol className="mt-4 grid grid-cols-1 gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
+      {/* Cards of one height per row; each description sits right under its own title, never a gap where a sibling's title wrapped. */}
+      <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {flows.map((f, i) => (
-          <li key={f.id} className="row-span-3 mb-4 grid min-w-0 grid-rows-subgrid">
-            <a href={href(`/flow/${f.id}`)} className={`${ui.cardLink} row-span-3 grid grid-rows-subgrid gap-0`}>
+          <li key={f.id} className="min-w-0">
+            <a href={href(`/flow/${f.id}`)} className={ui.cardLink}>
               <span className="flex items-center gap-3 text-xs text-ink-muted">
                 <span className="font-semibold tabular-nums">{from + i + 1}</span>
                 <span className="font-mono font-semibold text-primary-link">{f.id}</span>
@@ -131,7 +135,8 @@ function PathRows({ className = "" }: { className?: string }) {
         const s = trackStats(progress, t);
         return (
           <li key={level}>
-            <a href={href(`/path/${level}`)} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-ground">
+            {/* Inside a list that clips its corners: the focus ring is drawn inside the row, never cut by the list. */}
+            <a href={href(`/path/${level}`)} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0">
               <span className="w-6 shrink-0 self-start pt-1 text-sm font-semibold tabular-nums text-ink-muted">0{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
@@ -163,7 +168,7 @@ export function PathCards() {
         if (!t) return null;
         const s = trackStats(progress, t);
         const next = nextOwn(progress, t, catalogue);
-        const shown = t.flows.slice(0, 8).flatMap((id) => flow(id) ?? []);
+        const shown = t.flows.slice(0, 13).flatMap((id) => flow(id) ?? []);
         const steps = t.flows.reduce((n, id) => n + (flow(id)?.steps.length ?? 0), 0);
         const more = (n: number) => t.flows.length - Math.min(n, shown.length);
         return (
@@ -177,11 +182,13 @@ export function PathCards() {
               <span className="mt-2 text-pretty text-sm text-ink-body">{LEVEL_BLURB[level]}</span>
               <span className="mt-4 text-xs font-medium tabular-nums text-ink-muted">{t.flows.length} flows · {steps} steps</span>
               <ul className="mt-3 space-y-1.5 border-t pt-3 text-sm text-ink-body">
+                {/* A taller window lists more of each path, so the page fills it rather than leaving a band above the footer. */}
                 {shown.map((f, n) => (
-                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : "hidden tall:flex"}`}><span className="w-14 shrink-0 font-mono text-xs leading-5 text-ink-muted">{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
+                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : n < 8 ? "hidden tall:flex" : "hidden taller:flex"}`}><span className="w-14 shrink-0 font-mono text-xs leading-5 text-ink-muted">{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
                 ))}
                 {more(4) > 0 && <li className={`pl-16 text-xs text-ink-muted ${more(8) !== more(4) ? "tall:hidden" : ""}`}>and {more(4)} more</li>}
-                {more(8) > 0 && more(8) !== more(4) && <li className="hidden pl-16 text-xs text-ink-muted tall:block">and {more(8)} more</li>}
+                {more(8) > 0 && more(8) !== more(4) && <li className={`hidden pl-16 text-xs text-ink-muted tall:block ${more(13) !== more(8) ? "taller:hidden" : ""}`}>and {more(8)} more</li>}
+                {more(13) > 0 && more(13) !== more(8) && <li className="hidden pl-16 text-xs text-ink-muted taller:block">and {more(13)} more</li>}
               </ul>
               <span className="mt-5 flex items-center gap-3 self-end border-t pt-4">
                 <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} />

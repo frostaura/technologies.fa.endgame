@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { REACHES, ROLES, type Reach, type Role } from "../content/types.ts";
 import { area, clientFlows, content, flow, flowsForReach, flowsForRole, isOperator, operatorFlows } from "../lib/data.ts";
 import { REACH_BLURB, REACH_LABEL, ROLE_BLURB, ROLE_LABEL } from "../lib/labels.ts";
 import { href } from "../lib/router.ts";
 import { Blocks } from "../components/Blocks.tsx";
-import { ReachIcon } from "../components/Chips.tsx";
 import { FlowList } from "../components/FlowList.tsx";
 import { ListLayout } from "../components/ListLayout.tsx";
 import { PageHeader, Tag, type Crumb } from "../components/PageHeader.tsx";
@@ -16,17 +15,16 @@ const CLIENT_ROLES = ROLES.filter((r) => r !== "operator");
 
 /**
  * One card for every "browse by" choice: how many flows as a figure, the name, what it covers, and —
- * for a route — its sign. Cards end with their content; the grid keeps every column one width.
+ * the same in all three sections, so sibling cards read alike; a row's cards stretch to one height.
  */
-function ChoiceCard({ to, count, title, blurb, tag, icon }: { to: string; count: number; title: string; blurb: string; tag?: string; icon?: ReactNode }) {
+function ChoiceCard({ to, count, title, blurb, tag }: { to: string; count: number; title: string; blurb: string; tag?: string }) {
   return (
-    <a href={href(to)} className="group flex flex-col rounded-lg border bg-surface p-5 shadow-card transition-shadow hover:border-primary-line hover:shadow-raised sm:p-6">
+    <a href={href(to)} className="group flex h-full flex-col rounded-lg border bg-surface p-5 shadow-card transition-shadow hover:border-primary-line hover:shadow-raised sm:p-6">
       <span className="flex items-start justify-between gap-3">
         <span className="flex items-baseline gap-1.5">
           <span className={`${ui.figure} text-3xl`}>{count}</span>
           <span className="text-sm text-ink-muted">flows</span>
         </span>
-        {icon && <span className="text-ink-muted">{icon}</span>}
       </span>
       <span className="mt-3 font-display text-xl font-semibold text-ink group-hover:text-primary-link">{title}</span>
       <span className="mt-1.5 text-sm text-ink-muted">{blurb}</span>
@@ -35,7 +33,12 @@ function ChoiceCard({ to, count, title, blurb, tag, icon }: { to: string; count:
   );
 }
 
-const grid = "mt-5 grid grid-cols-1 items-start gap-4 sm:grid-cols-cards-sm";
+/**
+ * A row of choice cards whose columns fit how many there are — five areas in five columns, eight
+ * kinds of person in two rows of four — so no column stands empty, and the cards of a row are one height.
+ */
+const COLS: Record<number, string> = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-2 xl:grid-cols-4", 5: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", 6: "sm:grid-cols-2 lg:grid-cols-3", 7: "sm:grid-cols-2 lg:grid-cols-4", 8: "sm:grid-cols-2 lg:grid-cols-4" };
+const grid = (n: number) => `mt-5 grid grid-cols-1 gap-4 ${COLS[n] ?? "sm:grid-cols-2 lg:grid-cols-4"}`;
 
 export function Browse({ operator = false }: { operator?: boolean }) {
   const pool = operator ? operatorFlows : clientFlows;
@@ -54,7 +57,7 @@ export function Browse({ operator = false }: { operator?: boolean }) {
       />
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By area</h2>
-      <ul className={grid}>
+      <ul className={grid(areas.length)}>
         {areas.map((a) => (
           <li key={a.id} className="min-w-0">
             <ChoiceCard to={`${prefix}/area/${a.id}`} count={pool.filter((f) => f.area === a.id).length} title={a.title} blurb={a.summary} />
@@ -63,7 +66,7 @@ export function Browse({ operator = false }: { operator?: boolean }) {
       </ul>
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By who you are</h2>
-      <ul className={grid}>
+      <ul className={grid(roles.length + (operator ? 0 : 1))}>
         {roles.map((r) => (
           <li key={r} className="min-w-0">
             <ChoiceCard to={`${prefix}/who/${r}`} count={flowsForRole(r, operator).length} title={ROLE_LABEL[r]} blurb={ROLE_BLURB[r]} />
@@ -78,10 +81,10 @@ export function Browse({ operator = false }: { operator?: boolean }) {
       </ul>
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By how it is reached</h2>
-      <ul className={grid}>
+      <ul className={grid(reaches.length)}>
         {reaches.map((r) => (
           <li key={r} className="min-w-0">
-            <ChoiceCard to={`${prefix}/reach/${r}`} count={flowsForReach(r, operator).length} title={REACH_LABEL[r]} blurb={REACH_BLURB[r]} icon={<ReachIcon reach={r} />} />
+            <ChoiceCard to={`${prefix}/reach/${r}`} count={flowsForReach(r, operator).length} title={REACH_LABEL[r]} blurb={REACH_BLURB[r]} />
           </li>
         ))}
       </ul>

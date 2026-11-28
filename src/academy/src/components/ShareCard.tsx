@@ -30,7 +30,7 @@ export function ShareCard({ className = "", children, size = "sm" }: { className
         <Qr size={size} className="hidden mouse:flex" />
         <div className="min-w-0 flex-1 basis-56">
           <p className={`${ui.eyebrow} text-primary`}>Share it</p>
-          <p className="mt-1.5 text-balance font-display text-lg font-semibold text-ink"><span className="hidden mouse:inline">Scan to follow along on your phone</span><span className="mouse:hidden">Send the academy to someone</span></p>
+          <p className="mt-1.5 wrap-balance font-display text-lg font-semibold text-ink"><span className="hidden mouse:inline">Scan to follow along on your phone</span><span className="mouse:hidden">Send the academy to someone</span></p>
           <p className="mt-2 font-mono text-xs text-ink-muted"><span className="whitespace-nowrap">{host}</span>{rest && <wbr />}<span className="whitespace-nowrap">{rest}</span></p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={share} className={`${ui.quiet} mouse:hidden`}>Share</button>

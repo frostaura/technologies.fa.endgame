@@ -20,6 +20,8 @@ import { roles } from "../../frontend/src/lib/tokens.ts";
 
 const dir = path.resolve(process.argv[2] ?? path.resolve(import.meta.dirname, "../../../site"));
 const port = Number(process.env.PDF_PORT ?? 5690);
+/** The most either PDF may weigh, in bytes. */
+export const PDF_BUDGET = 15_000_000;
 
 /** The PDF's objects, inflated where they are compressed object streams, as text: enough to read its page tree and named destinations. */
 function objects(pdf: Buffer): Map<number, string> {
@@ -96,8 +98,8 @@ export function flowPages(pdf: Buffer): Record<string, number> {
 
 /** The running header and the page number, set in the console's muted ink (Chromium draws them outside the page's own CSS). */
 const muted = roles.ink.muted;
-const HEADER = (title: string) => `<div style="width:100%;font:8px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm">${title}</div>`;
-const FOOTER = `<div style="width:100%;font:8px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`;
+const HEADER = (title: string) => `<div style="width:100%;font:11px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm">${title}</div>`;
+const FOOTER = `<div style="width:100%;font:11px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`;
 
 async function render(page: Page, route: string, title: string): Promise<Buffer> {
   await page.goto(`http://127.0.0.1:${port}/academy/${route}`);
@@ -138,6 +140,8 @@ async function main() {
       await second.close();
       writeFileSync(path.join(dir, file), pdf);
       if (errors.length) throw new Error(`${file}: ${errors.join("; ")}`);
+      // A download, not a payload: the academy holds itself to its budget rather than creeping past it.
+      if (pdf.length > PDF_BUDGET) throw new Error(`${file} is ${(pdf.length / 1e6).toFixed(2)} MB, over its ${PDF_BUDGET / 1e6} MB budget: tighten the print copies (tools/capture-shots.ts)`);
       const { pages: count, bookmarks } = summary(pdf);
       process.stdout.write(`Rendered ${path.join(path.relative(process.cwd(), dir), file)}: ${(pdf.length / 1e6).toFixed(1)} MB, ${count} pages, ${bookmarks} bookmarks, ${Object.keys(pages).length} flows with page numbers\n`);
       await page.close();

@@ -6,6 +6,7 @@ import shotsJson from "../generated/shots.json";
 import printsJson from "../generated/prints.json";
 import { CLIENT_LEVELS, type Content, type Flow, type Level, type Reach, type Role } from "../content/types.ts";
 import type { StepScript } from "../content/scripts.ts";
+import { curly } from "../content/text.ts";
 import { loadIndex, search as runSearch, type Hit } from "../content/search.ts";
 
 /**
@@ -14,6 +15,10 @@ import { loadIndex, search as runSearch, type Hit } from "../content/search.ts";
  */
 
 export const content = contentJson as unknown as Content;
+// Titles are set in the display face, which draws a straight double quote as a closing one: every
+// title, and every section heading, is shown with typographer's quotes ("needs you" → “needs you”).
+for (const f of content.flows) f.title = curly(f.title);
+for (const a of content.areas) for (const s of a.sections) s.title = curly(s.title);
 export const scripts = scriptsJson as unknown as Record<string, StepScript>;
 
 /** Captured images (`make academy-shots`): "<FLOW-ID>/<step>" or "<FLOW-ID>/v<n>" → a file under ./shots/. */

@@ -17,7 +17,7 @@ export function NotFound() {
         <PageHeader eyebrow="Not found" title="There is no page here" lede="The address may be from an older version of the academy. Search for what you were after from the header, or start from a path.">
           <a href={href("/")} className={`${ui.primary} mt-8 px-6`}>Back to the cover</a>
         </PageHeader>
-        <div className="min-w-0 lg:mt-9">
+        <div className="min-w-0 lg:mt-7">
           <h2 className="font-display text-xl font-semibold text-ink">Start from a path</h2>
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {CLIENT_LEVELS.map((l, i) => (

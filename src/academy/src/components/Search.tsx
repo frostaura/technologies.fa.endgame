@@ -20,7 +20,10 @@ export function Search({ scope = "client", autoFocus = false, inline = false, on
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const hits = useMemo(() => (q.trim().length >= 2 ? searchFlows(q, scope, inline ? 8 : 6) : []), [q, scope, inline]);
+  const shown = inline ? 8 : 6;
+  // Every match, so the way to the full list can say how many there are; the panel shows the first few.
+  const all = useMemo(() => (q.trim().length >= 2 ? searchFlows(q, scope, 400) : []), [q, scope]);
+  const hits = useMemo(() => all.slice(0, shown), [all, shown]);
 
   useEffect(() => {
     // In the sheet, the header's own box already answers "/".
@@ -93,7 +96,8 @@ export function Search({ scope = "client", autoFocus = false, inline = false, on
           }}
           className="min-h-touch w-full bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
         />
-        <kbd className="hidden rounded-xxs border px-1.5 font-mono text-xs text-ink-muted mouse:block" aria-hidden="true">/</kbd>
+        {/* The "/" shortcut is for a keyboard and a mouse on a wide screen: never on a phone or tablet, never in the menu sheet. */}
+        {!inline && <kbd className="hidden rounded-xxs border px-1.5 font-mono text-xs text-ink-muted lg:mouse:block" aria-hidden="true">/</kbd>}
       </div>
       {(open || inline) && q.trim().length >= 2 && (
         // Over the page, the panel is wider than the box (about 600 px, never wider than the window), held to the box's right edge.
@@ -123,9 +127,11 @@ export function Search({ scope = "client", autoFocus = false, inline = false, on
                   </a>
                 </li>
               ))}
-              <li role="presentation" className="border-t px-4 py-2 text-xs">
-                <a href={href(`/search?q=${encodeURIComponent(q.trim())}${scope === "operator" ? "&scope=operator" : ""}`)} onMouseDown={(e) => e.preventDefault()} onClick={() => onChoose?.()} className="inline-flex min-h-touch items-center font-medium text-primary-link">
-                  See every result for “{q.trim()}”
+              <li role="presentation" className="border-t">
+                {/* The way to the full list: a row as wide as the panel, with how many there are. */}
+                <a href={href(`/search?q=${encodeURIComponent(q.trim())}${scope === "operator" ? "&scope=operator" : ""}`)} onMouseDown={(e) => e.preventDefault()} onClick={() => onChoose?.()} className="group flex min-h-touch items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-primary-link hover:bg-ground" data-testid="search-all">
+                  <span className="min-w-0 truncate">{all.length > hits.length ? `See all ${all.length} results for “${q.trim()}”` : `Open the results page for “${q.trim()}”`}</span>
+                  <span aria-hidden="true" className="shrink-0 transition-transform group-hover:translate-x-0.5">→</span>
                 </a>
               </li>
             </ul>

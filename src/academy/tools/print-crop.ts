@@ -7,6 +7,9 @@ import { PRINT_SHOT, printMmPerPx } from "../src/theme/tokens.ts";
  * be tested without one.
  *
  * - The subject is what the step rings: the ringed control and the ring drawn around it.
+ * - Alone, where it can be: the card the subject sits in (or the open dialog) is pictured by itself —
+ *   everything else on the screen hidden for the picture, the backdrop behind a dialog and any bar
+ *   that sticks to the top included — with the same padding on every side (`alone`).
  * - The crop is the nearest enclosing card of a reasonable size (a bordered, shadowed or filled box,
  *   a list item, a section, a dialog), plus padding, grown to a minimum so a small card keeps its
  *   surroundings, kept inside the screen.
@@ -51,6 +54,12 @@ export interface Crop {
   box: Box;
   /** The smallest font, in CSS pixels, of the text wholly inside the crop (0 with none). */
   font: number;
+  /**
+   * Pictured alone: the open dialog, or the ancestor (its index in `Scene.ancestors`) whose card the
+   * crop is — the capture hides everything but it and the ring. Absent, the crop shows the screen
+   * around the subject, with any bar that sticks over it hidden.
+   */
+  alone?: "dialog" | number;
 }
 
 export const CROP = {
@@ -64,6 +73,11 @@ export const CROP = {
   cardHeight: 56,
   /** An edge takes in a line or box it crosses when that moves it no further than this; further, it leaves it out. */
   near: 96,
+  /** The even margin round a card pictured alone: it sits on plain paper, so less is needed than round a piece of the screen. */
+  alonePad: 16,
+  /** A card pictured alone is at least this big: a smaller one is a row or a control, and the next card out says more. */
+  aloneWidth: 240,
+  aloneHeight: 96,
 } as const;
 
 /** The widest and tallest crop, in CSS pixels, whose smallest console text still prints at the minimum size across the page. */
@@ -189,6 +203,22 @@ export function cardFor(subject: Box, ancestors: Scene["ancestors"]): Box | null
   return card ? card.box : null;
 }
 
+/** The crop of a card pictured alone: the card (and the ring, where it reaches past it) with even padding, when that is on the screen and prints legibly. */
+function aloneBox(card: Box, ring: Box | null, vw: number, vh: number): Box | null {
+  const whole = ring && contains(box(card.x - CROP.alonePad, card.y - CROP.alonePad, right(card) + CROP.alonePad, bottom(card) + CROP.alonePad), ring) ? union(card, ring) : card;
+  const padded = box(whole.x - CROP.alonePad, whole.y - CROP.alonePad, right(whole) + CROP.alonePad, bottom(whole) + CROP.alonePad);
+  if (whole.x < 0 || whole.y < 0 || right(whole) > vw || bottom(whole) > vh) return null;
+  if (whole.width > MAX.width || whole.height > MAX.height) return null;
+  // Kept on the screen: at its edge the padding is what the screen has.
+  return box(Math.max(0, padded.x), Math.max(0, padded.y), Math.min(vw, right(padded)), Math.min(vh, bottom(padded)));
+}
+
+/** The smallest font of the text inside a box. */
+function smallest(lines: Line[], within: Box): number {
+  const inside = lines.filter((l) => contains(within, l) && l.font > 0);
+  return inside.length ? Math.min(...inside.map((l) => l.font)) : 0;
+}
+
 export function cropFor(input: Scene): Crop {
   let scene = input;
   const { width: vw, height: vh } = scene.viewport;
@@ -197,6 +227,16 @@ export function cropFor(input: Scene): Crop {
   // A dialog open over the ringed control is what the screen shows: the dialog is the picture.
   const subject = ringed && scene.dialog && !contains(scene.dialog, ringed) ? null : ringed;
   const fits = (c: Box) => c.width <= MAX.width && c.height <= MAX.height;
+  // Alone where it can be: the open dialog, else the innermost card of a real size around the subject.
+  if (scene.dialog && (!subject || contains(scene.dialog, subject))) {
+    const alone = aloneBox(scene.dialog, subject && scene.ring ? scene.ring : null, vw, vh);
+    if (alone) return { box: rounded(alone), font: smallest(scene.lines, alone), alone: "dialog" };
+  } else if (subject) {
+    const at = scene.ancestors.findIndex((a) => a.card && a.box.width >= CROP.aloneWidth && a.box.height >= CROP.aloneHeight && contains(a.box, scene.target ?? subject, 2) && fits(a.box));
+    const card = at >= 0 ? scene.ancestors[at] : undefined;
+    const alone = card ? aloneBox(card.box, scene.ring, vw, vh) : null;
+    if (alone) return { box: rounded(alone), font: smallest(scene.lines, alone), alone: at };
+  }
   // Under a dialog the page is a dimmed backdrop: only what is inside the dialog keeps the crop's edges off it.
   if (scene.dialog && (!subject || contains(scene.dialog, subject))) {
     const dialog = scene.dialog;
@@ -237,12 +277,13 @@ export function cropFor(input: Scene): Crop {
   return finish(clampToScreen(box(x0, y0, x1, y1), vw, vh), oversized ? corner : focus, scene, vw, vh);
 }
 
+const rounded = (b: Box) => box(Math.floor(b.x), Math.floor(b.y), Math.ceil(right(b)), Math.ceil(bottom(b)));
+
 function finish(placed: Box, focus: Box, scene: Scene, vw: number, vh: number): Crop {
   const keep = box(Math.max(placed.x, focus.x), Math.max(placed.y, focus.y), Math.min(right(placed), right(focus)), Math.min(bottom(placed), bottom(focus)));
-  const snapped = snap(placed, scene.lines, keep, vw, vh, scene.boxes ?? []);
-  const rounded = box(Math.floor(snapped.x), Math.floor(snapped.y), Math.ceil(right(snapped)), Math.ceil(bottom(snapped)));
-  const inside = scene.lines.filter((l) => contains(rounded, l) && intersects(rounded, l) && l.font > 0);
-  return { box: rounded, font: inside.length ? Math.min(...inside.map((l) => l.font)) : 0 };
+  const snapped = rounded(snap(placed, scene.lines, keep, vw, vh, scene.boxes ?? []));
+  const inside = scene.lines.filter((l) => contains(snapped, l) && intersects(snapped, l) && l.font > 0);
+  return { box: snapped, font: inside.length ? Math.min(...inside.map((l) => l.font)) : 0 };
 }
 
 /** The size, in points, that text of `font` CSS pixels prints at when a crop `width` pixels wide is set on the page. */

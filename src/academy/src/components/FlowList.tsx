@@ -20,7 +20,7 @@ export function FlowList({ flows, numbered = false, next, first, hideReach = fal
       {first && (
         // A flow from another path that this one needs first: named as such, ahead of the path's own.
         <li>
-          <a href={href(`/flow/${first.id}`)} className="group flex items-start gap-3 bg-primary-tint/60 px-4 py-4 transition-colors hover:bg-primary-tint sm:gap-4 sm:px-6">
+          <a href={href(`/flow/${first.id}`)} className="group flex items-start gap-3 bg-primary-tint/60 px-4 py-4 transition-colors hover:bg-primary-tint focus-visible:ring-inset focus-visible:ring-offset-0 sm:gap-4 sm:px-6">
             {numbered && <span className="w-6 shrink-0" aria-hidden="true" />}
             <ProgressDot state={stateOf(progress, first.id)} className="mt-0.5" />
             <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:gap-3">
@@ -41,7 +41,7 @@ export function FlowList({ flows, numbered = false, next, first, hideReach = fal
         const isNext = next === f.id;
         return (
           <li key={f.id}>
-            <a href={href(`/flow/${f.id}`)} className={`group flex items-start gap-3 px-4 py-4 transition-colors hover:bg-ground sm:gap-4 sm:px-6 ${isNext ? "bg-primary-tint/60" : ""}`}>
+            <a href={href(`/flow/${f.id}`)} className={`group flex items-start gap-3 px-4 py-4 transition-colors hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0 sm:gap-4 sm:px-6 ${isNext ? "bg-primary-tint/60" : ""}`}>
               {/* Number, mark and title share the title's first line. */}
               {numbered && <span className="w-6 shrink-0 text-right text-sm font-medium leading-6 tabular-nums text-ink-muted">{i + 1}</span>}
               <ProgressDot state={stateOf(progress, f.id)} className="mt-0.5" />

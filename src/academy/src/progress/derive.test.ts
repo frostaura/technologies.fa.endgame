@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Flow, Level, Track } from "../content/types.ts";
-import { milestones, nextOwn, nextUp, overallNext, trackStats, type Catalogue } from "./derive.ts";
+import { milestones, nextInPath, nextOwn, nextUp, overallNext, trackStats, type Catalogue } from "./derive.ts";
 import { empty, setDone, view, type Progress } from "./model.ts";
 
 const mk = (id: string, level: Level, learnFirst: string[] = []): Flow => ({ id, level, learnFirst, steps: [{ n: 1 }, { n: 2 }] }) as unknown as Flow;
@@ -89,5 +89,22 @@ describe("a path's own next", () => {
     expect(nextOwn(empty(), t("Core"), cat)?.id).toBe("C-1");
     expect(nextOwn(done("C-1"), t("Core"), cat)?.id).toBe("C-2");
     expect(nextOwn(done("C-1", "C-2"), t("Core"), cat)).toBeUndefined();
+  });
+});
+
+describe("the way on from a flow", () => {
+  it("follows the path's order, and names a missing prerequisite beside it rather than jumping back", () => {
+    // Reading F-2 with nothing done: the way on is F-3 (the path's order), and C-1 (the open start of its learn first, C-2) is named, not put ahead.
+    expect(nextInPath(empty(), t("Foundation"), cat, "F-2")).toMatchObject({ flow: { id: "F-3" }, missing: { id: "C-1" } });
+    // With C-2 done there is nothing missing.
+    expect(nextInPath(done("C-1", "C-2"), t("Foundation"), cat, "F-2")?.missing).toBeUndefined();
+    // Never the flow being read.
+    for (const f of flows) expect(nextInPath(empty(), cat.tracks.find((x) => x.level === f.level), cat, f.id)?.flow.id).not.toBe(f.id);
+  });
+
+  it("gives each milestone how far there is to go, and 1 once earned", () => {
+    const m = milestones(done("F-1"), cat, CLIENT);
+    expect(m.find((x) => x.id === "flows-1")?.progress).toBe(1);
+    expect(m.find((x) => x.id === "path-all")?.progress).toBeCloseTo(1 / 5);
   });
 });

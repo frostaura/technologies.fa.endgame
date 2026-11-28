@@ -66,9 +66,9 @@ export function ProgressPage() {
           <ResumeCard />
           {next && progress.last && progress.flows[progress.last.flow]?.done !== true && next.flow.id !== progress.last.flow && (
             // What comes after the flow being read: one quiet row that is plainly a link.
-            <a href={href(`/flow/${next.flow.id}`)} className="group flex min-h-touch items-center gap-3 rounded-md border bg-surface px-4 py-3 transition-colors hover:border-primary-line hover:bg-ground">
+            <a href={href(`/flow/${next.flow.id}`)} className="group flex min-h-touch w-fit max-w-full items-center gap-3 rounded-md border bg-surface px-4 py-3 transition-colors hover:border-primary-line hover:bg-ground" data-testid="next-up">
               <span className="shrink-0 text-sm text-ink-muted">Next up</span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink group-hover:text-primary-link"><span className="font-mono text-xs font-semibold text-primary-link">{next.flow.id}</span> {next.flow.title}{next.before ? ` — first, for ${next.before.id}` : ""}</span>
+              <span className="min-w-0 truncate text-sm font-medium text-ink group-hover:text-primary-link"><span className="font-mono text-xs font-semibold text-primary-link">{next.flow.id}</span> {next.flow.title}{next.before ? ` — first, for ${next.before.id}` : ""}</span>
               <span aria-hidden="true" className="shrink-0 text-primary-link transition-transform group-hover:translate-x-0.5">→</span>
             </a>
           )}
@@ -99,14 +99,14 @@ export function ProgressPage() {
       </ul>
 
       <h2 className="mt-14 font-display text-2xl font-semibold text-ink">Milestones</h2>
-      <ul className={`mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 ${marks.length === 7 ? "lg:grid-cols-7" : "lg:grid-cols-4"}`} data-testid="milestones">
+      {/* Every badge its own emblem: earned in colour, still to come in grey with an arc of how far there is to go. */}
+      <ul className={`mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 ${marks.length === 7 ? "lg:grid-cols-7" : "lg:grid-cols-4"}`} data-testid="milestones">
         {marks.map((m, i) => (
-          // Seven badges: one row on a wide screen; on a tablet, pairs, the last one spanning the row.
-          <li key={m.id} className={`${ui.card} ${i === marks.length - 1 && marks.length % 2 ? "sm:col-span-2 lg:col-span-1" : ""} min-w-0 flex items-center gap-4 p-4 lg:flex-col lg:items-start lg:gap-3 ${m.earned ? "" : "shadow-none"}`}>
-            <Medal earned={m.earned} label={m.earned ? `${m.title}: earned` : `${m.title}: not yet`} />
+          <li key={m.id} className={`${ui.card} ${i === marks.length - 1 && marks.length % 2 ? "col-span-2 sm:col-span-1" : ""} flex min-w-0 flex-col items-center gap-3 p-4 text-center ${m.earned ? "border-success" : "shadow-none"}`} data-testid="milestone">
+            <Medal earned={m.earned} emblem={m.id} progress={m.progress} label={m.earned ? `${m.title}: earned` : `${m.title}: not yet, ${m.toGo || m.detail}`} />
             <span className="min-w-0">
               <span className={`block font-semibold ${m.earned ? "text-ink" : "text-ink-body"}`}>{m.title}</span>
-              <span className="block text-sm text-ink-muted">{m.earned ? (m.at ? `Earned ${shortDate(m.at)}` : "Earned") : m.toGo || m.detail}</span>
+              <span className="block text-sm tabular-nums text-ink-muted">{m.earned ? (m.at ? `Earned ${shortDate(m.at)}` : "Earned") : m.toGo || m.detail}</span>
             </span>
           </li>
         ))}
@@ -196,11 +196,12 @@ function MoveControls() {
   };
 
   const card = `${ui.card} flex flex-col p-5`;
-  // A control that cannot act yet is still readable, not washed out.
-  const quiet = `${ui.quiet} disabled:opacity-60`;
+  // A control that cannot act yet reads as such: a dashed edge and muted words, plainly unlike one that can.
+  const quiet = `${ui.quiet} disabled:border-dashed disabled:bg-ground disabled:text-ink-muted disabled:opacity-100 disabled:hover:bg-ground`;
   return (
     // Three cards, each ending with its content: the buttons right under what they do.
-    <div className="mt-6 grid items-start gap-4 md:grid-cols-3">
+    // Three cards of one height, each with its buttons on one line at its foot, so the three rows of buttons line up.
+    <div className="mt-6 grid gap-4 md:grid-cols-3" data-testid="move-cards">
       <div className={card}>
         <h3 className="font-semibold text-ink">Export</h3>
         <p className="mt-1 text-sm text-ink-muted">A small file, or a code to paste on the other device.</p>
@@ -210,7 +211,7 @@ function MoveControls() {
             <input id={`${pasteId}-code`} readOnly value={code} onFocus={(e) => e.currentTarget.select()} className="mt-1 min-h-touch w-full text-ellipsis rounded-xs border bg-ground px-3 font-mono text-xs text-ink" />
           </div>
         )}
-        <div className="flex flex-wrap gap-2 pt-4">
+        <div className="mt-auto flex flex-wrap gap-2 pt-4" data-testid="card-actions">
           <button type="button" className={quiet} disabled={!flows} onClick={() => download("endgame-academy-progress.json", toFile(progress, Date.now()))}>Download a file</button>
           <button
             type="button"
@@ -235,7 +236,7 @@ function MoveControls() {
         <label htmlFor={pasteId} className="mt-1 text-sm text-ink-muted">Paste a progress code, or choose a file.</label>
         <input id={pasteId} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="A code starting EGA2." className="mt-3 min-h-touch w-full rounded-xs border bg-surface px-3 font-mono text-xs text-ink placeholder:text-ink-muted" />
         <p role="status" className={`mt-2 min-h-5 text-sm ${message?.ok === false ? "text-attention-text" : "text-success-text"}`}>{message?.text ?? ""}</p>
-        <div className="flex flex-wrap gap-2 pt-2">
+        <div className="mt-auto flex flex-wrap gap-2 pt-2" data-testid="card-actions">
           <button type="button" className={quiet} disabled={!paste.trim()} onClick={() => bringIn(paste)}>Bring it in</button>
           <label htmlFor={fileId} className={`${quiet} cursor-pointer focus-within:ring-2 focus-within:ring-primary`}>
             Choose a file
@@ -256,7 +257,7 @@ function MoveControls() {
       <div className={card}>
         <h3 className="font-semibold text-ink">Reset</h3>
         <p className="mt-1 text-sm text-ink-muted">Forget every flow, badge and where you left off, on this device.</p>
-        <div className="pt-4">
+        <div className="mt-auto pt-4" data-testid="card-actions">
           <button type="button" className={quiet} disabled={!flows && !progress.last} onClick={() => setConfirm(true)}>Reset progress…</button>
         </div>
       </div>

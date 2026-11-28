@@ -48,6 +48,16 @@
   }
 }
 
+/* A flow's table as cards in a box too narrow for a label beside each value (a phone): the label over its value. */
+@layer components {
+  @container table (max-width: 24rem) {
+    .tbl-frame .tbl-cell {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: theme("spacing[0.5]");
+    }
+  }
+}
+
 /* Print: the print version lays every flow out as numbered steps; on screen pages, chrome goes. */
 @media print {
   @page {

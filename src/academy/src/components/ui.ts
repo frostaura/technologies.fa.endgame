@@ -22,8 +22,8 @@ export const ui = {
   eyebrow: "text-eyebrow font-semibold uppercase",
   /** A neutral chip: kinds and routes. Colour is kept for state. */
   chip: "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-body",
-  /** A figure: one typeface, fixed-width digits, so numbers line up and never jump. */
-  figure: "font-display font-bold tabular-nums text-ink",
+  /** A figure: the body face's fixed-width digits (the display face's flagged "1" reads heavier than its neighbours), so numbers line up and never jump. */
+  figure: "font-sans font-bold tabular-nums tracking-tight text-ink",
   /** A link set as text, on paper and on screen alike. */
   textLink: "font-medium text-primary-link underline decoration-primary-line underline-offset-4 hover:decoration-primary",
 } as const;

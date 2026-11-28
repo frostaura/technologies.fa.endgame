@@ -84,7 +84,7 @@ export const academy = {
     try: "10rem",
     again: "10.25rem",
     next: "9rem",
-    "next-sm": "5.5rem",
+    "next-sm": "6.5rem",
     /** The phone frame of a phone on its side: the whole height, less the page's edge, at the console's shape (390 × 640) and its bezel. */
     "phone-side": "calc((100dvh - 1rem) * 0.609 + 0.5rem)",
     /** The search results panel under the header's box: wide enough for a title on two lines, never wider than the window. */
@@ -156,5 +156,5 @@ export const academy = {
     "sheet-b": "calc(1.5rem + env(safe-area-inset-bottom, 0px))",
   },
   /** `short:` — a phone on its side (or any window under 600 px tall): the stage's controls fold into one row. */
-  screens: { split: { raw: SPLIT_QUERY }, short: { raw: SHORT_QUERY }, mouse: { raw: MOUSE_QUERY }, touch: { raw: "(hover: none), (pointer: coarse)" }, tall: { raw: "(min-height: 1000px)" }, compact: { raw: "(max-height: 920px)" }, "phone-side": { raw: "(max-height: 600px) and (max-width: 1023px)" } },
+  screens: { split: { raw: SPLIT_QUERY }, short: { raw: SHORT_QUERY }, mouse: { raw: MOUSE_QUERY }, touch: { raw: "(hover: none), (pointer: coarse)" }, tall: { raw: "(min-height: 1000px)" }, taller: { raw: "(min-height: 1200px)" }, compact: { raw: "(max-height: 920px)" }, "phone-side": { raw: "(max-height: 600px) and (max-width: 1023px)" } },
 } as const;

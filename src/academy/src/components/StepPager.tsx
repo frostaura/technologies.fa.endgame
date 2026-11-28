@@ -52,15 +52,16 @@ export function StepPager({ active, total, furthest, onPrev, onNext, end, resume
     </div>
   );
   const tryIt = actions && (
-    <button type="button" onClick={actions.onTry} disabled={!actions.canTry || actions.trying} aria-pressed={actions.trying} className={compact ? ui.icon : `${ui.small} w-try`} aria-label={compact ? "Try it yourself" : undefined}>
+    <button type="button" onClick={actions.onTry} disabled={!actions.canTry || actions.trying} aria-pressed={actions.trying} className={compact ? ui.icon : `${ui.small} min-w-touch shrink-0 px-0 xl:w-try xl:px-4`} aria-label="Try it yourself">
       <Icon d={HAND} />
-      {!compact && "Try it yourself"}
+      {/* Beside a console narrower than the row needs (a laptop under 1280 wide), the two actions are their icons. */}
+      {!compact && <span className="hidden whitespace-nowrap xl:inline">Try it yourself</span>}
     </button>
   );
   const again = actions && (
-    <button type="button" onClick={actions.onReplay} disabled={!actions.canReplay} className={compact ? ui.icon : `${ui.small} w-again`} aria-label={compact ? "Show me again" : undefined}>
+    <button type="button" onClick={actions.onReplay} disabled={!actions.canReplay} className={compact ? ui.icon : `${ui.small} min-w-touch shrink-0 px-0 xl:w-again xl:px-4`} aria-label="Show me again">
       <Icon d={AGAIN} />
-      {!compact && "Show me again"}
+      {!compact && <span className="hidden whitespace-nowrap xl:inline">Show me again</span>}
     </button>
   );
   const prev = (

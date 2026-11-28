@@ -1,6 +1,6 @@
 import { Fragment, useEffect } from "react";
 import { CLIENT_LEVELS, type Level } from "../content/types.ts";
-import { flow, printFor, scripts, shotFor, site, track } from "../lib/data.ts";
+import { area, flow, printFor, scripts, shotFor, site, track } from "../lib/data.ts";
 import { Blocks } from "../components/Blocks.tsx";
 import { Inline } from "../components/Inline.tsx";
 import { Mark } from "../components/Mark.tsx";
@@ -9,7 +9,7 @@ import { Breakable } from "../components/Breakable.tsx";
 import { stepOf } from "../bridge/player.ts";
 import { sentence } from "../content/text.ts";
 import type { ScriptStep } from "../content/scripts.ts";
-import { PRINT_SHOT, printMmPerPx } from "../theme/tokens.ts";
+import { printMmPerPx } from "../theme/tokens.ts";
 
 /** A step's print picture: its file under ./shots/, and (from `make academy-shots`) its size in the console's CSS pixels. */
 interface Paper {
@@ -43,9 +43,6 @@ function Shot({ pic, alt }: { pic: Paper; alt: string }) {
   const mm = printedMm(pic);
   return <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} rounded-xs border`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" />;
 }
-const beside = (pic: Paper) => (printedMm(pic) ?? Infinity) <= PRINT_SHOT.besideMm;
-/** The step's number column (2.25 rem, about 9.5 mm): a picture under the words sits in from it when it still fits the column. */
-const indented = (pic: Paper) => (printedMm(pic) ?? 0) <= PRINT_SHOT.columnMm - 9.5;
 
 /**
  * A heading's words with spaces the PDF's bookmarks keep. Chromium builds each bookmark from the
@@ -68,20 +65,36 @@ function Spaced({ text, fits = 0 }: { text: string; fits?: number }) {
 
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
 
+/**
+ * Code on paper: each line its own block, so a line too long for the page wraps under its own
+ * indent (hanging two characters further) rather than back to the left edge, and JSON keeps its
+ * shape. A long block may run on to the next page between lines, never through one.
+ */
+function Code({ text }: { text: string }) {
+  const lines = text.split("\n");
+  // A block whose every line fits the column needs no hanging indents: one run of text, as the
+  // tagged PDF carries it most cheaply. (About 90 characters of this type fit across the column.)
+  if (lines.every((l) => l.length <= 88)) return <pre className="mt-2 whitespace-pre-wrap break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">{text}</pre>;
+  return (
+    <pre className="mt-2 break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">
+      {lines.map((line, i) => {
+        const indent = line.length - line.trimStart().length;
+        return (
+          <span key={i} className="block whitespace-pre-wrap" style={{ paddingLeft: `${indent + 2}ch`, textIndent: "-2ch" }}>
+            {line.trimStart() || "\u00a0"}
+          </span>
+        );
+      })}
+    </pre>
+  );
+}
+
 /** A terminal, request, code or e-mail step as it renders on the stage, set for paper. */
 function PrintMedia({ step }: { step: ScriptStep }) {
-  const box = "mt-2 whitespace-pre-wrap break-words rounded-xs bg-ground p-3 font-mono text-xs";
-  if (step.kind === "terminal") return <pre className={box}>$ {step.command}{step.output.length ? `\n${step.output.join("\n")}` : ""}</pre>;
-  if (step.kind === "code") return <pre className={box}>{step.code}{step.output?.length ? `\n\n→ ${step.output.join("\n")}` : ""}</pre>;
+  if (step.kind === "terminal") return <Code text={`$ ${step.command}${step.output.length ? `\n${step.output.join("\n")}` : ""}`} />;
+  if (step.kind === "code") return <Code text={`${step.code}${step.output?.length ? `\n\n→ ${step.output.join("\n")}` : ""}`} />;
   if (step.kind === "request")
-    return (
-      <pre className={box}>
-        {step.method} {step.path}
-        {step.body !== undefined ? `\n${json(step.body)}` : ""}
-        {`\n\n← ${step.response.status}`}
-        {step.response.body !== undefined ? `\n${json(step.response.body)}` : ""}
-      </pre>
-    );
+    return <Code text={`${step.method} ${step.path}${step.body !== undefined ? `\n${json(step.body)}` : ""}\n\n← ${step.response.status}${step.response.body !== undefined ? `\n${json(step.response.body)}` : ""}`} />;
   if (step.kind === "email")
     return (
       <div className="mt-2 rounded-xs border p-3 text-xs">
@@ -143,7 +156,8 @@ export function PrintPage({ operator }: { operator: boolean }) {
                   <a href={`#flow-${f.id}`} className="grid grid-cols-contents items-baseline gap-x-3 text-ink no-underline">
                     <span className="font-mono font-semibold text-primary-link">{f.id}</span>
                     {/* A title that wraps hangs under its own first word, clear of the id. */}
-                    <span className="min-w-0">{f.title}</span>
+                    {/* Two flows of one title (one the organisation's, one the operator's) say where each sits. */}
+                    <span className="min-w-0">{f.title}{s.flows.filter((o) => o.title === f.title).length > 1 && <span className="text-ink-muted"> · {area(f.area)?.title ?? `area ${f.area}`}</span>}</span>
                     <span className="tabular-nums text-ink-muted" data-page={f.id}>{pages[f.id] ?? ""}</span>
                   </a>
                 </li>
@@ -157,14 +171,13 @@ export function PrintPage({ operator }: { operator: boolean }) {
           {/* Each path starts a page, so its title is never at the foot of one. */}
           <h2 className="print-break whitespace-pre-wrap pt-4 font-display text-title font-bold"><Spaced text={s.title} /></h2>
           {s.flows.map((f, n) => {
-            const steps = f.steps.map((st, i) => {
+            // A picture already printed for this flow is not printed again: the step's words point at it.
+            const printed = new Set<string>();
+            const steps = f.steps.map((st) => {
               const sc = stepOf(scripts[f.id], st.n);
               const found = sc?.kind === "image" ? paperImage(f.id, st.n, sc.file) : sc?.kind === "demo" ? paperImage(f.id, st.n, sc.shot?.file) : undefined;
-              // A step that leaves the screen as the step before it did prints no second copy of the picture.
-              const prev = i > 0 ? f.steps[i - 1] : undefined;
-              const prevSc = prev ? stepOf(scripts[f.id], prev.n) : undefined;
-              const prevPic = prev && prevSc?.kind === "demo" ? paperImage(f.id, prev.n, prevSc.shot?.file) : undefined;
-              const pic = found && prevPic?.file === found.file ? undefined : found;
+              const pic = found && !printed.has(found.file) ? found : undefined;
+              if (found) printed.add(found.file);
               const alt = sc?.kind === "image" ? sc.alt : sc?.kind === "demo" ? (sc.shot?.alt ?? sc.highlight?.note ?? sc.note ?? f.title) : "";
               const caption = sc && "note" in sc ? (sc.note ?? (sc.kind === "demo" ? sc.highlight?.note : undefined)) : undefined;
               const words = (
@@ -174,30 +187,22 @@ export function PrintPage({ operator }: { operator: boolean }) {
                     <Inline text={st.text} plainIds />
                     {st.children.length > 0 && <Blocks blocks={st.children} />}
                     {caption && found && <p className="mt-2 text-xs text-ink-muted"><Inline text={caption} plainIds /></p>}
-                    {sc && !found && <PrintMedia step={sc} />}
                   </div>
                 </div>
               );
-              if (!pic) return { item: <li key={st.n} className="break-inside-avoid">{words}</li> };
-              // A narrow picture sits beside its step; a wide one goes under it.
-              if (beside(pic))
-                return {
-                  item: (
-                    <li key={st.n} className="grid break-inside-avoid grid-cols-print-step items-start gap-5">
-                      {words}
-                      <Shot pic={pic} alt={alt} />
-                    </li>
-                  ),
-                };
-              const under = <div className={indented(pic) ? "pl-9" : ""}><Shot pic={pic} alt={alt} /></div>;
+              // What the step shows, always under its words and set in from the step's number, so
+              // every step reads the same way: its picture, or its terminal, request, code or e-mail.
+              const media = pic ? <Shot pic={pic} alt={alt} /> : sc && !found ? <PrintMedia step={sc} /> : null;
+              // A picture never splits; a long block of code may run on between its lines.
+              const under = media ? <div className={`pl-9 ${pic ? "break-inside-avoid" : ""}`}>{media}</div> : null;
               return {
                 item: (
-                  <li key={st.n} className="break-inside-avoid space-y-2">
-                    {words}
+                  <li key={st.n} className="space-y-2">
+                    <div className="break-inside-avoid">{words}</div>
                     {under}
                   </li>
                 ),
-                // The first step's words can travel with the flow's heading while its picture starts the next page.
+                // The first step's words travel with the flow's heading; what it shows follows, and may start the next page.
                 words: <li key={st.n}>{words}</li>,
                 under,
               };
@@ -207,7 +212,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
               const last = v.steps[v.steps.length - 1];
               const words = last ? (last.note ?? (last.kind === "demo" ? last.highlight?.note : undefined)) : undefined;
               return (
-                <li key={v.title} className={`break-inside-avoid ${pic && beside(pic) ? "grid grid-cols-print-step items-start gap-5" : "space-y-2"}`}>
+                <li key={v.title} className="break-inside-avoid space-y-2">
                   <div className="min-w-0 text-sm">
                     <p className="font-semibold text-ink">{v.title}</p>
                     {words && <p className="mt-1 text-xs text-ink-muted"><Inline text={words} plainIds /></p>}
@@ -224,12 +229,12 @@ export function PrintPage({ operator }: { operator: boolean }) {
               <article key={f.id} id={`flow-${f.id}`} className={`${n ? "mt-10 border-t pt-6" : "mt-6"}`}>
                 <div className="break-inside-avoid">
                   <p className="font-mono text-xs font-semibold text-primary-link">{f.id}</p>
-                  <h3 className="mt-1 whitespace-pre-wrap font-display text-2xl font-semibold"><Spaced text={f.title} fits={44} /></h3>
+                  <h3 className="mt-1 whitespace-pre-wrap wrap-balance font-display text-2xl font-semibold"><Spaced text={f.title} fits={54} /></h3>
                   {f.whatYouLearn && <p className="mt-2 text-base text-ink-body"><Inline text={sentence(f.whatYouLearn)} plainIds /></p>}
                   {f.who && <p className="mt-2 text-xs text-ink-muted">Who: <Inline text={f.who} plainIds /> · Starts at: <Inline text={f.startsAt} plainIds /></p>}
                   {first && <ol className="mt-4">{first.words ?? first.item}</ol>}
                 </div>
-                {first?.under && <div className="mt-2 break-inside-avoid">{first.under}</div>}
+                {first?.under && <div className="mt-2">{first.under}</div>}
                 {steps.length > 1 && <ol className="mt-4 space-y-4">{steps.slice(1).map((x) => x.item)}</ol>}
                 {variations.length > 0 && (
                   <div className="mt-6">

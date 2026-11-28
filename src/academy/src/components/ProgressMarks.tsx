@@ -27,27 +27,44 @@ export function ProgressRing({ done, total, size = "md", label }: { done: number
   );
 }
 
+/** Each milestone's own emblem (24-unit strokes), so no two badges look alike: a locked one is the same emblem in grey. */
+const EMBLEM: Record<string, string> = {
+  /** The first flow: a spark. */
+  "flows-1": "M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21M6.2 6.2l2.9 2.9M14.9 14.9l2.9 2.9M6.2 17.8l2.9-2.9M14.9 9.1l2.9-2.9",
+  /** Ten: a star. */
+  "flows-10": "M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.5l-5.1 2.7 1-5.6-4.1-4 5.7-.8z",
+  /** Twenty-five: two rank chevrons. */
+  "flows-25": "M6 12.5l6-5 6 5M6 18l6-5 6 5",
+  /** Fifty: three. */
+  "flows-50": "M6 9l6-4.5L18 9M6 14l6-4.5 6 4.5M6 19l6-4.5 6 4.5",
+  /** A hundred: a cut gem. */
+  "flows-100": "M7.5 4.5h9L20 9l-8 10.5L4 9zM4 9h16M9.6 4.5 8.4 9 12 19.5 15.6 9l-1.2-4.5",
+  /** A whole path: a flag planted. */
+  "path-1": "M6.5 20.5v-16M6.5 4.5H17l-2.2 4 2.2 4H6.5",
+  /** Every path: a cup. */
+  "path-all": "M8 4.5h8v4.5a4 4 0 0 1-8 0zM8 6.5H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6.5h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v3.5M9 20h6M10.2 16.5h3.6",
+};
+
 /**
- * A badge: earned, a filled medal with a tick; not yet, the same medal in quiet grey with its mark —
- * the path's number, or a lock where there is no number — so a locked badge reads as a badge to come.
+ * A badge, always one size and one inset, earned or not. Earned: the emblem in the success colour,
+ * a full ring round it. Not yet: the same emblem in quiet grey, its ring a track — with an arc of how
+ * far there is to go where that is known (`progress`, 0–1). A path's badge carries its number (`mark`).
  */
-export function Medal({ earned, mark, label }: { earned: boolean; mark?: string; label: string }) {
+export function Medal({ earned, emblem, mark, label, progress, size = "md" }: { earned: boolean; emblem?: string; mark?: string; label: string; progress?: number; size?: "md" | "lg" }) {
+  const glyph = emblem ? EMBLEM[emblem] : undefined;
+  const arc = !earned && progress && progress > 0 ? Math.max(6, Math.min(100, progress * 100)) : 0;
   return (
-    <span
-      role="img"
-      aria-label={label}
-      className={`inline-flex h-medal w-medal shrink-0 items-center justify-center rounded-full font-display text-base font-bold tabular-nums ${
-        earned ? "bg-success-tint text-success-text ring-2 ring-success ring-offset-2 ring-offset-surface" : "bg-quiet text-quiet-text ring-1 ring-border-strong"
-      }`}
-    >
-      {earned ? (
-        <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
-          <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+    <span role="img" aria-label={label} data-earned={earned || undefined} className={`relative inline-flex shrink-0 items-center justify-center rounded-full font-display font-bold tabular-nums ${size === "lg" ? "h-ring-lg w-ring-lg text-2xl" : "h-ring w-ring text-base"} ${earned ? "bg-success-tint text-success-text" : "bg-quiet text-quiet-text"}`}>
+      <svg viewBox="0 0 36 36" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+        <circle cx="18" cy="18" r={R} fill="none" strokeWidth="2" className={earned ? "stroke-success" : "stroke-border-strong"} />
+        {arc > 0 && <circle cx="18" cy="18" r={R} fill="none" strokeWidth="2.4" strokeLinecap="round" strokeDasharray={`${arc} 100`} className="stroke-primary" />}
+      </svg>
+      {glyph ? (
+        <svg viewBox="0 0 24 24" className={`relative ${size === "lg" ? "size-10" : "size-6"}`} aria-hidden="true"><path d={glyph} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>
       ) : mark ? (
-        <span aria-hidden="true">{mark}</span>
+        <span className="relative" aria-hidden="true">{mark}</span>
       ) : (
-        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /></svg>
+        <svg viewBox="0 0 24 24" className="relative size-6" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
       )}
     </span>
   );
