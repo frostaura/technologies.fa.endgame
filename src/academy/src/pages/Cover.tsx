@@ -58,7 +58,7 @@ export function Cover() {
     <>
     <section className={`${ui.container} grid gap-10 py-8 sm:py-12 lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-20`}>
       <div className="min-w-0 animate-rise lg:col-span-7">
-        <h1 className="text-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 2xl:text-cover">The Endgame Academy</h1>
+        <h1 className="wrap-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 2xl:text-cover">The Endgame Academy</h1>
         <p className="mt-4 max-w-read text-pretty text-lead-sm text-ink-body sm:mt-5 sm:text-lead">
           Every flow in Endgame, taught step by step beside a live copy of the console, so you watch the product change and then try it yourself.
         </p>
@@ -167,7 +167,7 @@ export function PathCards() {
         if (!t) return null;
         const s = trackStats(progress, t);
         const next = nextOwn(progress, t, catalogue);
-        const shown = t.flows.slice(0, 8).flatMap((id) => flow(id) ?? []);
+        const shown = t.flows.slice(0, 13).flatMap((id) => flow(id) ?? []);
         const steps = t.flows.reduce((n, id) => n + (flow(id)?.steps.length ?? 0), 0);
         const more = (n: number) => t.flows.length - Math.min(n, shown.length);
         return (
@@ -181,11 +181,13 @@ export function PathCards() {
               <span className="mt-2 text-pretty text-sm text-ink-body">{LEVEL_BLURB[level]}</span>
               <span className="mt-4 text-xs font-medium tabular-nums text-ink-muted">{t.flows.length} flows · {steps} steps</span>
               <ul className="mt-3 space-y-1.5 border-t pt-3 text-sm text-ink-body">
+                {/* A taller window lists more of each path, so the page fills it rather than leaving a band above the footer. */}
                 {shown.map((f, n) => (
-                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : "hidden tall:flex"}`}><span className="w-14 shrink-0 font-mono text-xs leading-5 text-ink-muted">{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
+                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : n < 8 ? "hidden tall:flex" : "hidden taller:flex"}`}><span className="w-14 shrink-0 font-mono text-xs leading-5 text-ink-muted">{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
                 ))}
                 {more(4) > 0 && <li className={`pl-16 text-xs text-ink-muted ${more(8) !== more(4) ? "tall:hidden" : ""}`}>and {more(4)} more</li>}
-                {more(8) > 0 && more(8) !== more(4) && <li className="hidden pl-16 text-xs text-ink-muted tall:block">and {more(8)} more</li>}
+                {more(8) > 0 && more(8) !== more(4) && <li className={`hidden pl-16 text-xs text-ink-muted tall:block ${more(13) !== more(8) ? "taller:hidden" : ""}`}>and {more(8)} more</li>}
+                {more(13) > 0 && more(13) !== more(8) && <li className="hidden pl-16 text-xs text-ink-muted taller:block">and {more(13)} more</li>}
               </ul>
               <span className="mt-5 flex items-center gap-3 self-end border-t pt-4">
                 <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} />

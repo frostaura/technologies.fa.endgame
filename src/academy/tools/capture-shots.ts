@@ -28,7 +28,7 @@ import type { DemoStep, ScriptStep, StepScript } from "../src/content/scripts.ts
  *
  *   node tools/capture-shots.ts [demoDir]     ACADEMY_FLOWS=APP,ASK limits it to those flows;
  *   SHOTS_OUT=<dir> writes elsewhere; PRINT_TEXT_PX / PRINT_QUALITY try other print copies;
- *   PRINT_DEBUG=<dir> writes each print crop's screen reading there, to see why a crop fell where it did.
+ *   PRINT_DEBUG=<dir> writes each print crop's screen reading there, and the picture before it is encoded, to see why a crop fell where it did.
  */
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -46,20 +46,65 @@ const NOW = new Date("2026-11-25T10:00:00Z");
 /**
  * Print copies: JPEG quality, and how many pixels the smallest text in each gets. The screen is
  * captured at twice its pixels and drawn down so its smallest text is `PRINT_TEXT_PX` pixels high
- * (never more than one pixel per CSS pixel, never under 0.7): 12 px console text keeps 10 px, still
- * crisp, and a crop whose smallest text is 14 px is drawn at 0.71. Together with the quality that
- * is what keeps academy.pdf a download (under 15 MB) rather than a payload.
+ * (never more than 1.5 pixels per CSS pixel, never under 1.05): 12 px console text keeps 15 px, so
+ * a picture prints at about 180 ppi and its words stay sharp on paper. JPEG at a low quality
+ * carries that many pixels in fewer bytes than fewer pixels at a higher one — text edges are what
+ * the eye reads, and they survive — which, with crops cut to the card alone, is what keeps
+ * academy.pdf a download (at most 15 MB) rather than a payload.
  */
-const PRINT_QUALITY = Number(process.env.PRINT_QUALITY ?? 0.4);
-const PRINT_TEXT_PX = Number(process.env.PRINT_TEXT_PX ?? 10);
-export const printScale = (font: number) => (font > 0 ? Math.min(1, Math.max(0.7, PRINT_TEXT_PX / font)) : 0.8);
+const PRINT_QUALITY = Number(process.env.PRINT_QUALITY ?? 0.12);
+/**
+ * Where a branch of "What else can happen" ends is printed smaller than a step's own picture — it
+ * sits under one line naming the branch, and the lesson's steps carry the detail — at about the
+ * screen's own density, so the steps' sharper pictures fit in the download.
+ */
+const VARIATION_PRINT = 0.72;
+const PRINT_TEXT_PX = Number(process.env.PRINT_TEXT_PX ?? 15);
+export const printScale = (font: number) => (font > 0 ? Math.min(1.5, Math.max(1.05, PRINT_TEXT_PX / font)) : 1.2);
 /**
  * The print copies' shape: the crop rules, the print scale and the encoding. When any of them
  * changes, every print copy is captured again rather than reused.
  */
-const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), JSON.stringify(PRINT_SHOT), PRINT_QUALITY, PRINT_TEXT_PX, PAPER_HIDES].join("\n"))).slice(0, 12);
-/** What a print copy never shows: the caption bubble, the soft cursor and the ring's number — on paper the step's own words sit beside it. */
-const PAPER_HIDES = "[data-demo-note], [data-demo-cursor], [data-demo-marker] { visibility: hidden !important; }";
+const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), JSON.stringify(PRINT_SHOT), PRINT_QUALITY, PRINT_TEXT_PX, VARIATION_PRINT, PAPER_HIDES].join("\n"))).slice(0, 12);
+/**
+ * What a print copy never shows: the caption bubble, the soft cursor and the ring's number — on
+ * paper the step's own words sit beside it; whatever `isolate` set aside; and the ground of what
+ * holds a card pictured alone, so it sits on plain paper.
+ */
+const PAPER_HIDES = [
+  "[data-demo-note], [data-demo-cursor], [data-demo-marker], [data-paper-out] { visibility: hidden !important; }",
+  "dialog::backdrop { background: transparent !important; }",
+  // A card pictured alone sits on plain paper: the page's own ground goes with everything else.
+  "html:has([data-paper-ancestor]), html:has([data-paper-ancestor]) body { background: Canvas !important; }",
+  "[data-paper-ancestor] { background: transparent !important; box-shadow: none !important; border-color: transparent !important; backdrop-filter: none !important; outline: none !important; }",
+].join("\n");
+
+/**
+ * Sets the screen aside for a print copy (run in the page). Alone (`tools/print-crop.ts`): every
+ * element but the card or dialog the crop pictures, the ring, and a menu or list open over it is
+ * hidden, and what holds them loses its ground — the page behind a dialog, its dimmed backdrop and a
+ * header that sticks over the page are not in the picture. Otherwise: any bar fixed or stuck over
+ * the page that does not hold the ringed control is hidden, so no line is sliced under it.
+ */
+function isolate(alone: "dialog" | number | null) {
+  const subject = alone === "dialog" ? document.querySelector("[data-paper-dialog]") : alone !== null ? document.querySelector(`[data-paper-a="${alone}"]`) : null;
+  const ringed = document.querySelector("[data-demo-ringed]");
+  const ring = document.querySelector("[data-demo-spotlight]");
+  const all = [...document.body.querySelectorAll("*")];
+  if (subject) {
+    const over = [...document.querySelectorAll("[role=menu], [role=listbox], [role=tooltip]")].filter((el) => !subject.contains(el));
+    const keep = [subject, ring, ...over].filter((k): k is Element => !!k);
+    for (const el of all) {
+      if (keep.some((k) => k === el || k.contains(el))) continue;
+      el.setAttribute(keep.some((k) => el.contains(k)) ? "data-paper-ancestor" : "data-paper-out", "");
+    }
+    return;
+  }
+  for (const el of all) {
+    const position = getComputedStyle(el).position;
+    if ((position === "sticky" || position === "fixed") && !(ringed && el.contains(ringed)) && !(ring && (el === ring || el.contains(ring) || ring.contains(el))) && !el.closest("[role=dialog], [role=alertdialog], dialog")) el.setAttribute("data-paper-out", "");
+  }
+}
 const SCALE = 2;
 const WORKERS = Number(process.env.SHOTS_WORKERS ?? 4);
 
@@ -233,6 +278,8 @@ async function readScene(page: Page): Promise<Scene> {
     };
     let target: B | null = null;
     const ancestors: { box: B; card: boolean }[] = [];
+    // Each ancestor and the open dialog are named, so the crop that pictures one alone can find it again.
+    for (const { doc } of docs) for (const el of doc.querySelectorAll("[data-paper-a], [data-paper-dialog]")) el.removeAttribute(el.hasAttribute("data-paper-a") ? "data-paper-a" : "data-paper-dialog");
     for (const { doc, dx, dy } of docs) {
       const ringed = doc.querySelector("[data-demo-ringed]");
       if (!ringed) continue;
@@ -242,7 +289,10 @@ async function readScene(page: Page): Promise<Scene> {
       let el: Element | null = ringed;
       while (el) {
         const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) ancestors.push({ box: rectOf(r, offset.dx, offset.dy), card: card(el) });
+        if (r.width > 0 && r.height > 0) {
+          el.setAttribute("data-paper-a", String(ancestors.length));
+          ancestors.push({ box: rectOf(r, offset.dx, offset.dy), card: card(el) });
+        }
         const up: Element | null = el.parentElement ?? (el.ownerDocument.defaultView?.frameElement ?? null);
         if (!el.parentElement && up) offset = { dx: 0, dy: 0 };
         el = up;
@@ -259,7 +309,10 @@ async function readScene(page: Page): Promise<Scene> {
       const top = open[open.length - 1];
       // A dialog drawn as a full-screen layer: its panel is the largest card inside it that is not the whole screen.
       const panel = top ? [top, ...top.querySelectorAll("*")].filter((el) => shown(el) && card(el) && el.getBoundingClientRect().width < vw * 0.9 && el.getBoundingClientRect().height < vh * 0.95).sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)[0] : undefined;
-      if (top) dialog = rectOf((panel ?? top).getBoundingClientRect(), dx, dy);
+      if (top) {
+        dialog = rectOf((panel ?? top).getBoundingClientRect(), dx, dy);
+        (panel ?? top).setAttribute("data-paper-dialog", "");
+      }
       const m = doc.querySelector("main");
       if (m && shown(m) && m.getBoundingClientRect().width > 0) main = rectOf(m.getBoundingClientRect(), dx, dy);
     }
@@ -322,6 +375,8 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
     await settle(page);
     const demo = play.steps.filter((s): s is DemoStep => s.kind === "demo");
     let previous: { hash: string; file: string; print: PrintCopy; paper?: Buffer } | null = null;
+    // Every print copy this play has made: a later step that pictures the same thing again names it, rather than another file.
+    const papers: { paper: Buffer; print: PrintCopy }[] = [];
     for (const [i, step] of demo.entries()) {
       try {
         // A step may hand the same world to someone else (the operator acts, the Owner reads), as the flow page plays it.
@@ -363,15 +418,29 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
         const crop = cropFor(scene);
         if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.json`), JSON.stringify({ scene, crop }));
         const hide = await page.addStyleTag({ content: PAPER_HIDES });
+        await page.evaluate(isolate, crop.alone ?? null);
         paper = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip: crop.box as Box });
+        await page.evaluate(() => {
+          for (const el of document.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
+            el.removeAttribute("data-paper-out");
+            el.removeAttribute("data-paper-ancestor");
+          }
+        });
         await hide.evaluate((el) => (el as Element).remove());
-        if (previous?.paper && (await nearlySame(encoder, previous.paper, paper))) print = previous.print;
-        else {
-          const jpeg = await encode(encoder, paper, "image/jpeg", PRINT_QUALITY, Math.round(crop.box.width * printScale(crop.font)));
+        if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.png`), paper);
+        for (const earlier of papers) {
+          if (await nearlySame(encoder, earlier.paper, paper)) {
+            print = earlier.print;
+            break;
+          }
+        }
+        if (!print) {
+          const jpeg = await encode(encoder, paper, "image/jpeg", PRINT_QUALITY, Math.round(crop.box.width * printScale(crop.font) * (/\/v\d+$/.test(key) ? VARIATION_PRINT : 1)));
           const name = `print/${sha(jpeg).slice(0, 16)}.jpg`;
           mkdirSync(path.join(out, "print"), { recursive: true });
           if (!existsSync(path.join(out, name))) writeFileSync(path.join(out, name), jpeg);
           print = { file: name, whole: crop.box.width * printMmPerPx(crop.box.width, crop.font) > PRINT_SHOT.besideMm, width: crop.box.width, height: crop.box.height, font: crop.font };
+          papers.push({ paper, print });
         }
       }
       index.shots[key] = file;

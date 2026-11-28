@@ -156,5 +156,5 @@ export const academy = {
     "sheet-b": "calc(1.5rem + env(safe-area-inset-bottom, 0px))",
   },
   /** `short:` — a phone on its side (or any window under 600 px tall): the stage's controls fold into one row. */
-  screens: { split: { raw: SPLIT_QUERY }, short: { raw: SHORT_QUERY }, mouse: { raw: MOUSE_QUERY }, touch: { raw: "(hover: none), (pointer: coarse)" }, tall: { raw: "(min-height: 1000px)" }, compact: { raw: "(max-height: 920px)" }, "phone-side": { raw: "(max-height: 600px) and (max-width: 1023px)" } },
+  screens: { split: { raw: SPLIT_QUERY }, short: { raw: SHORT_QUERY }, mouse: { raw: MOUSE_QUERY }, touch: { raw: "(hover: none), (pointer: coarse)" }, tall: { raw: "(min-height: 1000px)" }, taller: { raw: "(min-height: 1200px)" }, compact: { raw: "(max-height: 920px)" }, "phone-side": { raw: "(max-height: 600px) and (max-width: 1023px)" } },
 } as const;

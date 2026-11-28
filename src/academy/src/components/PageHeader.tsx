@@ -43,7 +43,7 @@ export function PageHeader({ crumbs, eyebrow, tag, title, lede, meta, children, 
     <div className={`min-w-0 ${className}`}>
       {crumbs?.length ? <Crumbs items={crumbs} /> : eyebrow ? <p className="text-eyebrow font-semibold uppercase text-ink-muted">{eyebrow}</p> : null}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="min-w-0 text-balance font-display text-title-sm font-bold text-ink sm:text-title">{title}</h1>
+        <h1 className="min-w-0 wrap-balance font-display text-title-sm font-bold text-ink sm:text-title">{title}</h1>
         {tag && <Tag>{tag}</Tag>}
       </div>
       {lede && <p className="mt-4 max-w-read text-pretty text-lead-sm text-ink-body sm:text-lead">{lede}</p>}

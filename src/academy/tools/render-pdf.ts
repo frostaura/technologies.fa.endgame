@@ -96,8 +96,8 @@ export function flowPages(pdf: Buffer): Record<string, number> {
 
 /** The running header and the page number, set in the console's muted ink (Chromium draws them outside the page's own CSS). */
 const muted = roles.ink.muted;
-const HEADER = (title: string) => `<div style="width:100%;font:8px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm">${title}</div>`;
-const FOOTER = `<div style="width:100%;font:8px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`;
+const HEADER = (title: string) => `<div style="width:100%;font:11px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm">${title}</div>`;
+const FOOTER = `<div style="width:100%;font:11px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`;
 
 async function render(page: Page, route: string, title: string): Promise<Buffer> {
   await page.goto(`http://127.0.0.1:${port}/academy/${route}`);

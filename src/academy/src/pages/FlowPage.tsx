@@ -488,12 +488,30 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     />
   );
   const title = (size: string) => (
-    <h1 className={`min-w-0 text-balance break-words font-display font-bold text-ink ${size}`}>
+    <h1 className={`min-w-0 wrap-balance break-words font-display font-bold text-ink ${size}`}>
       {/* Done: the one tick, set in the title's first line, so it reads before the words. */}
       {mine?.done && <DoneTick className={`mr-2.5 -translate-y-0.5 align-middle ${mode === "tablet" ? "size-8" : mode === "phone" || mode === "landscape" ? "size-5" : "size-7"}`} label="Done" />}
       {f.title}
     </h1>
   );
+
+  if (desk && total === 0) {
+    // A flow with no steps to play (reached by no screen): what the product does today beside what
+    // else can happen and where it comes from — two columns that use the width, not one card over an empty page.
+    return (
+      <article className={`${ui.container} pb-12`} data-testid="player" data-mode="desk">
+        <header className="py-3 xl:py-4">
+          {chips}
+          <div className="mt-1.5">{title("max-w-5xl text-player-title")}</div>
+          {lead && <p className="mt-1 max-w-5xl text-pretty text-base text-ink-body">{lead}</p>}
+        </header>
+        <div className="mt-4 grid items-start gap-6 lg:grid-cols-2 xl:gap-8">
+          <div className="min-w-0">{noSteps}</div>
+          <div className="min-w-0 space-y-6">{variations}{about}</div>
+        </div>
+      </article>
+    );
+  }
 
   if (desk) {
     return (

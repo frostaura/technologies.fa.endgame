@@ -12,8 +12,8 @@ describe("a step's print crop", () => {
     const card = b(300, 200, 520, 300);
     const crop = cropFor(scene({ target: b(320, 420, 120, 36), ring: b(318, 418, 124, 40), ancestors: [{ box: b(320, 420, 120, 36), card: true }, { box: card, card: true }, { box: b(0, 0, 1180, 760), card: false }] }));
     expect(contains(crop.box, card)).toBe(true);
-    expect(crop.box.x).toBe(card.x - CROP.pad);
-    expect(crop.box.width).toBe(card.width + 2 * CROP.pad);
+    expect(crop.box.x).toBe(card.x - CROP.alonePad);
+    expect(crop.box.width).toBe(card.width + 2 * CROP.alonePad);
   });
 
   it("passes over a control-sized box (a bordered button) to the card around it", () => {
@@ -79,5 +79,28 @@ describe("a step's print crop", () => {
     expect(crop.font).toBe(12);
     expect(printedPoints(12, crop.box.width)).toBeGreaterThanOrEqual(7);
     expect(printedPoints(12, MAX.width)).toBeGreaterThanOrEqual(6.95);
+  });
+
+  it("pictures a card of a real size alone, the ring with it, with the same padding on every side", () => {
+    const card = b(300, 200, 520, 300);
+    const crop = cropFor(scene({ target: b(320, 420, 120, 36), ring: b(316, 416, 128, 44), ancestors: [{ box: b(320, 420, 120, 36), card: true }, { box: card, card: true }, { box: b(0, 0, 1180, 760), card: false }] }));
+    expect(crop.alone).toBe(1);
+    expect(crop.box).toEqual(b(card.x - CROP.alonePad, card.y - CROP.alonePad, card.width + 2 * CROP.alonePad, card.height + 2 * CROP.alonePad));
+  });
+
+  it("pictures an open dialog alone, never the page dimmed behind it", () => {
+    const dialog = b(270, 248, 640, 264);
+    const crop = cropFor(scene({ target: b(300, 300, 120, 36), ring: b(296, 296, 128, 44), ancestors: [{ box: b(300, 300, 120, 36), card: true }], dialog, lines: [line(10, 100, 900, 16), line(300, 310, 100, 13)] }));
+    expect(crop.alone).toBe("dialog");
+    expect(crop.box).toEqual(b(dialog.x - CROP.alonePad, dialog.y - CROP.alonePad, dialog.width + 2 * CROP.alonePad, dialog.height + 2 * CROP.alonePad));
+    // The backdrop's words are not the picture's: its smallest text is the dialog's own.
+    expect(crop.font).toBe(13);
+  });
+
+  it("does not picture a row or a card the screen's edge cuts alone: it shows the screen around the subject", () => {
+    const row = cropFor(scene({ target: b(320, 320, 100, 30), ancestors: [{ box: b(300, 310, 200, 50), card: true }] }));
+    expect(row.alone).toBeUndefined();
+    const cut = cropFor(scene({ target: b(320, 700, 100, 30), ancestors: [{ box: b(300, 600, 500, 300), card: true }] }));
+    expect(cut.alone).toBeUndefined();
   });
 });
