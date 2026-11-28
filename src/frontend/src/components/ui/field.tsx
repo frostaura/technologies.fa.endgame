@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * The one look for a text box, a select and a text area. A box is 40 px — the height of the default button (`md`), so a
  * field and the button beside it always line up — and 44 wherever it is worked by touch, as the button is.
  */
-export const inputClass = "h-10 w-full min-w-0 rounded-xs border border-border-field bg-surface px-3 text-sm text-ink disabled:cursor-not-allowed disabled:bg-quiet disabled:text-ink-muted touch:h-11 touch:text-base";
+export const inputClass = "h-10 min-h-10 w-full min-w-0 rounded-xs border border-border-field bg-surface px-3 text-sm text-ink disabled:cursor-not-allowed disabled:bg-quiet disabled:text-ink-muted touch:h-11 touch:min-h-11 touch:text-base";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => (
   <input ref={ref} className={cn(inputClass, className)} {...props} />
