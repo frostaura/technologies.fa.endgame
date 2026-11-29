@@ -393,12 +393,7 @@ function pageBars(el: Element): { top: number; bottom: number } {
   const win = windowOf(el);
   if (win !== window) return { top: 0, bottom: win.innerHeight };
   const clip = clipFor(document.body);
-  // A phone's header tucks away while the page is read downward and comes back the moment the page moves up. Tucked, it
-  // stands over nothing — but the scroll that brings a subject above into view is the one that brings it back, over the
-  // subject (BLD-07 step 3 on a phone: the ring left 46% under the header). Its room is kept for it.
-  const tucked = document.querySelector<HTMLElement>("header[data-tucked]");
-  const room = tucked && !tucked.contains(el) ? tucked.offsetHeight : 0;
-  return { top: Math.max(clip.top, room), bottom: clip.bottom };
+  return { top: clip.top, bottom: clip.bottom };
 }
 
 /**
@@ -442,7 +437,13 @@ function reveal(el: Element, smooth: boolean, subject: Element = el) {
   const shift = (r: DOMRect) => ({ left: r.left, right: r.right, top: r.top - moved, bottom: r.bottom - moved });
   const s = shift(subject.getBoundingClientRect());
   const n = shift(el.getBoundingClientRect());
-  const by = snapScroll(s, n, { left: 0, right: win.innerWidth, top: bars.top, bottom: bars.bottom });
+  let by = snapScroll(s, n, { left: 0, right: win.innerWidth, top: bars.top, bottom: bars.bottom });
+  // A phone's header tucks away while the page is read downward and comes back the moment the page moves up. Tucked, it
+  // stands over nothing, so a move down or no move at all keeps the whole view. A move up is the one that brings it back,
+  // over the subject just brought into view (BLD-07 step 3 on a phone: the ring left 46% under the header): only then is
+  // its room kept for it.
+  const tucked = win === window ? document.querySelector<HTMLElement>("header[data-tucked]") : null;
+  if (by < 0 && tucked && !tucked.contains(el)) by = snapScroll(s, n, { left: 0, right: win.innerWidth, top: Math.max(bars.top, tucked.offsetHeight), bottom: bars.bottom });
   // What sits in a layer stuck to the window (the docked conversation pane) does not move with the page: the page
   // behind it is left where it is, so a step about the pane never scrolls the page under it.
   if (by && !inFixedLayer(el)) win.scrollBy({ top: by, behavior });
