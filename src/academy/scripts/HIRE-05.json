@@ -118,16 +118,11 @@
                 },
                 "text": " "
               }
-            },
-            {
-              "click": {
-                "text": "Save the proposal"
-              }
             }
           ],
           "highlight": {
-            "text": "Say why this hire is needed; a proposal always gives its reason.",
-            "note": "An emptied reason is refused on screen; nothing is sent."
+            "text": "Save the proposal",
+            "note": "With the reason emptied, Save stays off: a proposal always gives its reason, so nothing can be sent without one."
           }
         }
       ]
@@ -160,16 +155,11 @@
                 },
                 "text": " "
               }
-            },
-            {
-              "click": {
-                "text": "Save the proposal"
-              }
             }
           ],
           "highlight": {
-            "text": "It needs a name and a role.",
-            "note": "Checked before anything is sent."
+            "text": "Save the proposal",
+            "note": "With the name emptied, Save stays off, as it does with the role emptied: nothing can be sent without both."
           }
         }
       ]

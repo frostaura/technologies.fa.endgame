@@ -499,7 +499,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
   2. Press **"Add an app"**: a card opens under it headed "A new app in {project}", with **"Add the app"** and **"Not now"**.
   3. Type the name; "Its address" fills itself.
   4. Press **"Add the app"**. The app is chosen, with the link **"The app’s page"**. It starts as a draft.
-  5. Its page says "Not published yet." Building it is the factory's work.
+  5. Its page says "Not published yet", with "Its health, visits and response times show here once a version is published." Building it is the factory's work.
 - **You know it worked when:** the app is chosen in the outline with **"The app’s page"** link.
 - **Variations and refusals:** an app has no "What is in it" and nothing is added beneath it. Below Builder: "A Builder or above adds an app here."
 - **Where:** as TREE-02 (group `/apps`).
