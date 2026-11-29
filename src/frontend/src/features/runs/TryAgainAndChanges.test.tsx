@@ -62,6 +62,30 @@ describe("trying again", () => {
     expect(api.calls.filter((c) => c.path === "/api/runs/b1/retry")).toHaveLength(1);
   });
 
+  it("keeps a Try again already pressed when the outcome arrives with the log (VERD-12)", async () => {
+    const RESEARCH = { ...BUILD, id: "r1", kind: "research", title: "Research: Pager", status: "failed", budgetExhausted: false, canTryAgain: true };
+    stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/credits": json(CREDITS),
+      "GET /api/runs/r1": json(RESEARCH),
+      "POST /api/runs/r1/retry/estimate": json({ runId: "r1", what: "research", credits: 12, basis: "Research starts again from its last finished step." }),
+    });
+    renderWithStore(<RunView runId="r1" />);
+    // The run's own read says it stopped, so "Try again" is offered before its log has arrived.
+    const panel = await screen.findByTestId("try-again");
+    fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));
+    expect(await within(panel).findByText("Estimated 12 credits")).toBeTruthy();
+    // The log catches up and the card gains its outcome above the offer: the offer is the same one, still at its estimate.
+    feed([
+      ["estimate.made", { credits: 12 }],
+      ["message", { from: "runner", text: "Looking for tide-time sources." }],
+      ["run.finished", { outcome: "failed", summary: "The research stopped: no source of tide times answered." }],
+    ]);
+    expect(await screen.findByText("The research stopped: no source of tide times answered.")).toBeTruthy();
+    expect(screen.getByTestId("try-again")).toBe(panel);
+    expect(within(panel).getByRole("button", { name: "Start it again" })).toBeTruthy();
+  });
+
   it("marks the parts an earlier attempt finished as kept", () => {
     const run = deriveRun([
       { seq: 1, type: "plan.accepted", at: "", payload: { summary: "S", items: [{ id: "a", text: "Log a dive.", detail: "" }, { id: "b", text: "See the log.", detail: "" }] } },

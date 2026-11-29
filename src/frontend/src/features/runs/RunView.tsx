@@ -424,9 +424,11 @@ function StreamBadge({ stream, status }: { stream: StreamStatus; status: RunStat
  * Never a card inside a card. A failure is edged in red; a cancel, a decline or a finish is a plain card.
  */
 function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | "plain"; outcome: string | null; technical: boolean; children?: ReactNode; after?: ReactNode }) {
-  const parts = [
-    outcome ? (
-      <div key="outcome" className="flex flex-col gap-2">
+  // Each part keeps its own key, not its place: the outcome arrives once the log has caught up, and a part keyed by its
+  // place would then be a new part, losing what a person had started in it (a "Try again" already showing its estimate).
+  const parts: [string, ReactNode][] = [
+    ["outcome", outcome ? (
+      <div className="flex flex-col gap-2">
         {tone === "bad" ? (
           // A failure says so first, in its own colour, so it is never read as one more green line.
           <h2 className={cn(SECTION, "flex items-center gap-2 text-attention-text")}>
@@ -438,14 +440,15 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
         )}
         {technical ? <p className="max-w-prose whitespace-pre-line break-words text-ink-body">{outcome}</p> : <Markdown text={outcome} className="max-w-prose text-ink-body" />}
       </div>
-    ) : null,
-    children ? <div key="children">{children}</div> : null,
-    after ? <div key="after">{after}</div> : null,
-  ].filter(Boolean);
+    ) : null],
+    ["children", children ? <div>{children}</div> : null],
+    ["after", after ? <div>{after}</div> : null],
+  ];
+  const shown = parts.filter(([, part]) => part);
   return (
     <section aria-label="How it ended" data-tone={tone} className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", tone === "bad" && "border-l-4 border-attention-line")}>
-      {parts.map((part, i) => (
-        <div key={i} className={cn("flex flex-col", i > 0 && "border-t pt-4")}>
+      {shown.map(([key, part], i) => (
+        <div key={key} className={cn("flex flex-col", i > 0 && "border-t pt-4")}>
           {part}
         </div>
       ))}
