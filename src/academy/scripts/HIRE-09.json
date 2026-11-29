@@ -170,7 +170,7 @@
       ]
     },
     {
-      "title": "Nothing is sent without a name and a role",
+      "title": "Nothing is sent until it is filled in",
       "persona": "owner",
       "scenario": "quiet",
       "start": "/hires?scope=northwind/technologies",
@@ -186,6 +186,48 @@
               "click": {
                 "text": "Ask for a hire"
               }
+            }
+          ],
+          "highlight": {
+            "text": "Ask for this hire",
+            "note": "Off until it has a name, a role, what it should cost a month and why: nothing is sent half-written."
+          }
+        },
+        {
+          "step": 2,
+          "kind": "demo",
+          "act": [
+            {
+              "type": {
+                "into": {
+                  "text": "Name"
+                },
+                "text": "Noor"
+              }
+            },
+            {
+              "type": {
+                "into": {
+                  "text": "Role"
+                },
+                "text": "Support engineer"
+              }
+            },
+            {
+              "type": {
+                "into": {
+                  "text": "What it should cost a month"
+                },
+                "text": "about sixty"
+              }
+            },
+            {
+              "type": {
+                "into": {
+                  "text": "Why this hire"
+                },
+                "text": "Members write in about bookings every evening."
+              }
             },
             {
               "click": {
@@ -194,8 +236,8 @@
             }
           ],
           "highlight": {
-            "text": "It needs a name and a role.",
-            "note": "Then “Say what it should cost a month, in credits.” and “Say why the hire is needed.”"
+            "text": "Say what it should cost a month, in credits.",
+            "note": "Filled in, but the cost is not a number of credits: said under the form, and nothing is sent."
           }
         }
       ]

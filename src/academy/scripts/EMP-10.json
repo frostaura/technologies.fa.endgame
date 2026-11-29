@@ -92,16 +92,11 @@
                 },
                 "text": " "
               }
-            },
-            {
-              "click": {
-                "text": "Save the job"
-              }
             }
           ],
           "highlight": {
-            "text": "It needs a name and a role.",
-            "note": "Checked before anything is sent."
+            "text": "Save the job",
+            "note": "With the name emptied, Save stays off: a job needs a name and a role, and spaces count as nothing. Nothing can be sent."
           }
         }
       ]

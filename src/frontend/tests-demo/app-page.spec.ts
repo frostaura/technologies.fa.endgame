@@ -32,6 +32,9 @@ async function open(page: Page, scenario: string, persona = "owner") {
   await page.waitForFunction(() => !!(window as unknown as Partial<Demo>).endgameDemo);
   await page.evaluate(() => (window as unknown as Demo).endgameDemo.settled(6000));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The cards rise into place as the page opens (RISE): measure where they settle, not where a busy machine catches them
+  // on the way. Only animations that end are waited on; a live dot's pulse never does.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => undefined))));
   return problems;
 }
 

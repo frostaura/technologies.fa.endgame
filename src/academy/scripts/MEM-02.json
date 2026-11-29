@@ -97,16 +97,11 @@
               "click": {
                 "text": "Add something Kasper should know"
               }
-            },
-            {
-              "click": {
-                "text": "Add it"
-              }
             }
           ],
           "highlight": {
-            "text": "Give it a short title and say what it should remember.",
-            "note": "Nothing is sent."
+            "text": "Add it",
+            "note": "Off until it has a short title and what to remember: nothing is sent empty."
           }
         }
       ]
