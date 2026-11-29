@@ -393,7 +393,12 @@ function pageBars(el: Element): { top: number; bottom: number } {
   const win = windowOf(el);
   if (win !== window) return { top: 0, bottom: win.innerHeight };
   const clip = clipFor(document.body);
-  return { top: clip.top, bottom: clip.bottom };
+  // A phone's header tucks away while the page is read downward and comes back the moment the page moves up. Tucked, it
+  // stands over nothing — but the scroll that brings a subject above into view is the one that brings it back, over the
+  // subject (BLD-07 step 3 on a phone: the ring left 46% under the header). Its room is kept for it.
+  const tucked = document.querySelector<HTMLElement>("header[data-tucked]");
+  const room = tucked && !tucked.contains(el) ? tucked.offsetHeight : 0;
+  return { top: Math.max(clip.top, room), bottom: clip.bottom };
 }
 
 /**
