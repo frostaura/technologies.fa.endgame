@@ -372,8 +372,9 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
 
     private static (string Title, string Body, string Kind) Validate(string? title, string? body, string kind)
     {
-        var t = title?.Trim() ?? "";
-        var b = body?.Trim() ?? "";
+        // Written as a person reads it, whoever wrote it (MemoryText): no cut marker, no code ticks.
+        var t = MemoryText.Readable(title);
+        var b = MemoryText.Readable(body);
         if (t.Length is 0 or > WorkforceLimits.MaxMemoryTitle || b.Length is 0 or > WorkforceLimits.MaxMemoryBody)
         {
             throw EndgameProblem.Invalid($"A memory entry has a title of 1 to {WorkforceLimits.MaxMemoryTitle} characters and a body of 1 to {WorkforceLimits.MaxMemoryBody}.");
@@ -412,6 +413,7 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
         At = at,
     };
 
+    /// <summary>Served as a person reads it (MemoryText) — entries kept from before that rule too.</summary>
     public static MemoryEntryView View(EmployeeMemoryRecord m, string scope) => new(
-        m.Id, m.EmployeeId, scope, m.Title, m.Body, m.Kind, m.SourceRunId, m.CreatedAt, m.UpdatedAt, m.LastReviewedAt, m.ArchivedAt is not null);
+        m.Id, m.EmployeeId, scope, MemoryText.Readable(m.Title), MemoryText.Readable(m.Body), m.Kind, m.SourceRunId, m.CreatedAt, m.UpdatedAt, m.LastReviewedAt, m.ArchivedAt is not null);
 }
