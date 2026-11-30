@@ -296,6 +296,8 @@ let refind: (() => HTMLElement | null) | null = null;
 /** Brings what is ringed back into view when the page moves it out (a conversation that follows its newest reply down). */
 let keep: ((want?: Box, current?: HTMLElement) => void) | null = null;
 let kept = { times: 0, at: 0 };
+/** How many times a squeezed ring has had its area scrolled, this spotlight. */
+let squeezes = 0;
 let lostSince = 0;
 let number: number | null = null;
 /** Still drawn: in the page, or in an Edge page's frame that is itself still in the page (a removed frame's nodes stay "connected" to its own document). */
@@ -482,8 +484,9 @@ function place() {
     // area cut short by the window's foot, as here, is scrolled up with the page; so the ring is judged
     // against the window's height, not the part of the area now in view.)
     const squeezed = whole && !bigger && (around.top < clip.top + EDGE_MIN || around.bottom > clip.bottom - EDGE_MIN) && around.bottom - around.top <= view.height * 0.8;
-    if (squeezed && keep && kept.times < 3) {
-      kept = { times: kept.times + 1, at: now };
+    // Its own few tries, apart from the tries that bring back a subject scrolled out of view.
+    if (squeezed && keep && squeezes < 3) {
+      squeezes += 1;
       keep(around, tracked ?? undefined);
       // Not drawn squeezed for a moment first: measured again once its area has moved, so the learner
       // (and the script check) never sees the ring run through what it takes in.
@@ -502,8 +505,7 @@ function place() {
     // Scrolled away by the page itself after it was shown: brought back, a few times at most.
     if (keep && kept.times < 3 && now - kept.at > 500) {
       kept = { times: kept.times + 1, at: now };
-      // The ring's whole box, its room and the words it takes in, not the subject alone: brought into view, it is never squeezed.
-      keep(placed?.around, tracked ?? undefined);
+      keep(undefined, tracked ?? undefined);
     }
     hide();
     last = { ...NOTHING, ring: box, clip, named };
@@ -524,7 +526,7 @@ function place() {
   const cut = (visible.bottom - visible.top) * (visible.right - visible.left) < 0.85 * (box.bottom - box.top) * (box.right - box.left);
   if (cut && box.bottom - box.top <= clip.bottom - clip.top && keep && kept.times < 3 && now - kept.at > 500) {
     kept = { times: kept.times + 1, at: now };
-    keep(placed.around, tracked ?? undefined);
+    keep(undefined, tracked ?? undefined);
   }
   ring.hidden = false;
   // The light outline is drawn outside the element's own box: the box is set one pixel inside the ring's.
@@ -559,6 +561,7 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   refind = again ?? null;
   keep = options.keep ?? null;
   kept = { times: 0, at: performance.now() };
+  squeezes = 0;
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
   ring = layer("pointer-events-none fixed z-50 rounded-md border-2 border-primary outline outline-1 outline-surface motion-safe:transition-[left,top,width,height] motion-safe:duration-200");
