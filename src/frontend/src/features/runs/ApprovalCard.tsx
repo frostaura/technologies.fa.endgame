@@ -55,13 +55,25 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
   return (
     // On the run's page the question the work stops for carries the accent's edge and full-size answers, so it reads as the one
     // thing to do here (desktop 33); its words keep a reading measure.
-    <div data-testid="approval-card" className={compact ? "flex flex-col gap-2.5 rounded-md border bg-surface px-4 py-3 shadow-card" : "flex flex-col gap-3 rounded-md border border-l-4 border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 [&>*]:max-w-prose"}>
-      <StatusTag state="approval-asked" className="self-start">
-        Needs you
-      </StatusTag>
-      <p className="text-base font-semibold">{approval.question}</p>
-      {approval.detail && <ClampedText className="break-words text-sm text-ink-body">{approval.detail}</ClampedText>}
-      {technical && approval.technical && <p className="break-words font-mono text-xs text-ink-body">{approval.technical}</p>}
+    <div
+      data-testid="approval-card"
+      className={
+        compact
+          ? "flex flex-col gap-2.5 rounded-md border bg-surface px-4 py-3 shadow-card"
+          : // Where the page has the room, the question and its answer sit side by side, so a wide card is never words in its
+            // left third and white beside them (desktop 2).
+            "flex flex-col gap-3 rounded-md border border-l-4 border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8 [&>*]:max-w-prose"
+      }
+    >
+      <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3"}>
+        <StatusTag state="approval-asked" className="self-start">
+          Needs you
+        </StatusTag>
+        <p className="text-base font-semibold">{approval.question}</p>
+        {approval.detail && <ClampedText className="break-words text-sm text-ink-body">{approval.detail}</ClampedText>}
+        {technical && approval.technical && <p className="break-words font-mono text-xs text-ink-body">{approval.technical}</p>}
+      </div>
+      <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3 page-wide:pt-9"}>
       {optimistic ? (
         <p role="status" className="font-medium text-ink">
           {state.isLoading ? `${optimistic === "approve" ? "Approved." : "Declined."} Sending…` : answeredText(optimistic, approval.onDecline)}
@@ -78,8 +90,8 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
           {/* On a phone the answer stays in reach above the bottom bar while the card is on screen: a bar with a firm edge the
               card's words pass under, never a line drawn through them (small 38). */}
           <div className="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-nav-safe max-sm:z-10 max-sm:-mx-4 max-sm:grid max-sm:grid-cols-2 max-sm:border-t max-sm:border-border-strong max-sm:bg-surface max-sm:px-4 max-sm:py-3">
-            <Button size={compact ? "md" : "lg"} onClick={() => void decide("approve")}>Approve</Button>
-            <Button size={compact ? "md" : "lg"} variant="secondary" onClick={() => void decide("reject")}>
+            <Button size="md" onClick={() => void decide("approve")}>Approve</Button>
+            <Button size="md" variant="secondary" onClick={() => void decide("reject")}>
               Decline
             </Button>
           </div>
@@ -88,8 +100,9 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
           </p>
         </>
       )}
+      </div>
       {error && (
-        <p role="alert" className="text-sm text-attention-text">
+        <p role="alert" className="text-sm text-attention-text page-wide:col-span-2">
           Your answer was not recorded: {error}
         </p>
       )}

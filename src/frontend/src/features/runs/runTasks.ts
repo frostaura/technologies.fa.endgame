@@ -1,6 +1,6 @@
 import type { BadgeTone } from "@/components/ui/badge";
 import { formatNumber } from "@/lib/format";
-import type { DerivedPlan, DerivedRun, DerivedTask, PlanItem } from "./runModel";
+import type { DerivedPlan, DerivedRun, DerivedTask, PlanItem, TaskOutcome } from "./runModel";
 
 /** A run's tasks as its page says them: under the part of the plan each is for, and the rest on their own. */
 
@@ -26,6 +26,20 @@ export const TASK_STATUS: Record<DerivedTask["status"], { label: string; tone: B
   failed: { label: "Did not succeed", tone: "bad" },
 };
 
+/** What a task's events came to, past its bare status (`DerivedTask.outcome`), in the same vocabulary as a part's tag. */
+export const TASK_OUTCOME: Record<TaskOutcome, { label: string; tone: BadgeTone }> = {
+  "sent-back": { label: "Sent back", tone: "warn" },
+  "did-not-pass": { label: "Did not pass", tone: "bad" },
+  stopped: { label: "Stopped", tone: "bad" },
+  ended: { label: "Ended", tone: "neutral" },
+  unreached: { label: "Not reached", tone: "neutral" },
+};
+
+/** A task's state as the page says it: true to what it found and to how the run ended, never a green "Done" over a problem. */
+export function taskState(task: DerivedTask): { label: string; tone: BadgeTone } {
+  return task.outcome ? TASK_OUTCOME[task.outcome] : TASK_STATUS[task.status];
+}
+
 /** A part's tasks named by what each is — its build and its checks — rather than by the part's words again. */
 export function partTasks(item: PlanItem, tasks: readonly DerivedTask[]): { task: DerivedTask; role: string }[] {
   const out: { task: DerivedTask; role: string }[] = [];
@@ -41,8 +55,9 @@ export function partTasks(item: PlanItem, tasks: readonly DerivedTask[]): { task
 
 /** A task's state in a few words after its name: "Build: done by Rosa", "Check 2: in progress, Kasper". */
 function taskWords(role: string, task: DerivedTask): string {
-  const state = TASK_STATUS[task.status].label.toLowerCase();
+  const state = taskState(task).label.toLowerCase();
   if (!task.holder) return `${role}: ${state}`;
+  // Finished work is said as done by someone ("sent back by Nadia"); work under way or cut short names who has it.
   return task.status === "done" ? `${role}: ${state} by ${task.holder}` : `${role}: ${state}, ${task.holder}`;
 }
 
@@ -54,12 +69,12 @@ export function taskPhrases(tasks: readonly { task: DerivedTask; role: string }[
   const out: { key: string; text: string; failed: boolean; role: string; task: DerivedTask; n: number }[] = [];
   for (const t of tasks) {
     const last = out.at(-1);
-    if (last && t.role.startsWith("Check") && last.role.startsWith("Check") && last.task.status === t.task.status && last.task.holder === t.task.holder) {
+    if (last && t.role.startsWith("Check") && last.role.startsWith("Check") && taskState(last.task).label === taskState(t.task).label && last.task.holder === t.task.holder) {
       last.n += 1;
       last.text = taskWords(`${formatNumber(last.n)} checks`, t.task);
       continue;
     }
-    out.push({ key: t.task.id, text: taskWords(t.role, t.task), failed: t.task.status === "failed", role: t.role, task: t.task, n: 1 });
+    out.push({ key: t.task.id, text: taskWords(t.role, t.task), failed: taskState(t.task).tone === "bad", role: t.role, task: t.task, n: 1 });
   }
   return out.map(({ key, text, failed }) => ({ key, text, failed }));
 }

@@ -30,19 +30,20 @@ import { AppShell } from "../shell/AppShell";
 import { usePageConversation } from "../conversation/pageConversation";
 import { accuracy, deriveRun, EXPIRED, isStartDeclined, isTerminal, lastSeq, planItemLabel, type DerivedApproval, type DerivedPlan, type DerivedRun, type DerivedTask, type Mode, type PlanItem, type StepTone } from "./runModel";
 import { distinctReplies } from "../home/conversationModel";
-import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
+import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
 import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
 import { curlyQuotes, fullRequest, kindWord, shortRunName } from "./runHeading";
 import { hasMarkdown, plainMarkdown, withoutTryAgain } from "./runWords";
-import { hasLooseTasks, partOfTask, partTasks, TASK_STATUS, taskPhrases } from "./runTasks";
+import { hasLooseTasks, partOfTask, partTasks, taskPhrases, taskState } from "./runTasks";
 
 const STATUS: Record<RunStatus, { label: string; tone: BadgeTone }> = {
   queued: { label: "Waiting to start", tone: "neutral" },
   running: { label: "Working", tone: "info" },
-  waiting: { label: "Waiting for you", tone: "warn" },
+  // Waiting on an approval wears the approval's own tone (STATES), so the run's tag and the card's "Needs you" agree (small 18).
+  waiting: { label: "Waiting for you", tone: STATES["approval-asked"].tone as BadgeTone },
   paused: { label: "Paused", tone: "warn" },
   finished: { label: "Finished", tone: "good" },
   failed: { label: "Did not succeed", tone: "bad" },
@@ -275,7 +276,11 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       <PlanPanel plan={derived.plan} mode={mode} publicOnlyNote={derived.publicOnlyNote} terminal={terminal} tasks={derived.tasks} />
     </Fold>
   ) : null;
-  const trace = <Trace events={log.events} mode={mode} derived={derived} stream={log.stream} status={status} replaying={!caughtUp} declined={declined || planDeclined} />;
+  const { timeline, sections } = useSections(log.events, mode, derived, status, declined || planDeclined);
+  const trace = <Trace timeline={timeline} sections={sections} mode={mode} stream={log.stream} status={status} replaying={!caughtUp} />;
+  // Beside a long page, the parts as an index: where the work is, or where it stopped, a press away from anywhere on the page.
+  const index = caughtUp && sections && derived.plan && sections.length > 1 ? <PartsIndex sections={withPartsAhead(sections, derived.plan, mode, terminal)} /> : null;
+  const lead = derived.approvals.length > 0 || endCard;
 
   return (
     <>
@@ -329,21 +334,28 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         </div>
       )}
 
-      <Approvals runId={run.id} approvals={derived.approvals} />
-
       {/* Where the page has the room (the page column's own width — the container query `page-split:`, `pageAt.split`, not the
-          window's), two columns: the plan, then the steps, in the main one, where their words have the width they need; beside
-          them, spanning both rows and in view while the page scrolls, how it ended (with "Try again") and the figures. Narrower,
-          one column in the order of reading — how it ended, the figures, the plan, the steps — which is the order of the markup,
-          so a keyboard and a screen reader follow it too (desktop 32). */}
-      <div data-split="" className="flex flex-col gap-6 page-split:grid page-split:grid-cols-run-wide page-split:grid-rows-lead-rest page-split:items-start">
-        <div data-split-side="" className="flex min-w-0 flex-col gap-6 page-split:sticky page-split:top-6 page-split:col-start-2 page-split:row-span-2 page-split:row-start-1">
-          {endCard}
-          {cost}
-          {inline && tasks}
+          window's), two columns. The main one LEADS with what waits for an answer and how the work ended — a failure is never
+          read beside a green plan (real-stack 44) — then the plan and the steps, where their words have the width they need.
+          Beside them, in view while the page scrolls however long the steps run: the figures, and the parts as an index to jump
+          to (desktop 1). Narrower, one column in the order of reading — what waits, how it ended, the figures, the plan, the
+          steps — kept by the order classes, as the columns let go of their boxes there (desktop 32). */}
+      <div data-split="" className="flex flex-col gap-6 max-sm:contents page-split:grid page-split:grid-cols-run-wide page-split:grid-rows-lead-rest page-split:items-start">
+        {lead && (
+          <div data-split-lead="" className="contents page-split:col-start-1 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
+            <Approvals runId={run.id} approvals={derived.approvals} />
+            {endCard && <div className="order-1 flex min-w-0 flex-col">{endCard}</div>}
+          </div>
+        )}
+        <div data-split-side="" className="contents page-split:sticky page-split:top-chrome page-split:-mt-6 page-split:pt-6 page-split:col-start-2 page-split:row-span-2 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
+          <div className="order-2 flex min-w-0 flex-col">{cost}</div>
+          {index && <div className="order-5 hidden min-w-0 flex-col page-split:flex">{index}</div>}
+          {inline && tasks && <div className="order-5 flex min-w-0 flex-col">{tasks}</div>}
         </div>
-        {plan && <div className="flex min-w-0 flex-col page-split:col-start-1 page-split:row-start-1">{plan}</div>}
-        <div data-split-main="" className={cn("flex min-w-0 flex-col page-split:col-start-1", plan ? "page-split:row-start-2" : "page-split:row-span-2 page-split:row-start-1")}>{trace}</div>
+        <div data-split-main="" className={cn("contents page-split:col-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6", lead ? "page-split:row-start-2" : "page-split:row-span-2 page-split:row-start-1")}>
+          {plan && <div className="order-3 flex min-w-0 flex-col">{plan}</div>}
+          <div className="order-4 flex min-w-0 flex-col">{trace}</div>
+        </div>
       </div>
     </>
   );
@@ -446,9 +458,11 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
   ];
   const shown = parts.filter(([, part]) => part);
   return (
-    <section aria-label="How it ended" data-tone={tone} className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", tone === "bad" && "border-l-4 border-attention-line")}>
+    // Where the page column has the room, what it said and how to start again sit side by side, so a wide card never holds a
+    // paragraph in its left half and white beside it; a third part (the way to the idea) runs under both.
+    <section aria-label="How it ended" data-tone={tone} className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", shown.length > 1 && "page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8", tone === "bad" && "border-l-4 border-attention-line")}>
       {shown.map(([key, part], i) => (
-        <div key={key} className={cn("flex flex-col", i > 0 && "border-t pt-4")}>
+        <div key={key} className={cn("flex min-w-0 flex-col", i > 0 && "border-t pt-4", i === 1 && "page-wide:h-full page-wide:border-l page-wide:border-t-0 page-wide:pl-8 page-wide:pt-0", i > 1 && "page-wide:col-span-2")}>
           {part}
         </div>
       ))}
@@ -596,7 +610,8 @@ function planSummary(plan: DerivedPlan): string {
 function itemState(item: PlanItem, terminal: boolean): { label: string; tone: BadgeTone } {
   if (item.result === "passed") return { label: "Passed its check", tone: "good" };
   if (item.result === "failed") return terminal ? { label: "Did not pass", tone: "bad" } : { label: "Sent back", tone: "warn" };
-  return { label: "To do", tone: "neutral" };
+  // A part the work ended before reaching is not still to do.
+  return terminal ? { label: "Not reached", tone: "neutral" } : { label: "To do", tone: "neutral" };
 }
 
 /**
@@ -747,7 +762,7 @@ function sectionsOf(items: TimelineItem[], plan: DerivedPlan, mode: Mode, tasks:
 /** The part the work is on, as its state: waiting for an answer is not working (small 37), and a pause is a pause. */
 function underWayState(status: RunStatus): { label: string; tone: BadgeTone } {
   if (status === "paused") return { label: "Paused", tone: "warn" };
-  if (status === "waiting") return { label: "Waiting for you", tone: "warn" };
+  if (status === "waiting") return STATUS.waiting;
   return { label: "Working", tone: "info" };
 }
 
@@ -774,11 +789,27 @@ function withPartsBefore(sections: Section[], plan: DerivedPlan, mode: Mode): Se
   return out;
 }
 
-function Trace({ events, mode, derived, stream, status, replaying, declined }: { events: RunEvent[]; mode: Mode; derived: DerivedRun; stream: StreamStatus; status: RunStatus; replaying: boolean; declined: boolean }) {
+/** The timeline and its parts, read once for the page: the steps draw them, and the index beside the page names them. */
+function useSections(events: RunEvent[], mode: Mode, derived: DerivedRun, status: RunStatus, declined: boolean): { timeline: Timeline; sections: Section[] | null } {
   const plan = derived.plan;
   const parts = useMemo(() => (plan ? plan.items.map((i) => ({ id: i.id, text: i.text })) : []), [plan]);
   const timeline = useMemo(() => buildTimeline(events, mode, (id: string) => planItemLabel(plan, id, mode), parts), [events, mode, plan, parts]);
   const sections = useMemo(() => (plan && parts.length > 0 ? sectionsOf(timeline.items, plan, mode, derived.tasks, status, declined, timeline.partCredits) : null), [plan, parts, timeline, mode, derived.tasks, status, declined]);
+  return { timeline, sections };
+}
+
+/** The index names every part of the plan: the ones the work never reached follow the last it did, said as such. */
+function withPartsAhead(sections: Section[], plan: DerivedPlan, mode: Mode, terminal: boolean): Section[] {
+  const ahead = plan.items
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => !sections.some((x) => x.key === item.id))
+    .map(({ item, index }): Section => ({ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: terminal ? { label: "Not reached", tone: "neutral" } : { label: "To do", tone: "neutral" }, credits: 0, freeCredits: 0, first: "", last: "" }));
+  if (ahead.length === 0) return sections;
+  const finish = sections.findIndex((x) => x.key === PART_FINISH);
+  return finish < 0 ? [...sections, ...ahead] : [...sections.slice(0, finish), ...ahead, ...sections.slice(finish)];
+}
+
+function Trace({ timeline, sections, mode, stream, status, replaying }: { timeline: Timeline; sections: Section[] | null; mode: Mode; stream: StreamStatus; status: RunStatus; replaying: boolean }) {
   // The parts' figures are each part's own calls as charged; together they are the spent figure, and what repairs used is
   // said apart, so the page adds up.
   const charged = sections ? sections.reduce((n, x) => n + x.credits, 0) : 0;
@@ -889,6 +920,59 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
         <PartWords.Provider value={section.label}>{!empty && (open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
       </div>
     </li>
+  );
+}
+
+/**
+ * The parts, beside a long page: each with its state, a press away — it scrolls to the part and opens it. So the column beside
+ * thousands of pixels of steps stays of use all the way down (desktop 1), and the part that stopped the work is found at once.
+ */
+function PartsIndex({ sections }: { sections: Section[] }) {
+  const go = (key: string) => {
+    const part = document.querySelector<HTMLElement>(`li[data-part="${CSS.escape(key)}"]`);
+    if (!part) return;
+    part.querySelector("[data-fold-body]")?.dispatchEvent(new Event("endgame:reveal"));
+    part.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  return (
+    <SideCard title="Its parts" label="Its parts" testId="parts-index">
+      <ol className="-mt-1 flex flex-col">
+        {sections.map((s) => (
+          <li key={s.key} className="border-t first:border-t-0">
+            {/* A part with steps of its own is a press away; one the work never reached has nothing to go to, so it is a line. */}
+            {s.items.length > 0 ? (
+              <button type="button" data-index-part={s.key} onClick={() => go(s.key)} className={INDEX_ROW}>
+                <IndexLine section={s} />
+              </button>
+            ) : (
+              <span data-index-part={s.key} className={INDEX_ROW}>
+                <IndexLine section={s} />
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </SideCard>
+  );
+}
+
+const INDEX_ROW = "flex w-full items-start gap-3 py-2 text-left enabled:hover:text-primary-hover touch:min-h-touch";
+
+function IndexLine({ section }: { section: Section }) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-sm font-semibold text-ink">{section.heading}</span>
+        {section.label && (
+          <span title={section.label} className="line-clamp-1 break-words text-sm text-ink-body">
+            {section.label}
+          </span>
+        )}
+      </span>
+      <Badge tone={section.state.tone} className="shrink-0">
+        {section.state.label}
+      </Badge>
+    </>
   );
 }
 
@@ -1171,7 +1255,7 @@ function PartTasks({ tasks }: { tasks: { task: DerivedTask; role: string }[] }) 
 /** The tasks the plan does not show: a review, or the tasks of work with no plan yet. One compact line each. */
 function TasksCard({ derived }: { derived: DerivedRun }) {
   const loose = useMemo(() => derived.tasks.filter((t) => !partOfTask(t, derived.plan)), [derived.tasks, derived.plan]);
-  const done = loose.filter((t) => t.status === "done").length;
+  const done = loose.filter((t) => t.status === "done" && !t.outcome).length;
   // A long list shows its first few and "Show all": the card never outgrows the page beside it.
   const shown = useShowAll(loose, 6, "tasks");
   return (
@@ -1199,7 +1283,7 @@ function TasksCard({ derived }: { derived: DerivedRun }) {
  * takes the words' room: they wrap to two lines rather than being cut.
  */
 function TaskRow({ task }: { task: DerivedTask }) {
-  const s = TASK_STATUS[task.status];
+  const s = taskState(task);
   const [open, setOpen] = useState(false);
   const more = !!task.note;
   const line = (

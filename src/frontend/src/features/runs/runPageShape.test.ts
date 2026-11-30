@@ -96,6 +96,17 @@ describe("tasks are said under their part", () => {
     expect(phrases).toEqual(["Build: did not succeed, Rosa", "3 checks: done by Nadia", "Check 4: in progress, Kasper"]);
   });
 
+  it("saying a check that sent the part back, or that it did not pass, never \"done\"", () => {
+    const sent = [
+      { ...task("c1", "Check: Keep the books", "done", "Nadia"), outcome: "sent-back" as const },
+      { ...task("c2", "Check: Keep the books", "done", "Nadia"), outcome: "sent-back" as const },
+      { ...task("c3", "Check: Keep the books", "done", "Nadia"), outcome: "did-not-pass" as const },
+    ];
+    const phrases = taskPhrases(partTasks(item, sent));
+    expect(phrases.map((p) => p.text)).toEqual(["2 checks: sent back by Nadia", "Check 3: did not pass by Nadia"]);
+    expect(phrases.map((p) => p.failed)).toEqual([false, true]);
+  });
+
   it("so the Tasks card is drawn only for tasks no part holds", () => {
     const plan = { summary: null, items: [item], accepted: true, requirements: [], leftOut: [] };
     expect(hasLooseTasks({ tasks: tasks.slice(0, 5), plan })).toBe(false);
