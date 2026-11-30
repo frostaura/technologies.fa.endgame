@@ -136,8 +136,8 @@ const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shado
  * The page's sections in two columns wherever the page column has the room (`page-wide:`), each column a stack that
  * ends with its content, so neither leaves a hole beside a short neighbour (console-desktop 19, real-stack 42). In one
  * column (a phone, or a page column narrowed by the pane and the side column) they read in `order`, the two ways to act
- * on the app first; in two, the left holds changing it, asking about it, its history, its secrets and what it may spend; the
- * right how it runs and who can open it, who has it and what it is made of — two stacks of about the same height.
+ * on the app first; in two, the left holds changing it, how it runs and who can open it, its history and what it may spend;
+ * the right asking about it, who has it, its secrets and what it is made of — two stacks of about the same height.
  */
 function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
@@ -253,8 +253,9 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
       {/* The questions kept about it are its own figures: with tiles, they follow its figures across the page. */}
       {tiles && dashboard}
 
-      {/* Two stacks of about the same height where the page column has the room: acting on the app, asking about it and
-          its past on the left; how it runs, who has it, and what it is made of on the right. One column reads in `order`. */}
+      {/* Two stacks that end near each other where the page column has the room: changing it, how it runs and who can open
+          it, and its past on the left; asking about it, who has it, and what it is made of on the right — the two ways to act
+          on it side by side at the top. One column reads in `order`. */}
       <Sections
           left={
             <>
@@ -267,26 +268,13 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
                   </Fold>
                 </div>
               )}
-              <div className="order-2 min-w-0">
-                <Fold title="Ask about this app" summary="A question about its data, answered with a chart">
-                  <ErrorBoundary name="Asking about this app">
-                    <AskPanel appId={app.id} canAsk={builder} />
-                  </ErrorBoundary>
-                </Fold>
+              <div data-testid="app-settings" className="order-3 flex min-w-0 flex-col gap-6 max-sm:gap-5">
+                <RunningAndWho app={app} orgName={orgName} />
               </div>
-              {/* Nothing kept yet: a short card under "Ask about this app", which is how a question gets kept. */}
-              {!tiles && <div className="order-2 min-w-0">{dashboard}</div>}
               <div className="order-4 min-w-0">
                 <Fold title="History" summary="Every version, and bringing one back">
                   <ErrorBoundary name="The history">
                     <History app={app} canRestore={builder} />
-                  </ErrorBoundary>
-                </Fold>
-              </div>
-              <div className="order-6 min-w-0">
-                <Fold title="Secrets">
-                  <ErrorBoundary name="The secrets">
-                    <AppSecrets scope={app.scope} canSee={admin} />
                   </ErrorBoundary>
                 </Fold>
               </div>
@@ -303,12 +291,25 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           }
           right={
             <>
-              <div data-testid="app-settings" className="order-3 flex min-w-0 flex-col gap-6 max-sm:gap-5">
-                <RunningAndWho app={app} orgName={orgName} />
+              <div className="order-2 min-w-0">
+                <Fold title="Ask about this app" summary="A question about its data, answered with a chart">
+                  <ErrorBoundary name="Asking about this app">
+                    <AskPanel appId={app.id} canAsk={builder} />
+                  </ErrorBoundary>
+                </Fold>
               </div>
+              {/* Nothing kept yet: a short card under "Ask about this app", which is how a question gets kept. */}
+              {!tiles && <div className="order-2 min-w-0">{dashboard}</div>}
               <div className="order-5 min-w-0">
                 <Fold title="Sharing" summary={app.settings.access === "shared" ? plural(app.sharedWith, "person", "people") : capitalise(app.settings.access)}>
                   <ErrorBoundary name="Sharing">{app.settings.access === "shared" ? admin ? <Sharing app={app} /> : <SharingForOthers app={app} /> : <SharingOff app={app} />}</ErrorBoundary>
+                </Fold>
+              </div>
+              <div className="order-6 min-w-0">
+                <Fold title="Secrets">
+                  <ErrorBoundary name="The secrets">
+                    <AppSecrets scope={app.scope} canSee={admin} />
+                  </ErrorBoundary>
                 </Fold>
               </div>
               <div className="order-8 min-w-0">

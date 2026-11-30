@@ -92,14 +92,15 @@ for (const width of [375, 768, 1024, 1512, 1920, 2560]) {
     if (width >= 1920) expect(split, "the plan stands beside the steps").toBe(1);
     if (width <= 1512) expect(split).toBe(0);
     if (split) {
-      // The plan and the steps share the main column, at its width; how it ended and the figures stand beside them (desktop 32).
+      // How it ended leads the main column, over the plan and the steps at their width; the figures stand beside it (desktop 32,
+      // real-stack 44).
       const steps = await page.locator("ol[aria-label='Steps']").boundingBox();
       const plan = await page.locator("section[aria-labelledby='plan-title']").boundingBox();
       const ended = await page.getByRole("region", { name: "How it ended" }).boundingBox();
       const cost = await page.getByRole("region", { name: "Cost" }).boundingBox();
       expect(plan && steps && Math.abs(plan.x - steps.x) <= 2 && plan.y < steps.y, "the plan is above the steps, in one column").toBe(true);
-      expect(ended && steps && ended.x > steps.x + 300 && Math.abs(ended.y - (plan?.y ?? 0)) <= 24, "how it ended stands beside the plan, tops level").toBe(true);
-      expect(cost && ended && Math.abs(cost.x - ended.x) <= 2 && cost.y > ended.y, "the figures are under how it ended").toBe(true);
+      expect(ended && plan && Math.abs(ended.x - plan.x) <= 2 && ended.y + ended.height <= plan.y, "how it ended leads, above the plan").toBe(true);
+      expect(cost && ended && cost.x > ended.x + 300 && Math.abs(cost.y - ended.y) <= 24, "the figures stand beside how it ended, tops level").toBe(true);
       const list = await page.locator("ol[aria-label='Steps']").boundingBox();
       const planBox = await page.locator("section[aria-labelledby='plan-title']").boundingBox();
       expect(list?.width ?? 0).toBeGreaterThan(600);
@@ -215,7 +216,7 @@ for (const [width, height] of [[1512, 900], [1920, 1080], [2560, 1300]] as const
   test(`a failed run at ${width}: the outcome leads, and the side column follows a long page`, async ({ page }) => {
     await open(page, "run-long", width, height);
     const ended = await page.getByRole("region", { name: "How it ended" }).boundingBox();
-    const plan = await page.getByRole("region", { name: "The plan" }).boundingBox();
+    const plan = await page.locator("section[aria-labelledby='plan-title']").boundingBox();
     const steps = await page.getByRole("heading", { name: "Step by step" }).boundingBox();
     expect(ended && plan && steps).toBeTruthy();
     if (!ended || !plan || !steps) return;
