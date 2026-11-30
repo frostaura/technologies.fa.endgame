@@ -5,7 +5,6 @@ import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { LINK } from "@/components/ui/layout";
 import { TITLE } from "@/components/ui/page";
 import { RISE } from "@/lib/motion";
 import { viewOf } from "@/lib/queryState";
@@ -17,7 +16,7 @@ import { useAppSelector } from "@/store";
 import { useGetAppQuery, useGetMeQuery, type TreeArg } from "@/store/api";
 import type { ManagedLevel, MemberRole } from "@/store/types";
 import { CardNotesProvider } from "@/components/CardNotes";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useViewport } from "@/lib/useViewport";
 import { AppShell } from "../shell/AppShell";
 import { ContextPanel } from "./ContextPanel";
@@ -99,12 +98,7 @@ export function ManageView() {
           {/* From a portrait tablet up (console-small 35): the outline narrower there, a side panel's width from 1024. */}
           <div className="flex flex-col gap-6 md:flex-row md:items-start">
             {step !== "part" && <Outline nodes={nodes} selected={step === "outline" ? "" : selected.scope} onSelect={select} />}
-            {step === "part" && (
-              <Link href={outlineHref} className={cn(LINK, "flex min-h-touch items-center gap-1 self-start")}>
-                <ChevronLeft aria-hidden className="size-4" />
-                Every part of the organisation
-              </Link>
-            )}
+            {/* On a phone a part's way back to the outline is its header's ("‹ Manage"): one back control, never two (console-small 11). */}
             {step !== "outline" && (
               <ErrorBoundary name="The part chosen" resetKey={selected.scope}>
                 <NodePanel

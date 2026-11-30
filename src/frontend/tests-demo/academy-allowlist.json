@@ -108,25 +108,25 @@
       "flow": "TREE-02",
       "step": 4,
       "size": "phone",
-      "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind “Every part of the organisation”, not beside it."
+      "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind the header's way back to “Manage”, not beside it."
     },
     {
       "flow": "TREE-03",
       "step": 4,
       "size": "phone",
-      "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind “Every part of the organisation”, not beside it."
+      "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind the header's way back to “Manage”, not beside it."
     },
     {
       "flow": "TREE-09",
       "step": 2,
       "size": "phone",
-      "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind “Every part of the organisation”, not beside it."
+      "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind the header's way back to “Manage”, not beside it."
     },
     {
       "flow": "TREE-13",
       "step": 2,
       "size": "phone",
-      "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind “Every part of the organisation”, not beside it."
+      "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind the header's way back to “Manage”, not beside it."
     }
   ]
 }
