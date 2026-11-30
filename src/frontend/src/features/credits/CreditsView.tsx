@@ -25,7 +25,13 @@ import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { LINK } from "@/components/ui/layout";
 import { AppShell } from "../shell/AppShell";
 import { CapControl, NarrowerLimit, NarrowerLimits, OwnLimit, TopUpRequests } from "./CreditsActions";
-import { capAbove, noCapLine, paceLine } from "./creditsModel";
+import { capAbove, foldLoneApps, noCapLine, paceLine, type BudgetRowLine } from "./creditsModel";
+
+/**
+ * A level's name that opens its page (an app, an employee): in the row's own ink, underlined only on hover, so the tree
+ * reads as one row style rather than blue links beside plain rows (real-stack 21, console-small 29).
+ */
+const ROW_LINK = "font-medium text-ink hover:text-primary-hover hover:underline";
 
 export function CreditsView() {
   const me = useGetMeQuery(undefined);
@@ -120,7 +126,7 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           ) : (
             // A phone folds the tree to a line: how many levels, how many carry a cap of their own.
             <Fold title="Every level’s spending and cap" summary={`${plural(credits.budgets.filter((l) => l.level !== "employee").length, "level")}, ${plural(credits.budgets.filter((l) => l.capCredits !== null).length, "cap")} set`}>
-              <BudgetTree lines={credits.budgets} organisation={organisation} isAdmin={isAdmin} />
+              <BudgetTree lines={foldLoneApps(credits.budgets)} organisation={organisation} isAdmin={isAdmin} />
             </Fold>
           )}
         </section>
@@ -210,7 +216,7 @@ const ACTION_COLUMN: Column = { key: "change", header: "Change", kind: "action",
  * The budget tree (CRED-02): one dense row per level, indented under its parent, with what it spent this
  * month against its cap and the cap itself. A division folds its projects, apps and employees away.
  */
-function BudgetTree({ lines, organisation, isAdmin }: { lines: BudgetLine[]; organisation: string; isAdmin: boolean }) {
+function BudgetTree({ lines, organisation, isAdmin }: { lines: BudgetRowLine[]; organisation: string; isAdmin: boolean }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const hidden = (line: BudgetLine) => [...folded].some((scope) => insideDivision(line, scope));
   const toggle = (scope: string) =>
@@ -280,7 +286,7 @@ function BudgetRow({
   action,
   after,
 }: {
-  line: BudgetLine;
+  line: BudgetRowLine;
   lines: BudgetLine[];
   fold: { folded: boolean; toggle: () => void } | null;
   action?: ReactNode;
@@ -308,13 +314,13 @@ function BudgetRow({
             </button>
           ) : null}
           {href ? (
-            <Link href={href} className={cn("min-w-0 truncate", LINK, TAP_LINE)}>
+            <Link href={href} className={cn("min-w-0 truncate", ROW_LINK, TAP_LINE)}>
               {line.name}
             </Link>
           ) : (
             <span className={cn("min-w-0 truncate", top && "font-semibold")}>{line.name}</span>
           )}
-          {KIND[line.level] && <span className="shrink-0 text-xs text-ink-muted">{KIND[line.level]}</span>}
+          {(line.asApp ? "app" : KIND[line.level]) && <span className="shrink-0 text-xs text-ink-muted">{line.asApp ? "app" : KIND[line.level]}</span>}
         </span>
       </Cell>
       <Cell col="spent">
@@ -334,7 +340,8 @@ function BudgetRow({
           {capped ? (
             <span className={cn("font-semibold", over && "text-attention-text")}>{formatNumber(line.capCredits ?? 0)}</span>
           ) : above ? (
-            <span aria-label={noCapLine(lines, line)} title={noCapLine(lines, line)} className="text-ink-muted">
+            // The same weight as a cap of its own, in body ink (console-desktop 24): the arrow says it is held from above.
+            <span aria-label={noCapLine(lines, line)} title={noCapLine(lines, line)} className="font-semibold text-ink-body">
               ↑&nbsp;{formatNumber(above.capCredits ?? 0)}
             </span>
           ) : (
@@ -370,7 +377,7 @@ function BudgetCard({
   action,
   after,
 }: {
-  line: BudgetLine;
+  line: BudgetRowLine;
   lines: BudgetLine[];
   fold: { folded: boolean; toggle: () => void } | null;
   action?: ReactNode;
@@ -397,13 +404,13 @@ function BudgetCard({
         )}
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
           {href ? (
-            <Link href={href} className={cn("min-w-0 truncate", LINK, TAP_LINE)}>
+            <Link href={href} className={cn("min-w-0 truncate", ROW_LINK, TAP_LINE)}>
               {line.name}
             </Link>
           ) : (
             <span className={cn("min-w-0 truncate", depth <= 1 && line.level !== "employee" && "font-semibold")}>{line.name}</span>
           )}
-          {KIND[line.level] && <span className="shrink-0 text-xs text-ink-muted">{KIND[line.level]}</span>}
+          {(line.asApp ? "app" : KIND[line.level]) && <span className="shrink-0 text-xs text-ink-muted">{line.asApp ? "app" : KIND[line.level]}</span>}
         </span>
         {action && <span className="-mr-3 shrink-0">{action}</span>}
       </div>
