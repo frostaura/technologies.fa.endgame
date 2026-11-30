@@ -179,6 +179,8 @@ export function crossings(ring: Box, content: Box[], view: Box, line = RING_LINE
   };
   return content.filter((c) => {
     if (shownFraction(c, view) < 0.5 || overlap(c, ring) <= 0) return false;
+    // A line the view's own edge already cuts (a word running off a phone's width) is cut by that edge, not by the ring.
+    if (c.left < view.left - 1 || c.right > view.right + 1) return false;
     if (holds(inner, c, 1) || holds(c, ring, 1)) return false;
     // Touching by a pixel (a rounding, a descender) is not crossing.
     const o = intersect(c, ring);
@@ -224,14 +226,18 @@ export function chooseSubject(named: Box, chain: Rung[], view: Size, share = 0.6
 
 /**
  * How far to scroll a view so a subject shows whole: not at all when it already does, with the
- * margin; else its top is set a margin under the view's top, so a card is read from its beginning
- * and nothing above it is sliced; and a subject taller than the view is set so that what was named
- * inside it is in view too.
+ * margin; one below the fold that fits is moved up just enough to show whole, a margin above the
+ * view's foot; one cut by the view's top has its top set a margin under it, so a card is read from
+ * its beginning and nothing above it is sliced; and a subject taller than the view is set so that
+ * what was named inside it is in view too.
  */
 export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MARGIN): number {
   const roomy = { left: view.left, right: view.right, top: view.top + margin, bottom: view.bottom - margin };
   if (subject.top >= roomy.top && subject.bottom <= roomy.bottom) return 0;
   const by = subject.top - roomy.top;
+  // Below the fold and short enough to show whole: moved up only as far as it needs, so the page
+  // moves as little as it can (HIRE-04's console header scrolled away for a form 58 px down).
+  if (height(subject) <= height(roomy) && subject.top >= roomy.top) return subject.bottom - roomy.bottom;
   if (height(subject) <= height(roomy)) return by;
   // Taller than the view: its top, unless what was named would then be below the fold.
   return named.bottom - by > roomy.bottom ? named.top - roomy.top : by;

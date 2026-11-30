@@ -148,6 +148,11 @@ describe("scrolling a subject into view", () => {
     expect(card.top - by).toBeGreaterThanOrEqual(64);
   });
 
+  it("moves the page as little as it can for a subject just under the fold (HIRE-04's form)", () => {
+    const form = box(0, 560, 400, 822);
+    expect(snapScroll(form, box(0, 570, 100, 590), v, 20)).toBe(822 - (800 - 20));
+  });
+
   it("keeps what was named in view inside a subject taller than the view", () => {
     const tall = box(0, 100, 400, 2000);
     const named = box(0, 1500, 100, 1520);

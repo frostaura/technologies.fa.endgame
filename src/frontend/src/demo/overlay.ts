@@ -1,4 +1,4 @@
-import { absorbNeighbours, chooseSubject, crossings, EDGE_MIN, holds, intersect, keepInside, MARKER, markerAt, overlap, ringBox, ringInsets, shownFraction, union, type Box, type Rung } from "./placement";
+import { absorbNeighbours, chooseSubject, crossings, EDGE_MIN, EDGE_ROOM, RING_LINE, RING_MIN, holds, intersect, keepInside, MARKER, markerAt, overlap, ringBox, ringInsets, shownFraction, union, type Box, type Rung } from "./placement";
 
 /**
  * The academy's marks on the page: a spotlight ring around what a step is about, with the step's
@@ -118,10 +118,11 @@ function contentBoxes(): Content[] {
 }
 
 /**
- * What a ring's line must not run through: words, and a control the size of one (a button, a field).
- * A row drawn as one big button the ring sits inside is crossed only at its edge, not through words.
+ * What a ring's line must not run through: words, and a field, picture or icon the size of one. A
+ * button is judged by its words (they are words on the page too): its box is mostly padding, and a
+ * row drawn as one big button the ring sits inside is crossed only at its edge.
  */
-const struck = (content: Content[]): Content[] => content.filter((c) => c.text || c.bottom - c.top <= 48);
+const struck = (content: Content[]): Content[] => content.filter((c) => c.text || (c.bottom - c.top <= 48 && !c.el?.matches("button, [role=button]")));
 
 /** The words and controls a ring's line runs through, of those that are seen. */
 const crossed = (ring: Box, content: Content[], clip: Box): Content[] => (crossings(ring, struck(content), clip) as Content[]).filter((c) => !hidden(c));
@@ -153,6 +154,16 @@ function isCard(el: HTMLElement): boolean {
     if (ground !== parent && s.borderRadius !== "0px") return true;
   }
   return false;
+}
+
+/** The nearest card or bar around an element (not the element itself), whose edge its ring keeps inside. */
+function cardAround(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== el.ownerDocument.body; p = p.parentElement) {
+    const s = (p.ownerDocument.defaultView ?? window).getComputedStyle(p);
+    if (s.display === "contents") continue;
+    if (isCard(p) || parseFloat(s.borderBottomWidth) > 0) return p;
+  }
+  return null;
 }
 
 /** Things a learner presses or types into: ringed as themselves, not as the card around them. */
@@ -370,6 +381,13 @@ function place() {
       if (inside(grown) || !inside(subject)) subject = grown;
     }
     let around = ringBox(subject, ringInsets(subject, content));
+    // Inside a card or a bar of its own (a hosted app's address strip, a tile), the ring stays inside
+    // it: its room around the subject never runs over the card's edge into the next one.
+    const holder = !asRegion ? cardAround(shownEl) : null;
+    if (holder) {
+      const h = boxOf(holder);
+      if (holds(h, subject, 1) && !holds(h, around, 0)) around = keepInside(around, h, 1, subject, RING_MIN + RING_LINE);
+    }
     // Words the line would still run through that sit mostly inside it (a figure's note tucked under
     // it, a line set tight beside it) are taken in, so the line passes outside them.
     for (let pass = 0; pass < 3; pass++) {
@@ -390,7 +408,11 @@ function place() {
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
     const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, content);
-    placed = { key, at: now, ring: drawn, marker: markerBox, crossed: crossed(drawn, content, clip).map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) };
+    placed = { key, at: now, ring: drawn, marker: markerBox, crossed: crossed(drawn, content, clip)
+      // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
+      // page sets against its own edge (a bottom bar's labels) are where that ring has to run.
+      .filter((c) => !bigger || (c.top > clip.top + EDGE_ROOM + 4 && c.bottom < clip.bottom - EDGE_ROOM - 4 && c.left > clip.left + EDGE_ROOM + 4 && c.right < clip.right - EDGE_ROOM - 4))
+      .map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) };
     // A ring squeezed against the edge of its scroll area (a field scrolled flush under the top, its
     // label above it) would run through what it takes in: the area is scrolled to show it whole.
     const squeezed = whole && !bigger && (around.top < clip.top - 1 || around.bottom > clip.bottom + 1) && around.bottom - around.top <= clip.bottom - clip.top;
