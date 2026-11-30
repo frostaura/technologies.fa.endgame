@@ -105,6 +105,17 @@
       "clock": {
         "seek": "change:finished"
       },
+      "highlight": {
+        "text": "Re-estimated after planning",
+        "note": "Once the plan is agreed the estimate is made again, with the figure it replaces and why."
+      }
+    },
+    {
+      "step": 6,
+      "kind": "demo",
+      "clock": {
+        "seek": "change:finished"
+      },
       "act": [
         {
           "wait": {

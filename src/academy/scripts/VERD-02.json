@@ -21,7 +21,7 @@
         }
       ],
       "highlight": {
-        "text": "Research by",
+        "selector": "h1",
         "note": "A “Verdict waiting” card on the home strip (or the chart, or a notification) opens the idea’s own page."
       }
     },

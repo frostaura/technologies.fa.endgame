@@ -18,17 +18,17 @@
           }
         }
       ],
+      "note": "An organisation never given credits gets a note here first, with “Ask for a top-up”.",
       "highlight": {
-        "selector": "section[aria-label='Balance']",
-        "note": "The balance, and how long it lasts at this month’s pace."
+        "none": "Northwind has been topped up before, so the note for an organisation never given credits is not shown."
       }
     },
     {
       "step": 2,
       "kind": "demo",
       "highlight": {
-        "selector": "section[aria-label='This month'] > :first-child",
-        "note": "Then this month's spending, split into AI work and hosting."
+        "selector": "section[aria-label='Balance']",
+        "note": "The balance, and how long it lasts at this month’s pace."
       }
     },
     {

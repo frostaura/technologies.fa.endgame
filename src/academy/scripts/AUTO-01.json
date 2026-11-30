@@ -75,8 +75,8 @@
       "step": 4,
       "kind": "demo",
       "highlight": {
-        "text": "What never changes",
-        "note": "What no setting changes: the budget, going public, red lines, free repairs."
+        "text": "Rules for each stage",
+        "note": "One table: a row per stage, and for each whether it may not, asks you first or may do — with where the rule was set."
       }
     },
     {

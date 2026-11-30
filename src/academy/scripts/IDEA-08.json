@@ -36,6 +36,14 @@
     {
       "step": 3,
       "kind": "demo",
+      "highlight": {
+        "text": "Research this idea",
+        "note": "“Research this idea” starts it; “Not now” leaves it."
+      }
+    },
+    {
+      "step": 4,
+      "kind": "demo",
       "act": [
         {
           "click": {
@@ -50,15 +58,7 @@
       ],
       "highlight": {
         "text": "Research in progress",
-        "note": "Taken into research: you land on the new idea’s page."
-      }
-    },
-    {
-      "step": 4,
-      "kind": "demo",
-      "highlight": {
-        "text": "Watch the research",
-        "note": "The idea is researched like any other."
+        "note": "You land on the new idea’s page: “Research in progress”, researched like any other."
       }
     }
   ]

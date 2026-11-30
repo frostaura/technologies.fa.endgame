@@ -19,38 +19,40 @@
     {
       "step": 2,
       "kind": "demo",
+      "goto": "/",
       "act": [
         {
           "wait": {
-            "text": "Placed"
+            "text": "Club Reading List"
           }
         }
       ],
+      "highlight": {
+        "text": "Club Reading List",
+        "note": "A new project of its own, with the new app in it: on the org chart."
+      }
+    },
+    {
+      "step": 3,
+      "kind": "demo",
+      "goto": "/runs/{run}",
       "highlight": {
         "text": "The builder · Placed",
         "note": "The division, the project and the app — created when new."
       }
     },
     {
-      "step": 3,
-      "kind": "demo",
-      "goto": "/",
-      "highlight": {
-        "text": "Club Reading List",
-        "note": "The org chart shows the new project."
-      }
-    },
-    {
       "step": 4,
       "kind": "demo",
+      "note": "Enforced below the model: a build is placed only in an app that is new.",
       "highlight": {
         "none": "A rule the control plane enforces when the placement is recorded; no screen shows it."
-      },
-      "note": "Enforced below the model: a build is placed only in an app that is new."
+      }
     },
     {
       "step": 5,
       "kind": "demo",
+      "goto": "/",
       "highlight": {
         "selector": "section[aria-label='Organisation chart']",
         "region": true,

@@ -21,6 +21,11 @@
           "click": {
             "text": "Ruth has had no work for 14 days"
           }
+        },
+        {
+          "hover": {
+            "text": "Let go"
+          }
         }
       ],
       "highlight": {

@@ -24,9 +24,9 @@
     {
       "step": 3,
       "kind": "demo",
+      "note": "With nothing said yet, the pane says what it answers for and that it can start work here, asking first.",
       "highlight": {
-        "text": "Select a division, project or employee to narrow this.",
-        "note": "Selecting a node narrows it."
+        "none": "This conversation already has a history, so the words it shows before anything is said are not on screen."
       }
     },
     {

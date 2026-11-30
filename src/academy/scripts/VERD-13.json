@@ -22,7 +22,7 @@
       ],
       "highlight": {
         "text": "Step by step",
-        "note": "Mara builds it; the build starts."
+        "note": "Mara chooses “Build it”: the build starts at once, and the idea’s page keeps who chose it, and when."
       }
     },
     {
@@ -30,8 +30,8 @@
       "kind": "demo",
       "goto": "/ideas/{idea}",
       "highlight": {
-        "text": "You chose to build it",
-        "note": "Back on the idea: who decided, and when, with “Watch the work that followed”."
+        "text": "Watch the work that followed",
+        "note": "Back on the idea: who decided and when, with “Watch the work that followed”."
       }
     }
   ]

@@ -81,6 +81,14 @@
     {
       "step": 5,
       "kind": "demo",
+      "highlight": {
+        "text": "Set it up",
+        "note": "A model judged it against the four red lines — as a platform cost, charged to no organisation — and it crosses none."
+      }
+    },
+    {
+      "step": 6,
+      "kind": "demo",
       "act": [
         {
           "click": {
@@ -91,14 +99,6 @@
           "wait": 2000
         }
       ],
-      "highlight": {
-        "text": "It was screened against the red lines and crosses none",
-        "note": "A model judged it against the four red lines — as a platform cost, charged to no organisation — and it crosses none."
-      }
-    },
-    {
-      "step": 6,
-      "kind": "demo",
       "highlight": {
         "text": "The Owner's invitation code",
         "note": "Shown once: they make their passkey with it before it expires. With e-mail set up, it is sent to them too."

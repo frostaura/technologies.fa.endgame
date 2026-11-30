@@ -12,7 +12,7 @@
         "pause": true
       },
       "highlight": {
-        "text": "Started",
+        "selector": "h1",
         "note": "The work opens on its title, its status and when it started."
       }
     },
@@ -64,8 +64,8 @@
         }
       ],
       "highlight": {
-        "text": "Finished",
-        "note": "When it finishes the stream closes."
+        "text": "Outcome",
+        "note": "When it finishes the stream closes, and one card says how it ended."
       }
     },
     {

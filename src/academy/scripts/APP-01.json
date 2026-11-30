@@ -50,12 +50,20 @@
       "step": 6,
       "kind": "demo",
       "highlight": {
-        "text": "Who can open it",
-        "note": "The side column: how it runs, who can open it, what it may spend, what it uses, the app itself, and that it is yours."
+        "text": "Ask about this app",
+        "note": "Then its cards, in this order: changing it, asking about it, the dashboard, the history, sharing and secrets."
       }
     },
     {
       "step": 7,
+      "kind": "demo",
+      "highlight": {
+        "text": "Who can open it",
+        "note": "How it runs, who can open it, what it may spend and what it uses, with the app itself and that it is yours."
+      }
+    },
+    {
+      "step": 8,
       "kind": "demo",
       "highlight": {
         "text": "Visits today",

@@ -82,9 +82,9 @@
           "wait": 1500
         }
       ],
+      "note": "The server keeps only the key's hash: it can never be shown again.",
       "highlight": {
-        "text": "It will not be shown again.",
-        "note": "The server keeps only the key's hash: it can never be shown again."
+        "none": "What the server keeps — only the key's hash — is on no screen; the key it shows once is the next step."
       }
     },
     {

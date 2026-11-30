@@ -35,7 +35,7 @@
         }
       ],
       "highlight": {
-        "text": "Set this limit",
+        "text": "Below zero, at most",
         "note": "Choose a part, and how far it may go."
       }
     },

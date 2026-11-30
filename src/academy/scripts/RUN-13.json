@@ -41,9 +41,9 @@
           }
         }
       ],
+      "note": "While work runs, “Held for calls” shows what is held “Until settled”.",
       "highlight": {
-        "text": "Not charged",
-        "note": "“Not charged”: what the work used repairing its own mistakes."
+        "none": "This work has finished, so nothing is held for calls any more."
       }
     },
     {

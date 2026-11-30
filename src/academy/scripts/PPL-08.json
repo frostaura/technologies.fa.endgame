@@ -8,22 +8,20 @@
     {
       "step": 1,
       "kind": "demo",
-      "act": [
-        {
-          "click": {
-            "text": "First time here? Create your passkey"
-          }
-        }
-      ],
       "highlight": {
-        "text": "Invitation code",
-        "note": "Tobi was invited to Learning as a Builder and has not registered yet."
+        "text": "First time here? Create your passkey",
+        "note": "Tobi was invited to Learning as a Builder and has not registered yet: the passkey form opens."
       }
     },
     {
       "step": 2,
       "kind": "demo",
       "act": [
+        {
+          "click": {
+            "text": "First time here? Create your passkey"
+          }
+        },
         {
           "type": {
             "into": {

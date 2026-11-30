@@ -17,28 +17,20 @@
       "step": 2,
       "kind": "demo",
       "highlight": {
-        "text": "Autonomy for Northwind",
-        "note": "Autonomy for the level selected: here the whole organisation."
+        "text": "Hiring",
+        "note": "Hiring at the level selected."
       }
     },
     {
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "text": "Hiring",
-        "note": "Hiring at the level selected."
+        "text": "Autonomy for Northwind",
+        "note": "Autonomy for the level selected: here the whole organisation."
       }
     },
     {
       "step": 4,
-      "kind": "demo",
-      "highlight": {
-        "text": "Ideas from your portfolio",
-        "note": "Shown at the organisation or a division: ideas drawn from what you already run."
-      }
-    },
-    {
-      "step": 5,
       "kind": "demo",
       "highlight": {
         "text": "People",
@@ -46,19 +38,27 @@
       }
     },
     {
+      "step": 5,
+      "kind": "demo",
+      "highlight": {
+        "text": "Secrets for Northwind",
+        "note": "Secrets for the level selected: Admins, the Owner and operators."
+      }
+    },
+    {
       "step": 6,
       "kind": "demo",
       "highlight": {
-        "text": "AI assistants",
-        "note": "AI assistants: not scoped to the level. In technical mode it reads MCP access."
+        "text": "Ideas from your portfolio",
+        "note": "Shown at the organisation or a division: ideas drawn from what you already run."
       }
     },
     {
       "step": 7,
       "kind": "demo",
       "highlight": {
-        "text": "Secrets for Northwind",
-        "note": "Secrets for the level selected: Admins, the Owner and operators."
+        "text": "AI assistants",
+        "note": "AI assistants: not scoped to the level. In technical mode it reads MCP access."
       }
     },
     {
