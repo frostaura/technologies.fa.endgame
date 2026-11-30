@@ -630,7 +630,7 @@ function BusyCount({ busy, compact = false }: { busy: Busy[]; compact?: boolean 
         <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
         {busy.length} at work
       </button>
-      <Popover anchor={trigger} open={open} onClose={close} aria-label="At work here" className="w-popover max-w-popover gap-1.5 p-3 text-sm text-ink-body">
+      <Popover anchor={trigger} open={open} onClose={close} aria-label="At work here" className="w-64 max-w-popover gap-1.5 p-3 text-sm text-ink-body">
         <ul className="flex flex-col gap-1.5">
           {busy.map((w) => (
             <li key={w.id} className="flex items-start gap-2">
