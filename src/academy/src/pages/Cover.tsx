@@ -20,8 +20,8 @@ const PdfIcon = () => (
 export function PdfLinks({ className = "" }: { className?: string }) {
   if (!PDFS) return null;
   return (
-    // Two pills of one width, side by side; on a phone, stacked as wide as the column.
-    <p className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${className}`}>
+    // Two pills of one width, side by side where both labels fit whole; stacked as wide as the column where they do not.
+    <p className={`grid grid-cols-pdfs gap-2 ${className}`} data-testid="pdf-links">
       <a className={`${ui.small} w-full whitespace-nowrap`} href="./academy.pdf" download><PdfIcon />The academy (PDF)</a>
       <a className={`${ui.small} w-full whitespace-nowrap`} href="./operator-handbook.pdf" download><PdfIcon />Operator handbook (PDF)</a>
     </p>

@@ -36,9 +36,10 @@ export function ShareCard({ className = "", children, size = "sm" }: { className
             <button type="button" onClick={share} className={`${ui.quiet} mouse:hidden`}>Share</button>
             <button type="button" onClick={copy} className={ui.quiet} aria-live="polite">{copied ? "Link copied" : "Copy link"}</button>
           </div>
-          {children}
         </div>
       </div>
+      {/* What the page adds (the downloads) spans the card, under the code and the address, not squeezed beside the code. */}
+      {children}
     </section>
   );
 }

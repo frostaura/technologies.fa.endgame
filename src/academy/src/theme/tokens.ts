@@ -121,6 +121,8 @@ export const academy = {
     /** Cards that fill their row: as many as fit at this width, never an orphan stretched alone. */
     cards: "repeat(auto-fill, minmax(17rem, 1fr))",
     "cards-sm": "repeat(auto-fill, minmax(13rem, 1fr))",
+    /** The two PDF downloads: side by side, one width, where both fit whole; else stacked. Never a label wider than its pill. */
+    pdfs: "repeat(auto-fit, minmax(13.5rem, 1fr))",
     /** A grid of flow ids: every cell one width, so the ids line up in columns. */
     ids: "repeat(auto-fill, minmax(5.5rem, 1fr))",
     /** A reading column beside a column that takes the rest (About). */
