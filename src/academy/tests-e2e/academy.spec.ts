@@ -590,12 +590,30 @@ test("a laptop window always gets the laptop's console, readable; the page chang
     const [f, bar] = [await page.getByTestId("frame").boundingBox(), await page.getByTestId("stage-bar").boundingBox()];
     expect(f && bar && bar.y - (f.y + f.height) >= 0 && bar.y - (f.y + f.height) <= 24, `${width}×${height}`).toBe(true);
     if (layout === "stack") {
-      // The steps are under the frame, and a sheet away from the bar.
-      await page.getByTestId("steps-button").click();
-      await expect(page.getByTestId("steps-sheet")).toBeVisible();
-      await page.getByTestId("steps-sheet").getByRole("button").nth(2).click();
-      await expect(page).toHaveURL(/step\/3$/);
-      await expect(page.getByTestId("steps-sheet")).toBeHidden();
+      // The frame starts at the page's left edge — never centred between empty gutters (academy round 4, #1).
+      expect(f && f.x <= 25, `${width}×${height}: the frame starts at x ${f?.x}`).toBe(true);
+      if (width >= 1280) {
+        // The width the frame's height leaves holds the steps, beside it, as tall as it.
+        const rail = page.getByTestId("step-rail");
+        await expect(rail).toBeVisible();
+        const r = await rail.boundingBox();
+        expect(r && f && r.x >= f.x + f.width && r.y <= f.y + 1 && r.x + r.width <= width, `${width}×${height}: the rail`).toBe(true);
+        await rail.getByRole("button").nth(2).click();
+        await expect(page).toHaveURL(/step\/3$/);
+        await expect(rail.getByRole("button", { name: /^3/ })).toHaveAttribute("aria-current", "step");
+        await expect(page.getByTestId("steps-button")).toHaveCount(0);
+      } else {
+        // With no room beside the frame, the steps are a sheet away from the bar — each in full.
+        await page.getByTestId("steps-button").click();
+        await expect(page.getByTestId("steps-sheet")).toBeVisible();
+        await page.getByTestId("steps-sheet").getByRole("button").nth(2).click();
+        await expect(page).toHaveURL(/step\/3$/);
+        await expect(page.getByTestId("steps-sheet")).toBeHidden();
+      }
+      // Scrolled down to the steps, the bar goes with the player: it never stands over the steps it no longer drives.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const after = await page.getByTestId("stage-bar").boundingBox();
+      expect(after && after.y + after.height <= 0.5, `${width}×${height}: the bar stayed on screen`).toBe(true);
     }
     await context.close();
   }
@@ -861,4 +879,41 @@ test("the progress page's three move-or-reset cards line their buttons up, and B
     for (const [top, h] of cards) byTop.set(top ?? 0, [...(byTop.get(top ?? 0) ?? []), h ?? 0]);
     for (const hs of byTop.values()) expect(Math.max(...hs) - Math.min(...hs)).toBeLessThanOrEqual(1);
   }
+});
+
+test("a branch from “What else can happen” plays in the same frame, walks its own steps, and never moves or finishes the flow", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  await withDemo(page);
+  await page.goto("./#/flow/ID-02/step/1");
+  await expect(page.getByTestId("demo-frame")).toBeVisible();
+  const before = await page.getByTestId("frame").boundingBox();
+  await page.locator("summary", { hasText: "What else can happen" }).first().click();
+  await page.getByRole("list", { name: "Branches you can watch" }).getByRole("button").first().click();
+  const controls = page.getByRole("group", { name: "Step controls" });
+  // One counter, the branch's own; the branch named in the caption; the frame where and as large as it was.
+  await expect(controls.getByText("Step 1 of 2")).toBeVisible();
+  await expect(page.getByTestId("caption")).toContainText("Arrive at Credits signed out");
+  expect(await page.getByTestId("frame").boundingBox()).toEqual(before);
+  await controls.getByRole("button", { name: "Next step" }).click();
+  await expect(controls.getByText("Step 2 of 2")).toBeVisible();
+  // The flow's own step is where the learner left it, and its last step is not seen by the branch.
+  await expect(page).toHaveURL(/flow\/ID-02\/step\/1$/);
+  await controls.getByRole("button", { name: "Done: back to the steps" }).click();
+  await expect(controls.getByText(/^Step 1 of \d+$/)).toBeVisible();
+  await page.waitForTimeout(1000);
+  const flow = await page.evaluate(() => (JSON.parse(localStorage.getItem("endgame-academy:progress:v2") ?? "{}") as { flows?: Record<string, { done: boolean; furthest: number }> }).flows?.["ID-02"]);
+  expect(flow?.done ?? false).toBe(false);
+  expect(flow?.furthest ?? 1).toBe(1);
+  await context.close();
+});
+
+test("opening a flow of one step does not finish it: “Finish” does", async ({ page }) => {
+  await withDemo(page);
+  await page.goto("./#/flow/OPS-02/step/1");
+  await page.waitForTimeout(1500);
+  const read = () => page.evaluate(() => (JSON.parse(localStorage.getItem("endgame-academy:progress:v2") ?? "{}") as { flows?: Record<string, { done: boolean }> }).flows?.["OPS-02"]?.done ?? false);
+  expect(await read()).toBe(false);
+  await page.getByRole("group", { name: "Step controls" }).getByRole("button", { name: "Finish" }).click();
+  await expect.poll(read).toBe(true);
 });

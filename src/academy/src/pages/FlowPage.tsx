@@ -11,6 +11,8 @@ import { useMedia, useSplit } from "../lib/media.ts";
 import { LAPTOP_QUERY, SHORT_QUERY, SIDE_QUERY, type ConsoleSize } from "../theme/tokens.ts";
 import { useSwipe } from "../lib/swipe.ts";
 import { StepPager, type StageActions } from "../components/StepPager.tsx";
+import { StepRail } from "../components/StepRail.tsx";
+import { useRailRoom } from "../stage/useRailRoom.ts";
 import { Crumbs } from "../components/PageHeader.tsx";
 import { ui } from "../components/ui.ts";
 import { Blocks } from "../components/Blocks.tsx";
@@ -29,6 +31,8 @@ import { NotFound } from "./NotFound.tsx";
 
 /** How long a step must be on screen to count as seen: long enough to read that it is there, not a flick past. */
 const SEEN_AFTER_MS = 800;
+/** The height of the controls fixed to the foot of a phone or tablet held upright (a 44 px row, its padding and edge). */
+const PHONE_BAR = 64;
 
 const MEDIA_LABEL: Record<Media, string> = {
   demo: "Live",
@@ -71,6 +75,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const device: ConsoleSize = script?.device ?? (laptopWindow ? "desk" : "phone");
   const mode: PlayerMode = short && !wide ? "landscape" : laptopWindow && device === "desk" ? (sideFits ? "desk" : "stack") : split ? "desk" : narrow ? "phone" : "tablet";
   const [stepsOpen, setStepsOpen] = useState(false);
+  // With the steps under a laptop's console, the width its height leaves beside it holds a rail of the steps.
+  const rail = useRailRoom(mode === "stack" && total > 1);
   const titleRef = useRef<HTMLDivElement>(null);
   // The larger console (a phone): the stage over the whole screen, with a visible close.
   const [big, setBig] = useState(false);
@@ -98,6 +104,10 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const interactive = interactiveAt === active;
   // A branch from "What else can happen" playing in the stage: which one, and its step.
   const [branch, setBranch] = useState<{ index: number; step: number } | null>(null);
+  const branchRef = useRef<{ index: number; step: number; total: number } | null>(null);
+  useEffect(() => {
+    branchRef.current = branch ? { ...branch, total: script?.variations?.[branch.index]?.steps.length ?? 1 } : null;
+  }, [branch, script]);
   const refs = useRef<(HTMLLIElement | null)[]>([]);
   const reduced = useReducedMotion();
   const progress = useProgress();
@@ -155,8 +165,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   // On a phone or tablet the controls are fixed to the bottom edge: the page leaves their height
   // free under its last line, so the footer is never under them.
   useEffect(() => {
-    if (mode !== "phone" && mode !== "tablet" && mode !== "stack") return;
-    document.body.style.paddingBottom = mode === "stack" ? `${PLAYER.bar + 8}px` : `${pagerH}px`;
+    if (mode !== "phone" && mode !== "tablet") return;
+    document.body.style.paddingBottom = `${pagerH}px`;
     return () => {
       document.body.style.paddingBottom = "";
     };
@@ -289,8 +299,17 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     [total, reduced, scrollToStep, stepAddress],
   );
 
-  const prevStep = useCallback(() => goTo(asked.current - 1), [goTo]);
-  const nextStep = useCallback(() => goTo(asked.current + 1), [goTo]);
+  /** One step on or back: the branch's, while one plays (a key, a swipe), else the flow's. */
+  const walk = useCallback(
+    (by: number) => {
+      const b = branchRef.current;
+      if (b) setBranch({ index: b.index, step: Math.min(Math.max(b.step + by, 1), b.total) });
+      else goTo(asked.current + by);
+    },
+    [goTo],
+  );
+  const prevStep = useCallback(() => walk(-1), [walk]);
+  const nextStep = useCallback(() => walk(1), [walk]);
 
   // Arrow keys (and j / k) walk the steps.
   useEffect(() => {
@@ -298,17 +317,14 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "ArrowRight" || e.key === "j") {
-        e.preventDefault();
-        goTo(asked.current + 1);
-      } else if (e.key === "ArrowLeft" || e.key === "k") {
-        e.preventDefault();
-        goTo(asked.current - 1);
-      }
+      const by = e.key === "ArrowRight" || e.key === "j" ? 1 : e.key === "ArrowLeft" || e.key === "k" ? -1 : 0;
+      if (!by) return;
+      e.preventDefault();
+      walk(by);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo]);
+  }, [walk]);
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
@@ -337,7 +353,9 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
 
   const toTop = () => window.scrollTo({ top: playTop(), behavior: reduced ? "auto" : "smooth" });
 
+  // "Finish" on the last step is what makes a flow done (seeing its last step is not: ARCH-010).
   const toFinish = () => {
+    progressStore.setDone(f.id, true);
     setFinishedHere(true);
     const el = finishRef.current;
     if (!el) return;
@@ -415,8 +433,23 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       <button type="button" onClick={() => goTo(1)} className={`inline-flex min-h-touch items-center ${ui.textLink}`}>Start from the beginning</button>
     </p>
   ) : null;
+  // Playing a branch, the one row of controls walks the branch's own steps — its own count, its own
+  // Previous and Next, and on its last step the way back to the flow's steps — and never moves (or
+  // marks as seen) a step of the flow itself.
+  const branchSteps = variation?.steps.length ?? 0;
   const pager = (variant: "bar" | "inline" | "side", labels = false) =>
-    total > 0 ? (
+    branch && variation ? (
+      <StepPager
+        variant={variant}
+        active={branch.step}
+        total={branchSteps}
+        furthest={branch.step}
+        onPrev={() => setBranch({ index: branch.index, step: Math.max(1, branch.step - 1) })}
+        onNext={() => setBranch({ index: branch.index, step: Math.min(branchSteps, branch.step + 1) })}
+        end={<button type="button" onClick={() => setBranch(null)} className={endClass} aria-label="Done: back to the steps">Done</button>}
+        labels={labels}
+      />
+    ) : total > 0 ? (
       <StepPager
         variant={variant}
         active={active}
@@ -425,7 +458,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         onPrev={prevStep}
         onNext={nextStep}
         end={end}
-        actions={branch ? undefined : actions}
+        actions={actions}
         resumed={resumedStep !== null ? { step: resumedStep, onRestart: () => goTo(1) } : undefined}
         labels={labels}
       />
@@ -518,7 +551,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       captured={(n) => (branch && variation ? (n === variation.steps.length ? shotFor(f.id, `v${branch.index + 1}`) : undefined) : shotFor(f.id, n))}
       run={run}
       nav={mode === "desk" || mode === "stack" ? (labels) => pager("inline", labels) : big ? () => pager("side") : undefined}
-      extra={mode === "stack" ? (
+      extra={mode === "stack" && !rail ? (
         <button type="button" onClick={() => setStepsOpen(true)} aria-haspopup="dialog" className={`${ui.small} shrink-0 px-4`} data-testid="steps-button">
           <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden="true"><path d="M6 4h7M6 8h7M6 12h7M3 4h.01M3 8h.01M3 12h.01" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           Steps
@@ -528,7 +561,9 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       onBig={mode === "phone" ? setBig : undefined}
       stepText={stepText}
       onStatus={setStatus}
-      reserve={mode === "phone" || mode === "tablet" ? pagerH || 64 : 0}
+      // The controls' own height, fixed: an offer that rides above them for a moment ("Picked up where
+      // you left off") never changes the frame's size or where it sits (it jumped at 768 wide).
+      reserve={mode === "phone" || mode === "tablet" ? PHONE_BAR : 0}
       interactive={interactive}
       onTry={() => setInteractiveAt(active)}
       onBack={() => {
@@ -615,19 +650,24 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
 
   if (mode === "stack") {
     return (
-      // A laptop window too small to give the console 0.8 beside the steps: the console across the
-      // page instead. A one-line title row over it (the site's header has scrolled away), the bar of
-      // caption and controls fixed to the window's foot, and the steps under the frame — reached by
-      // scrolling, or from "Steps" in the bar.
+      // A laptop window too small to give the console 0.8 beside the full steps column: the console
+      // across the page from the left edge, with a one-line title row over it (the site's header has
+      // scrolled away) and its caption-and-controls bar under it, held at the window's foot while the
+      // player is in view. The width the frame's height leaves beside it is a rail of the steps (from
+      // about 1,280 px wide); where there is none, "Steps" in the bar opens them. The steps in full,
+      // the way the flow ends and its details follow under the player, on the same left edge.
       <article className="w-full" style={{ minHeight: `calc(100svh + ${PLAYER.header}px)` }} data-testid="player" data-mode="stack">
-        <div className="mx-auto flex w-fit max-w-full flex-col px-6">
-          <div ref={titleRef} className="flex h-title-row w-0 min-w-full items-center gap-3" data-testid="title-row">
+        <div className="px-6">
+          <div ref={titleRef} className="flex h-title-row min-w-0 items-center gap-3" data-testid="title-row">
             <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-primary-ink">{f.id}</span>
             {title("truncate text-player-title-sm")}
           </div>
-          <div className="mt-2">{stage}</div>
+          <div className="mt-2 flex items-stretch gap-5">
+            <div className="min-w-0 shrink-0" data-testid="frame-column">{stage}</div>
+            {rail && <StepRail flow={f} active={active} furthest={mine?.furthest ?? 0} onSelect={goTo} />}
+          </div>
         </div>
-        <div className={`${ui.container} pb-10 pt-10`}>
+        <div className="w-full max-w-site px-6 pb-10 pt-10">
           <header className="pb-6">
             {chips}
             {lead && <p className="mt-3 max-w-read text-pretty text-lead-sm text-ink-body">{lead}</p>}
@@ -652,7 +692,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
                   className={`flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left text-sm leading-snug ${s.n === active ? "bg-primary-tint text-ink" : "text-ink-body hover:bg-ground"}`}
                 >
                   <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${s.n === active ? "bg-primary text-primary-ink" : "bg-quiet text-quiet-text"}`}>{s.n}</span>
-                  <span className="line-clamp-2 min-w-0 flex-1 pt-0.5"><Inline text={s.text} self={f.id} /></span>
+                  {/* The sheet is there to read the steps: each in full, the sheet scrolling where they need it. */}
+                  <span className="min-w-0 flex-1 pt-0.5"><Inline text={s.text} self={f.id} /></span>
                 </button>
               </li>
             ))}

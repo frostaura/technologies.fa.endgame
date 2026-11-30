@@ -55,7 +55,11 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
   each played in the live console from its own start, as its own persona and world. Their steps are
   numbered 1, 2, … within the variation and each carries a `note` (there is no flow text beside
   them). The flow page lists them as "Watch it in the live console"; choosing one plays it in the
-  stage, with Previous, Next and "Back to the steps".
+  stage. Nothing is added over or around the frame (it keeps its size and place): the caption names
+  the branch before the step's words, with a close ("Back to the steps") beside it, and the one row
+  of controls walks the branch — its own "Step n of m", Previous and Next (and the arrow keys and a
+  swipe), and on its last step "Back to the steps" in Next's place. A branch never moves, or marks as
+  seen, a step of the flow itself; leaving it returns to the step the learner left.
 - **A hand-over** (`persona` on a demo step, with its `goto`): from that step on someone else is
   signed in to the same world — an operator tops up or enters an organisation, then its Owner reads
   the operator log. The player keeps it for every later step (`personaAt`); a jump replays it.
@@ -94,11 +98,17 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
     steps column takes the rest. Down: the header (72), a one-line title band (90; the lede heads the
     side column), the frame (640 + 38), the bar (10 + 64) and the foot (16). Measured: 0.99 at
     1920 × 1080, 1.25 at 2560 × 1300.
-  - **Under 1,490 wide or 930 tall: the steps under the frame (`stack`).** The frame takes the page's
-    width (24 px gutters); the site's header scrolls away (the page opens scrolled to the flow's
-    one-line title row, 40 px); the caption and the step controls are one bar fixed to the window's
-    foot (64 px, like a phone's), with "Steps", which opens the step list as a sheet; the steps,
-    "You know it worked when", what else can happen and the flow's details follow under the frame.
+  - **Under 1,490 wide or 930 tall: the steps under the frame (`stack`).** The frame starts at the
+    page's left edge (24 px gutters, the same edge as everything under it); the site's header scrolls
+    away (the page opens scrolled to the flow's one-line title row, 40 px); the caption and the step
+    controls are one bar under the frame and as wide as it (64 px), held at the window's foot while
+    the player is in view and gone with it once it is scrolled away (`sticky`, never `fixed`). The
+    width the frame's height leaves at its right (`geometry.ts` `railRoom`, at least `RAIL_MIN` 176
+    px: from about 1,280 × 800) is a rail of the steps (`components/StepRail.tsx`) — each step's
+    number and first words, the one being read outlined, scrolling on its own; with no such room
+    (a window about as wide as the frame) "Steps" in the bar opens the step list, in full, as a
+    sheet. The steps, "You know it worked when", what else can happen and the flow's details follow
+    under the player.
     The frame is the largest that fits the width and the window's height less the title row, two
     8 px gaps and the bar: 0.80 at 1280 × 800, 0.93 at 1512 × 900, 0.82 at 1100 × 900. 768 px tall
     cannot hold 0.8 (1366 × 768 gives 0.76), so the floor there is `FLOOR_SCALE` 0.75, never lower;
@@ -142,7 +152,9 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
   the lesson"; the frame offers it on hover and focus, over a 25 % shade of the console. "Full
   screen" (in the bar or the strip, or a labelled button under a caption beside the frame) puts the
   stage — frame, caption and controls — in the browser's full screen; Escape leaves it. On a phone,
-  "Larger console" is a full-screen sheet with Close and the controls; Escape closes it too.
+  "Larger console" is a full-screen sheet with Close and the controls; Escape closes it too. Either
+  sizes the frame to the sheet's content box — its gutters and its row with Close taken off — so the
+  frame never runs past the window's edge.
 - **Held moments.** A step about a passing state — "Starting research…", "Signing in…", "Waiting for
   your device…", "Rebuilding…", a skeleton while a page loads — holds the control plane's answers
   (`act: [{ clock: { hold: true } }, …]`, ARCH-009) so the state stays on screen and is ringed; the
@@ -151,9 +163,11 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
 - **Progress** (`src/progress/`) is plain data and pure functions (`model.ts`: seen, done, resume,
   clamp, merge, the streak, the export code; `derive.ts`: per-path counts, next up, milestones), a
   store over `localStorage` (`store.ts`), and one instance wired to the content (`lib/progress.ts`).
-  A step is *seen* once it has been on screen for 800 ms; a flow is *done* when its last step is
-  seen, or by its one done toggle ("Mark as done": pinned under the steps column beside the
-  console, closing the flow's last card elsewhere). A done flow carries one tick by its title, and
+  A step is *seen* once it has been on screen for 800 ms; a flow is *done* only when the learner
+  says so — "Finish" on its last step, or its one done toggle ("Mark as done": pinned under the
+  steps column beside the console, closing the flow's last card elsewhere). Seeing the last step is
+  not finishing: a flow of one step shows its last step the moment it opens, and a branch played
+  from "What else can happen" never touches the flow's own steps. A done flow carries one tick by its title, and
   a milestone earned on this visit rises in as a toast at the window's edge as well as in the
   finish card. It is read synchronously before the first paint, so nothing that
   shows progress moves the page when it appears. Details under **Data**.
@@ -325,6 +339,10 @@ The browser keeps `endgame-academy:progress:v2` in `localStorage`:
   (`document.documentElement.scrollWidth <= clientWidth`) — `tests-e2e/academy.spec.ts`.
 - Progress never leaves the device, and the model's rules (seen, done, resume, clamp, merge, reset,
   import and export, storage unavailable) are held by `src/progress/*.test.ts`.
+- Every step of every script, on both consoles, rings what it names whole: the ring holds it, its
+  line runs through no words or controls, no bar of the console stands over it, and its number hangs
+  on it; and a step's ring never names words that the flow's step before or after quotes while its
+  own does not (a caption off by one) — `src/frontend/tests-demo/academy-scripts.spec.ts`.
 
 ## Decisions
 

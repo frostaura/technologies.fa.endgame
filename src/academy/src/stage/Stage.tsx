@@ -47,6 +47,13 @@ const EXPAND = "M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5";
 const CLOSE = "M6 6l12 12M18 6 6 18";
 const SHRINK = "M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5";
 
+/** An element's content box: its size less its padding. */
+function inside(el: HTMLElement): { width: number; height: number } {
+  const s = getComputedStyle(el);
+  const px = (v: string) => parseFloat(v) || 0;
+  return { width: el.clientWidth - px(s.paddingLeft) - px(s.paddingRight), height: el.clientHeight - px(s.paddingTop) - px(s.paddingBottom) };
+}
+
 /** What the stage tells the page about itself: whether the live console is up, and whether this step can be handed over. */
 export interface StageStatus {
   frame: BridgeState;
@@ -140,7 +147,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   // console that reads in it (`chooseConsole`: the laptop's at 0.8 or more, else the phone's).
   const slot = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
-  const bannerRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
   const [choice, setChoice] = useState<{ fit: FrameFit; arrangement: Arrangement } | null>(null);
   const fit = choice?.fit ?? null;
   const beside = choice?.arrangement === "beside";
@@ -152,19 +159,19 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     const box = root.current;
     if (!el || !box) return;
     const measure = () => {
+      // A branch from "What else can happen" is named in the caption, never in a band over the frame:
+      // the frame keeps its size whatever plays in it.
       const gap = 10;
-      const banner = bannerRef.current ? bannerRef.current.getBoundingClientRect().height + gap : 0;
       if (laptop) {
         // Beside the steps (and in full screen), the largest console its column holds over its bar;
         // with the steps under it, the largest the window holds under the title row and over the bar
         // fixed to the window's foot — never under 0.75, where the page scrolls instead.
-        const r = box.getBoundingClientRect();
-        const pad = full ? 32 : 0;
+        const r = inside(box);
         const bar = PLAYER.bar + PLAYER.barGap;
         const stacked = stackSpace({ width: document.documentElement.clientWidth, height: window.innerHeight });
         const next = full || mode !== "stack"
-          ? chooseConsole({ width: r.width - pad, height: r.height - banner - pad, caption: 0, nav: bar }, "desk")
-          : { fit: fitFrame({ width: stacked.width, height: stacked.height - banner }, "desk", DESK_MOST, FLOOR_SCALE), arrangement: "stacked" as const };
+          ? chooseConsole({ width: r.width, height: r.height, caption: 0, nav: bar }, "desk")
+          : { fit: fitFrame({ width: stacked.width, height: stacked.height }, "desk", DESK_MOST, FLOOR_SCALE), arrangement: "stacked" as const };
         setChoice((was) => (was && was.fit.width === next.fit.width && was.fit.height === next.fit.height && was.fit.device === next.fit.device ? was : next));
         return;
       }
@@ -173,9 +180,12 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       const caption = mode === "landscape" && !big ? 0 : (mode !== "phone" && window.matchMedia("(min-width: 2000px)").matches ? 76 : 60) + gap;
       let space: { width: number; height: number; caption: number; nav: number };
       if (fill) {
-        const r = box.getBoundingClientRect();
-        const pad = full ? 32 : 0;
-        space = { width: r.width - pad, height: r.height - banner - pad, caption, nav };
+        // The stage's own box less its padding (the larger console's gutters, full screen's) and,
+        // over the larger console, its row with the title and Close: the frame never runs past the
+        // window's edge.
+        const r = inside(box);
+        const head = headRef.current ? headRef.current.getBoundingClientRect().height + 8 : 0;
+        space = { width: r.width, height: r.height - head, caption, nav };
       } else {
         // On a phone or tablet held upright the frame takes the height the screen leaves it: the
         // window, less what is above it and the controls fixed to the bottom edge.
@@ -266,7 +276,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           : showFrame && !script
             ? "This is the screen the flow starts on. Try it yourself to explore."
             : stepText ?? null;
-  const more = phoneWords && !branch && note && stepText ? stepText : null;
+  const more = phoneWords && branch ? <span className="font-semibold text-attention-text">What else can happen: {branch.title}</span> : phoneWords && note && stepText ? stepText : null;
   // On the phone's console a step can name a laptop's control: the strip says so, rather than leave a picture with nothing ringed.
   const elsewhere = laptopOnly !== null && laptopOnly === request?.key && fit?.device === "phone" && media === "demo" && !interactive && !unavailable;
 
@@ -280,27 +290,19 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           : step?.kind === "code" ? codeAddress(step)
             : step?.kind === "image" ? "picture" : "about this flow";
 
-  const banner = branch && (
-    <div ref={bannerRef} role="group" aria-label="What else can happen" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-attention-line bg-attention-wash px-4 py-2" data-print="hide">
-      <p className="min-w-0 flex-1 text-sm text-ink">
-        <span className="text-eyebrow font-semibold uppercase text-attention-text">What else can happen</span>{" "}
-        <span className="font-semibold">{branch.title}</span>
-        {branch.total > 1 && <span className="text-ink-muted"> · step {branch.step} of {branch.total}</span>}
-      </p>
-      <span className="flex gap-2">
-        {branch.total > 1 && (
-          <>
-            <button type="button" disabled={branch.step <= 1} onClick={() => branch.onStep(branch.step - 1)} className={ui.small}>Previous</button>
-            <button type="button" disabled={branch.step >= branch.total} onClick={() => branch.onStep(branch.step + 1)} className={ui.small}>Next</button>
-          </>
-        )}
-        <button type="button" onClick={branch.onClose} className={ui.small}>Back to the steps</button>
-      </span>
-    </div>
-  );
+  // Playing a branch from "What else can happen": the caption names it (in the attention colour,
+  // before the step's words), with a way back to the flow's steps beside it. Nothing is added over
+  // or around the frame, so the frame keeps its size and place.
+  // On a phone the strip has two short lines: the step's words lead, and "More" names the branch.
+  const branchTag = branch && !phoneWords ? <span className="font-semibold text-attention-text">{branch.title} · </span> : null;
+  const leave = branch ? (
+    <button type="button" onClick={branch.onClose} className={`${ui.icon} -my-2 shrink-0`} aria-label="Back to the steps" data-testid="branch-close">
+      <Icon d={CLOSE} />
+    </button>
+  ) : null;
 
   const frame = fit && (
-    <FrameChrome fit={fit} address={address} status={media === "demo" ? (interactive ? "You're driving" : "Live") : undefined} busy={busy} on={frameState === "ready"} accent={interactive} align={mode === "desk" && !full ? "start" : "center"}>
+    <FrameChrome fit={fit} address={address} status={media === "demo" ? (interactive ? "You're driving" : "Live") : undefined} busy={busy} on={frameState === "ready"} accent={interactive} align={(mode === "desk" || mode === "stack") && !full ? "start" : "center"}>
       {usesFrame && !unavailable && (
         // Kept drawn at its full size under any other kind of step, so the console never reflows.
         <div className={`absolute inset-0 ${showFrame ? "" : "invisible"}`} aria-hidden={!showFrame || undefined}>
@@ -352,7 +354,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     const room = fit.width - (extra ? 96 : 0);
     const bar = (
       <div
-        className={`flex min-w-0 items-center gap-3 ${stacked ? "h-full px-1" : "h-bar rounded-md border bg-surface px-3"} ${interactive ? (stacked ? "rounded-md bg-primary-tint px-3" : "border-primary bg-primary-tint") : ""}`}
+        className={`flex h-bar min-w-0 items-center gap-3 rounded-md border bg-surface px-3 ${interactive ? "border-primary bg-primary-tint" : ""}`}
         data-testid="caption-strip"
         data-arrangement="bar"
         data-print="hide"
@@ -366,8 +368,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           </div>
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-3">
+            {leave}
             {markerDot}
-            <p className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{lead}</p>
+            <p className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{branchTag}{lead}</p>
           </div>
         )}
         {fullButton}
@@ -380,27 +383,24 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         )}
       </div>
     );
+    // Beside the steps and with the steps under it alike, the frame starts at the page's left edge.
+    const left = (mode === "desk" || mode === "stack") && !full;
     return (
       <div
         ref={root}
-        className={full ? "flex h-full flex-col items-center justify-center gap-2.5 bg-surface p-4" : `flex min-h-0 flex-col gap-2.5 ${mode === "desk" ? "h-full" : ""}`}
+        className={full ? "flex h-full flex-col items-center justify-center gap-2.5 bg-surface p-4" : `flex min-h-0 flex-col ${stacked ? "gap-2" : "gap-2.5"} ${mode === "desk" ? "h-full" : ""}`}
         data-testid="stage"
         data-mode={mode}
         data-full={full || undefined}
         data-console="desk"
       >
-        {banner}
-        <div ref={slot} className={`relative shrink-0 ${mode === "desk" && !full ? "" : "mx-auto"}`} style={{ width: `${fit.width}px`, height: `${fit.height}px`, maxWidth: "100%" }} data-testid="stage-media">
+        <div ref={slot} className={`relative shrink-0 ${left ? "" : "mx-auto"}`} style={{ width: `${fit.width}px`, height: `${fit.height}px`, maxWidth: "100%" }} data-testid="stage-media">
           {frame}
         </div>
-        {stacked ? (
-          // The bar's height holds its own edge, so the frame keeps its 8 px above it.
-          <div className="fixed inset-x-0 bottom-0 z-30 h-bar border-t bg-surface pb-safe-0 shadow-raised" data-testid="stage-bar">
-            <div className="mx-auto h-full px-6" style={{ width: `${fit.width + 48}px`, maxWidth: "100%" }}>{bar}</div>
-          </div>
-        ) : (
-          <div className={`shrink-0 ${mode === "desk" && !full ? "" : "mx-auto"}`} style={{ width: `${fit.width}px`, maxWidth: "100%" }} data-testid="stage-bar">{bar}</div>
-        )}
+        {/* With the steps under the frame, the bar is held at the window's foot while the player is in
+            view (a window too short for frame and bar) and goes with the player when it is scrolled
+            away, so it never stands over the steps it no longer drives. */}
+        <div className={`shrink-0 ${left ? "" : "mx-auto"} ${stacked ? "sticky bottom-0 z-30 bg-surface" : ""}`} style={{ width: `${fit.width}px`, maxWidth: "100%" }} data-testid="stage-bar">{bar}</div>
       </div>
     );
   }
@@ -431,6 +431,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       ) : (
         <>
           <div className={`flex min-w-0 ${beside ? "items-start gap-3" : "flex-1 items-center gap-3"}`}>
+            {leave}
             {markerDot}
             <div className="min-w-0 flex-1">
               <p
@@ -439,6 +440,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
                 data-testid="caption"
               >
                 {laptopChip}
+                {branchTag}
                 {lead}
               </p>
               {(expanded || beside) && more && <p className="mt-2 text-sm leading-snug text-ink-muted">{more}</p>}
@@ -475,7 +477,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       aria-label={big ? `Larger console: ${flow.title}` : undefined}
     >
       {big && (
-        <div className="flex shrink-0 items-center justify-between gap-3">
+        <div ref={headRef} className="flex shrink-0 items-center justify-between gap-3">
           <p className="min-w-0 truncate text-sm font-semibold text-ink">{flow.title}</p>
           <button type="button" onClick={() => onBig?.(false)} className={`${ui.quiet} shrink-0 px-4`} autoFocus>
             <Icon d={CLOSE} />
@@ -483,7 +485,6 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           </button>
         </div>
       )}
-      {banner}
       <div className={beside ? `flex min-h-0 gap-6 ${fill ? "flex-1" : ""}` : "contents"}>
         <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside ? "min-h-0 flex-1" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
           {frame}
