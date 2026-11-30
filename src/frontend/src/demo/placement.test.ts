@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absorbNeighbours, chooseSubject, keepInside, markerAt, MARKER, overlap, ringBox, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, shownFraction, snapScroll, type Box } from "./placement";
+import { absorbNeighbours, chooseSubject, crossings, EDGE_MIN, keepInside, markerAt, MARKER, overlap, ringBox, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, shownFraction, snapScroll, type Box } from "./placement";
 
 const view = { width: 1280, height: 800 };
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
@@ -19,9 +19,17 @@ describe("the ring", () => {
     expect(insets.bottom).toBe(RING_PAD);
   });
 
-  it("always keeps a little breathing room, even between cards close together", () => {
+  it("keeps a little breathing room where the gap allows it", () => {
     const target = box(100, 100, 300, 160);
-    expect(ringInsets(target, [box(100, 160 + 2, 300, 200)]).bottom).toBe(RING_MIN);
+    expect(ringInsets(target, [box(100, 160 + 2 * RING_MIN + 3, 300, 200)]).bottom).toBe(RING_MIN);
+  });
+
+  it("hugs its subject rather than strike through words set close to it (APP-01 step 3 on a phone)", () => {
+    const alsoAt = box(16, 161, 81, 205);
+    const address = box(16, 140, 110, 157); // 4 px above
+    const ring = ringBox(alsoAt, ringInsets(alsoAt, [address]));
+    expect(ring.top).toBeGreaterThanOrEqual(address.bottom);
+    expect(crossings(ring, [address], box(0, 0, 390, 640))).toEqual([]);
   });
 });
 
@@ -85,6 +93,40 @@ describe("a ring that never strikes through words", () => {
     const rows = Array.from({ length: 20 }, (_, i) => box(100, 100 + i * (20 + RING_CLEAR - 2), 300, 120 + i * (20 + RING_CLEAR - 2)));
     const grown = absorbNeighbours(rows[5] ?? box(0, 0, 0, 0), rows, view);
     expect(grown.bottom - grown.top).toBeLessThanOrEqual(20 + 64);
+  });
+
+  it("takes every line of a title that wraps, never its first line alone (RUN-01 step 2)", () => {
+    const badgeRow = box(32, 109, 643, 133);
+    const line1 = box(32, 141, 380, 181);
+    const line2 = box(32, 181, 436, 221);
+    const intro = box(32, 233, 740, 253);
+    const grown = absorbNeighbours(badgeRow, [line1, line2, intro], view);
+    expect(grown.bottom).toBeGreaterThanOrEqual(line2.bottom);
+    const ring = ringBox(grown, ringInsets(grown, [intro]));
+    expect(crossings(ring, [line1, line2, intro], box(0, 0, 1280, 800))).toEqual([]);
+  });
+
+  it("rings the subject alone when the block it heads is too big to take whole, never stopping mid-paragraph", () => {
+    const heading = box(100, 100, 400, 124);
+    const lines = Array.from({ length: 14 }, (_, i) => box(100, 128 + i * 20, 700, 148 + i * 20));
+    expect(absorbNeighbours(heading, lines, view)).toEqual(heading);
+  });
+});
+
+describe("a ring's line never runs through words", () => {
+  const view = box(0, 0, 1280, 800);
+  it("names the words the line cuts", () => {
+    const ring = box(100, 100, 400, 200);
+    const cut = box(120, 190, 300, 210); // straddles the bottom edge
+    const inside = box(120, 120, 300, 140);
+    const outside = box(120, 220, 300, 240);
+    const picture = box(0, 0, 1000, 700); // a chart the ring is drawn over
+    expect(crossings(ring, [cut, inside, outside, picture], view)).toEqual([cut]);
+  });
+
+  it("does not count a side the view cuts away, where no line is drawn", () => {
+    const ring = box(100, -50, 400, 200);
+    expect(crossings(ring, [box(120, 2, 300, 20)], view)).toEqual([]);
   });
 });
 
@@ -157,5 +199,22 @@ describe("the step's number and what shows", () => {
   it("measures how much of a box is in view", () => {
     expect(shownFraction(box(0, 0, 100, 100), box(0, 50, 100, 200))).toBeCloseTo(0.5);
     expect(shownFraction(box(0, 0, 100, 100), box(0, 0, 1280, 800))).toBe(1);
+  });
+});
+
+describe("a ring against the frame's edge", () => {
+  it("is drawn inside the edge, never on it, round a header across the top", () => {
+    const header = box(0, 0, 1280, 69);
+    const ring = keepInside(ringBox(header, ringInsets(header, [])), box(0, 0, 1280, 800), EDGE_MIN, header);
+    expect(ring.left).toBeGreaterThanOrEqual(EDGE_MIN);
+    expect(ring.top).toBeGreaterThanOrEqual(EDGE_MIN);
+    expect(ring.right).toBeLessThanOrEqual(1280 - EDGE_MIN);
+  });
+
+  it("hangs its number under it, where no corner outside it is in view, off the words in it", () => {
+    const ring = box(4, 4, 1276, 82);
+    const logo = box(20, 10, 160, 60);
+    const at = markerAt(ring, box(0, 0, 1280, 800), [logo]);
+    expect(at.top).toBeGreaterThanOrEqual(ring.bottom);
   });
 });
