@@ -74,10 +74,10 @@ test("the cover's two columns end together at 2560, with no channel between the 
   const paths = await page.getByRole("heading", { name: "Four paths, in order" }).boundingBox();
   const pdfs = await page.getByTestId("pdf-links").boundingBox();
   const figures = await page.getByTestId("figures").first().boundingBox();
-  expect(share && paths && pdfs && figures).toBeTruthy();
+  if (!share || !paths || !pdfs || !figures) throw new Error("the cover lost a column's part");
   // The card runs to its column's edge: the gap to the paths is the grid's gap, not a channel.
-  expect(paths!.x - (share!.x + share!.width)).toBeLessThan(120);
-  expect(Math.abs(pdfs!.y + pdfs!.height - (figures!.y + figures!.height))).toBeLessThan(16);
+  expect(paths.x - (share.x + share.width)).toBeLessThan(120);
+  expect(Math.abs(pdfs.y + pdfs.height - (figures.y + figures.height))).toBeLessThan(16);
   // The figures open without a rule before the first.
   const firstRule = await page.locator("[data-testid=figures] > div").first().evaluate((el) => getComputedStyle(el).borderLeftWidth);
   expect(firstRule).toBe("0px");
