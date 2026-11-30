@@ -126,7 +126,7 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
         </section>
 
         {/* At 1600 and wider this column stays in view beside the long tree, rather than ending in a void halfway down it. */}
-        <div className={cn("flex min-w-0 flex-col gap-6 3xl:sticky 3xl:top-6", RISE, stagger(2))}>
+        <div className={cn("flex min-w-0 flex-col gap-6 3xl:sticky 3xl:top-chrome 3xl:-mt-6 3xl:pt-6", RISE, stagger(2))}>
           {/* A caption is one short line; what it means is said once, in a sentence under the figures. */}
           <section aria-label="How the month went" className="flex flex-col gap-2.5">
             <StatRow cols={2} className="max-sm:grid-cols-1 3xl:grid-cols-1">

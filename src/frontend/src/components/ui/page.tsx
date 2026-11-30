@@ -129,7 +129,9 @@ export function useFitsScreen<T extends HTMLElement>(top = 24) {
   const [fits, setFits] = useState(false);
   const measure = useCallback(() => {
     const el = ref.current;
-    if (el) setFits(el.offsetHeight + top * 2 <= window.innerHeight);
+    // The room under the shell's sticky header (`--shell-chrome`, kept current by the shell), not the whole window.
+    const chrome = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--shell-chrome")) || 0;
+    if (el) setFits(el.offsetHeight + top * 2 <= window.innerHeight - chrome);
   }, [top]);
   useEffect(() => {
     const el = ref.current;
