@@ -556,6 +556,18 @@ async function approach(el: HTMLElement) {
   await moveCursor(r.left + Math.min(r.width / 2, 24), r.bottom - Math.min(6, r.height / 4));
 }
 
+/** The control to press, still on the page and enabled: found again if the screen redrew it, waited for while disabled (at most `WAIT_PATIENCE`). */
+async function pressable(target: Target | string, el: HTMLElement): Promise<HTMLElement> {
+  const until = performance.now() + WAIT_PATIENCE;
+  let current = el;
+  for (;;) {
+    if (!current.isConnected) current = (await waitFor(target, false, 6000, true, false, 1200).catch(() => null)) ?? current;
+    const disabled = current.matches(":disabled, [aria-disabled=true]");
+    if ((current.isConnected && !disabled) || performance.now() > until) return current;
+    await sleep(80);
+  }
+}
+
 /** The window an element lives in: the console's, or an Edge page's frame. */
 const windowOf = (el: Element) => (el.ownerDocument.defaultView ?? window) as typeof window;
 
@@ -592,8 +604,12 @@ async function perform(action: Action) {
   // A step's own press, in the console or in an Edge page's frame: what it starts may ask the device.
   if ("click" in action || "press" in action || "type" in action || "select" in action) pressed();
   if ("click" in action) {
-    const el = await waitFor(action.click, false, 6000, true, false, 1200);
+    let el = await waitFor(action.click, false, 6000, true, false, 1200);
     await approach(el);
+    // Pressed as it is now: the screen may have drawn the control again while the pointer travelled
+    // (VERD-06's "Build it with this change" re-rendered under it, and the press went to a removed
+    // node), or kept it disabled while it still loads. The press waits on that state, not on time.
+    el = await pressable(action.click, el);
     focusUnlessEmbedded(el);
     el.click();
     await sleep(instantNow ? 30 : 200);
@@ -763,7 +779,7 @@ export const endgameDemo = {
     }
     const subject = close ? subjectOf(el, !!args.region) : around;
     reveal(el, !reduced(), subject);
-    showSpotlight(el, { marker: typeof args.marker === "number" ? args.marker : null, region: !!args.region, keep: (want) => reveal(el, false, subject, want) }, () => find(target, false, false, true));
+    showSpotlight(el, { marker: typeof args.marker === "number" ? args.marker : null, region: !!args.region, keep: (want, current) => (current && current !== el && current.isConnected ? reveal(current, false, current, want) : reveal(el, false, subject, want)) }, () => find(target, false, false, true));
     await scrolledToRest(el);
     return true;
   },

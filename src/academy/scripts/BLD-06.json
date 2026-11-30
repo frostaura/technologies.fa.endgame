@@ -46,6 +46,11 @@
           "wait": {
             "text": "In progress"
           }
+        },
+        {
+          "clock": {
+            "pause": true
+          }
         }
       ],
       "highlight": {
@@ -60,6 +65,11 @@
         "seek": "build:part-2"
       },
       "act": [
+        {
+          "clock": {
+            "play": true
+          }
+        },
         {
           "wait": {
             "text": "Passed its check"

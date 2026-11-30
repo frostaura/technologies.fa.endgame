@@ -8,6 +8,9 @@
     {
       "step": 1,
       "kind": "demo",
+      "clock": {
+        "seek": "build:sent-back"
+      },
       "act": [
         {
           "clock": {
@@ -39,8 +42,20 @@
     {
       "step": 4,
       "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "text": "Show its 1 step"
+          }
+        },
+        {
+          "wait": {
+            "text": "Changed 3 files"
+          }
+        }
+      ],
       "highlight": {
-        "text": "Reviewed the changes",
+        "text": "Changed 3 files",
         "note": "Mechanics are summarised in plain words: files read and changed, tests run."
       }
     },

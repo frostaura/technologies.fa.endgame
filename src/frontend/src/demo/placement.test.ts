@@ -113,6 +113,19 @@ describe("a ring that never strikes through words", () => {
   });
 });
 
+describe("words touching the subject", () => {
+  it("are taken in along the whole line even past the usual growth, so the ring never cuts “ · Check: …” after it (BLD-06 step 2)", () => {
+    const view = { width: 1280, height: 800 };
+    const named = box(93, 111, 248, 128);
+    const dot = box(248, 111, 260, 128);
+    const rest = box(260, 111, 640, 128);
+    const below = Array.from({ length: 12 }, (_, i) => box(93, 131 + i * 20, 900, 149 + i * 20)); // a block too big to take whole
+    const grown = absorbNeighbours(named, [dot, rest, ...below], view);
+    expect(grown.right).toBeGreaterThanOrEqual(rest.right);
+    expect(crossings(ringBox(grown, ringInsets(grown, below)), [dot, rest], box(0, 0, 1280, 800))).toEqual([]);
+  });
+});
+
 describe("a ring's line never runs through words", () => {
   const view = box(0, 0, 1280, 800);
   it("names the words the line cuts", () => {

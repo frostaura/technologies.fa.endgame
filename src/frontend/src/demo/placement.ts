@@ -158,8 +158,9 @@ export function absorbNeighbours(subject: Box, content: Box[], view: Size, grow 
     if (next === out) return out;
     const within = height(next) <= height(subject) + grow && width(next) <= width(subject) + grow && height(next) <= view.height * 0.62 && width(next) <= view.width;
     // Part of a block is worse than none of it: the ring would stop on its next line. Words touching it
-    // (the rest of a line it ends, a label set flush above it) are still taken, so its line can pass.
-    if (!within) return clear > 2 ? absorbNeighbours(subject, content, view, grow, 2) : subject;
+    // (the rest of a line it ends, a label set flush above it) are still taken, however far they run
+    // within the view, so its line can pass.
+    if (!within) return clear > 2 ? absorbNeighbours(subject, content, view, Infinity, 2) : subject;
     out = next;
   }
   return subject;
