@@ -1,6 +1,76 @@
 @import "@fontsource-variable/inter/index.css";
 @import "@fontsource-variable/space-grotesk/index.css";
 
+/*
+ * The print version's faces: static instances of the site's own variable fonts (tools/print-fonts.py).
+ * Chromium cannot embed a variable font in a PDF: it draws its glyphs as pictures, and the PDF's text
+ * then reads back in fragments ("Talk t / o a projec / t"). Static faces embed as real fonts. A face
+ * is fetched only when text is drawn in it, so the screen never loads these.
+ */
+@font-face {
+  font-family: "Inter Print";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./theme/print-fonts/inter-400.woff") format("woff");
+}
+@font-face {
+  font-family: "Inter Print";
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url("./theme/print-fonts/inter-500.woff") format("woff");
+}
+@font-face {
+  font-family: "Inter Print";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("./theme/print-fonts/inter-600.woff") format("woff");
+}
+@font-face {
+  font-family: "Inter Print";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("./theme/print-fonts/inter-700.woff") format("woff");
+}
+@font-face {
+  font-family: "Inter Print";
+  font-style: italic;
+  font-weight: 400;
+  font-display: block;
+  src: url("./theme/print-fonts/inter-italic-400.woff") format("woff");
+}
+@font-face {
+  font-family: "Inter Print";
+  font-style: italic;
+  font-weight: 600;
+  font-display: block;
+  src: url("./theme/print-fonts/inter-italic-600.woff") format("woff");
+}
+@font-face {
+  font-family: "Space Grotesk Print";
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url("./theme/print-fonts/space-grotesk-500.woff") format("woff");
+}
+@font-face {
+  font-family: "Space Grotesk Print";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("./theme/print-fonts/space-grotesk-600.woff") format("woff");
+}
+@font-face {
+  font-family: "Space Grotesk Print";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("./theme/print-fonts/space-grotesk-700.woff") format("woff");
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -30,6 +100,11 @@
 
   :focus-visible {
     @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-surface;
+  }
+
+  /* A long query never runs into the search box's clear button. */
+  input[type="search"]::-webkit-search-cancel-button {
+    margin-left: theme("spacing.2");
   }
 
   /* A link's ring follows a rounded shape, as a button's does, never a square box. */
@@ -83,8 +158,20 @@
     color: inherit;
     text-decoration: none;
   }
+  /* Set in the static faces (above), falling back to static system faces, never a variable one; the monospace face is a static system font already. */
+  .print-doc,
+  .print-doc [class~="font-sans"] {
+    font-family: "Inter Print", "Helvetica Neue", Arial, sans-serif;
+  }
+  .print-doc h1,
+  .print-doc h2,
+  .print-doc h3,
+  .print-doc [class~="font-display"] {
+    font-family: "Space Grotesk Print", "Inter Print", "Helvetica Neue", Arial, sans-serif;
+  }
   .print-doc var {
-    @apply border-0 bg-transparent p-0 font-sans italic text-ink-body;
+    @apply border-0 bg-transparent p-0 italic text-ink-body;
+    font-family: "Inter Print", "Helvetica Neue", Arial, sans-serif;
     font-size: inherit;
   }
 

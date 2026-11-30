@@ -1,4 +1,4 @@
-import { Fragment, useEffect } from "react";
+import { useEffect } from "react";
 import { CLIENT_LEVELS, type Level } from "../content/types.ts";
 import { area, flow, printFor, scripts, shotFor, site, track } from "../lib/data.ts";
 import { Blocks } from "../components/Blocks.tsx";
@@ -42,25 +42,6 @@ const printedMm = (pic: Paper) => (pic.width ? pic.width * printMmPerPx(pic.widt
 function Shot({ pic, alt }: { pic: Paper; alt: string }) {
   const mm = printedMm(pic);
   return <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} rounded-xs border`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" />;
-}
-
-/**
- * A heading's words with spaces the PDF's bookmarks keep. Chromium builds each bookmark from the
- * heading's painted text, and a space where a variable font's line wraps is never painted, so
- * "switch organisation" became "switchorganisation". A space set in the (static) monospace face,
- * at the size of a word space, and kept at the line's end (the heading is pre-wrap), is painted.
- * Each such space costs the tagged PDF an element, so a title too short to wrap (`fits` letters
- * at its size across the column) keeps plain spaces.
- */
-function Spaced({ text, fits = 0 }: { text: string; fits?: number }) {
-  if (text.length <= fits) return text;
-  const words = text.split(" ");
-  return words.map((w, i) => (
-    <Fragment key={i}>
-      {w}
-      {i < words.length - 1 && <span className="font-mono" style={{ fontSize: "0.42em" }}> </span>}
-    </Fragment>
-  ));
 }
 
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
@@ -128,7 +109,8 @@ export function PrintPage({ operator }: { operator: boolean }) {
         <Mark className="h-14 w-14" />
         <div className="self-center">
           <p className="text-eyebrow font-semibold uppercase text-primary">{operator ? "FrostAura only" : "Endgame"}</p>
-          <h1 className="mt-3 whitespace-pre-wrap font-display text-cover font-bold"><Spaced text={operator ? "The operator handbook" : "The Endgame Academy"} /></h1>
+          {/* The cover's title is not a heading: the PDF's outline is built from headings, and one here would hold every path under it as its only top-level entry. */}
+          <p className="mt-3 whitespace-pre-wrap font-display text-cover font-bold">{operator ? "The operator handbook" : "The Endgame Academy"}</p>
           <p className="mt-6 max-w-read text-lead text-ink-body">
             {operator ? "God mode and running the platform, every flow step by step." : "Every flow in Endgame, step by step."}
           </p>
@@ -169,7 +151,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
       {sections.map((s) => (
         <section key={s.level} className="px-12">
           {/* Each path starts a page, so its title is never at the foot of one. */}
-          <h2 className="print-break whitespace-pre-wrap pt-4 font-display text-title font-bold"><Spaced text={s.title} /></h2>
+          <h2 className="print-break whitespace-pre-wrap pt-4 font-display text-title font-bold">{s.title}</h2>
           {s.flows.map((f, n) => {
             // A picture already printed for this flow is not printed again: the step's words point at it.
             const printed = new Set<string>();
@@ -229,7 +211,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
               <article key={f.id} id={`flow-${f.id}`} className={`${n ? "mt-10 border-t pt-6" : "mt-6"}`}>
                 <div className="break-inside-avoid">
                   <p className="font-mono text-xs font-semibold text-primary-link">{f.id}</p>
-                  <h3 className="mt-1 whitespace-pre-wrap wrap-balance font-display text-2xl font-semibold"><Spaced text={f.title} fits={54} /></h3>
+                  <h3 className="mt-1 whitespace-pre-wrap wrap-balance font-display text-2xl font-semibold">{f.title}</h3>
                   {f.whatYouLearn && <p className="mt-2 text-base text-ink-body"><Inline text={sentence(f.whatYouLearn)} plainIds /></p>}
                   {f.who && <p className="mt-2 text-xs text-ink-muted">Who: <Inline text={f.who} plainIds /> · Starts at: <Inline text={f.startsAt} plainIds /></p>}
                   {first && <ol className="mt-4">{first.words ?? first.item}</ol>}
@@ -239,7 +221,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
                 {variations.length > 0 && (
                   <div className="mt-6">
                     <div className="break-inside-avoid">
-                      <p className="text-eyebrow font-semibold uppercase text-ink-muted">What else can happen, shown live in the academy</p>
+                      <p className="text-eyebrow font-semibold uppercase text-ink-muted">What else can happen · each plays live in the online academy</p>
                       <ul className="mt-2">{variations[0]}</ul>
                     </div>
                     {variations.length > 1 && <ul className="mt-3 space-y-3">{variations.slice(1)}</ul>}
@@ -257,7 +239,8 @@ export function PrintPage({ operator }: { operator: boolean }) {
           })}
         </section>
       ))}
-      <section className="print-page print-break flex min-h-screen flex-col items-center justify-center gap-8 p-12 text-center">
+      {/* Set like the cover, from the left edge. */}
+      <section className="print-page print-break flex min-h-screen flex-col justify-center gap-8 p-12">
         <h2 className="font-display text-title font-bold">Keep learning, live</h2>
         <p className="max-w-read text-lead text-ink-body">Open the academy for the interactive console beside every step.</p>
         <a href={site.siteUrl} aria-label={`Open ${site.siteUrl}`}>
