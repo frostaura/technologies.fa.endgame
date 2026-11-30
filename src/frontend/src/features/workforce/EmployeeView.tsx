@@ -50,7 +50,7 @@ import { namesFor } from "../home/treeModel";
 import { useAppDispatch } from "@/store";
 import { JobFields } from "./JobFields";
 import { GROWING } from "./layout";
-import { joinCut, splitMemory } from "./memoryText";
+import { readable, splitMemory } from "./memoryText";
 import {
   MEMORY_KIND,
   MEMORY_KINDS,
@@ -1118,7 +1118,7 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           from the row's own edge, never a box offset under the button that opened it. */}
       <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-1", editing && "hidden")}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
-          <span className="font-semibold">{joinCut(entry.title)}</span>
+          <span className="font-semibold">{readable(entry.title)}</span>
           <MemoryWords body={entry.body} />
           <span className="text-xs text-ink-muted">
             {MEMORY_KIND[entry.kind]} · About {scopeName(tree, entry.scope || employee.scope)} · {pending ? "Saving…" : entryOrigin(entry, changes)}
