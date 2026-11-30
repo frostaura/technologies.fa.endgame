@@ -156,6 +156,30 @@ function isCard(el: HTMLElement): boolean {
   return false;
 }
 
+/** The layer an element is drawn in over the page (a menu, a dropdown), itself included: its ring keeps inside it, off the page and the bars behind. */
+function layerOf(el: HTMLElement): HTMLElement | null {
+  for (let p: HTMLElement | null = el; p && p !== el.ownerDocument.body; p = p.parentElement) {
+    const st = (p.ownerDocument.defaultView ?? window).getComputedStyle(p);
+    // Fixed over the page, or floating on it with a shadow of its own (a dropdown from the header).
+    if (st.position === "fixed" || (st.position === "absolute" && st.boxShadow !== "none" && p.getBoundingClientRect().height > 120)) {
+      const r = p.getBoundingClientRect();
+      return r.height < (p.ownerDocument.defaultView ?? window).innerHeight * 0.95 ? p : null;
+    }
+  }
+  return null;
+}
+
+/** A strip across the top of the view an element sits in (God mode's band): its ring stays inside it, off the bar under it. */
+function stripAround(el: HTMLElement): HTMLElement | null {
+  const win = el.ownerDocument.defaultView ?? window;
+  for (let p = el.parentElement; p && p !== el.ownerDocument.body; p = p.parentElement) {
+    const r = p.getBoundingClientRect();
+    if (r.top <= 1 && r.left <= 1 && r.right >= win.innerWidth - 1 && r.height < 80) return p;
+    if (r.height >= 80) return null;
+  }
+  return null;
+}
+
 /** The nearest card or bar around an element (not the element itself), whose edge its ring keeps inside. */
 function cardAround(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p && p !== el.ownerDocument.body; p = p.parentElement) {
@@ -203,24 +227,35 @@ export function subjectOf(el: HTMLElement, region = false): HTMLElement {
 function bars(el: Element): { top: number; bottom: number } {
   let top = 0;
   let bottom = window.innerHeight;
-  // Drawn in a layer of its own (a sheet, a dialog, the God-mode band, a bar itself): no bar stands over it.
+  // Drawn in a layer of its own (a sheet, a dialog, a bar itself): no bar stands over it.
   for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) {
     if (p.ownerDocument !== document) break;
-    if (/fixed|sticky/.test(getComputedStyle(p).position)) return { top, bottom };
+    // A sheet or dialog fixed over the page; a layer stuck beside it (the docked pane) still sits under the console's top bar.
+    if (getComputedStyle(p).position === "fixed") return { top, bottom };
   }
   const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
   // The console's own top bar: whatever stands stuck at the top of the window (the header, or the
   // sticky box it sits in). It stands over the page only once stuck there: above it (a God-mode band
   // at the page's top, before any scroll) the page is still seen.
-  let bar: Element | null = document.elementFromPoint(window.innerWidth / 2, 1);
-  while (bar && bar !== document.body && !/sticky|fixed/.test(getComputedStyle(bar).position)) bar = bar.parentElement;
-  if (bar && bar !== document.body && !bar.contains(el) && !bar.closest("[data-demo-chrome]")) {
+  // Bars stack (God mode's band, then a phone's header under it): each one stuck under the last is counted too.
+  for (let i = 0; i < 3; i++) {
+    let bar: Element | null = document.elementFromPoint(window.innerWidth / 2, top + 1);
+    while (bar && bar !== document.body && !/sticky|fixed/.test(getComputedStyle(bar).position)) bar = bar.parentElement;
+    if (!bar || bar === document.body || bar.contains(el) || bar.closest("[data-demo-chrome]")) break;
     const h = bar.getBoundingClientRect();
-    if (h.top <= 1 && h.height < window.innerHeight / 3) top = Math.max(top, h.bottom);
+    if (h.top > top + 1 || h.bottom <= top + 1 || h.height >= window.innerHeight / 3) break;
+    top = h.bottom;
   }
   if (nav && !nav.contains(el)) {
     const r = nav.getBoundingClientRect();
     if (r.height > 0) bottom = Math.min(bottom, r.top);
+  }
+  // A page's own bar stuck to the foot above that (a form's sticky row of actions): the page is seen above it too.
+  let foot: Element | null = document.elementFromPoint(window.innerWidth / 2, bottom - 2);
+  while (foot && foot !== document.body && !/sticky|fixed/.test(getComputedStyle(foot).position)) foot = foot.parentElement;
+  if (foot && foot !== document.body && foot !== nav && !foot.contains(el) && (el === document.body || !el.contains(foot)) && !foot.closest("[data-demo-chrome], [data-bottom-nav]")) {
+    const f = foot.getBoundingClientRect();
+    if (f.bottom >= bottom - 2 && f.height < window.innerHeight / 3) bottom = Math.min(bottom, f.top);
   }
   return { top, bottom };
 }
@@ -383,7 +418,11 @@ function place() {
     let around = ringBox(subject, ringInsets(subject, content));
     // Inside a card or a bar of its own (a hosted app's address strip, a tile), the ring stays inside
     // it: its room around the subject never runs over the card's edge into the next one.
-    const holder = !asRegion ? cardAround(shownEl) : null;
+    const holder = !asRegion ? (layerOf(shownEl) ?? stripAround(shownEl) ?? cardAround(shownEl)) : null;
+    // A strip across the top of the view (God mode's band): ringed just inside itself, never over the bar under it.
+    if (named.top <= clip.top + 1 && named.left <= clip.left + 1 && named.right >= clip.right - 1 && named.bottom - named.top < view.height / 3) {
+      around = keepInside(around, named, 1);
+    }
     if (holder) {
       const h = boxOf(holder);
       if (holds(h, subject, 1) && !holds(h, around, 0)) around = keepInside(around, h, 1, subject, RING_MIN + RING_LINE);
@@ -411,6 +450,8 @@ function place() {
     placed = { key, at: now, ring: drawn, marker: markerBox, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
       // page sets against its own edge (a bottom bar's labels) are where that ring has to run.
+      // Words under what was named itself (a line box a control is drawn over) are not seen where the ring runs.
+      .filter((c) => overlap(c, named) <= 0)
       .filter((c) => !bigger || (c.top > clip.top + EDGE_ROOM + 4 && c.bottom < clip.bottom - EDGE_ROOM - 4 && c.left > clip.left + EDGE_ROOM + 4 && c.right < clip.right - EDGE_ROOM - 4))
       .map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) };
     // A ring squeezed against the edge of its scroll area (a field scrolled flush under the top, its

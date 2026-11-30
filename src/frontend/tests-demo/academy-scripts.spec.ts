@@ -97,6 +97,8 @@ interface RingState {
   marker: Box | null;
   /** The fixed or sticky bars found under the ring's drawn line. */
   under: string[];
+  /** The part of the console the named thing can be seen in (the view less its bars, its scroll area). */
+  clip: Box | null;
 }
 
 const only = (process.env.ACADEMY_FLOWS ?? "")
@@ -276,7 +278,7 @@ for (const { script, variation, name } of plays) {
           else if (area(ring.visible) < 0.85 * area(ring.ring)) failed = `only part of the ring shows (${Math.round((100 * area(ring.visible)) / area(ring.ring))}%): what it rings is cut by the edge of its scroll area`;
           // (e) the ring holds what it names, whole, with room: its line never runs through words.
           // (a subject the width of the console is ringed just inside its edge: a few pixels in, never more)
-          else if (ring.named && holdsBox(view, ring.named, 0) && !holdsBox(ring.ring, ring.named, 6)) failed = `the ring (${JSON.stringify(ring.ring)}) does not hold what the step names (${JSON.stringify(ring.named)})`;
+          else if (ring.named && holdsBox(ring.clip ?? view, ring.named, 0) && !holdsBox(ring.ring, ring.named, 6)) failed = `the ring (${JSON.stringify(ring.ring)}) does not hold what the step names (${JSON.stringify(ring.named)})`;
           else if (ring.crossed.length) failed = `the ring's line runs through ${ring.crossed.length} line(s) of words or controls, first at ${JSON.stringify(ring.crossed[0])}`;
           // (f) no bar of the console stands over the ring, and its number hangs on it.
           else if (ring.under.length) failed = `the ring is drawn over the console's ${ring.under.join(", ")}`;

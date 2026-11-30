@@ -40,7 +40,7 @@
       "step": 4,
       "kind": "demo",
       "highlight": {
-        "text": "Ran the tests",
+        "text": "Reviewed the changes",
         "note": "Mechanics are summarised in plain words: files read and changed, tests run."
       }
     },

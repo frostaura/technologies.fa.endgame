@@ -106,8 +106,8 @@
         "seek": "change:finished"
       },
       "highlight": {
-        "text": "Re-estimated after planning",
-        "note": "Once the plan is agreed the estimate is made again, with the figure it replaces and why."
+        "selector": "[data-work-card]",
+        "note": "Once the plan is agreed the estimate is made again, with the figure it replaces and why; the meter runs past it when the work costs more."
       }
     },
     {

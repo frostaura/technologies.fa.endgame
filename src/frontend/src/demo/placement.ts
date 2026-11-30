@@ -157,8 +157,9 @@ export function absorbNeighbours(subject: Box, content: Box[], view: Size, grow 
     }
     if (next === out) return out;
     const within = height(next) <= height(subject) + grow && width(next) <= width(subject) + grow && height(next) <= view.height * 0.62 && width(next) <= view.width;
-    // Part of a block is worse than none of it: the ring would stop on its next line.
-    if (!within) return subject;
+    // Part of a block is worse than none of it: the ring would stop on its next line. Words touching it
+    // (the rest of a line it ends, a label set flush above it) are still taken, so its line can pass.
+    if (!within) return clear > 2 ? absorbNeighbours(subject, content, view, grow, 2) : subject;
     out = next;
   }
   return subject;
@@ -179,8 +180,8 @@ export function crossings(ring: Box, content: Box[], view: Box, line = RING_LINE
   };
   return content.filter((c) => {
     if (shownFraction(c, view) < 0.5 || overlap(c, ring) <= 0) return false;
-    // A line the view's own edge already cuts (a word running off a phone's width) is cut by that edge, not by the ring.
-    if (c.left < view.left - 1 || c.right > view.right + 1) return false;
+    // A line the view's own edge already cuts (a word running off a phone's width, a line half under the fold) is cut by that edge, not by the ring.
+    if (c.left < view.left - 1 || c.right > view.right + 1 || c.top < view.top - 1 || c.bottom > view.bottom + 1) return false;
     if (holds(inner, c, 1) || holds(c, ring, 1)) return false;
     // Touching by a pixel (a rounding, a descender) is not crossing.
     const o = intersect(c, ring);
