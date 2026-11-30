@@ -77,11 +77,11 @@ function LoadedState({ status, stale }: { status: SystemStatus; stale: { reason:
           </CardContent>
         </Card>
       ) : (
-        // What is not answering comes first; each card ends with its content, so one long answer never leaves its
-        // row's neighbours half empty; four across where there is room, so eight services are two full rows (console-desktop 41).
-        <ul aria-label="Services" className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        // What is not answering comes first; four across where there is room, so eight services are two full rows
+        // (console-desktop 41); the cards of a row are one height, so a longer answer never leaves its row ragged (real-stack 26).
+        <ul aria-label="Services" className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {unhealthyFirst(status.services).map((service) => (
-            <li key={service.key}>
+            <li key={service.key} className="flex min-w-0 flex-col [&>*]:flex-1">
               <ServiceCard service={service} />
             </li>
           ))}

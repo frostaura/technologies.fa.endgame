@@ -287,25 +287,26 @@ export function StartView() {
                   <Alert tone="bad" title={`Research did not start: ${submitError} Nothing was charged.`} />
                 </div>
               )}
-
-              {/* On a phone the start stays in view above the bottom bar, however long the idea is. */}
-              <div
-                className={cn(
-                  "flex flex-wrap items-center gap-x-4 gap-y-2",
-                  "phone:sticky phone:bottom-nav-safe phone:z-10 phone:-mx-4 phone:flex-nowrap phone:border-t phone:bg-surface phone:px-4 phone:py-3 rail:static rail:mx-0 rail:border-t-0 rail:bg-transparent rail:px-0 rail:py-0",
-                  RISE,
-                  stagger(5),
-                )}
-              >
-                <Button type="submit" disabled={!ready || submitting} className="phone:shrink-0">
-                  {submitting ? "Starting research…" : "Research this idea"}
-                </Button>
-                <span className="text-ink-muted phone:text-sm">
-                  <span className="phone:hidden">Takes a few minutes. You can leave and come back.</span>
-                  <span className="hidden phone:inline">{estimate.kind === "loaded" ? `${formatCredits(estimate.estimate.credits)} for research` : "A few minutes; you can leave"}</span>
-                </span>
-              </div>
             </div>
+          </div>
+
+          {/* Under the form it submits, at its left edge, at every width — never floating mid-right under a side card with a dead
+              column below it (real-stack 19). On a phone it stays in view above the bottom bar, however long the idea is. */}
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-x-4 gap-y-2",
+              "phone:sticky phone:bottom-nav-safe phone:z-10 phone:-mx-4 phone:flex-nowrap phone:border-t phone:bg-surface phone:px-4 phone:py-3 rail:static rail:mx-0 rail:border-t-0 rail:bg-transparent rail:px-0 rail:py-0",
+              RISE,
+              stagger(5),
+            )}
+          >
+            <Button type="submit" disabled={!ready || submitting} className="phone:shrink-0">
+              {submitting ? "Starting research…" : "Research this idea"}
+            </Button>
+            <span className="text-ink-muted phone:text-sm">
+              <span className="phone:hidden">Takes a few minutes. You can leave and come back.</span>
+              <span className="hidden phone:inline">{estimate.kind === "loaded" ? `${formatCredits(estimate.estimate.credits)} for research` : "A few minutes; you can leave"}</span>
+            </span>
           </div>
 
           <section aria-label="What happens next" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4 sm:p-6", RISE, stagger(6))}>
@@ -435,7 +436,8 @@ function Costs({ scope, estimate }: { scope: string; estimate: number | null }) 
   // so, rather than reading as a second balance (real-stack 26).
   const overdraft = Number.isFinite(room) && room > Math.max(0, c.balance - (c.heldCredits ?? 0)) + 0.5;
   return (
-    <StatRow cols={2}>
+    // Two across and the third under both, in the side card's own width: three across there cut every caption (desktop 21).
+    <StatRow cols={2} className="grid-cols-2">
       <Stat
         plain
         label="This idea"

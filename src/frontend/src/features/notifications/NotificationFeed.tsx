@@ -97,7 +97,8 @@ function Feed({ items, older, onOlder, children }: { items: NotificationItem[]; 
         ))}
       </ul>
       {hidden > 0 && (
-        <Button variant="secondary" className="self-center" onClick={onOlder}>
+        // Under the list's left edge, where the list reads from — never centred under a left-aligned list (desktop 44).
+        <Button variant="secondary" className="self-start" onClick={onOlder}>
           {hidden <= PHONE_PAGE ? `Show ${plural(hidden, "older notice")}` : `Show ${formatNumber(PHONE_PAGE)} older of ${formatNumber(hidden)}`}
         </Button>
       )}
@@ -167,20 +168,23 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
         )}
         <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3"}>
           <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:flex-nowrap page-wide:self-start")}>
-            <Badge tone={!item.resolved && item.severity === "urgent" ? "warn" : "neutral"}>{lines.kind}</Badge>
+            {/* What kind of notice it is, in one tone on every row (desktop 45); an urgent one still open says so in a tag of its own. */}
+            <Badge tone="neutral">{lines.kind}</Badge>
+            {!item.resolved && item.severity === "urgent" && <Badge tone="warn">Needs you</Badge>}
             {item.resolved && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
             {item.emailedAt && <span className="whitespace-nowrap text-xs text-ink-muted">Also e-mailed</span>}
           </span>
           <time
             dateTime={item.createdAt}
             title={item.createdAt}
-            className={cn("col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-ink-muted", compact ? "" : "pt-1 touch:pt-3 page-wide:pt-1.5 page-wide:touch:pt-3")}
+            className={cn("col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-ink-muted", compact ? "" : "pt-1 touch:pt-3 page-wide:w-20 page-wide:shrink-0 page-wide:pt-1.5 page-wide:touch:pt-3")}
           >
             {time}
           </time>
-          {unread && (
-            <span className={cn("col-start-2 row-start-4 flex justify-end self-center", compact ? "" : "mt-1.5 page-wide:mt-0 page-wide:self-start")}>
-              <MarkRead onClick={() => void read()} />
+          {/* The action's slot is kept on a read row too, so every row's time stands in one column (real-stack 24). */}
+          {(unread || !compact) && (
+            <span className={cn("col-start-2 row-start-4 flex justify-end self-center", compact ? "" : "mt-1.5 page-wide:mt-0 page-wide:w-24 page-wide:shrink-0 page-wide:self-start")}>
+              {unread && <MarkRead onClick={() => void read()} />}
             </span>
           )}
         </div>

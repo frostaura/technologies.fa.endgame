@@ -76,7 +76,20 @@ export interface DerivedTask {
   status: TaskStatus;
   holder: string | null;
   note: string | null;
+  /**
+   * What the task's own events and the run's end say beyond its status: a check that finished by finding the work does not
+   * work ("sent-back", or "did-not-pass" when nothing follows it), a task the run ended under ("stopped", or "ended" for a
+   * cancel), or one it never reached ("unreached"). A task that finished saying it found problems is never a plain "done".
+   */
+  outcome?: TaskOutcome;
 }
+
+export type TaskOutcome = "sent-back" | "did-not-pass" | "stopped" | "ended" | "unreached";
+
+/** A finished task's line that says it found the work not working: a check sent back, or a review that found problems. */
+const FOUND_PROBLEMS = /\b(?:goes back for repair|still does not work|does not work yet|found (?:it does not work|\d+ problems?)|no repair follows)\b/i;
+/** The same, where nothing follows it: the last check of a part that never passed. */
+const FINAL_FAIL = /\b(?:still does not work|no repair follows)\b/i;
 
 export interface DerivedApproval {
   id: string;
@@ -294,6 +307,7 @@ export function deriveRun(events: readonly RunEvent[]): DerivedRun {
         } else if (e.type === "task.done") {
           task.status = "done";
           task.note = str(p, "summary");
+          if (task.note && FOUND_PROBLEMS.test(task.note)) task.outcome = FINAL_FAIL.test(task.note) ? "did-not-pass" : "sent-back";
         } else {
           task.status = "failed";
           task.note = str(p, "reason");
@@ -404,9 +418,26 @@ export function deriveRun(events: readonly RunEvent[]): DerivedRun {
   }
 
   run.tasks = [...tasks.values()];
+  settleTasks(run.tasks, run.status);
   run.approvals = [...approvals.values()];
   run.reservedCredits = [...openReservations.values()].reduce((a, b) => a + b, 0) + anonymousReservation;
   return run;
+}
+
+/**
+ * A run that ended without finishing leaves no task saying it is still under way or still to do, and a problem a task found
+ * that nothing repaired afterwards is what stopped it: the last of a part's send-backs did not pass.
+ */
+function settleTasks(tasks: DerivedTask[], status: RunStatus | null): void {
+  if (status !== "failed" && status !== "cancelled") return;
+  for (const task of tasks) {
+    if (task.status === "working") task.outcome = status === "failed" ? "stopped" : "ended";
+    else if (task.status === "open") task.outcome = "unreached";
+  }
+  if (status !== "failed") return;
+  const lastOf = new Map<string, DerivedTask>();
+  for (const task of tasks) if (task.status === "done" || task.status === "failed") lastOf.set(task.summary, task);
+  for (const task of lastOf.values()) if (task.outcome === "sent-back") task.outcome = "did-not-pass";
 }
 
 export function isTerminal(status: RunStatus | null | undefined): boolean {

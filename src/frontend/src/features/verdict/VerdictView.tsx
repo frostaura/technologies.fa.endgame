@@ -200,7 +200,7 @@ function DecisionHistory({ idea }: { idea: Idea }) {
   if (idea.history.length === 0) return null;
   return (
     <section aria-label="Earlier decisions" className="flex w-full flex-col gap-2 border-t pt-4 text-ink">
-      <h2 className={SIDE_TITLE}>Earlier decisions</h2>
+      <h2 className={SECTION}>Earlier decisions</h2>
       <ol className="flex flex-col gap-3">
         {idea.history.map((h) => (
           <li key={h.runId} className="flex flex-col gap-0.5">
@@ -436,7 +436,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
   const unsearched = nothingSearched(verdict) && !notResearched(verdict);
 
   return (
-    <section aria-label="The verdict" className={cn("flex flex-col gap-6 rounded-lg border bg-surface px-6 py-6 shadow-card max-sm:gap-4 max-sm:px-5 max-sm:py-5 sm:px-8 sm:py-7 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start xl:gap-10", RISE)}>
+    <section aria-label="The verdict" className={cn("flex flex-col gap-6 rounded-lg border bg-surface px-6 py-6 shadow-card max-sm:gap-4 max-sm:px-5 max-sm:py-5 sm:px-8 sm:py-7 page-split:grid page-split:grid-cols-[minmax(0,1fr)_auto] page-split:items-start page-split:gap-10", RISE)}>
       {/* The headline takes the hero's width, balanced so no word is left alone on its line (desktop 25); the reasoning under it
           keeps a reading measure. */}
       <div className="flex min-w-0 flex-col gap-3 [&>p]:max-w-prose">
@@ -475,14 +475,16 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
         <TechnicalLine idea={idea} />
       </div>
       {unsearched ? (
-        <div role="note" aria-label="How much was looked at" className="flex flex-col gap-1 border-t pt-4 xl:w-72 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
+        <div role="note" aria-label="How much was looked at" className="flex flex-col gap-1 border-t pt-4 page-split:w-72 page-split:border-l page-split:border-t-0 page-split:pl-8 page-split:pt-0">
           <span className="font-semibold text-ink">No web search was run</span>
           <span className="text-ink-body">This verdict rests on what research already knew, not on sources it read. Treat it as a first opinion{verdict.method.confidence ? `, held with ${verdict.method.confidence} confidence` : ""}.</span>
         </div>
       ) : (
         facts.length > 0 && (
-          <div role="group" aria-label="What research found" className="hidden shrink-0 border-t pt-5 lg:block xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
-            <StatRow cols={3} className="gap-x-8 xl:w-44 xl:grid-cols-1 xl:gap-y-5 page-split:w-auto page-split:grid-cols-3">
+          <div role="group" aria-label="What research found" className="hidden shrink-0 border-t pt-5 lg:block page-split:border-l page-split:border-t-0 page-split:pl-8 page-split:pt-0">
+            {/* Under the reasoning, in a row, until the hero has the room to hold them beside it: stacked in a narrow column they
+                left a tall card around a short paragraph (desktop 7). */}
+            <StatRow cols={3} className="gap-x-8">
               {facts.map((f) => (
                 <Stat key={f.label} plain label={f.label} value={f.value} caption={f.caption} />
               ))}
@@ -600,7 +602,7 @@ function DecisionCard({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
   const redLine = redLineBreached(verdict, idea.redLine);
   return (
     <section aria-label="Your decision" className="flex min-w-0 flex-col gap-3">
-      <h2 className={SIDE_TITLE}>{idea.decision ? "Decided" : "Your decision"}</h2>
+      <h2 className={SECTION}>{idea.decision ? "Decided" : "Your decision"}</h2>
       <ErrorBoundary name="Your decision">
         <Decisions idea={idea} verdict={verdict} redLine={redLine} stacked />
       </ErrorBoundary>
@@ -730,7 +732,7 @@ function Method({ idea }: { idea: Idea }) {
   const redLine = redLineBreached(verdict, idea.redLine);
   return (
     <>
-      <h2 id="method-title" className={cn(SIDE_TITLE, "flex items-center gap-2")}>
+      <h2 id="method-title" className={cn(SECTION, "flex items-center gap-2")}>
         <Icon name="research" className="size-5 text-ink" />
         How this was researched
       </h2>
@@ -836,6 +838,16 @@ function TrackRecord({ idea }: { idea: Idea }) {
           </section>
         </Fold>
       </FoldGroup>
+    );
+  // No overrule yet: one line under the record, never half a card holding one sentence (desktop 9).
+  if (r.overruled.length === 0)
+    return (
+      <section aria-label="Research's record" className={cn("flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card sm:p-6", RISE)}>
+        <Refusals idea={idea} />
+        <p data-testid="no-overrules" className="border-t pt-3 text-ink-muted">
+          You have not overruled research yet.
+        </p>
+      </section>
     );
   return (
     <section aria-label="Research's record" className={cn("grid grid-cols-1 gap-6 rounded-md border bg-surface p-5 shadow-card md:grid-cols-2 md:gap-0 md:divide-x sm:p-6", RISE)}>

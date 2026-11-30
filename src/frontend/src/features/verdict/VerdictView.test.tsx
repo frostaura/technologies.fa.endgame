@@ -308,8 +308,10 @@ describe("VerdictView", () => {
     expect(within(side).queryByRole("heading", { name: "How often research says no" })).toBeNull();
     // Research's record is one card, its two halves side by side: never a short card stretched beside a long one.
     const record = screen.getByRole("region", { name: "Research's record" });
-    expect(within(record).getByRole("region", { name: "How often research says no" })).toBeTruthy();
-    expect(within(record).getByRole("region", { name: "When you overruled" })).toBeTruthy();
+    expect(within(record).getByRole("heading", { name: "How often research says no" })).toBeTruthy();
+    // With no overrule yet, that is one line under the record, never half a card holding one sentence (desktop 9).
+    expect(within(record).queryByRole("region", { name: "When you overruled" })).toBeNull();
+    expect(within(record).getByTestId("no-overrules").textContent).toBe("You have not overruled research yet.");
   });
 
   it("over a red line says the red line once and the market once", async () => {

@@ -4,9 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
  * The app page's layout at every size, in the built demo (the apps visual lane): nothing scrolls
  * sideways even with long names; the address breaks only after a "/"; "Open the app" is the primary
  * button only when the app can be used; "Save" sits on its field's row; every dashboard tile has its
- * "Take off" at its top right and a single number is a short tile; the side panel's chosen card is
+ * "Take off" at its top right and a single number is a short tile; the settings' chosen card is
  * unmistakable; a full dashboard opens short; and where the page column itself is wide (a container query, so beside the
- * docked conversation and the side panel as well as with the pane collapsed) the page uses a second column.
+ * docked conversation as well as with the pane collapsed) the page uses a second column.
  */
 
 const SUB = "/technologies.fa.endgame/demo/index.html";
@@ -103,7 +103,7 @@ for (const size of SIZES) {
       }
     });
 
-    test("the side panel's chosen card is unmistakable, and \"Save\" sits on its field's row", async ({ page }) => {
+    test("the settings' chosen card is unmistakable, and \"Save\" sits on its field's row", async ({ page }) => {
       await open(page, "app-asleep");
       await openFolds(page);
       for (const legend of ["Running", "Who can open it"]) {
@@ -261,32 +261,27 @@ test.describe("the hosted app's header, as the kit draws it", () => {
 });
 
 /**
- * Round four (the apps lane): a main column beside a short side column that stays in view, never a narrow column running a
- * screen past the page (console-desktop 19, real-stack 41); the page's sections in two stacks that use the page's width,
- * each card as wide as its stack (real-stack 42); a crashed or paused app's remedy under its title (console-small 30).
+ * Round five (the work lane): how it runs and who can open it are cards in the page's own two stacks, not a 370 px side
+ * panel beside a page running on 1,900 px past it (console-desktop 13); the two stacks end near each other, and the page
+ * uses its width (real-stack 42); a crashed or paused app's remedy under its title (console-small 30).
  */
 for (const size of [{ width: 1920, height: 1080 }, { width: 2560, height: 1300 }] as const) {
-  test(`at ${size.width} the side column fits the screen and stays in view, and the page uses its width`, async ({ page }) => {
+  test(`at ${size.width} the settings are wide cards in the page, and its two stacks end together`, async ({ page }) => {
     await page.setViewportSize(size);
     for (const scenario of ["app-busy", "app-crashed", "app-not-published"]) {
       await open(page, scenario);
-      const side = page.locator("[data-side-panel]");
-      const box = await side.boundingBox();
-      expect(box, scenario).toBeTruthy();
-      if (!box) continue;
-      expect(box.height, `${scenario}: the side column is taller than the screen`).toBeLessThan(size.height - 120);
-      expect(await side.evaluate((el) => getComputedStyle(el).position), scenario).toBe("sticky");
-      // Scrolled to the page's foot, the side column is still on screen.
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await expect(side).toBeInViewport();
-      await page.evaluate(() => window.scrollTo(0, 0));
-      // The sections fill the page column's width.
+      await expect(page.locator("[data-side-panel]"), scenario).toHaveCount(0);
+      const settings = await page.getByTestId("app-settings").boundingBox();
+      expect(settings?.width ?? 0, `${scenario}: the settings column`).toBeGreaterThanOrEqual(440);
       const room = await page.locator("main").evaluate((m) => {
         const cs = getComputedStyle(m);
         return m.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       });
-      const sections = await page.getByTestId("app-sections").boundingBox();
-      expect((sections?.width ?? 0) / room, `${scenario}: the sections leave the page's width empty`).toBeGreaterThan(0.97);
+      const sections = page.getByTestId("app-sections");
+      expect(((await sections.boundingBox())?.width ?? 0) / room, `${scenario}: the sections leave the page's width empty`).toBeGreaterThan(0.97);
+      const ends = await sections.locator(":scope > div").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
+      expect(ends).toHaveLength(2);
+      expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0)), `${scenario}: the stacks end this far apart`).toBeLessThanOrEqual(400);
     }
   });
 }

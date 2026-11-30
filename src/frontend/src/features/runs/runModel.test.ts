@@ -167,3 +167,42 @@ describe("describeEvent", () => {
     expect([declined?.icon, declined?.tone]).toEqual(["approval-answered", "quiet"]);
   });
 });
+
+describe("a task's state is true to the run's events (real-stack 46)", () => {
+  const review = (summary: string) => [e(1, "run.started"), e(2, "task.created", { taskId: "r", title: "Security review" }), e(3, "task.claimed", { taskId: "r", holder: "Ivo" }), e(4, "task.done", { taskId: "r", summary })];
+
+  it("never calls a check that found the work not working a plain done", () => {
+    const sent = deriveRun([...review("The check of the list is finished: it goes back for repair, at no charge.")]).tasks[0];
+    expect([sent?.status, sent?.outcome]).toEqual(["done", "sent-back"]);
+    const passed = deriveRun([...review("The check of the list is finished: it works.")]).tasks[0];
+    expect(passed?.outcome).toBeUndefined();
+    const last = deriveRun([...review("The check of the list after repair 3 is finished: it still does not work, and no repair follows.")]).tasks[0];
+    expect(last?.outcome).toBe("did-not-pass");
+  });
+
+  it("says a review whose problems stopped the run did not pass, and leaves nothing under way or still to do once it failed", () => {
+    const run = deriveRun([
+      ...review("Found 1 problem that block publishing."),
+      e(5, "task.created", { taskId: "w", title: "Fix the finding" }),
+      e(6, "task.claimed", { taskId: "w", holder: "Rosa" }),
+      e(7, "task.created", { taskId: "o", title: "Write the documents" }),
+      e(8, "run.finished", { outcome: "failed", summary: "Stopped." }),
+    ]);
+    expect(run.tasks.map((t) => [t.id, t.status, t.outcome])).toEqual([
+      ["r", "done", "did-not-pass"],
+      ["w", "working", "stopped"],
+      ["o", "open", "unreached"],
+    ]);
+  });
+
+  it("keeps a send-back that a later check of the same thing answered, and says a cancelled run's open work ended", () => {
+    const run = deriveRun([
+      e(1, "run.started"),
+      e(2, "task.done", { taskId: "c1", title: "Check: the list", summary: "The check of the list is finished: it goes back for repair, at no charge." }),
+      e(3, "task.done", { taskId: "c2", title: "Check: the list", summary: "The check of the list after repair 1 is finished: it works." }),
+      e(4, "task.claimed", { taskId: "b", title: "Build: the page", holder: "Rosa" }),
+      e(5, "run.finished", { outcome: "cancelled" }),
+    ]);
+    expect(run.tasks.map((t) => t.outcome)).toEqual(["sent-back", undefined, "ended"]);
+  });
+});

@@ -139,7 +139,7 @@ test.describe("a verdict on a phone, 375 × 812", () => {
 
 test.describe("a verdict's layout", () => {
   for (const width of [1280, 1512, 1920, 2560]) {
-    test(`at ${width} sets the evidence in two columns with level tops, the hero's figures beside its words, and the record as one card`, async ({ page }) => {
+    test(`at ${width} sets the evidence in two columns with level tops, the hero's figures in one row, and the record as one card`, async ({ page }) => {
       await page.setViewportSize({ width, height: 1000 });
       expect(await open(page, "verdict-build")).toEqual([]);
       const sections = await page.getByRole("group", { name: "The evidence" }).locator(":scope > section").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: Math.round(r.left), top: Math.round(r.top) })));
@@ -148,17 +148,25 @@ test.describe("a verdict's layout", () => {
       // Each column starts at the same top.
       const tops = lefts.map((l) => Math.min(...sections.filter((s) => s.left === l).map((s) => s.top)));
       expect(Math.abs((tops[0] ?? 0) - (tops[1] ?? 9))).toBeLessThanOrEqual(1);
-      // The figures sit beside the headline, not under it.
+      // The figures sit beside the headline where the page column has the room for both (`page-split`, 1,180 px); narrower, in
+      // a row under the reasoning — never stacked in a narrow column beside a short paragraph (desktop 7).
       const hero = page.getByRole("region", { name: "The verdict", exact: true });
       const h1 = await hero.getByRole("heading", { level: 1 }).boundingBox();
       const facts = await hero.getByRole("group", { name: "What research found" }).boundingBox();
-      expect(facts?.x ?? 0).toBeGreaterThan((h1?.x ?? 0) + (h1?.width ?? 0));
-      expect((facts?.y ?? 9999)).toBeLessThan((h1?.y ?? 0) + (h1?.height ?? 0));
-      // Research's record: one card, its two halves level.
+      const room = await page.locator("main").evaluate((m) => {
+        const cs = getComputedStyle(m);
+        return m.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      });
+      if (room >= 1180) {
+        expect(facts?.x ?? 0).toBeGreaterThan((h1?.x ?? 0) + (h1?.width ?? 0));
+        expect(facts?.y ?? 9999).toBeLessThan((h1?.y ?? 0) + (h1?.height ?? 0));
+      } else expect(facts?.y ?? 0).toBeGreaterThan((h1?.y ?? 0) + (h1?.height ?? 0));
+      const tileTops = await hero.getByRole("group", { name: "What research found" }).locator("[data-stat-label]").evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);
+      expect(tileTops, "the three figures stand in one row").toHaveLength(1);
+      // Research's record: one card; with no overrule yet, one line under it rather than half a card (desktop 9).
       const record = page.getByRole("region", { name: "Research's record" });
-      const a = await record.getByRole("region", { name: "How often research says no" }).boundingBox();
-      const b = await record.getByRole("region", { name: "When you overruled" }).boundingBox();
-      expect(Math.abs((a?.y ?? 0) - (b?.y ?? 9))).toBeLessThanOrEqual(1);
+      await expect(record.getByRole("heading", { name: "How often research says no" })).toBeVisible();
+      await expect(record.getByTestId("no-overrules")).toHaveText("You have not overruled research yet.");
       expect(await overflowing(page)).toEqual([]);
     });
   }
