@@ -239,3 +239,54 @@ test.describe("a phone on its side (812 × 375, round four)", () => {
     expect(b?.height ?? 0).toBeGreaterThan(375 * 0.85);
   });
 });
+
+test.describe("round five: one confirmation layout, a header that stays, a bar that knows where you are", () => {
+  test("every confirmation points at its control, is no wider than it needs, and lays its choices out one way", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    for (const c of CONFIRMS.filter((x) => ["People: Remove", "Employee: Let go", "Verdict: Drop the idea", "Hire: Decline"].includes(x.name))) {
+      await open(page, c.scenario, c.route);
+      const trigger = c.trigger(page).first();
+      await trigger.scrollIntoViewIfNeeded();
+      await trigger.click();
+      const card = page.locator("[data-confirm]").first();
+      await expect(card).toBeVisible();
+      expect(await card.getAttribute("data-pointer"), `${c.name}: a pointer`).not.toBeNull();
+      const choices = await card.locator("[data-confirm-choices] > button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), h: Math.round(r.height) })));
+      expect(choices).toHaveLength(2);
+      expect(choices[0]?.top, `${c.name}: the choices side by side`).toBe(choices[1]?.top);
+      expect((await card.boundingBox())?.width ?? 9999, `${c.name}: no wider than a form`).toBeLessThanOrEqual(641);
+    }
+  });
+
+  test("the header stays in view on a page with no conversation (real-stack 1)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, "quiet", "/people?scope=northwind");
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect.poll(() => page.evaluate(() => Math.round(document.querySelector("header")?.getBoundingClientRect().top ?? -1))).toBe(0);
+  });
+});
+
+test.describe("round five on a phone (375 × 812)", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test("the bar marks More on a page listed under More, Home on an employee, and steps aside while typing", async ({ page }) => {
+    await open(page, "quiet", "/people?scope=northwind");
+    expect(await page.locator("[data-nav=more]").getAttribute("aria-current")).toBe("page");
+    await open(page, "employee-memory");
+    expect(await page.locator("[data-nav=home]").getAttribute("aria-current")).toBe("page");
+    await open(page, "quiet", "/start");
+    await page.getByLabel("The idea").focus();
+    await expect(page.locator("[data-bottom-nav]")).toBeHidden();
+    await page.getByLabel("The idea").blur();
+    await expect(page.locator("[data-bottom-nav]")).toBeVisible();
+  });
+
+  test("four figure tiles are two by two at one size (console-small 25)", async ({ page }) => {
+    await open(page, "employee-memory");
+    const row = page.getByRole("region", { name: "Track record" });
+    const boxes = await row.locator("[data-stat-value]").evaluateAll((els) => els.map((e) => ({ top: Math.round(e.getBoundingClientRect().top), size: getComputedStyle(e).fontSize })));
+    expect(new Set(boxes.map((b) => b.top)).size, "two lines of two").toBe(2);
+    const first = boxes.filter((b) => b.top === boxes[0]?.top);
+    expect(new Set(first.map((b) => b.size)).size, "one size on a line").toBe(1);
+  });
+});
