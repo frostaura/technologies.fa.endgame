@@ -1192,7 +1192,7 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
         await FinishTaskAsync(run, reviewTask, "done",
             passed ? "Nothing found that blocks publishing."
             : count == 0 ? $"Nothing in the app blocks publishing; {lines.ToLowerInvariant()} less than the code does, and are corrected."
-            : $"Found {count} problem{plural} that block publishing.", cancellationToken);
+            : $"Found {count} problem{plural} that block{(count == 1 ? "s" : "")} publishing.", cancellationToken);
         await Workforce.SayAsync(run, "security-reviewer", passed || count == 0 ? "Security review passed" : "Security review found problems",
             passed
                 ? "The security review checked secrets, sign-in, data, model calls and outbound calls, and found nothing that blocks publishing."

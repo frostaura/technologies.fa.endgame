@@ -217,8 +217,9 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
                 aria-label="Conversation pane"
                 data-dock={dock.full ? "full" : dock.collapsed ? "collapsed" : dock.wide ? "wide" : "narrow"}
                 className={cn(
-                  "sticky top-chrome z-20 flex h-dock shrink-0 flex-col self-start border-l bg-surface",
-                  dock.full ? "flex-1" : dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide" : "w-dock",
+                  "sticky top-chrome z-20 flex h-dock shrink-0 flex-col self-start bg-surface",
+                  dock.full ? "flex-1" : "border-l",
+                  dock.full ? "" : dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide" : "w-dock",
                 )}
               >
                 {talk.content}

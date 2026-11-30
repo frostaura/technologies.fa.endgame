@@ -76,9 +76,8 @@ describe("an app's page", () => {
     const column = document.querySelector("[data-page-column]") as HTMLElement;
     expect(column.contains(pane)).toBe(false);
     expect(within(column).queryByRole("region", { name: "Conversation" })).toBeNull();
-    const cards = screen.getByRole("complementary", { name: "Beside this page" });
-    expect(column.contains(cards)).toBe(true);
-    // Beside the open pane, the cards go beside the page only from 3xl.
-    expect(column.className).toContain("3xl:flex-row");
+    // The app page keeps its settings in its own sections: there is no side panel beside it.
+    expect(screen.queryByRole("complementary", { name: "Beside this page" })).toBeNull();
+    expect(column.contains(screen.getByTestId("app-settings"))).toBe(true);
   });
 });

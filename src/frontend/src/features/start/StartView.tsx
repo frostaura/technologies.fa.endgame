@@ -230,7 +230,7 @@ export function StartView() {
               </fieldset>
             </div>
 
-            <div className="contents xl:sticky xl:top-6 xl:flex xl:min-w-0 xl:flex-col xl:gap-8">
+            <div className="contents xl:sticky xl:top-chrome xl:-mt-6 xl:pt-6 xl:flex xl:min-w-0 xl:flex-col xl:gap-8">
               {me.isLoading && <Skeleton className="h-20" />}
               {firstRun && (
                 <div className={cn("flex flex-col gap-2", RISE, stagger(3))}>

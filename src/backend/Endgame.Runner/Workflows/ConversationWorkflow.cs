@@ -393,7 +393,7 @@ public sealed class ReviewWorkflow : IWorkflow
         await run.AppendAsync(HarnessEvents.Message, new JsonObject { ["from"] = "security-reviewer", ["kind"] = "security.review", ["passed"] = findings.Count == 0, ["findings"] = findings.DeepClone() }, cancellationToken);
         return findings.Count == 0
             ? WorkflowOutcome.Success("The security review found nothing that blocks publishing.")
-            : WorkflowOutcome.Failure($"The security review found {findings.Count} problem{(findings.Count == 1 ? "" : "s")} that block publishing.");
+            : WorkflowOutcome.Failure($"The security review found {findings.Count} problem{(findings.Count == 1 ? " that blocks" : "s that block")} publishing.");
     }
 }
 

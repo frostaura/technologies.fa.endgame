@@ -96,6 +96,14 @@ export function readDock(person: string | null): Stored {
   return { wide: typeof window !== "undefined" && window.innerWidth >= WIDE_FROM, collapsed: false };
 }
 
+function hasDock(person: string): boolean {
+  try {
+    return window.localStorage.getItem(keyFor(person)) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function storeDock(person: string | null, value: Stored) {
   try {
     window.localStorage.setItem(keyFor(person), JSON.stringify(value));
@@ -111,7 +119,8 @@ export function useDockState(person: string | null): DockLayout {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawer = useDrawerWindow();
   // Signed in as someone else on this tab: their own choice, not the last person's.
-  if (held.person !== person) setHeld({ person, value: readDock(person) });
+  // A choice made in the moment before the person is known is theirs too, unless they already hold one of their own.
+  if (held.person !== person) setHeld({ person, value: held.person === null && person !== null && !hasDock(person) ? held.value : readDock(person) });
   const stored = held.value;
   const update = useCallback(
     (next: Partial<Stored>) =>

@@ -182,7 +182,7 @@ describe("a task's state is true to the run's events (real-stack 46)", () => {
 
   it("says a review whose problems stopped the run did not pass, and leaves nothing under way or still to do once it failed", () => {
     const run = deriveRun([
-      ...review("Found 1 problem that block publishing."),
+      ...review("Found 1 problem that blocks publishing."),
       e(5, "task.created", { taskId: "w", title: "Fix the finding" }),
       e(6, "task.claimed", { taskId: "w", holder: "Rosa" }),
       e(7, "task.created", { taskId: "o", title: "Write the documents" }),
