@@ -24,7 +24,7 @@ export function ModeToggle({ fill = false }: { fill?: boolean }) {
       onClick={() => dispatch(modeSet(value))}
       className={cn(
         // 36px drawn inside the 44px track; the track's padding is part of the target, and the focus ring stays inside it.
-        "relative h-9 rounded-xs px-2.5 text-sm transition-colors after:absolute after:-inset-y-1 after:inset-x-0 focus-visible:ring-inset focus-visible:ring-offset-0 xl:px-4",
+        "relative h-8 rounded-xs px-2.5 text-sm transition-colors after:absolute after:-inset-y-1 after:inset-x-0 focus-visible:ring-inset focus-visible:ring-offset-0 xl:px-4",
         // In More and the account menu: two equal halves, each a thumb's height where it is worked by touch.
         fill && "flex-1 touch:h-11",
         mode === value ? "bg-surface font-semibold text-ink shadow-toggle" : "bg-transparent text-ink-muted hover:text-ink",
@@ -35,7 +35,9 @@ export function ModeToggle({ fill = false }: { fill?: boolean }) {
   );
   // The switch is the same width in both modes: System is a link of its own beside it, never inside it.
   return (
-    <div role="group" aria-label="Mode" className={cn("relative flex h-11 shrink-0 items-center rounded-xs bg-quiet p-1 ring-1 ring-inset ring-border-strong", fill && "w-full touch:h-12 touch:p-0.5")}>
+    // A quiet track on the ground with no edge of its own (console-desktop 46): in the header it is one control among
+    // several, never the heaviest box in the bar; the chosen half is the white thumb on it.
+    <div role="group" aria-label="Mode" className={cn("relative flex h-11 shrink-0 items-center rounded-xs bg-ground p-1", fill && "w-full bg-quiet touch:h-12 touch:p-0.5")}>
       {option("normal", "Normal")}
       {option("technical", "Technical")}
     </div>
