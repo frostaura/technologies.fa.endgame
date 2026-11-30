@@ -45,7 +45,7 @@
       "kind": "demo",
       "highlight": {
         "selector": "header",
-        "note": "The header holds only the Endgame mark: no breadcrumb, bell or credits until an organisation exists."
+        "note": "Before an organisation exists the header holds only the mark, the mode switch, your account and Sign out: no breadcrumb, bell or credits."
       }
     },
     {

@@ -12,6 +12,7 @@ import { CodePanel } from "./CodePanel.tsx";
 import { Facts } from "./Facts.tsx";
 import { chooseConsole, fitFrame, DESK_MOST, FLOOR_SCALE, PLAYER, stackSpace, type Arrangement, type FrameFit } from "./geometry.ts";
 import { Inline } from "../components/Inline.tsx";
+import { Sheet } from "../components/Sheet.tsx";
 import { shotFor } from "../lib/data.ts";
 import { ui } from "../components/ui.ts";
 import type { ConsoleSize } from "../theme/tokens.ts";
@@ -410,11 +411,11 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   const stripSize = beside
     ? "w-full"
     : phoneWords
-      ? (expanded ? "min-h-caption-sm w-full" : "h-caption-sm w-full")
+      ? "h-caption-sm w-full"
       : "h-caption-sm 4xl:h-caption";
   const strip = (
     <div
-      className={`flex shrink-0 rounded-md border bg-surface ${beside ? "flex-col gap-3 p-5" : `items-center gap-3 px-3 ${phoneWords && expanded ? "py-2.5" : "py-2"}`} ${stripSize} ${interactive ? "border-primary bg-primary-tint" : ""}`}
+      className={`flex shrink-0 rounded-md border bg-surface ${beside ? "flex-col gap-3 p-5" : "items-center gap-3 px-3 py-2"} ${stripSize} ${interactive ? "border-primary bg-primary-tint" : ""}`}
       style={fit && !phoneWords && !beside ? { width: `${fit.width}px`, maxWidth: "100%" } : undefined}
       data-testid="caption-strip"
       data-arrangement={beside ? "beside" : "under"}
@@ -435,7 +436,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             {markerDot}
             <div className="min-w-0 flex-1">
               <p
-                className={`text-balance leading-snug text-ink ${beside ? "text-base" : "text-sm 4xl:text-base"} ${expanded || beside ? "" : phoneWords ? "line-clamp-2" : "line-clamp-2 4xl:line-clamp-3"}`}
+                className={`text-balance leading-snug text-ink ${beside ? "text-base" : "text-sm 4xl:text-base"} ${beside ? "" : phoneWords ? "line-clamp-2" : "line-clamp-2 4xl:line-clamp-3"}`}
                 aria-live="polite"
                 data-testid="caption"
               >
@@ -443,18 +444,31 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
                 {branchTag}
                 {lead}
               </p>
-              {(expanded || beside) && more && <p className="mt-2 text-sm leading-snug text-ink-muted">{more}</p>}
+              {beside && more && <p className="mt-2 text-sm leading-snug text-ink-muted">{more}</p>}
               {beside && elsewhere && <p className="mt-2 text-sm text-ink-muted">This part of the step is on a laptop's screen; the phone's console shows the rest.</p>}
             </div>
+            {/* The strip keeps its two lines: "More" opens the step's words in full in a sheet from the
+                bottom edge, so nothing grows under the controls or pushes the frame away. */}
             {phoneWords && (lead || more) && (
-              <button type="button" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded} className="-my-2 inline-flex min-h-touch shrink-0 items-center px-1 text-sm font-medium text-primary-link">
-                {expanded ? "Less" : "More"}
+              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center px-1 text-sm font-medium text-primary-link">
+                More
               </button>
             )}
             {!beside && fullButton}
           </div>
 
         </>
+      )}
+      {phoneWords && (
+        <Sheet open={expanded} onClose={() => setExpanded(false)} title={`Step ${marker}`}>
+          {expanded && (
+            <div className="mt-3 space-y-3 text-base leading-relaxed text-ink" data-testid="caption-more">
+              {more && <p className="text-sm">{more}</p>}
+              {lead && <p>{lead}</p>}
+              {stepText && lead !== stepText && <p className="text-ink-body">{stepText}</p>}
+            </div>
+          )}
+        </Sheet>
       )}
     </div>
   );

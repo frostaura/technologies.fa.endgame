@@ -906,7 +906,7 @@ function Finish({ flow: f, entry, celebrate, fresh, next, sectionRef, controls }
           )}
         </div>
       )}
-      {earnedNow.length > 0 && <MilestoneToast key={earnedNow.map((m) => m.id).join()} marks={earnedNow} />}
+      {earnedNow.length > 0 && <MilestoneToast key={earnedNow.map((m) => m.id).join()} marks={earnedNow} card={sectionRef} />}
       {(controls || (!next && f.level)) && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3" data-print="hide">
           {controls}
@@ -922,12 +922,19 @@ function Finish({ flow: f, entry, celebrate, fresh, next, sectionRef, controls }
  * A milestone earned this moment, wherever the page is scrolled: its badge rising in at the foot of
  * the window for a few seconds, then gone. The Finish card keeps the record; this is the moment.
  */
-function MilestoneToast({ marks }: { marks: Milestone[] }) {
-  const [open, setOpen] = useState(true);
+function MilestoneToast({ marks, card }: { marks: Milestone[]; card: RefObject<HTMLElement | null> }) {
+  // One celebration: where the finish card — which shows the milestone itself — is in view as it is
+  // earned ("Finish" scrolls to it), the toast does not rise over the frame or the caption as well.
+  // Judged once "Finish" has brought the card in (it scrolls there), then gone after a few seconds.
+  const [open, setOpen] = useState(false);
   useEffect(() => {
-    const t = window.setTimeout(() => setOpen(false), 7000);
-    return () => window.clearTimeout(t);
-  }, []);
+    const show = window.setTimeout(() => setOpen(!inView(card.current)), 900);
+    const hide = window.setTimeout(() => setOpen(false), 7900);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, [card]);
   const first = marks[0];
   if (!open || !first) return null;
   return (
@@ -945,6 +952,23 @@ function MilestoneToast({ marks }: { marks: Milestone[] }) {
       </div>
     </div>
   );
+}
+
+/** Whether most of an element is on screen now, inside any box that scrolls it. */
+function inView(el: HTMLElement | null): boolean {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  let top = 0;
+  let bottom = window.innerHeight;
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) {
+      const b = p.getBoundingClientRect();
+      top = Math.max(top, b.top);
+      bottom = Math.min(bottom, b.bottom);
+    }
+  }
+  const shown = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+  return shown >= Math.min(r.height, bottom - top) * 0.4;
 }
 
 /** Said beside the way on, quieter than it: a "Learn first" of the next flow that is not done yet. */

@@ -10,7 +10,7 @@
       "kind": "demo",
       "highlight": {
         "text": "Sign out",
-        "note": "In the header of every screen. There is no confirmation."
+        "note": "In the header on a laptop, in More on a phone. There is no confirmation."
       }
     },
     {

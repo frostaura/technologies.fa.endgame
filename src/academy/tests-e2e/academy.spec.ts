@@ -381,9 +381,14 @@ test("on a phone, the player keeps the step and its controls in reach: buttons, 
       return !!(f && p && f.y >= 0 && f.y + f.height <= p.y);
     })
     .toBe(true);
+  // "More" opens the step's words in full in a sheet; the strip under the frame keeps its height.
+  const strip = await page.getByTestId("caption-strip").boundingBox();
   await page.getByTestId("caption-strip").getByRole("button", { name: "More" }).click();
-  await expect(page.getByTestId("caption-strip")).toContainText("Where it goes");
-  await page.getByTestId("caption-strip").getByRole("button", { name: "Less" }).click();
+  const more = page.getByRole("dialog", { name: "Step 2" });
+  await expect(more).toContainText("Where it goes");
+  expect((await page.getByTestId("caption-strip").boundingBox())?.height).toBe(strip?.height);
+  await page.keyboard.press("Escape");
+  await expect(more).toBeHidden();
   // A swipe left over the stage moves on; a swipe right goes back.
   await page.waitForTimeout(1200);
   await swipe(page, 320, 80, 300);
