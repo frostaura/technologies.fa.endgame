@@ -298,7 +298,7 @@ test.describe("round three", () => {
     await expect(page.getByRole("button", { name: "Switch to technical mode" })).toBeVisible();
   });
 
-  test("sign-in keeps its gutter on a phone, and its two columns share a top on a desktop (real-stack 59, console-desktop 51)", async ({ page }) => {
+  test("sign-in keeps its gutter on a phone, and its aside opens on a heading in ink (real-stack 59, console-desktop 51)", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page, "fresh-install", undefined, "signed-out");
     const card = await page.getByRole("heading", { name: "Sign in" }).locator("xpath=ancestor::div[contains(@class,'shadow-card')][1]").boundingBox();
@@ -306,9 +306,6 @@ test.describe("round three", () => {
     expect(375 - (card?.x ?? 0) - (card?.width ?? 0)).toBeGreaterThanOrEqual(16);
     await page.setViewportSize({ width: 1920, height: 1080 });
     await open(page, "fresh-install", undefined, "signed-out");
-    const mark = await page.locator("img[src$='endgame-mark.svg']").first().boundingBox();
-    const lead = await page.getByRole("complementary", { name: "What Endgame does" }).getByRole("heading").first().boundingBox();
-    expect(Math.abs((mark?.y ?? 0) + (mark?.height ?? 0) / 2 - ((lead?.y ?? 0) + (lead?.height ?? 0) / 2))).toBeLessThanOrEqual(8);
     // No small-caps grey label: the aside opens on a heading in ink.
     expect(await page.getByRole("complementary", { name: "What Endgame does" }).getByRole("heading").first().evaluate((p) => getComputedStyle(p).textTransform)).toBe("none");
   });
@@ -427,15 +424,19 @@ test.describe("round four", () => {
     expect(Math.min(...heights)).toBeLessThan(Math.max(...heights));
   });
 
-  test("sign-in is one centred composition at laptop widths (console-desktop 40)", async ({ page }) => {
-    for (const width of [1280, 1512]) {
-      await page.setViewportSize({ width, height: 900 });
+  test("sign-in is two full-height panes from lg, the card centred in its own, at every desktop width (console-desktop 38, real-stack 5)", async ({ page }) => {
+    for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 1300]] as const) {
+      await page.setViewportSize({ width, height });
       await open(page, "fresh-install", undefined, "signed-out");
       const card = await page.getByRole("heading", { name: "Sign in" }).locator("xpath=ancestor::div[contains(@class,'shadow-card')][1]").boundingBox();
       const aside = await page.getByRole("complementary", { name: "What Endgame does" }).boundingBox();
-      const left = card?.x ?? 0;
-      const right = width - ((aside?.x ?? 0) + (aside?.width ?? 0));
-      expect(Math.abs(left - right), `${width}: lopsided`).toBeLessThanOrEqual(40);
+      if (!card || !aside) throw new Error("no card or aside");
+      expect(aside.x, `${width}: the aside starts at the left edge`).toBeLessThanOrEqual(1);
+      expect(Math.abs(aside.width - width / 2), `${width}: the aside is half the screen`).toBeLessThanOrEqual(2);
+      expect(aside.height, `${width}: the aside is the screen's height`).toBeGreaterThanOrEqual(height - 1);
+      const middle = width * 0.75;
+      expect(Math.abs(card.x + card.width / 2 - middle), `${width}: the card is centred in its pane`).toBeLessThanOrEqual(2);
+      expect(Math.abs(card.y + card.height / 2 - height / 2), `${width}: the card is centred in the height`).toBeLessThanOrEqual(24);
     }
   });
 
