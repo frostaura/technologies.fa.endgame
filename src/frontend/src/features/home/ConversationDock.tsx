@@ -30,6 +30,7 @@ import { useDockLayout } from "../conversation/dockLayout";
 import { contentsOf, suggestedPrompts, targetsOf, type Target } from "../conversation/scopeModel";
 import { answeredAt, interrupted, receiptsOf, segmentsOf, turnsOf, type HistoryTurn, type Receipt, type SaidLine } from "../conversation/turnModel";
 import { useDraftFiles } from "../conversation/useDraftFiles";
+import { useOpenAtLatestCard } from "../conversation/threadOpening";
 import { WorkCard } from "../conversation/WorkCard";
 import { CardApproval } from "../conversation/CardApproval";
 import { ReplyText } from "../conversation/ReplyText";
@@ -86,6 +87,8 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   const dock = useDockLayout();
   const variant = inSheet ? "sheet" : dock?.full ? "full" : "docked";
   const { behind, toLatest } = useFollowLatest(logRef);
+  // Opened, the thread shows the newest card's head, never a card sliced by the header (real-stack 12, conversation 4, 5).
+  useOpenAtLatestCard(logRef, key, !(variant === "docked" && !!dock?.collapsed && !dock?.drawerOpen));
   const [dragging, setDragging] = useState(false);
   const [threadBox, setThreadBox] = useState<HTMLDivElement | null>(null);
   const [said, setSaid] = useState("");
@@ -195,7 +198,7 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
             aria-live="off"
             aria-label={`Conversation with ${name}`}
             data-thread=""
-            className={cn("fade-y flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain py-5", full ? "px-0" : "px-4", inSheet && "pr-3")}
+            className={cn("fade-y flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain py-5", full ? "px-0" : "px-4", inSheet && "pr-3")}
           >
             <div className="flex w-full flex-col gap-5" data-full-column={full || undefined}>
               {history.kind === "loading" && (
@@ -309,18 +312,28 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
  * message box as it opens and back to the rail as it closes.
  */
 function Drawer({ onClose, inputId, children }: { onClose: () => void; inputId: string; children: ReactNode }) {
+  // The latest close, read by a listener set up once: the effect below runs as the drawer opens and closes, never on a
+  // render in between — which used to hand the focus back to the rail on every render, close a composer menu by its
+  // blur, and let the same Escape close the whole drawer (conversation 6).
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     requestAnimationFrame(() => document.getElementById(inputId)?.focus());
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+      // Escape closes the innermost layer only: a menu, a panel, a picture or a popover inside the drawer takes it first.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector("[data-composer-popover], [data-lightbox], [data-popover]:not([hidden])")) return;
+      close.current();
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
       opener?.focus();
     };
-  }, [onClose, inputId]);
+  }, [inputId]);
   return (
     <>
       <div aria-hidden data-drawer-scrim="" onClick={onClose} className="fixed inset-0 bg-ink/40 motion-safe:animate-fade" />
@@ -440,49 +453,24 @@ function scopeCrumbs(selection: Selection): { label: string; selection: Selectio
 }
 
 /**
- * Who you are talking to, at which level — the levels above as a way back up, an × to talk to the whole organisation
- * again — and, docked on a desktop, narrow or wide, full width, or collapsed. The title and the line under it wrap to two
- * lines rather than being cut (conversation 5, real-stack 4). A window with little height (`low:`) draws it as one line,
+ * Who you are talking to, at which level — one line naming the level and the way back up to the whole organisation
+ * (`LevelLine`) — and, docked on a desktop, narrow or wide, full width, or collapsed. The title and the line under it
+ * wrap to two balanced lines rather than being cut (conversation 5, real-stack 4, 14). A window with little height (`low:`) draws it as one line,
  * with the work under way as a count beside it. In a phone's or a tablet's sheet it is one compact design at every size
- * — the avatar, the title, the level, and the work under way as a count — tall enough for the sheet's close beside it.
+ * — the avatar, the level on one line, the title on one line with the work under way as a count beside it — with one
+ * close only, the sheet's (conversation 11).
  */
 function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full }: { selection: Selection; name: string; inSheet: boolean; onEmployeePage: boolean; busy: Busy[]; onGo: (s: Selection) => void; full: boolean }) {
   const dock = useDockLayout();
-  const crumbs = scopeCrumbs(selection);
-  // The level just above this one (for an employee, their own place): one line, the full way up in its tooltip.
-  const above = (selection.kind === "employee" ? crumbs : crumbs.slice(0, -1)).slice(1).slice(-1);
-  const narrowed = selection.kind !== "organisation";
-  const home = crumbs[0];
   const hint =
     selection.kind === "organisation"
       ? "Select a division, project or employee to narrow this."
       : selection.kind === "app"
-        ? `About ${name} only: ask about it, or ask for a change to it.`
+        ? `About ${name} only: ask about it, or ask for a change.`
         : onEmployeePage
-          ? `Only ${name} hears this, and answers from its job and what it remembers.`
+          ? `Only ${name} hears this, from its job and memory.`
           : null;
-  const level = (
-    <nav aria-label="What this conversation is about" className={cn("flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-ink-muted", inSheet ? "short:hidden" : "low:hidden")} data-level="">
-      <span className="shrink-0 text-eyebrow font-semibold uppercase">{LEVEL[selection.kind]}</span>
-      {above.length > 0 && (
-        <ol className="flex min-w-0 items-center gap-1">
-          {above.map((c) => (
-            <li key={c.selection.scope} className="flex min-w-0 items-center gap-1">
-              <span aria-hidden>· in</span>
-              <button type="button" onClick={() => onGo(c.selection)} aria-label={`Back up to ${c.label}`} title={`Talk to ${c.label}`} className="min-w-0 truncate rounded-xs hover:text-ink hover:underline touch:min-h-touch">
-                {c.label}
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-      {narrowed && home && (
-        <button type="button" onClick={() => onGo(home.selection)} aria-label={`Talk to all of ${home.label} again`} title={`Talk to all of ${home.label} again`} className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-ground hover:text-ink touch:min-h-touch touch:min-w-touch">
-          <X aria-hidden className="size-3.5" />
-        </button>
-      )}
-    </nav>
-  );
+  const level = <LevelLine selection={selection} onGo={onGo} className={inSheet ? "short:hidden" : "low:hidden"} />;
   // An employee talked to away from their own page: their record, one press from the header.
   const record = selection.kind === "employee" && selection.employeeId && !onEmployeePage && (
     <Link href={paths.employee(selection.employeeId)} aria-label={`See ${name}’s job, record and memory`} title={`See ${name}’s job, record and memory`} className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink">
@@ -493,30 +481,42 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
     return (
       <header data-pane-header="sheet" className="flex min-h-14 shrink-0 items-center gap-3 border-b py-1.5 pl-4 pr-14 short:min-h-12 short:py-1">
         <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="sm" shape={selection.kind === "employee" ? "round" : "square"} />
+        {/* The level has the header's whole width; the count of work under way sits beside the title (conversation 11). */}
         <div className="flex min-w-0 flex-1 flex-col">
           {level}
-          <h2 className="line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal short:line-clamp-1 short:text-sm">Talking to {name}</h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="min-w-0 flex-1 truncate font-sans text-base font-semibold leading-snug tracking-normal short:text-sm" title={`Talking to ${name}`}>
+              Talking to {name}
+            </h2>
+            {busy.length > 0 && <BusyCount busy={busy} compact />}
+            {record}
+          </div>
         </div>
-        {busy.length > 0 && <BusyCount busy={busy} />}
-        {record}
       </header>
     );
   return (
     <header data-pane-header="docked" className={cn("flex shrink-0 border-b py-3 low:py-1.5", full ? "justify-center gap-8 px-4 3xl:px-8" : "px-4")}>
       {/* Full width: the header keeps to the conversation's own column, as the thread and the composer do. */}
-      <div className={cn("flex w-full min-w-0 items-center gap-3", full && "max-w-prose")}>
-        <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="md" shape={selection.kind === "employee" ? "round" : "square"} className="low:hidden" />
-        <div className="flex min-w-0 flex-1 flex-col low:flex-row low:items-center low:gap-2">
-          {level}
-          <h2 className="line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal low:line-clamp-1 low:min-w-0 low:flex-1 low:text-sm">Talking to {name}</h2>
+      {/*
+        Two rows: the level across the top, beside the pane's controls, so it has the header's width and stays one line
+        (conversation 12); then who is talked to, the title with the whole width under it. A low window: one line.
+      */}
+      <div className={cn("flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 low:flex-nowrap", full && "max-w-prose")}>
+        <span className="order-1 flex min-w-0 flex-1 low:hidden">{level}</span>
+        <span aria-hidden className="order-2 basis-full low:hidden" />
+        <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="md" shape={selection.kind === "employee" ? "round" : "square"} className="order-3 low:hidden" />
+        <div className="order-3 flex min-w-0 flex-1 flex-col low:flex-row low:items-center low:gap-2">
+          <h2 className="wrap-balance line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal low:line-clamp-1 low:min-w-0 low:flex-1 low:text-sm" title={`Talking to ${name}`}>
+            Talking to {name}
+          </h2>
           {hint && <span className="line-clamp-2 text-xs text-ink-muted low:hidden">{hint}</span>}
         </div>
         {busy.length > 0 && (
-          <span className="hidden low:block">
+          <span className="order-3 hidden low:block">
             <BusyCount busy={busy} />
           </span>
         )}
-        <div className="-mr-2 flex shrink-0 items-center self-start low:self-center" role="group" aria-label="The pane">
+        <div className="order-1 -my-1.5 -mr-2 flex shrink-0 items-center low:order-4 low:my-0" role="group" aria-label="The pane">
           {record}
           {/* Wider only where the page has room to give it: never laid over the page (conversation 1). */}
           {dock && !dock.full && dock.canWiden && (
@@ -541,6 +541,39 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
   );
 }
 
+/**
+ * The level being talked to, on ONE line in every header (conversation 11, 12): its kind, then the way back up as a
+ * trail — the organisation first (pressed, the whole organisation is talked to again) and the level just above last,
+ * the full way up in its tooltip — each a labelled press. The trail is cut with an ellipsis before it ever wraps; no bare
+ * × sits in it, so a sheet's header has one close only.
+ */
+function LevelLine({ selection, onGo, className }: { selection: Selection; onGo: (s: Selection) => void; className?: string }) {
+  const crumbs = scopeCrumbs(selection);
+  // For an employee, their own place is the way up; for any other level, the levels above it.
+  const way = selection.kind === "employee" ? crumbs : crumbs.slice(0, -1);
+  const shown = way.length > 2 ? [way[0], way[way.length - 1]].filter((c) => c !== undefined) : way;
+  return (
+    <nav aria-label="What this conversation is about" className={cn("flex min-w-0 items-center gap-x-1 overflow-hidden whitespace-nowrap text-xs text-ink-muted", className)} data-level="" title={way.map((c) => c.label).join(" › ") || undefined}>
+      <span className="shrink-0 text-eyebrow font-semibold uppercase">{LEVEL[selection.kind]}</span>
+      {shown.length > 0 && <span aria-hidden className="shrink-0">·</span>}
+      {shown.map((c, i) => (
+        <span key={c.selection.scope} className={cn("flex min-w-0 items-center gap-1", i === 0 && shown.length > 1 && "shrink-[3]")}>
+          {i > 0 && <span aria-hidden className="shrink-0">›</span>}
+          <button
+            type="button"
+            onClick={() => onGo(c.selection)}
+            aria-label={i === 0 ? `Talk to all of ${c.label} again` : `Back up to ${c.label}`}
+            title={i === 0 ? `Talk to all of ${c.label} again` : `Talk to ${c.label}`}
+            className="min-w-0 truncate rounded-xs hover:text-ink hover:underline touch:-my-2.5 touch:min-h-touch"
+          >
+            {c.label}
+          </button>
+        </span>
+      ))}
+    </nav>
+  );
+}
+
 function HeaderButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-label={label} title={label} aria-pressed={pressed} className="flex min-h-touch min-w-touch items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink">
@@ -550,7 +583,7 @@ function HeaderButton({ label, onClick, pressed, children }: { label: string; on
 }
 
 /** The work under way here as a count (a low window, a phone's sheet); opened, who is doing what, in the one popover. */
-function BusyCount({ busy }: { busy: Busy[] }) {
+function BusyCount({ busy, compact = false }: { busy: Busy[]; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -564,7 +597,7 @@ function BusyCount({ busy }: { busy: Busy[] }) {
         aria-label={`${busy.length} at work here`}
         title={`${busy.length} at work here`}
         data-busy-count=""
-        className="flex min-h-touch items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-ink-muted hover:bg-ground hover:text-ink"
+        className={cn("flex min-h-touch items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-ink-muted hover:bg-ground hover:text-ink", compact && "-my-2.5")}
       >
         <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
         {busy.length} at work

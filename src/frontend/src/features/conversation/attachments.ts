@@ -42,7 +42,8 @@ export function extensionOf(name: string): string {
 export function formatBytes(n: number): string {
   if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(n >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
   if (n >= 1024) return `${Math.round(n / 1024)} KB`;
-  return `${n} ${n === 1 ? "byte" : "bytes"}`;
+  // "300 B": a size that never wraps in a chip (conversation 16).
+  return `${n} B`;
 }
 
 /** The limits as one sentence, for the composer: what may be attached, before anyone tries. */

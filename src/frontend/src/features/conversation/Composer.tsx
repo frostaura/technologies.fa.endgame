@@ -79,8 +79,8 @@ export interface ComposerProps {
 
 /** The width from which the composer's tools are named under their icons (a phone at 375 included); narrower, icons with their names in a tooltip. */
 const LABELLED_FROM = 340;
-/** The width from which files waiting to go sit two across. */
-const TWO_ACROSS_FROM = 340;
+/** The width from which files waiting to go sit two across: narrower (a phone), one across, so a name keeps its words (conversation 16). */
+const TWO_ACROSS_FROM = 420;
 /** The window height below which the tools are never named under their icons (`short:`). */
 const SHORT_FROM = 500;
 
@@ -213,7 +213,9 @@ export function Composer(p: ComposerProps) {
 
   const imagesRefused = !!(p.files.images && caps && !caps.attachments.images);
   const blocked = p.files.uploading ? "Wait for the files to be added." : imagesRefused ? imageRefusal(caps, p.name) : null;
-  const empty = p.draft.trim().length === 0 && p.files.ready.length === 0;
+  // A "/" or "@" a tool put in the box while its menu is open is not a message: Send stays off (conversation 18).
+  const typed = open && before.current !== null ? before.current : p.draft;
+  const empty = typed.trim().length === 0 && p.files.ready.length === 0;
   const canSend = !empty && !blocked && p.estimate.kind !== "loading";
   // While a reply is being written and nothing new is typed, the send button is the stop button, in the same place.
   const stopping = p.live && empty;
