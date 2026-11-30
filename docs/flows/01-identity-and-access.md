@@ -210,7 +210,7 @@ Checked against the screens again on 2026-11-25, when every flow here was script
 - **Steps:**
   1. The page shows the heading **"Operator access"** and the line "Every time someone from FrostAura entered {Org} or acted on it, newest first. It is never silent, and only the Owner can read it."
   2. While it loads: "Loading the operator log", with three skeleton cards.
-  3. The newest 500 entries appear as one table, the list "Operator log", with the columns "When" (the date and time), "What was done" (a plain-words title) and "By" (the operator's name and e-mail, or "A FrostAura operator"). Where its column is narrow the rows become a list of cards, each column named beside its value.
+  3. The newest 500 entries appear as one table, the list "Operator log", with the columns "When" (the date and time), "What was done" (a plain-words title) and "By" (the operator's name, its e-mail in the tooltip, or "A FrostAura operator"). Where its column is narrow the rows become a list of cards, each column named beside its value.
   4. In technical mode each row also shows the raw action and its JSON detail.
 - **You know it worked when:** the list labelled "Operator log" shows entries, or the empty state.
 - **Variations and refusals:**
