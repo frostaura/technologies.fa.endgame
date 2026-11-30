@@ -170,7 +170,7 @@ Checked against the screens again on 2026-11-25, when every flow here was script
 - **Learn first:** ID-02
 - **What you learn:** one account can hold several passkeys, so losing one device never locks you out.
 - **Steps:**
-  1. "Your passkeys" (its own row: why a passkey, on the left; the passkeys themselves on the right) reads "<n> passkeys can sign you in." and "Add one from each phone and computer you use, so losing one never locks you out."
+  1. "Your passkeys" (its own row: why a passkey, on the left; how many you hold on the right — a count, since the control plane keeps only each passkey's public half) reads "<n> passkeys are registered to this account. Each lives on the device or in the password manager it was made with, and either one (any of them) can sign you in." and "Add one from each phone and computer you use, so losing one never locks you out."
   2. Press **"Add another passkey"**; it reads "Waiting for your device…". Approve on the device.
   3. "The new passkey is saved. Either one signs you in now." (with three or more: "Any of them signs you in now.") The count goes up.
 - **You know it worked when:** the count is one higher and the saved message shows.
