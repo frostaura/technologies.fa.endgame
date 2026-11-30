@@ -18,6 +18,7 @@ import { BellIcon } from "../notifications/NotificationFeed";
 import { useUnread } from "../notifications/useUnread";
 import type { Crumb } from "./AppShell";
 import { crumbShort } from "./crumbs";
+import { isTypingField, phoneTab } from "./phoneModel";
 import { ModeToggle, SignOut } from "./shellControls";
 import { askToOpenTalkOnArrival } from "./talkContext";
 
@@ -116,18 +117,10 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
 }
 
 /**
- * Whether a field on the page is being typed into (a text box, a text area, a select, something editable): the phone's
- * bar and header step aside for the keyboard — on a phone the keyboard takes half the screen, and with the header, the
- * bar and a page's action bar all kept, one line of the field was left (console-small 3, FUNCTIONAL). The root carries
- * `data-typing` (the bar hides on it) and `--nav-safe` drops to the safe area, so a page's sticky action bar docks to the
- * keyboard. A sheet's own field (the conversation) is the sheet's to place, so a field inside a dialog does not count.
+ * Whether a field on the page is being typed into (`isTypingField`): the phone's bar and header step aside for the
+ * keyboard (console-small 3). The root carries `data-typing` (the bar hides on it) and `--nav-safe` drops to the safe
+ * area, so a page's sticky action bar docks to the keyboard.
  */
-export function isTypingField(el: Element | null): boolean {
-  if (!(el instanceof HTMLElement) || el.closest("[role='dialog']")) return false;
-  if (el.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
-  return el instanceof HTMLInputElement && !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image", "hidden"].includes(el.type);
-}
-
 function useTyping() {
   const [typing, setTyping] = useState(false);
   useEffect(() => {
@@ -322,19 +315,6 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { credit
       <MoreSheet open={more} onClose={() => setMore(false)} />
     </>
   );
-}
-
-/**
- * Which tab of the bar a page belongs to, so the bar always shows where you are (console-small 1): the org chart and
- * what hangs off it — an app, an idea, a run, an employee, a new idea — are Home's; the pages listed under More (and
- * your account) are More's; Alerts and Credits are their own.
- */
-export function phoneTab(pathname: string): "home" | "alerts" | "credits" | "more" {
-  if (pathname === paths.notifications()) return "alerts";
-  if (pathname === paths.credits()) return "credits";
-  const first = pathname.split("/")[1] ?? "";
-  if (["tree", "hires", "autonomy", "suggestions", "people", "secrets", "assistants", "operator-access", "operator", "system", "account"].includes(first)) return "more";
-  return "home";
 }
 
 /** A balance short enough for a bar's slot: "1,840", "12k", "−120". */

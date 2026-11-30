@@ -162,7 +162,7 @@ function savedPasskey(total: number): string {
  * control plane keeps only each passkey's public half and a count is all it serves, so the page names where they live
  * rather than promising a list it cannot show.
  */
-export function passkeyLine(total: number): string {
+function passkeyLine(total: number): string {
   if (total === 0) return "No passkey is registered to this account yet.";
   const which = total === 1 ? "it" : total === 2 ? "either one" : "any of them";
   return `${plural(total, "passkey")} ${total === 1 ? "is" : "are"} registered to this account. Each lives on the device or in the password manager it was made with, and ${which} can sign you in.`;

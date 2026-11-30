@@ -328,7 +328,7 @@ describe("the one confirmation, one layout everywhere (round five)", () => {
     const card = screen.getByRole("group", { name: "Pointed" });
     expect(card.hasAttribute("data-pointer")).toBe(true);
     expect(card.style.marginLeft).toBe("100px");
-    expect(card.style.getPropertyValue("--confirm-pointer")).toBe("40px");
+    expect((card.querySelector("[data-confirm-pointer]") as HTMLElement | null)?.style.left).toBe("40px");
     spy.mockRestore();
     column.remove();
   });

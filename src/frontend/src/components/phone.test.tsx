@@ -246,7 +246,7 @@ describe("the bottom bar", () => {
 
 describe("the bottom bar, round five", () => {
   it("marks the tab every page belongs to, so the bar always shows where you are (console-small 1)", async () => {
-    const { phoneTab } = await import("@/features/shell/PhoneShell");
+    const { phoneTab } = await import("@/features/shell/phoneModel");
     expect(phoneTab("/")).toBe("home");
     for (const p of ["/apps/a1", "/runs/r1", "/ideas/i1", "/employees/e1", "/start"]) expect(phoneTab(p), p).toBe("home");
     for (const p of ["/tree", "/people", "/hires", "/hires/h1", "/secrets", "/autonomy", "/system", "/account", "/operator", "/assistants"]) expect(phoneTab(p), p).toBe("more");
@@ -264,7 +264,7 @@ describe("the bottom bar, round five", () => {
 
 describe("typing on a phone (console-small 3)", () => {
   it("counts a text box, a text area and a select as typing, never a check box, a button or a sheet's own field", async () => {
-    const { isTypingField } = await import("@/features/shell/PhoneShell");
+    const { isTypingField } = await import("@/features/shell/phoneModel");
     const make = (html: string) => {
       const host = document.createElement("div");
       host.innerHTML = html;

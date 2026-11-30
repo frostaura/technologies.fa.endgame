@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
@@ -21,14 +21,14 @@ if (typeof document !== "undefined")
  * Anchor `card` horizontally to the control that opened it: under it, starting at its left edge when the
  * control sits in the left half of the card's column, ending at its right edge when it sits in the right
  * half. Vertically the card is in the flow — the page puts it in the same row or cell as its trigger, so it
- * pushes what follows down and never covers the next row. Its pointer (`--confirm-pointer`, the distance from
- * the card's left edge) is set over the middle of the control, so the card reads as that control's, wherever
+ * pushes what follows down and never covers the next row. Its pointer (the distance from the card's left edge, which
+ * it returns) is set over the middle of the control, so the card reads as that control's, wherever
  * the page put it.
  */
-function anchorToTrigger(el: HTMLElement | null) {
+function anchorToTrigger(el: HTMLElement | null): number | null {
     const column = el?.parentElement;
     const press = lastPress;
-    if (!el || !column || !press || Date.now() - press.at > 2000) return;
+    if (!el || !column || !press || Date.now() - press.at > 2000) return null;
     // The column's content box: the card lines up with the trigger inside the column's own padding.
     const outer = column.getBoundingClientRect();
     const pad = getComputedStyle(column);
@@ -37,7 +37,7 @@ function anchorToTrigger(el: HTMLElement | null) {
     const box = { left, right, width: right - left };
     const width = Math.min(el.getBoundingClientRect().width, box.width);
     const trigger = press.rect;
-    if (trigger.right < box.left || trigger.left > box.right) return;
+    if (trigger.right < box.left || trigger.left > box.right) return null;
     const atRight = trigger.left + trigger.width / 2 > box.left + box.width / 2;
     const offset = atRight ? Math.max(0, box.right - trigger.right) : Math.max(0, trigger.left - box.left);
     const shift = Math.min(offset, Math.max(0, box.width - width));
@@ -48,10 +48,7 @@ function anchorToTrigger(el: HTMLElement | null) {
     const cardLeft = atRight ? box.right - shift - width : box.left + shift;
     const middle = trigger.left + trigger.width / 2 - cardLeft;
     // Only where it really points at the control: a card that could not reach it shows no pointer.
-    if (middle >= 16 && middle <= width - 16) {
-      el.style.setProperty("--confirm-pointer", `${Math.round(middle)}px`);
-      el.dataset.pointer = "";
-    }
+    return middle >= 16 && middle <= width - 16 ? Math.round(middle) : null;
 }
 
 /**
@@ -106,7 +103,8 @@ export function ConfirmCard({
 }) {
   const ref = useRef<HTMLElement>(null);
   const questionId = useId();
-  useLayoutEffect(() => anchorToTrigger(ref.current), []);
+  const [pointer, setPointer] = useState<number | null>(null);
+  useLayoutEffect(() => setPointer(flat ? null : anchorToTrigger(ref.current)), [flat]);
   // It opens where it was asked for, and all of it comes into view — above a phone's bottom bar (its scroll margin).
   useEffect(() => {
     const el = ref.current;
@@ -116,6 +114,10 @@ export function ConfirmCard({
   }, [focus]);
   const body = (
     <>
+      {/* The pointer: a small notch in the card's own edge, over the middle of the control that asked. */}
+      {pointer !== null && (
+        <span aria-hidden data-confirm-pointer="" style={{ left: pointer }} className="absolute -top-1.5 size-3 -translate-x-1/2 rotate-45 border-l border-t border-border-strong bg-surface" />
+      )}
       <p id={questionId} className="font-semibold text-ink">
         {question}
       </p>
@@ -143,20 +145,16 @@ export function ConfirmCard({
     !children && "sm:w-fit sm:min-w-80",
     flat
       ? "pt-2"
-      : cn(
-          "relative mt-2 rounded-md border border-border-strong bg-surface p-4 shadow-raised",
-          // The pointer: a small notch in the card's own edge, over the middle of the control that asked.
-          "data-[pointer]:before:absolute data-[pointer]:before:-top-1.5 data-[pointer]:before:left-[var(--confirm-pointer)] data-[pointer]:before:size-3 data-[pointer]:before:-translate-x-1/2 data-[pointer]:before:rotate-45 data-[pointer]:before:border-l data-[pointer]:before:border-t data-[pointer]:before:border-border-strong data-[pointer]:before:bg-surface data-[pointer]:before:content-['']",
-        ),
+      : "relative mt-2 rounded-md border border-border-strong bg-surface p-4 shadow-raised",
     className,
   );
   const keys = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
   return onSubmit ? (
-    <form ref={ref as RefObject<HTMLFormElement>} data-confirm="" aria-label={label} tabIndex={-1} onKeyDown={keys} onSubmit={onSubmit} className={look}>
+    <form ref={ref as RefObject<HTMLFormElement>} data-confirm="" data-pointer={pointer !== null ? "" : undefined} aria-label={label} tabIndex={-1} onKeyDown={keys} onSubmit={onSubmit} className={look}>
       {body}
     </form>
   ) : (
-    <div ref={ref as RefObject<HTMLDivElement>} data-confirm="" role={role} aria-label={label} aria-describedby={questionId} tabIndex={-1} onKeyDown={keys} className={look}>
+    <div ref={ref as RefObject<HTMLDivElement>} data-confirm="" data-pointer={pointer !== null ? "" : undefined} role={role} aria-label={label} aria-describedby={questionId} tabIndex={-1} onKeyDown={keys} className={look}>
       {body}
     </div>
   );
