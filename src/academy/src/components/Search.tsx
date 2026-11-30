@@ -11,11 +11,13 @@ import { Inline } from "./Inline.tsx";
  * Instant search over titles, steps, on-screen labels, refusal messages and flow ids. `/` focuses
  * it from anywhere; arrows move through the results; Enter opens one; Escape closes. `inline` sets the
  * results in the page's flow rather than over it (the phone's menu sheet, where there is no room to
- * drop a list over anything); `onChoose` is told when a result is opened.
+ * drop a list over anything); `initial` is the query already shown (the results page); `onChoose` is
+ * told when a result is opened.
  */
-export function Search({ scope = "client", autoFocus = false, inline = false, onChoose }: { scope?: "client" | "operator"; autoFocus?: boolean; wide?: boolean; inline?: boolean; onChoose?: () => void }) {
+export function Search({ scope = "client", autoFocus = false, inline = false, initial = "", onChoose }: { scope?: "client" | "operator"; autoFocus?: boolean; wide?: boolean; inline?: boolean; initial?: string; onChoose?: () => void }) {
   const progress = useProgress();
-  const [q, setQ] = useState("");
+  // On the results page the box carries the query it shows, ready to refine.
+  const [q, setQ] = useState(initial);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);

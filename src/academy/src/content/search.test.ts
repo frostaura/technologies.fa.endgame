@@ -2,7 +2,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFlows } from "../../tools/parse-flows.ts";
-import { buildIndex, loadIndex, search, tokenize } from "./search.ts";
+import { buildIndex, loadIndex, queryUnits, required, search, tokenize } from "./search.ts";
 
 const content = parseFlows(path.resolve(import.meta.dirname, "../../../../docs/flows"));
 // The index the site loads: serialised at build, read back with the same options.
@@ -36,8 +36,39 @@ describe("search", () => {
     expect(hits.every((h) => !operator.has(h.id))).toBe(true);
   });
 
-  it("falls back to any word when every word together finds nothing, and returns nothing for nothing", () => {
-    expect(search(index, "passkey zzzqqq", all).length).toBeGreaterThan(0);
+  it("requires every meaningful word, so a phrase with one unknown word finds nothing", () => {
+    // Round four: this query offered "See all 289 results", matched on "will" and "long" alone.
+    expect(search(index, "a very long query that will find nothing xyzzy", all, 400)).toEqual([]);
+    expect(search(index, "passkey zzzqqq", all)).toEqual([]);
     expect(search(index, "   ", all)).toEqual([]);
+  });
+
+  it("ignores stopwords, and every result carries every word asked for", () => {
+    const withStops = search(index, "how do I invite someone to the organisation", all, 400).map((h) => h.id);
+    const bare = search(index, "invite someone organisation", all, 400).map((h) => h.id);
+    expect(withStops).toEqual(bare);
+    expect(bare.length).toBeGreaterThan(0);
+    const one = search(index, "invite", all, 400).length;
+    expect(bare.length).toBeLessThan(one);
+  });
+
+  it("narrows as words are added, never widens", () => {
+    const a = search(index, "backup", all, 400).length;
+    const ab = search(index, "backup restore", all, 400).length;
+    expect(ab).toBeGreaterThan(0);
+    expect(ab).toBeLessThanOrEqual(a);
+  });
+
+  it("lets a long pasted message miss one word, and ranks the flows that match every word first", () => {
+    expect(required(3)).toBe(3);
+    expect(required(5)).toBe(5);
+    expect(required(6)).toBe(5);
+    const hits = search(index, "Endgame is invite-only. Sign in, or register with the invitation code you were sent somewhere", all).map((h) => h.id);
+    expect(hits.slice(0, 3)).toContain("ID-07");
+  });
+
+  it("searches a query of stopwords alone as typed rather than returning nothing for a real word", () => {
+    expect(queryUnits("the and of")).toEqual([]);
+    expect(search(index, "it", all, 5).length).toBeGreaterThan(0);
   });
 });
