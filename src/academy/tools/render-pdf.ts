@@ -1,8 +1,9 @@
 import { inflateSync } from "node:zlib";
 import path from "node:path";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { chromium, type Page } from "@playwright/test";
 import { serve } from "./serve.ts";
+import { pack } from "./pdf-pack.ts";
 import { roles } from "../../frontend/src/lib/tokens.ts";
 
 /**
@@ -77,6 +78,27 @@ export function summary(pdf: Buffer): { pages: number; bookmarks: number } {
   return { pages: pageList(objs).length, bookmarks };
 }
 
+/**
+ * The fonts a PDF embeds, by kind. Text must be set in real fonts (Type0 or TrueType), whose glyphs
+ * map back to their characters: Chromium draws a variable font's glyphs as Type 3 pictures, and a
+ * reader then reads that text back in fragments ("Talk t / o a projec / t"), so search, copy and
+ * screen readers get broken words. The print version is set in static faces (src/index.css).
+ */
+export function fonts(pdf: Buffer): { type3: number; embedded: string[] } {
+  let type3 = 0;
+  const embedded = new Set<string>();
+  for (const body of objects(pdf).values()) {
+    if (!/\/Type\s*\/Font\b/.test(body)) continue;
+    const subtype = /\/Subtype\s*\/(\w+)/.exec(body)?.[1];
+    if (subtype === "Type3") type3++;
+    else if (subtype === "Type0") {
+      const base = /\/BaseFont\s*\/[A-Z]{6}\+([\w-]+)/.exec(body)?.[1];
+      if (base) embedded.add(base);
+    }
+  }
+  return { type3, embedded: [...embedded].sort() };
+}
+
 /** Each flow's page, 1-based, from the named destinations Chromium writes for `#flow-<ID>` anchors. */
 export function flowPages(pdf: Buffer): Record<string, number> {
   const objs = objects(pdf);
@@ -96,16 +118,27 @@ export function flowPages(pdf: Buffer): Record<string, number> {
   return out;
 }
 
-/** The running header and the page number, set in the console's muted ink (Chromium draws them outside the page's own CSS). */
+/**
+ * The running header and the page number, set in the console's muted ink (Chromium draws them
+ * outside the page's own CSS) and in the static print face, carried in the template itself: the
+ * system's own face is a variable one on a Mac, which would reach the PDF as Type 3 pictures.
+ */
 const muted = roles.ink.muted;
-const HEADER = (title: string) => `<div style="width:100%;font:11px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm">${title}</div>`;
-const FOOTER = `<div style="width:100%;font:11px Inter,system-ui,sans-serif;color:${muted};padding:0 12mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`;
+const face = `data:font/woff;base64,${readFileSync(path.resolve(import.meta.dirname, "../src/theme/print-fonts/inter-400.woff")).toString("base64")}`;
+const FACE = `<style>@font-face{font-family:"Inter Print";src:url(${face}) format("woff")}</style>`;
+const HEADER = (title: string) => `${FACE}<div style="width:100%;font:11px 'Inter Print','Helvetica Neue',Arial,sans-serif;color:${muted};padding:0 12mm">${title}</div>`;
+const FOOTER = `${FACE}<div style="width:100%;font:11px 'Inter Print','Helvetica Neue',Arial,sans-serif;color:${muted};padding:0 12mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`;
 
 async function render(page: Page, route: string, title: string): Promise<Buffer> {
   await page.goto(`http://127.0.0.1:${port}/academy/${route}`);
   await page.waitForSelector("html[data-print=ready]");
-  await page.evaluate(() => document.fonts.ready);
   await page.emulateMedia({ media: "print" });
+  // The print faces (static, so the PDF carries real text: src/index.css) are fetched only once
+  // print styles apply: load every one before printing, or a page could be set in a fallback.
+  await page.evaluate(async () => {
+    await Promise.all([...document.fonts].filter((f) => f.family.replace(/"/g, "").endsWith(" Print")).map((f) => f.load()));
+    await document.fonts.ready;
+  });
   return page.pdf({
     format: "A4",
     printBackground: true,
@@ -136,14 +169,18 @@ async function main() {
       const second = await browser.newPage();
       second.on("pageerror", (e) => errors.push(e.message));
       await second.addInitScript((p) => ((window as unknown as { __pages?: Record<string, number> }).__pages = p), pages);
-      const pdf = await render(second, route, title);
+      // Its small objects packed into compressed object streams: the structure a screen reader reads costs a fraction of the bytes (tools/pdf-pack.ts).
+      const pdf = pack(await render(second, route, title));
       await second.close();
       writeFileSync(path.join(dir, file), pdf);
       if (errors.length) throw new Error(`${file}: ${errors.join("; ")}`);
       // A download, not a payload: the academy holds itself to its budget rather than creeping past it.
       if (pdf.length > PDF_BUDGET) throw new Error(`${file} is ${(pdf.length / 1e6).toFixed(2)} MB, over its ${PDF_BUDGET / 1e6} MB budget: tighten the print copies (tools/capture-shots.ts)`);
+      // Real text, never pictures of letters: a Type 3 font is a variable face that reached the PDF.
+      const { type3, embedded } = fonts(pdf);
+      if (type3) throw new Error(`${file} draws ${type3} font${type3 === 1 ? "" : "s"} as Type 3 pictures, so its text reads back in fragments: set that text in a static print face (src/index.css, tools/print-fonts.py)`);
       const { pages: count, bookmarks } = summary(pdf);
-      process.stdout.write(`Rendered ${path.join(path.relative(process.cwd(), dir), file)}: ${(pdf.length / 1e6).toFixed(1)} MB, ${count} pages, ${bookmarks} bookmarks, ${Object.keys(pages).length} flows with page numbers\n`);
+      process.stdout.write(`Rendered ${path.join(path.relative(process.cwd(), dir), file)}: ${(pdf.length / 1e6).toFixed(1)} MB, ${count} pages, ${bookmarks} bookmarks, ${Object.keys(pages).length} flows with page numbers, fonts ${embedded.join(", ")}\n`);
       await page.close();
     }
   } finally {

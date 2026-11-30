@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { flowPages, summary } from "./render-pdf.ts";
+import { flowPages, fonts, summary } from "./render-pdf.ts";
 
 /** A small PDF as Chromium writes one: plain objects, and more of them packed in a deflated object stream. */
 function pdf(): Buffer {
@@ -36,5 +36,17 @@ describe("reading a rendered PDF", () => {
 
   it("finds the page each flow's anchor landed on", () => {
     expect(flowPages(pdf())).toEqual({ "ID-01": 2, "APP-12": 3 });
+  });
+
+  it("tells real fonts from Type 3 pictures of letters, packed or not", () => {
+    const real = Buffer.from(
+      ["%PDF-1.7", "20 0 obj << /Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Inter-Regular /ToUnicode 21 0 R >> endobj", "22 0 obj << /Type /Font /Subtype /Type0 /BaseFont /BAAAAA+Menlo-Regular >> endobj", "%%EOF"].join("\n"),
+      "latin1",
+    );
+    expect(fonts(real)).toEqual({ type3: 0, embedded: ["Inter-Regular", "Menlo-Regular"] });
+    // What Chromium writes for a variable face: a Type 3 font with no name, its glyphs drawn as paths.
+    const variable = Buffer.from(["%PDF-1.7", "30 0 obj << /Type /Font /Subtype /Type3 /FontMatrix [1 0 0 1 0 0] /CharProcs 31 0 R >> endobj", "%%EOF"].join("\n"), "latin1");
+    expect(fonts(variable).type3).toBe(1);
+    expect(fonts(pdf())).toEqual({ type3: 0, embedded: [] });
   });
 });

@@ -12,7 +12,8 @@ import { PRINT_SHOT, printMmPerPx } from "../src/theme/tokens.ts";
  *   that sticks to the top included — with the same padding on every side (`alone`).
  * - The crop is the nearest enclosing card of a reasonable size (a bordered, shadowed or filled box,
  *   a list item, a section, a dialog), plus padding, grown to a minimum so a small card keeps its
- *   surroundings, kept inside the screen.
+ *   surroundings, kept inside the screen — and then brought in to what it shows, so empty ground
+ *   beside or under the subject is never pictured (`trim`).
  * - A card wider or taller than a page can print legibly is not taken whole: the crop is then the
  *   control with its surroundings.
  * - No line of text and no box is cut: an edge that crosses one moves in to leave it out, or, where
@@ -279,9 +280,21 @@ export function cropFor(input: Scene): Crop {
 
 const rounded = (b: Box) => box(Math.floor(b.x), Math.floor(b.y), Math.ceil(right(b)), Math.ceil(bottom(b)));
 
+/**
+ * Takes in no empty ground: each edge comes in to the padding round what the crop actually shows —
+ * its subject, and every line and box wholly inside it — so a small control's picture is not grown
+ * into a blank band of page below or beside it. Only ever in, never out.
+ */
+export function trim(crop: Box, keep: Box, scene: Pick<Scene, "lines" | "boxes">): Box {
+  const shown = [keep, ...scene.lines, ...(scene.boxes ?? [])].filter((t) => t.width > 0 && t.height > 0 && contains(crop, t, 0.5));
+  if (!shown.length) return crop;
+  const held = shown.reduce((u, t) => union(u, t));
+  return box(Math.max(crop.x, held.x - CROP.pad), Math.max(crop.y, held.y - CROP.pad), Math.min(right(crop), right(held) + CROP.pad), Math.min(bottom(crop), bottom(held) + CROP.pad));
+}
+
 function finish(placed: Box, focus: Box, scene: Scene, vw: number, vh: number): Crop {
   const keep = box(Math.max(placed.x, focus.x), Math.max(placed.y, focus.y), Math.min(right(placed), right(focus)), Math.min(bottom(placed), bottom(focus)));
-  const snapped = rounded(snap(placed, scene.lines, keep, vw, vh, scene.boxes ?? []));
+  const snapped = rounded(trim(snap(placed, scene.lines, keep, vw, vh, scene.boxes ?? []), keep, scene));
   const inside = scene.lines.filter((l) => contains(snapped, l) && intersects(snapped, l) && l.font > 0);
   return { box: snapped, font: inside.length ? Math.min(...inside.map((l) => l.font)) : 0 };
 }

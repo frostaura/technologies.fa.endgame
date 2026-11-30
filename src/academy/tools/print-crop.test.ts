@@ -22,8 +22,9 @@ describe("a step's print crop", () => {
     expect(contains(crop.box, card)).toBe(true);
   });
 
-  it("grows a small card to the minimum size, still inside the screen", () => {
-    const crop = cropFor(scene({ target: b(1100, 700, 60, 40), ancestors: [{ box: b(1000, 680, 170, 70), card: true }] }));
+  it("grows a small card to the minimum size where there is screen around it to show, still inside the screen", () => {
+    const around = [line(830, 603, 100), line(830, 735, 100)];
+    const crop = cropFor(scene({ target: b(1100, 700, 60, 40), ancestors: [{ box: b(1000, 680, 170, 70), card: true }], lines: around }));
     expect(crop.box.width).toBeGreaterThanOrEqual(CROP.minWidth);
     expect(crop.box.height).toBeGreaterThanOrEqual(CROP.minHeight);
     expect(crop.box.x + crop.box.width).toBeLessThanOrEqual(viewport.width);
@@ -102,5 +103,14 @@ describe("a step's print crop", () => {
     expect(row.alone).toBeUndefined();
     const cut = cropFor(scene({ target: b(320, 700, 100, 30), ancestors: [{ box: b(300, 600, 500, 300), card: true }] }));
     expect(cut.alone).toBeUndefined();
+  });
+
+  it("never pictures a blank band of page: the crop comes in to the padding round what it shows (round four, p11)", () => {
+    // A header row ringed at its right end, with nothing but empty ground under the header.
+    const target = b(1050, 12, 100, 40);
+    const lines = [line(900, 22, 60), line(1070, 22, 60)];
+    const crop = cropFor(scene({ target, ring: b(1046, 8, 108, 48), ancestors: [{ box: b(0, 0, 1180, 64), card: true }], lines }));
+    expect(contains(crop.box, target)).toBe(true);
+    expect(crop.box.y + crop.box.height).toBeLessThanOrEqual(8 + 48 + CROP.pad + 1);
   });
 });

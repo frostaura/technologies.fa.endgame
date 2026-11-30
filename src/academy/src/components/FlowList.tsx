@@ -44,16 +44,18 @@ export function FlowList({ flows, numbered = false, next, first, hideReach = fal
             <a href={href(`/flow/${f.id}`)} className={`group flex items-start gap-3 px-4 py-4 transition-colors hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0 sm:gap-4 sm:px-6 ${isNext ? "bg-primary-tint/60" : ""}`}>
               {/* Number, mark and title share the title's first line. */}
               {numbered && <span className="w-6 shrink-0 text-right text-sm font-medium leading-6 tabular-nums text-ink-muted">{i + 1}</span>}
-              <ProgressDot state={stateOf(progress, f.id)} className="mt-0.5" />
+              {/* A reference entry (no steps) is a note, not a lesson: no done mark, its place kept so titles align. */}
+              {f.steps.length ? <ProgressDot state={stateOf(progress, f.id)} className="mt-0.5" /> : <span className="h-5 w-5 shrink-0" aria-hidden="true" />}
               <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:gap-3">
                 <span className="whitespace-nowrap font-mono text-xs font-semibold leading-6 text-primary-link sm:w-16 sm:shrink-0">{f.id}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {/* On a very wide screen what it teaches sits beside the title, so the row uses its width. */}
+                <span className="min-w-0 flex-1 3xl:grid 3xl:grid-cols-2 3xl:gap-x-8">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 3xl:self-start">
                     <span className="min-w-0 break-words text-base font-medium leading-6 text-ink group-hover:text-primary-link">{f.title}</span>
                     {isNext && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-ink">Next up</span>}
                     {!hideReach && f.reach !== "screen" && <ReachChip reach={f.reach} />}
                   </span>
-                  {f.whatYouLearn ? <span className="mt-1 block text-sm text-ink-muted">{sentence(plain(f.whatYouLearn))}</span> : f.stepsNote ? <span className="mt-1 block text-sm text-ink-muted">{sentence(plain(f.stepsNote))}</span> : null}
+                  {f.whatYouLearn ? <span className="mt-1 block text-sm text-ink-muted 3xl:mt-0.5">{sentence(plain(f.whatYouLearn))}</span> : f.stepsNote ? <span className="mt-1 block text-sm text-ink-muted 3xl:mt-0.5">{sentence(plain(f.stepsNote))}</span> : null}
                   {p && !p.done && f.steps.length > 0 && <span className="mt-1 block text-xs font-medium tabular-nums text-primary-link">Step {p.step} of {f.steps.length}</span>}
                 </span>
               </span>

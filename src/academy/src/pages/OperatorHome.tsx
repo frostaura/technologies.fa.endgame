@@ -31,7 +31,7 @@ export function OperatorHome() {
       crumbs={[]}
       tag="FrostAura only"
       title="The operator handbook"
-      lede={`${LEVEL_BLURB.Operator} Every God-mode entry into an organisation is logged, and that organisation's Owner can read the log.`}
+      lede={`${withoutTag(LEVEL_BLURB.Operator)} Every God-mode entry into an organisation is logged, and that organisation's Owner can read the log.`}
       aside={
         <>
           <div className="mt-6 flex items-center gap-4" data-testid="operator-progress">
@@ -73,4 +73,10 @@ export function OperatorHome() {
       <div className="mt-4"><FlowList flows={shown} numbered={!only} next={next?.flow.id} hideReach={!!only} /></div>
     </ListLayout>
   );
+}
+
+/** The tag beside the title already says "FrostAura only": the lede does not open with it again. */
+function withoutTag(text: string): string {
+  const rest = text.replace(/^FrostAura only:\s*/, "");
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }

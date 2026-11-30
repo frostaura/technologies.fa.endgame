@@ -71,7 +71,7 @@ export function Shell({ children, operator = false, player = false }: { children
           </div>
         </div>
       </header>
-      <Sheet open={menu !== null} onClose={() => setMenu(null)} title={operator ? "Operator handbook" : "The Endgame Academy"}>
+      <Sheet open={menu !== null} onClose={() => setMenu(null)} tall={menu === "search"} title={menu === "search" ? (operator ? "Search the handbook" : "Search the academy") : operator ? "Operator handbook" : "The Endgame Academy"}>
         {menu !== null && (
           <div className="mt-4">
             <Search scope={operator ? "operator" : "client"} wide inline autoFocus={menu === "search"} onChoose={() => setMenu(null)} />

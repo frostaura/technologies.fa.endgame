@@ -4,9 +4,10 @@ import { ui } from "./ui.ts";
 /**
  * A modal sheet on the browser's own `<dialog>`: it traps focus, closes on Escape, and gives the
  * focus back to what opened it. On a phone it rises from the bottom edge, in reach of a thumb and
- * clear of the home indicator; on a wider screen it is a centred panel.
+ * clear of the home indicator; on a wider screen it is a centred panel. `tall` holds it at one height
+ * on a phone whatever it holds (search, whose results come and go as the learner types).
  */
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, tall = false, children }: { open: boolean; onClose: () => void; title: string; tall?: boolean; children: ReactNode }) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(onClose);
@@ -47,7 +48,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         // A tap on the backdrop (the dialog element itself, outside its panel) closes it.
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-sheet w-full max-w-none overflow-y-auto rounded-t-lg bg-surface p-0 text-ink shadow-raised backdrop:bg-ink/40 sm:inset-0 sm:m-auto sm:max-w-sheet sm:rounded-lg"
+      className={`fixed inset-x-0 bottom-0 top-auto m-0 max-h-sheet w-full max-w-none overflow-y-auto rounded-t-lg bg-surface p-0 text-ink shadow-raised backdrop:bg-ink/40 sm:inset-0 sm:m-auto sm:max-w-sheet sm:rounded-lg ${tall ? "h-sheet-search sm:h-auto" : ""}`}
     >
       <div className="px-5 pb-sheet-b pt-3 sm:px-6 sm:pb-6 sm:pt-5">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border-strong sm:hidden" aria-hidden="true" />

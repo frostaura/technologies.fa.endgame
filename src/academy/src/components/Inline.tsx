@@ -56,7 +56,8 @@ export function Inline({ text: raw, self, plainIds = false, mark }: { text: stri
       out.push(f && t !== self && !plainIds ? (
         <a key={k++} href={href(`/flow/${f.id}`)} title={f.title} className={style.id}>{t}</a>
       ) : (
-        <Fragment key={k++}>{t}</Fragment>
+        // An id is one word: it never breaks at its hyphen ("HOST-" / "01"), on screen or on paper.
+        <span key={k++} className="whitespace-nowrap">{t}</span>
       ));
     }
     last = at + t.length;

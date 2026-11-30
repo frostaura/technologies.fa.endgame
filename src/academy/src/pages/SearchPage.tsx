@@ -15,7 +15,7 @@ export function SearchPage({ q, operator }: { q: string; operator: boolean }) {
   return (
     <Page>
       <PageHeader eyebrow={operator ? "Search the operator handbook" : "Search"} title={q ? <>Results for “{q}”</> : "Search the academy"} lede="Type a flow id, a word from a screen, or a message you saw. Every result is a flow that explains it." />
-      <div className="mt-6 max-w-read"><Search scope={operator ? "operator" : "client"} wide autoFocus={!q} /></div>
+      <div className="mt-6 max-w-read"><Search key={q} scope={operator ? "operator" : "client"} wide autoFocus={!q} initial={q} /></div>
       {q && (
         <p className="mt-8 text-sm text-ink-muted" role="status">{hits.length ? `${hits.length} flow${hits.length === 1 ? "" : "s"}` : `No flow mentions “${q}”.`}</p>
       )}
