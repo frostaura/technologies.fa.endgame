@@ -20,6 +20,7 @@ import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf, type ViewState } from "@/lib/queryState";
 import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { TAP } from "@/lib/touch";
 import { useAppSelector } from "@/store";
 import { effectiveRole, roleRank } from "@/lib/roles";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
@@ -201,12 +202,12 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
                 </Link>
               </span>
               {employee.currentRun ? (
-                <Link href={paths.run(employee.currentRun.id)} className={cn(LINK, "min-w-0")}>
+                <Link href={paths.run(employee.currentRun.id)} className={cn(LINK, "min-w-0", TAP)}>
                   Working now: {employee.currentRun.title}
                 </Link>
               ) : (
                 employee.lastRunId && (
-                  <Link href={paths.run(employee.lastRunId)} className={LINK}>
+                  <Link href={paths.run(employee.lastRunId)} className={cn(LINK, TAP)}>
                     Its last piece of work
                   </Link>
                 )
@@ -450,7 +451,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
         </Button>
       }
     >
-      <Button variant="danger-outline" aria-expanded={open === "stop"} onClick={() => toggle("stop")} disabled={busy}>
+      <Button variant="danger-outline" data-menu-danger="" aria-expanded={open === "stop"} onClick={() => toggle("stop")} disabled={busy}>
         Stop this contractor
       </Button>
     </ActionGroup>
@@ -491,7 +492,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
           Pause
         </Button>
       )}
-      <Button variant="danger-outline" aria-expanded={open === "release"} onClick={() => toggle("release")} disabled={busy || employee.standing !== null}>
+      <Button variant="danger-outline" data-menu-danger="" aria-expanded={open === "release"} onClick={() => toggle("release")} disabled={busy || employee.standing !== null}>
         Let go
       </Button>
     </ActionGroup>
@@ -634,7 +635,9 @@ function ActionGroup({ first, note, children }: { first: ReactNode; note?: strin
               onClose={close}
               onReveal={reveal}
               data-fold-body=""
-              className="w-72 gap-0.5 [&>*]:w-full [&>*]:justify-start"
+              // Drawn as the house menu's own rows (MENU_ITEM), as every other menu is: words in ink, no box, and the one
+              // that lets go in red words under a rule — never blue links and an outlined button in a list (console-small 26).
+              className="w-72 gap-0.5 [&>*]:w-full [&>*]:justify-start [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-3 [&>button]:font-normal [&>button]:text-ink [&>button:hover]:bg-ground [&>[data-menu-danger]]:mt-1 [&>[data-menu-danger]]:text-attention-text [&>[data-menu-danger]]:rounded-none [&>[data-menu-danger]]:border-t-border [&>[data-menu-danger]:hover]:bg-attention-tint"
               onClick={(e) => {
                 // A choice made from the menu closes it; the panel it opens is under the header.
                 if ((e.target as HTMLElement).closest("button")) setMenu(false);
@@ -763,6 +766,12 @@ function ledRow(r: LedRun): WorkRow {
   };
 }
 
+/**
+ * A piece of work's title: in body ink, never a block of blue (real-stack 55), and the link covers its whole row — as a
+ * hiring list's rows do — so the row is the target, not a 20 px line of words (console-small 28).
+ */
+const WORK_TITLE = "line-clamp-2 font-medium text-ink hover:underline after:absolute after:inset-0";
+
 /** Recent work's columns: the work takes the room; credits only where its work is split into tasks. */
 const WORK_COLUMNS: Column[] = [
   // The work takes the flexible room (console-desktop 37): its title wraps to two lines before anything else does.
@@ -823,9 +832,10 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
                 {list.shown.map((r) => {
                   const s = workStatus(r.status);
                   return (
-                    <li key={r.id} data-status={r.status} className="flex min-w-0 flex-col gap-1.5 py-3">
+                    // The whole row opens the work, a thumb's height and more (console-small 28): its title's link covers it.
+                    <li key={r.id} data-status={r.status} className={cn("relative flex min-w-0 flex-col gap-1.5 py-3", r.href && "-mx-4 px-4 transition-colors hover:bg-ground")}>
                       {r.href ? (
-                        <Link href={r.href} title={r.title} className={cn(LINK, "line-clamp-2")}>
+                        <Link href={r.href} title={r.title} className={WORK_TITLE}>
                           {r.title}
                         </Link>
                       ) : (
@@ -847,10 +857,10 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
               {list.shown.map((r) => {
                 const s = workStatus(r.status);
                 return (
-                  <TableRow key={r.id} data-status={r.status}>
+                  <TableRow key={r.id} data-status={r.status} className={r.href ? "relative transition-colors hover:bg-ground" : undefined}>
                     <Cell col="work" primary>
                       {r.href ? (
-                        <Link href={r.href} title={r.title} className={cn(LINK, "line-clamp-2")}>
+                        <Link href={r.href} title={r.title} className={WORK_TITLE}>
                           {r.title}
                         </Link>
                       ) : (

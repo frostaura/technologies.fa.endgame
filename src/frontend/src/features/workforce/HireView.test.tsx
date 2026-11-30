@@ -164,6 +164,8 @@ describe("HiresView", () => {
     const waiting = screen.getByRole("region", { name: "Waiting for you" });
     // A short tag (console-small 6): the whole sentence is its tooltip.
     expect(within(waiting).getByText("Over budget").closest("[title]")?.getAttribute("title")).toBe("More than the budget has room for");
+    // Amber, a question for a person, never the red of a failure (real-stack 37).
+    expect(within(waiting).getByText("Over budget").closest("[title]")?.className).toContain("bg-warn-tint");
     expect(within(waiting).queryByText("Waiting for you", { selector: "span" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Propose as a permanent hire" }));
     fireEvent.change(screen.getByLabelText("Name the new employee"), { target: { value: "Sam" } });
