@@ -313,8 +313,12 @@ export const layout = {
   sheetGap: "2.5rem",
   /** The device's safe area: the notch, the rounded corners, the home indicator (`viewport-fit=cover`). */
   safe: { top: "env(safe-area-inset-top, 0px)", bottom: "env(safe-area-inset-bottom, 0px)", left: "env(safe-area-inset-left, 0px)", right: "env(safe-area-inset-right, 0px)" },
-  /** The bottom bar with the safe area under it: what a page leaves free at its foot on a phone. */
-  navSafe: "calc(4rem + env(safe-area-inset-bottom, 0px))",
+  /**
+   * The bottom bar with the safe area under it: what a page leaves free at its foot on a phone. While a field is being
+   * typed into the bar steps aside for the keyboard and the shell sets `--nav-safe` to the safe area alone, so a page's
+   * action bar docks to the keyboard instead of floating a bar's height above it.
+   */
+  navSafe: "var(--nav-safe, calc(4rem + env(safe-area-inset-bottom, 0px)))",
   /**
    * What is left of the screen above the on-screen keyboard. A sheet that holds a text box sizes to it,
    * so the box stays above the keyboard; the shell keeps the variables current from `visualViewport`.
