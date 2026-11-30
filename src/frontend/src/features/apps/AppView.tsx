@@ -68,7 +68,7 @@ export function AppView({ appId }: { appId: string }) {
   // One note at a time across the page's cards, the side column's included (D37): what the last card did.
   return (
     <CardNotesProvider>
-    <AppShell crumbs={crumbs} aside={app ? <AppAsideColumn app={app} orgName={org?.name ?? "your organisation"} /> : undefined} talk={talk}>
+    <AppShell crumbs={crumbs} talk={talk}>
       {view.kind === "loading" && (
         <Loading label="Loading the app" className="flex flex-col gap-6">
           <Skeleton className="h-12 w-1/2" />
@@ -83,7 +83,7 @@ export function AppView({ appId }: { appId: string }) {
       {view.kind === "loaded" && (
         <>
           {view.stale && <Stale reason={view.stale.reason} />}
-          <AppBody app={view.data} />
+          <AppBody app={view.data} orgName={org?.name ?? "your organisation"} />
         </>
       )}
     </AppShell>
@@ -112,11 +112,11 @@ function useNameOf() {
   };
 }
 
-function AppAsideColumn({ app, orgName }: { app: AppDetail; orgName: string }) {
+function RunningAndWho({ app, orgName }: { app: AppDetail; orgName: string }) {
   const { builder, admin } = useAppRole(app);
-  // The side column holds the two settings a person comes back to — how it runs and who can open it — short enough to
-  // stay in view beside the page as it scrolls (a main column and a sticky side, never a narrow column running on for
-  // a screen past the page: console-desktop 19, real-stack 41). Everything else about the app is a card in the page.
+  // How it runs and who can open it are two cards among the page's own, at a column's full width: in the shell's side
+  // panel they were a 370 px column whose choices wrapped to four lines, beside a page running on 1,900 px past them
+  // (console-desktop 13, 19, 20; real-stack 41).
   return (
     <>
       {/* A phone folds both to one named row under the page's own sections. */}
@@ -136,8 +136,8 @@ const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shado
  * The page's sections in two columns wherever the page column has the room (`page-wide:`), each column a stack that
  * ends with its content, so neither leaves a hole beside a short neighbour (console-desktop 19, real-stack 42). In one
  * column (a phone, or a page column narrowed by the pane and the side column) they read in `order`, the two ways to act
- * on the app first; in two, the left holds changing it, its history, its secrets and what it may spend; the right asking
- * about it, who has it and what it is made of — two stacks of about the same height.
+ * on the app first; in two, the left holds changing it, asking about it, its history, its secrets and what it may spend; the
+ * right how it runs and who can open it, who has it and what it is made of — two stacks of about the same height.
  */
 function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
@@ -148,7 +148,7 @@ function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
   );
 }
 
-function AppBody({ app }: { app: AppDetail }) {
+function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
   const health = appHealthChip(app.health.state, app.running, app.paused);
   const { owner, builder, admin } = useAppRole(app);
   const nameOf = useNameOf();
@@ -226,23 +226,16 @@ function AppBody({ app }: { app: AppDetail }) {
       ) : (
         <StatRow cols={4} label="Today" className="max-sm:-order-2">
           <Stat label="Health" value={healthValue.value} tone={healthValue.tone} caption={healthNote(app, technical)} />
-          {t ? (
-            <>
-              <Stat label="Visits today" value={formatNumber(t.visitsToday)} caption={visitsNote(t)} />
-              {/* No visitor today, no response to time: "—", never "0 ms". */}
-              <Stat
-                label="Typical response"
-                value={t.latencyP50Ms !== null && t.requestsToday > 0 ? formatDuration(t.latencyP50Ms) : NO_VALUE}
-                tone={t.latencyP50Ms !== null && t.requestsToday > 0 ? "ink" : "muted"}
-                caption={t.latencyP95Ms !== null && t.requestsToday > 0 ? `Slowest 5%: ${formatDuration(t.latencyP95Ms)}` : t.latencyP50Ms === null ? "No traffic yet" : "No traffic today"}
-              />
-            </>
-          ) : (
-            <>
-              <Stat label="Visits today" value={NO_VALUE} tone="muted" caption={NOT_MEASURED} />
-              <Stat label="Typical response" value={NO_VALUE} tone="muted" caption={NOT_MEASURED} />
-            </>
-          )}
+          {/* Each tile a child of its own, never two in one fragment: the row counts its children to lay them out, and a
+              fragment counted as one made four tiles read as three, so on a phone the cost sat alone (console-small 13). */}
+          <Stat label="Visits today" value={t ? formatNumber(t.visitsToday) : NO_VALUE} tone={t ? "ink" : "muted"} caption={t ? visitsNote(t) : NOT_MEASURED} />
+          {/* No visitor today, no response to time: "—", never "0 ms". */}
+          <Stat
+            label="Typical response"
+            value={t && t.latencyP50Ms !== null && t.requestsToday > 0 ? formatDuration(t.latencyP50Ms) : NO_VALUE}
+            tone={t && t.latencyP50Ms !== null && t.requestsToday > 0 ? "ink" : "muted"}
+            caption={!t ? NOT_MEASURED : t.latencyP95Ms !== null && t.requestsToday > 0 ? `Slowest 5%: ${formatDuration(t.latencyP95Ms)}` : t.latencyP50Ms === null ? "No traffic yet" : "No traffic today"}
+          />
           <Stat label="Cost this month" value={headlineNumber(app.cost.monthCredits)} caption={capNote(app, budgets.data)} />
         </StatRow>
       )}
@@ -260,6 +253,8 @@ function AppBody({ app }: { app: AppDetail }) {
       {/* The questions kept about it are its own figures: with tiles, they follow its figures across the page. */}
       {tiles && dashboard}
 
+      {/* Two stacks of about the same height where the page column has the room: acting on the app, asking about it and
+          its past on the left; how it runs, who has it, and what it is made of on the right. One column reads in `order`. */}
       <Sections
           left={
             <>
@@ -272,21 +267,30 @@ function AppBody({ app }: { app: AppDetail }) {
                   </Fold>
                 </div>
               )}
-              <div className="order-3 min-w-0">
+              <div className="order-2 min-w-0">
+                <Fold title="Ask about this app" summary="A question about its data, answered with a chart">
+                  <ErrorBoundary name="Asking about this app">
+                    <AskPanel appId={app.id} canAsk={builder} />
+                  </ErrorBoundary>
+                </Fold>
+              </div>
+              {/* Nothing kept yet: a short card under "Ask about this app", which is how a question gets kept. */}
+              {!tiles && <div className="order-2 min-w-0">{dashboard}</div>}
+              <div className="order-4 min-w-0">
                 <Fold title="History" summary="Every version, and bringing one back">
                   <ErrorBoundary name="The history">
                     <History app={app} canRestore={builder} />
                   </ErrorBoundary>
                 </Fold>
               </div>
-              <div className="order-5 min-w-0">
+              <div className="order-6 min-w-0">
                 <Fold title="Secrets">
                   <ErrorBoundary name="The secrets">
                     <AppSecrets scope={app.scope} canSee={admin} />
                   </ErrorBoundary>
                 </Fold>
               </div>
-              <div className="order-6 min-w-0">
+              <div className="order-7 min-w-0">
                 <Fold title="What it may spend">
                   <ErrorBoundary name="What it may spend">
                     <div className={CARD}>
@@ -299,21 +303,15 @@ function AppBody({ app }: { app: AppDetail }) {
           }
           right={
             <>
-              <div className="order-2 min-w-0">
-                <Fold title="Ask about this app" summary="A question about its data, answered with a chart">
-                  <ErrorBoundary name="Asking about this app">
-                    <AskPanel appId={app.id} canAsk={builder} />
-                  </ErrorBoundary>
-                </Fold>
+              <div data-testid="app-settings" className="order-3 flex min-w-0 flex-col gap-6 max-sm:gap-5">
+                <RunningAndWho app={app} orgName={orgName} />
               </div>
-              {/* Nothing kept yet: a short card under "Ask about this app", which is how a question gets kept. */}
-              {!tiles && <div className="order-2 min-w-0">{dashboard}</div>}
-              <div className="order-4 min-w-0">
+              <div className="order-5 min-w-0">
                 <Fold title="Sharing" summary={app.settings.access === "shared" ? plural(app.sharedWith, "person", "people") : capitalise(app.settings.access)}>
                   <ErrorBoundary name="Sharing">{app.settings.access === "shared" ? admin ? <Sharing app={app} /> : <SharingForOthers app={app} /> : <SharingOff app={app} />}</ErrorBoundary>
                 </Fold>
               </div>
-              <div className="order-7 min-w-0">
+              <div className="order-8 min-w-0">
                 <Fold title="What it uses">
                   <ErrorBoundary name="What it uses">
                     <div className={CARD}>
@@ -322,7 +320,7 @@ function AppBody({ app }: { app: AppDetail }) {
                   </ErrorBoundary>
                 </Fold>
               </div>
-              <div className="order-8 min-w-0">
+              <div className="order-9 min-w-0">
                 <Fold title="The app itself" summary="Its name, archiving it, downloading everything">
                   {/* One card: renaming, archiving and deleting it, then taking all of it away — under a rule. */}
                   <div className={cn(CARD, "gap-4 divide-y [&>*+*]:pt-4")}>
@@ -336,7 +334,7 @@ function AppBody({ app }: { app: AppDetail }) {
                 </Fold>
               </div>
               {technical && (
-                <div className="order-9 min-w-0">
+                <div className="order-10 min-w-0">
                   <Fold title="Technical details">
                     <div className={CARD}>
                       <TechnicalDetails app={app} />
@@ -808,7 +806,8 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
           The change was not saved: {error} The setting is back to what it was.
         </p>
       )}
-      <fieldset className={cn("flex flex-col gap-2.5", RISE)}>
+      <div className={cn(CARD, RISE)}>
+      <fieldset className="flex flex-col gap-2.5">
         <legend className={cn(SECTION, "mb-2.5 flex items-center gap-2")}>
           <Icon name={shown.running === "always-on" ? "always-on" : "asleep"} tinted />
           Running
@@ -826,8 +825,10 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
         {shown.running === "sleep" && <IdleMinutes app={app} canChange={canRun} />}
         {!canRun && <p className="text-sm text-ink-muted">A Builder or above changes how it runs.</p>}
       </fieldset>
+      </div>
 
-      <fieldset className={cn("flex flex-col gap-2.5", RISE, stagger(1))}>
+      <div className={cn(CARD, RISE, stagger(1))}>
+      <fieldset className="flex flex-col gap-2.5">
         <legend className={cn(SECTION, "mb-2.5 flex items-center gap-2")}>
           <Icon name={shown.access === "public" ? "public" : "private"} tinted />
           Who can open it
@@ -843,12 +844,13 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
         {!canChooseWho && <p className="text-sm text-ink-muted">An Admin or the Owner chooses who can open it.</p>}
         {confirmPublic && <ConfirmPublic appName={app.name} onConfirm={() => { setConfirmPublic(false); void save({ access: "public" }); }} onCancel={() => setConfirmPublic(false)} />}
       </fieldset>
+      </div>
     </>
   );
 }
 
 /**
- * One choice of a side-panel setting, drawn as a card: the chosen one is unmistakable (the accent's
+ * One choice of a setting, drawn as a card: the chosen one is unmistakable (the accent's
  * edge and tint, as well as its filled radio), and its words wrap without leaving one alone on a line.
  */
 function Choice({ name, value, checked, disabled, onChange, children }: { name: string; value: string; checked: boolean; disabled: boolean; onChange: () => void; children: ReactNode }) {

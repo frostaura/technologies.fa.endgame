@@ -50,6 +50,23 @@ function stub(app: Response | "pending", extra = {}) {
 }
 
 describe("AppView", () => {
+  it("lays its four figures out as four, never three and one left alone (console-small 13)", async () => {
+    stub(json(APP));
+    renderWithStore(<AppView appId="a1" />);
+    const row = await screen.findByRole("region", { name: "Today" });
+    expect(row.children).toHaveLength(4);
+    expect(row.className).not.toMatch(/grid-cols-6/);
+  });
+
+  it("keeps how it runs and who can open it among the page's own cards, not in a narrow side panel (console-desktop 13)", async () => {
+    stub(json(APP));
+    renderWithStore(<AppView appId="a1" />);
+    await screen.findByRole("radio", { name: /Sleeps when unused/ });
+    const settings = screen.getByTestId("app-settings");
+    expect(settings.closest("[data-testid='app-sections']")).not.toBeNull();
+    expect(settings.closest("aside")).toBeNull();
+  });
+
   it("names the app's own organisation, not the person's first one", async () => {
     const other = { ...APP, scope: "beta/tools/ledger/web" };
     stub(json(other), {

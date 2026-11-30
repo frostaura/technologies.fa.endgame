@@ -181,6 +181,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const budgetStopped = terminal && status !== "finished" && !!run.budgetExhausted;
   const badge = declined ? DECLINED : planDeclined ? PLAN_DECLINED : budgetStopped ? BUDGET_STOPPED : STATUS[status];
   const kind = kindWord(run);
+  const live = log.stream === "open" && (status === "running" || status === "queued");
   // The figure shown before the work began, and the plan's re-estimate beside it (R2-8); a log with no estimate yet
   // leaves the run's own single figure standing in.
   // The server gives both (firstEstimateCredits, planEstimateCredits); an older one only the latest, so the log is read.
@@ -267,7 +268,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
     ) : null;
   const cost = (
     <div className="flex flex-col gap-2">
-      <CostPanel estimate={estimate} planned={planned} spent={spent} reserved={terminal ? 0 : derived.reservedCredits} scored={derived.scored} notCharged={derived.notCharged} declined={declined} finished={terminal} />
+      <CostPanel estimate={estimate} planned={planned} spent={spent} reserved={terminal ? 0 : derived.reservedCredits} scored={derived.scored} notCharged={derived.notCharged} declined={declined} unbuilt={planDeclined} finished={terminal} />
       <CreditsNote />
     </div>
   );
@@ -293,7 +294,16 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
               the controls wrap under it only when the row cannot hold both. */}
           <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 sm:grow sm:basis-96">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Badge tone={badge.tone}>{badge.label}</Badge>
+              {/* Followed live: the breathing dot sits inside the status it belongs to, never loose beside it (desktop 6, small 17). */}
+              {live ? (
+                <Badge tone={badge.tone} title={`${badge.label}, followed live`} className="gap-1.5">
+                  <span aria-hidden data-live="" className="size-1.5 shrink-0 animate-pulse rounded-full bg-current motion-reduce:animate-none" />
+                  <span className="truncate">{badge.label}</span>
+                  <span className="sr-only">, followed live</span>
+                </Badge>
+              ) : (
+                <Badge tone={badge.tone}>{badge.label}</Badge>
+              )}
               {kind && <span className="text-sm text-ink-muted">{kind}</span>}
               <StreamBadge stream={log.stream} status={status} />
             </div>
@@ -414,18 +424,12 @@ export function BuiltAppActions({ appId }: { appId: string }) {
 }
 
 /**
- * The live dot only while the stream is open on work that is moving: never on paused or ended work, and never on work
- * waiting for an answer — nothing is happening there until someone gives it. One dot beside the status, not a second word.
+ * How the live follow is going when it is not simply open (connecting, reconnecting): the open stream is the dot inside the
+ * status tag, only on work that is moving — never on paused or ended work, nor on work waiting for an answer.
  */
 function StreamBadge({ stream, status }: { stream: StreamStatus; status: RunStatus }) {
   if (status !== "running" && status !== "queued") return null;
-  if (stream === "open")
-    return (
-      <span data-live="" title="Followed live" className="flex items-center">
-        <span aria-hidden className="size-2 animate-pulse rounded-full bg-success motion-reduce:animate-none" />
-        <span className="sr-only">Followed live</span>
-      </span>
-    );
+  // Followed live is the dot inside the status tag itself.
   if (stream === "reconnecting") return <span className="text-sm text-attention-text">Reconnecting…</span>;
   if (stream === "connecting") return <span className="text-sm text-ink-muted">Connecting…</span>;
   return null;
@@ -495,7 +499,7 @@ function StoppedPanel({ run, derived, declined }: { run: Run; derived: DerivedRu
   );
 }
 
-function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, declined, finished }: { estimate: number | null; planned: number | null; spent: number; reserved: number; scored: { estimated: number; actual: number } | null; notCharged: number; declined: boolean; finished: boolean }) {
+function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, declined, unbuilt = false, finished }: { estimate: number | null; planned: number | null; spent: number; reserved: number; scored: { estimated: number; actual: number } | null; notCharged: number; declined: boolean; unbuilt?: boolean; finished: boolean }) {
   const replanned = planned !== null && estimate !== null && Math.abs(planned - estimate) >= 0.005 ? planned : null;
   // Spending is held against the latest figure: the plan's, once there is one.
   const against = replanned ?? estimate;
@@ -529,7 +533,11 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
     <StatRow cols={2} meters={spentFigure.meter !== null} label="Cost" className="page-wide:grid-cols-4 page-split:grid-cols-2">
       {estimateTile}
       <Stat label={spentFigure.label} value={formatCredits(spent)} caption={spentCaption} meter={spentFigure.meter} />
-      {scored && scoredWord ? (
+      {unbuilt ? (
+        // A plan declined before building was never built: its estimate is not beaten, and saying "100% under" read as a
+        // saving (console-small 19).
+        <Stat label="Against estimate" value={NO_VALUE} tone="muted" caption="Not built, so not scored" />
+      ) : scored && scoredWord ? (
         // The figure slot holds a figure ("79% under"); a cost exactly on the estimate says so in a word; an estimate too small
         // to measure against holds none.
         <Stat
@@ -1203,7 +1211,8 @@ function CreditsNote() {
       {active.organisation && (
         <>
           {" "}
-          <Link href={paths.credits()} className={LINK}>
+          {/* Never broken over two lines: on a phone that made a 37 px target of two halves (real-stack 48). */}
+          <Link href={paths.credits()} className={cn(LINK, "whitespace-nowrap")}>
             See credits
           </Link>
         </>

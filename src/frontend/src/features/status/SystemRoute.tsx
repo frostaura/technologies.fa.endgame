@@ -75,7 +75,8 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
         </StatRow>
       </section>
       {!working && total > 0 && (
-        <section aria-labelledby="while-down-title" className={cn("flex flex-col gap-2.5", RISE, stagger(2))}>
+        // A card of its own, as every block of the page is, never a list loose on the ground (desktop 40).
+        <section aria-labelledby="while-down-title" className={cn("flex flex-col gap-2.5 rounded-md border bg-surface p-5 shadow-card sm:p-6", RISE, stagger(2))}>
           <h2 id="while-down-title" className={SECTION}>
             While it is not answering
           </h2>

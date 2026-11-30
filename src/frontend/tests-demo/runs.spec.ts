@@ -74,7 +74,8 @@ for (const width of [375, 768, 1024, 1512, 1920, 2560]) {
     await expect(page.getByTestId("parts-add-up")).toContainText("never billed");
 
     // A part's tasks are said under it, its repeated checks once; no side card repeats them.
-    await expect(page.getByTestId("part-tasks").nth(1)).toContainText("checks: done by QA engineer");
+    await expect(page.getByTestId("part-tasks").nth(1)).toContainText("3 checks: sent back by QA engineer");
+    await expect(page.getByTestId("part-tasks").nth(1)).toContainText("Check 4: did not pass by QA engineer");
     await expect(page.getByRole("list", { name: "Tasks" })).toHaveCount(0);
 
     // The plan's tags sit in one place on every item.
@@ -203,4 +204,53 @@ test("a finished research run closes its outcome card with the verdict, not a se
   const ended = page.getByRole("region", { name: "How it ended" });
   await expect(ended.getByRole("link", { name: /The verdict is ready/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /The verdict is ready/ })).toHaveCount(1);
+});
+
+/**
+ * Round five (the work lane): how the work ended leads the page at every width — a failure is never read beside a green
+ * plan (real-stack 44) — and on a long run the column beside the steps stays in view and of use all the way down: the
+ * figures and an index of the parts, a press from anywhere (desktop 1).
+ */
+for (const [width, height] of [[1512, 900], [1920, 1080], [2560, 1300]] as const) {
+  test(`a failed run at ${width}: the outcome leads, and the side column follows a long page`, async ({ page }) => {
+    await open(page, "run-long", width, height);
+    const ended = await page.getByRole("region", { name: "How it ended" }).boundingBox();
+    const plan = await page.getByRole("region", { name: "The plan" }).boundingBox();
+    const steps = await page.getByRole("heading", { name: "Step by step" }).boundingBox();
+    expect(ended && plan && steps).toBeTruthy();
+    if (!ended || !plan || !steps) return;
+    // Above the plan and the steps, and never in a column to their right.
+    expect(ended.y + ended.height).toBeLessThanOrEqual(plan.y);
+    expect(ended.x).toBeLessThanOrEqual(plan.x + 1);
+    const side = page.locator("[data-split-side]");
+    if ((await side.evaluate((el) => getComputedStyle(el).display)) === "contents") return;
+    // The index names every part of the plan, the one that stopped the work with its state.
+    const index = page.getByTestId("parts-index");
+    await expect(index).toBeVisible();
+    await expect(index.locator("[data-index-part]")).toHaveCount(6);
+    await expect(index.locator("[data-index-part]").filter({ hasText: "Did not succeed" })).toHaveCount(1);
+    // Scrolled to the foot of the steps, the figures and the index are still on screen, under the header.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.getByRole("region", { name: "Cost" })).toBeInViewport();
+    await expect(index).toBeInViewport();
+    const header = await page.locator("header").first().boundingBox();
+    const cost = await page.getByRole("region", { name: "Cost" }).boundingBox();
+    expect((cost?.y ?? 0) >= (header?.y ?? 0) + (header?.height ?? 0) - 1, "the figures slide under the header").toBe(true);
+    // A press on a part takes the page to it, open.
+    await index.locator("button[data-index-part]").filter({ hasText: "Part 1 of 5" }).click();
+    const part = page.locator("li[data-part]").filter({ hasText: "Part 1 of 5" }).first();
+    await expect(part).toHaveAttribute("data-open", "true");
+    await expect(part).toBeInViewport();
+  });
+}
+
+test("a build waiting on its plan at 2560: the question and its answer side by side, one tone for waiting on you", async ({ page }) => {
+  await open(page, "build-waiting-on-plan", 2560, 1300);
+  const card = page.getByTestId("approval-card");
+  const words = await card.getByText("Accept this plan?").boundingBox();
+  const approve = await card.getByRole("button", { name: "Approve" }).boundingBox();
+  expect(words && approve && approve.x > words.x + 400, "Approve stands beside the question, not under it").toBe(true);
+  // The run's tag and the card's say one thing in one tone (small 18).
+  const tones = await page.locator("main").getByText(/^(Waiting for you|Needs you)$/).evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e.closest("[class*='bg-']") ?? e).backgroundColor))]);
+  expect(tones).toHaveLength(1);
 });

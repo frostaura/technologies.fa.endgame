@@ -195,8 +195,14 @@ function Organisation({
           </div>
           {/* Its figures, grouped beside the name (console-desktop 6): under it where the page is narrower. An empty organisation shows no row of zeros. */}
           {!empty && summary.figures.length > 0 && (
-            <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:basis-auto page-wide:self-end">
-              <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className="sm:flex sm:flex-wrap sm:gap-x-10">
+            <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:flex-1 page-wide:basis-auto page-wide:self-end">
+              {/* Spread over the room between the name and "New idea", never packed left with a void before the button (real-stack 11). */}
+              <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className={cn(
+                  // On a phone one grid of thirds, so a second row of two starts under the first row's columns, not on halves of
+                  // its own (console-small 8).
+                  summary.figures.length >= 3 && summary.figures.length !== 4 && "grid-cols-3",
+                  "sm:flex sm:flex-wrap sm:gap-x-10 page-wide:justify-around",
+                )}>
                 {summary.figures.map((f) => (
                   <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} className="sm:min-w-16" />
                 ))}

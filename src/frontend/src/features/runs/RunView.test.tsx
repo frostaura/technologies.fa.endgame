@@ -45,6 +45,30 @@ const SCRIPT: [string, Record<string, unknown>?][] = [
 ];
 
 describe("RunView", () => {
+  it("never scores a plan declined before building as a saving (console-small 19)", async () => {
+    base({ "GET /api/runs/r1": json({ ...RUN, kind: "build", title: "Build: Pager", status: "failed", lastSeq: 4, finishedAt: "2026-11-24T10:05:00Z", summary: "The owner rejected the plan." }) });
+    renderWithStore(<RunView runId="r1" />);
+    await screen.findByRole("heading", { name: "Build: Pager" });
+    feed([
+      ["run.started", {}],
+      ["estimate.made", { credits: 60 }],
+      ["estimate.scored", { estimated: 60, actual: 0.4 }],
+      ["run.finished", { outcome: "failed", summary: "The owner rejected the plan." }],
+    ]);
+    const cost = screen.getByRole("region", { name: "Cost" });
+    expect(within(cost).getByText("Not built, so not scored")).toBeTruthy();
+    expect(within(cost).queryByText(/under$/)).toBeNull();
+  });
+
+  it("puts the live dot inside the status it belongs to, never loose beside it (desktop 6)", async () => {
+    base();
+    renderWithStore(<RunView runId="r1" />);
+    await screen.findByRole("heading", { name: "Researching Pager" });
+    feed([["run.started", {}]]);
+    const dot = document.querySelector("[data-live]");
+    expect(dot?.parentElement?.textContent).toContain("Working");
+  });
+
   it("shows a skeleton while the run loads", () => {
     base({ "GET /api/runs/r1": "pending" });
     renderWithStore(<RunView runId="r1" />);

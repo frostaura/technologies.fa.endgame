@@ -9,7 +9,7 @@ import { str } from "./runModel";
  */
 
 /** The longest short name, in characters, before it is cut back to a whole word. */
-const LONGEST = 72;
+const LONGEST = 96;
 
 /** The cut the control plane makes: three full stops (or an ellipsis) at the very end. */
 const CUT = /(\.\.\.|…)\s*$/;
