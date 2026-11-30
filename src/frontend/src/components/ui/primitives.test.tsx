@@ -369,3 +369,13 @@ describe("the bottom bar", () => {
     expect(figure?.textContent).toBe("1,840");
   });
 });
+
+describe("a message page's mark (console-desktop 39)", () => {
+  it("draws any mark in the one 56 px tile", async () => {
+    const { Welcome } = await import("./page");
+    render(<Welcome label="Welcome" title="Hello" mark={<svg data-testid="m" />} />);
+    const tile = screen.getByTestId("m").parentElement;
+    expect(tile?.hasAttribute("data-welcome-mark")).toBe(true);
+    expect(tile?.className).toContain("size-14");
+  });
+});
