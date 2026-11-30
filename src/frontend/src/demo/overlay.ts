@@ -421,7 +421,8 @@ function place() {
     // Inside a card or a bar of its own (a hosted app's address strip, a tile), the ring stays inside
     // it: its room around the subject never runs over the card's edge into the next one.
     // A layer floating over the page holds its ring even when it is rung as a region (a dropdown, rung whole).
-    const holder = floating ?? (!asRegion ? (stripAround(shownEl) ?? cardAround(shownEl)) : null);
+    const strip = !asRegion && !floating ? stripAround(shownEl) : null;
+    const holder = floating ?? strip ?? (!asRegion ? cardAround(shownEl) : null);
     // A strip across the top of the view (God mode's band): ringed just inside itself, never over the bar under it.
     if (named.top <= clip.top + 1 && named.left <= clip.left + 1 && named.right >= clip.right - 1 && named.bottom - named.top < view.height / 3) {
       around = keepInside(around, named, 1);
@@ -434,8 +435,9 @@ function place() {
       const h = floating && holder.ownerDocument === document ? { ...whole, top: Math.max(whole.top, clipFor(document.body).top) } : whole;
       if (!holds(whole, subject, 1) || holds(h, ring, 0)) return ring;
       const kept = keepInside(ring, h, 1, subject, RING_MIN + RING_LINE);
-      // A floating panel rung whole is ringed just inside its own edge (its padding keeps the line off its words).
-      if (floating) return kept;
+      // A floating panel rung whole, or a control in a strip across the top, is ringed inside its holder's edge,
+      // never over the bar beside it.
+      if (floating || strip) return kept;
       // Only where the card leaves room for the line beside the subject: a subject that fills its card
       // on a side (a list row's words to its edge) keeps its ring outside it there, never through its words.
       const room = RING_LINE + 1;
@@ -476,8 +478,10 @@ function place() {
       .map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) };
     // A ring squeezed against the edge of its scroll area (a field scrolled flush under the top, its
     // label above it) would run through what it takes in: the area is scrolled to show it whole.
-    // (Squeezed: the edge's least room, `EDGE_MIN`, would clamp the ring into what it takes in.)
-    const squeezed = whole && !bigger && (around.top < clip.top + EDGE_MIN || around.bottom > clip.bottom - EDGE_MIN) && around.bottom - around.top <= clip.bottom - clip.top - 2 * EDGE_MIN;
+    // (Squeezed: the edge's least room, `EDGE_MIN`, would clamp the ring into what it takes in. A scroll
+    // area cut short by the window's foot, as here, is scrolled up with the page; so the ring is judged
+    // against the window's height, not the part of the area now in view.)
+    const squeezed = whole && !bigger && (around.top < clip.top + EDGE_MIN || around.bottom > clip.bottom - EDGE_MIN) && around.bottom - around.top <= view.height * 0.8;
     if (squeezed && keep && kept.times < 3) {
       kept = { times: kept.times + 1, at: now };
       keep(around, tracked ?? undefined);
