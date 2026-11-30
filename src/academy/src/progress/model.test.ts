@@ -25,11 +25,17 @@ describe("seen and done", () => {
     expect(p.flows["ID-01"]).toMatchObject({ step: 2, furthest: 5, started: T0, seen: T0 + 1000 });
   });
 
-  it("reaching the last step makes the flow done, once, at that moment", () => {
+  it("seeing the last step does not make the flow done: finishing it does, once, at that moment", () => {
     let p = view(empty(), "ID-02", 4, 4, T0);
-    expect(p.flows["ID-02"]).toMatchObject({ done: true, doneAt: T0, furthest: 4 });
+    expect(p.flows["ID-02"]).toMatchObject({ done: false, doneAt: 0, furthest: 4 });
+    p = setDone(p, "ID-02", true, T0 + 1);
     p = view(p, "ID-02", 4, 4, T0 + 5000);
-    expect(p.flows["ID-02"]?.doneAt).toBe(T0);
+    expect(p.flows["ID-02"]).toMatchObject({ done: true, doneAt: T0 + 1 });
+  });
+
+  it("opening a flow of one step does not finish it (OPS-02 counted done on arrival)", () => {
+    const p = view(empty(), "NOTE-01X", 1, 1, T0);
+    expect(p.flows["NOTE-01X"]).toMatchObject({ step: 1, furthest: 1, done: false, doneAt: 0 });
   });
 
   it("marking done by hand and taking it back keeps how far the learner read", () => {
@@ -48,7 +54,7 @@ describe("pick up where you left off", () => {
     expect(resumeStep(p, "ID-01")).toBe(4);
     p = view(p, "ORG-01", 1, 3, T0);
     expect(resumeStep(p, "ORG-01")).toBeNull();
-    p = view(p, "ID-02", 4, 4, T0);
+    p = setDone(view(p, "ID-02", 4, 4, T0), "ID-02", true, T0);
     expect(resumeStep(p, "ID-02")).toBeNull();
     expect(resumeStep(p, "NOPE-01")).toBeNull();
   });
@@ -131,7 +137,7 @@ describe("moving between devices", () => {
 
   it("merging keeps the furthest of each flow, the earliest start, the newest place, and every day", () => {
     const here = view(empty(), "ID-01", 6, 7, T0 + DAY);
-    const there = view(view(empty(), "ID-01", 2, 7, T0), "ID-02", 4, 4, T0 + 2 * DAY);
+    const there = setDone(view(view(empty(), "ID-01", 2, 7, T0), "ID-02", 4, 4, T0 + 2 * DAY), "ID-02", true, T0 + 2 * DAY);
     const m = merge(here, there);
     expect(m.flows["ID-01"]).toMatchObject({ furthest: 6, started: T0, step: 6 });
     expect(m.flows["ID-02"]?.done).toBe(true);
