@@ -173,7 +173,8 @@ const OVER_BUDGET = "Over budget";
 function HireRow({ hire, tree }: { hire: Hire; tree: Tree | undefined }) {
   const waiting = hire.status === "proposed" && !hire.withdrawn;
   // Waiting: whether it fits the budget (real-stack 47 — the section already says it waits). Decided: what was decided.
-  const badge = waiting ? (hire.withinBudget ? { label: "Fits the budget", tone: "good" as const } : { label: OVER_BUDGET, tone: "bad" as const }) : hireBadge(hire);
+  // Over budget while it waits is a question for a person (amber), not a failure: a list of eight was a wall of red (real-stack 37).
+  const badge = waiting ? (hire.withinBudget ? { label: "Fits the budget", tone: "good" as const } : { label: OVER_BUDGET, tone: "warn" as const }) : hireBadge(hire);
   return (
     // The whole row opens the proposal: its title's link covers the row.
     <TableRow className="relative transition-colors hover:bg-ground" data-hire={hire.id}>
@@ -325,8 +326,8 @@ function RaiseHire({ scope, name, tree, onClose }: { scope: string; name: string
     const wrong = draftProblem(draft);
     const expected = Number(cost.trim());
     if (wrong) return setError(wrong);
-    if (cost.trim() === "" || !Number.isFinite(expected) || expected < 0) return setError("Say what it should cost a month, in credits.");
-    if (!reason.trim()) return setError("Say why the hire is needed.");
+    // Filled in (the button is off until it is), but not a number of credits.
+    if (!Number.isFinite(expected) || expected < 0) return setError("Say what it should cost a month, in credits.");
     setError(null);
     try {
       const budget = draft.budget.trim();

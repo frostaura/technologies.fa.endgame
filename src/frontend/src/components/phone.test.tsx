@@ -244,6 +244,43 @@ describe("the bottom bar", () => {
   });
 });
 
+describe("the bottom bar, round five", () => {
+  it("marks the tab every page belongs to, so the bar always shows where you are (console-small 1)", async () => {
+    const { phoneTab } = await import("@/features/shell/phoneModel");
+    expect(phoneTab("/")).toBe("home");
+    for (const p of ["/apps/a1", "/runs/r1", "/ideas/i1", "/employees/e1", "/start"]) expect(phoneTab(p), p).toBe("home");
+    for (const p of ["/tree", "/people", "/hires", "/hires/h1", "/secrets", "/autonomy", "/system", "/account", "/operator", "/assistants"]) expect(phoneTab(p), p).toBe("more");
+    expect(phoneTab("/notifications")).toBe("alerts");
+    expect(phoneTab("/credits")).toBe("credits");
+  });
+
+  it("draws every tab as its icon over its word: a balance is the word, never in the icon's place (console-small 2)", () => {
+    render(<BottomNav items={[{ key: "credits", label: "Credits", icon: <svg data-testid="credits-icon" />, href: "/credits", figure: { text: "1,840" } }, { key: "more", label: "More", icon: null, onClick: () => undefined, current: true }]} />);
+    expect(screen.getByTestId("credits-icon")).toBeTruthy();
+    expect(screen.getByText("1,840").hasAttribute("data-nav-figure")).toBe(true);
+    expect(screen.getByRole("button", { name: "More" }).getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("typing on a phone (console-small 3)", () => {
+  it("counts a text box, a text area and a select as typing, never a check box, a button or a sheet's own field", async () => {
+    const { isTypingField } = await import("@/features/shell/phoneModel");
+    const make = (html: string) => {
+      const host = document.createElement("div");
+      host.innerHTML = html;
+      document.body.appendChild(host);
+      return host.firstElementChild?.querySelector("input, textarea, select, button") ?? host.firstElementChild;
+    };
+    expect(isTypingField(make('<input type="text" />'))).toBe(true);
+    expect(isTypingField(make("<textarea></textarea>"))).toBe(true);
+    expect(isTypingField(make("<select><option>a</option></select>"))).toBe(true);
+    expect(isTypingField(make('<input type="checkbox" />'))).toBe(false);
+    expect(isTypingField(make("<button>Go</button>"))).toBe(false);
+    expect(isTypingField(make('<div role="dialog"><textarea></textarea></div>'))).toBe(false);
+    document.body.innerHTML = "";
+  });
+});
+
 describe("the shell on a phone", () => {
   const TREE = { generatedAt: "t", viewerRole: "owner", organisation: { id: "o1", slug: "acme", name: "Acme", summary: null, spend: { monthCredits: 0 }, workers: [], role: "owner" }, divisions: [], needsYou: [] };
   const CREDITS = { scope: "acme", balance: 1840, month: { spent: 0, ai: 0, hosting: 0 }, monthsLeftAtPace: null, budgets: [], estimates: null, notCharged: { credits: 0, repairs: 0 }, overdraft: null, topUps: [] };
@@ -278,6 +315,27 @@ describe("the shell on a phone", () => {
     expect(within(more).getByRole("group", { name: "Mode" })).toBeTruthy();
     expect(within(more).getByRole("button", { name: "Sign out" })).toBeTruthy();
     expect(within(more).getByRole("link", { name: /Hiring/ })).toBeTruthy();
+  });
+
+  it("steps the bar and the header aside while a field is typed into, and brings them back after (console-small 3)", async () => {
+    pretend(PHONE);
+    stub();
+    renderWithStore(
+      <AppShell crumbs={[{ label: "Acme", href: "/" }, { label: "New idea" }]}>
+        <label>
+          The idea
+          <textarea />
+        </label>
+      </AppShell>,
+    );
+    const field = screen.getByLabelText("The idea");
+    act(() => field.focus());
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-typing")).toBe(true));
+    expect(document.documentElement.style.getPropertyValue("--nav-safe")).toContain("safe-area-inset-bottom");
+    expect(document.querySelector("header")?.hasAttribute("data-tucked")).toBe(true);
+    act(() => field.blur());
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-typing")).toBe(false));
+    expect(document.querySelector("header")?.hasAttribute("data-tucked")).toBe(false);
   });
 
   it("lists every level above in a sheet, each one tap away", () => {

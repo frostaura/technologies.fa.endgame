@@ -613,7 +613,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Steps:**
   1. The rows sit in one list. Each shows the name, then a "Set here" tag or "Inherited from <link>", and "<Level> level · set <time ago>"; its actions end the row.
   2. A row that overrides one above adds "Replaces the one set at <names>.".
-  3. "Set beneath" lists names set on lower levels, each linking to that level.
+  3. "Set beneath" lists names set on lower levels in rows shaped like "Applies here": the name, and under it "Set at <level>", linking to that level.
 - **Variations and refusals:**
   - Nothing applies: "No secrets apply to <where>" with "Add one, and everything here and beneath it can read it by name."
   - Nothing set beneath: "Nothing beneath <where> sets a secret of its own."

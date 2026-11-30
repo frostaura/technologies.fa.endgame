@@ -17,8 +17,8 @@ export interface NavItem {
   /** For a button that opens a sheet. */
   expanded?: boolean;
   /**
-   * A short figure shown in the icon's place (the balance): the word under it says what it is, so it never reads as an
-   * unread count on an icon, and it sits inside its slot on a bar and on a rail alike. Red only at a real limit.
+   * A short figure shown as the tab's word, under its icon (the balance): the icon says what it is, so it never reads as
+   * an unread count on an icon, and it sits inside its slot on a bar and on a rail alike. Red only at a real limit.
    */
   figure?: { text: string; tone?: "neutral" | "bad" };
 }
@@ -33,23 +33,28 @@ export function BottomNav({ items, label = "Main" }: { items: NavItem[]; label?:
     <nav
       aria-label={label}
       data-bottom-nav=""
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-surface/95 pb-safe-b pl-safe-l pr-safe-r backdrop-blur rail:inset-x-auto rail:inset-y-0 rail:left-0 rail:w-rail rail:border-r rail:border-t-0 rail:pb-safe-b rail:pr-0 rail:pt-safe-t"
+      // While a field is typed into (`data-typing` on the root, set by the phone shell) the bar steps aside for the keyboard.
+      className="fixed inset-x-0 bottom-0 z-40 [html[data-typing]_&]:hidden border-t bg-surface/95 pb-safe-b pl-safe-l pr-safe-r backdrop-blur rail:inset-x-auto rail:inset-y-0 rail:left-0 rail:w-rail rail:border-r rail:border-t-0 rail:pb-safe-b rail:pr-0 rail:pt-safe-t"
     >
       {/* One equal slot per item, so a bar with fewer items (a first run's three) leaves no hole. */}
       <ul style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} className="mx-auto grid h-nav max-w-form items-stretch short:h-bar rail:flex rail:h-full rail:flex-col rail:justify-center rail:gap-1">
         {items.map((item) => {
           const body = (
             <>
+              {/*
+                Every tab is its icon over its word, on every persona's bar, so no tab changes shape (console-small 2): a
+                balance is the word under the credits icon ("1,840"), red only at a real limit — never a mark over the icon.
+              */}
+              <span aria-hidden className="relative flex">
+                {item.icon}
+              </span>
               {item.figure ? (
-                <span aria-hidden data-nav-figure="" className={cn("flex h-5 max-w-full items-center truncate text-sm font-semibold leading-none tabular-nums", item.figure.tone === "bad" ? "text-attention-text" : item.current ? "text-primary" : "text-ink")}>
+                <span aria-hidden data-nav-figure="" className={cn("max-w-full truncate text-xs font-semibold leading-tight tabular-nums", item.figure.tone === "bad" ? "text-attention-text" : item.current ? "text-primary" : "text-ink")}>
                   {item.figure.text}
                 </span>
               ) : (
-                <span aria-hidden className="relative flex">
-                  {item.icon}
-                </span>
+                <span className="max-w-full truncate text-xs font-medium leading-tight">{item.label}</span>
               )}
-              <span className="max-w-full truncate text-xs font-medium leading-tight">{item.label}</span>
             </>
           );
           const cls = cn(
@@ -63,7 +68,7 @@ export function BottomNav({ items, label = "Main" }: { items: NavItem[]; label?:
                   {body}
                 </Link>
               ) : (
-                <button type="button" onClick={item.onClick} aria-label={item.name} aria-expanded={item.expanded} data-nav={item.key} className={cls}>
+                <button type="button" onClick={item.onClick} aria-label={item.name} aria-expanded={item.expanded} aria-current={item.current && !item.expanded ? "page" : undefined} data-nav={item.key} className={cls}>
                   {body}
                 </button>
               )}

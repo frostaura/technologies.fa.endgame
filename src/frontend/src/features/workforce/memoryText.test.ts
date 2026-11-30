@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evidenceText, isMachineText, joinCut, splitMemory } from "./memoryText";
+import { evidenceText, isMachineText, joinCut, readable, splitMemory } from "./memoryText";
 
 // The shape the real stack wrote (real-stack 50): BuildWorkflow's "Sent back" lesson, cut by the harness.
 const TITLE = "Sent back: The trip leader sees a readin ... [862 characters cut] ... rst responsive layout with large tap targets and full-width cards for phone use.";
@@ -32,4 +32,16 @@ describe("a memory a person can read (real-stack 50)", () => {
   it("offers no sentence when nothing before the machine text is one", () => {
     expect(splitMemory("GET api/a/1, GET api/b/2, GET api/c/3").words).toBe("");
   });
+
+  it("reads code ticks, heading hashes and the quoted marker as a person would (real-stack 63, Theo)", () => {
+    expect(readable("Sent back: The home page shows a line ... loaded. Update `docs/app.md` row")).toBe("Sent back: The home page shows a line … loaded. Update docs/app.md row");
+    expect(readable('PROGRESS.md keeps truncated "... [N characters cut] ..." bullets under "## Next".')).not.toMatch(/characters cut|##|\.\.\./);
+    expect(readable("Courts are booked in 40-minute slots.")).toBe("Courts are booked in 40-minute slots.");
+  });
+
+  it("never ends its sentence inside a quotation it opened", () => {
+    const { words } = splitMemory('Requirement k1 ("Delete. GET api/a/1, GET api/b/2, GET api/c/3');
+    expect(words).not.toMatch(/\("|"$/);
+  });
 });
+

@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
+    // What jsdom leaves out (window.scrollTo), as a real stub: no stray "not implemented" output (src/test/setup.ts).
+    setupFiles: ["src/test/setup.ts"],
     restoreMocks: true,
   },
 });

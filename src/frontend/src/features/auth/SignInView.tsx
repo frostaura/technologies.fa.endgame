@@ -104,15 +104,15 @@ export function SignInView() {
   };
 
   return (
-    // One composed page on the house look: the sign-in card and, beside it from md up (under it on a phone),
-    // what Endgame does, centred in the screen as one block whose two columns share a top. Black on white, one accent.
-    // The safe-area insets sit on the outer box and the 16 px gutter inside it, so neither overrides the other (real-stack 59).
+    // One composed page on the house look: the sign-in card, and from md up what Endgame does beside it. From lg the
+    // screen is two panes of equal width, the whole height — what Endgame does on white at the left, the card centred on
+    // the ground at the right — so a wide screen is used, never a small block in a vast canvas (console-desktop 38,
+    // real-stack 5); on a phone the card alone, centred. Black on white, one accent. The safe-area insets sit on the
+    // outer box and the 16 px gutter inside each pane, so neither overrides the other (real-stack 59).
     <div className="flex min-h-screen bg-ground pl-safe-l pr-safe-r">
-      <div className="flex w-full items-center justify-center px-4 py-10 sm:px-8">
-      {/* One composition at every width (console-desktop 40): the pair is held to a measured width and centred, so the card
-          never hugs the left edge with the list floating beside it on bare ground. */}
-      <div className="grid w-full max-w-5xl grid-cols-1 items-start gap-10 md:grid-cols-2 lg:gap-16">
-      <div className="flex flex-col gap-8 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10 sm:py-10">
+      <div className="grid w-full grid-cols-1 md:grid-cols-2">
+      <div className="flex items-center justify-center px-4 py-10 sm:px-8 lg:order-2 lg:px-12">
+      <div className="flex w-full max-w-lg flex-col gap-8 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10 sm:py-10 3xl:max-w-xl">
         <div className="flex items-center gap-2.5">
           <img src="/brand/endgame-mark.svg" alt="" width={40} height={40} className="size-10" />
           <span className="font-display text-2xl font-bold tracking-tight">Endgame</span>
@@ -215,9 +215,10 @@ export function SignInView() {
           }
         />
       </div>
+      </div>
 
-      {/* Its first line sits level with the card's mark (the card's own top padding), so the two tops read as one. */}
-      <aside aria-label="What Endgame does" className="flex flex-col gap-7 px-2 pt-8 max-md:hidden sm:pt-10">
+      <aside aria-label="What Endgame does" className="flex items-center justify-center px-8 py-10 max-md:hidden lg:order-1 lg:border-r lg:bg-surface lg:px-16">
+        <div className="flex w-full max-w-lg flex-col gap-7 3xl:max-w-xl">
         <h2 className="font-display text-2xl font-bold leading-10 [text-wrap:balance] tracking-tight text-ink">One place to run every product you own</h2>
         <ul className="flex flex-col gap-6">
           {LEADS.map((lead, i) => (
@@ -232,8 +233,8 @@ export function SignInView() {
             </li>
           ))}
         </ul>
+        </div>
       </aside>
-      </div>
       </div>
     </div>
   );

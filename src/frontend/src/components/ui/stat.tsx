@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { Children, createContext, isValidElement, useCallback, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,7 +31,7 @@ export const STAT_VALUE = {
   xl: "text-5xl max-sm:text-4xl",
 } as const;
 
-const RowContext = createContext<{ meters: boolean } | null>(null);
+const RowContext = createContext<{ meters: boolean; harmonise: () => void } | null>(null);
 
 /** "—": what a figure slot shows when there is nothing measured to show. */
 export const NO_VALUE = "—";
@@ -66,7 +66,7 @@ export function Stat({
 }) {
   const row = useContext(RowContext);
   const reserve = meter != null || row?.meters;
-  const valueRef = useFitValue();
+  const valueRef = useFitValue(row?.harmonise);
   const labelRef = useFitWords();
   return (
     <div
@@ -107,9 +107,10 @@ export function Stat({
 
 /**
  * A value that never ellipsises: while it is wider than its slot its type steps down (to no less than 12px),
- * re-measured whenever the slot changes size.
+ * re-measured whenever the slot changes size. The size it fits at is kept (`data-fit`), so a row can set its tiles side
+ * by side at one size (`harmonise`).
  */
-function useFitValue() {
+function useFitValue(harmonise?: () => void) {
   const ref = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -121,6 +122,8 @@ function useFitValue() {
         size = Math.max(12, size * 0.9);
         el.style.fontSize = `${size}px`;
       }
+      el.dataset.fit = String(size);
+      harmonise?.();
     };
     fit();
     if (typeof ResizeObserver === "undefined") return;
@@ -206,15 +209,38 @@ function balanced(cols: keyof typeof COLS, n: number): string | null {
 export function StatRow({ cols, meters = false, label, className, children }: { cols: keyof typeof COLS; meters?: boolean; label?: string; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   useLevelLabels(ref);
-  const n = Children.toArray(children).length;
+  const harmonise = useCallback(() => harmoniseValues(ref.current), []);
+  // Only the tiles count: a note a page sets under them (`col-span-full`) is not a tile, and counting it laid four
+  // tiles out as three and one (console-small 25, real-stack 52).
+  const n = Children.toArray(children).filter((c) => !(isValidElement<{ className?: string }>(c) && /\bcol-span-full\b/.test(c.props.className ?? ""))).length;
   const own = className && /\bgrid-cols-/.test(className) ? null : balanced(cols, n);
   return (
-    <RowContext.Provider value={{ meters }}>
+    <RowContext.Provider value={{ meters, harmonise }}>
       <section ref={ref} data-stat-row="" aria-label={label} className={cn("grid items-stretch gap-3 sm:gap-4", COLS[cols], own, className)}>
         {children}
       </section>
     </RowContext.Provider>
   );
+}
+
+/**
+ * Tiles side by side show their values at ONE size: the smallest any of them had to step down to, so "14 of 16" is
+ * never 18 px beside "403 credits" at 13 (console-small 25, real-stack 51). Each value's own fitted size is its
+ * `data-fit`; a tile on a line of its own keeps its own.
+ */
+function harmoniseValues(row: HTMLElement | null) {
+  if (!row) return;
+  const values = [...row.querySelectorAll<HTMLElement>("[data-stat-value]")].filter((v) => v.closest("[data-stat-row]") === row && v.dataset.fit);
+  const lines = new Map<number, HTMLElement[]>();
+  for (const v of values) {
+    const top = Math.round(v.getBoundingClientRect().top);
+    const key = [...lines.keys()].find((k) => Math.abs(k - top) <= 4) ?? top;
+    lines.set(key, [...(lines.get(key) ?? []), v]);
+  }
+  for (const line of lines.values()) {
+    const least = Math.min(...line.map((v) => Number(v.dataset.fit)));
+    for (const v of line) if (Number(v.dataset.fit) > least + 0.1) v.style.fontSize = `${least}px`;
+  }
 }
 
 /** The labels of tiles that stand side by side are given the height of the tallest of them, kept current as the row resizes. */

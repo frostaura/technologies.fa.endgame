@@ -132,13 +132,18 @@ function SecretsBody({ list, tree, where, notice, onNotice }: { list: SecretList
         ) : (
           <ul aria-label="Set beneath" className="flex flex-col divide-y overflow-hidden rounded-md border bg-surface shadow-card">
             {list.setBelow.map((b) => (
-              <li key={`${b.setAtPath}#${b.name}`} className="grid grid-cols-grow-end items-center gap-x-4 px-5 py-2.5">
-                <code className="break-words font-mono text-sm">
+              // The same row as "Applies here": the name, and under it where it was set (console-desktop 41) — never the
+              // place 640 px away at the row's far edge.
+              <li key={`${b.setAtPath}#${b.name}`} className="flex min-w-0 flex-col gap-1 px-5 py-4">
+                <code className="break-words font-mono font-semibold">
                   <SecretName name={b.name} />
                 </code>
-                <Link href={paths.secrets(b.setAtPath)} className={cn("text-sm", LINK, TAP)}>
-                  {nameOf(b.setAtPath)}
-                </Link>
+                <span className="text-sm text-ink-muted">
+                  Set at{" "}
+                  <Link href={paths.secrets(b.setAtPath)} className={cn(LINK, TAP)}>
+                    {nameOf(b.setAtPath)}
+                  </Link>
+                </span>
               </li>
             ))}
           </ul>
@@ -326,9 +331,10 @@ function SecretName({ name }: { name: string }) {
       {parts.map((part, i) => (
         // Fragments, not spans: the name stays one run of text, read and found whole.
         <Fragment key={i}>
+          {/* A long name breaks before an underscore, so the next line starts "_TOKEN" and no line ends on a dangling "_" (console-small 31). */}
+          {i > 0 && <wbr />}
+          {i > 0 && "_"}
           {part}
-          {i < parts.length - 1 && "_"}
-          {i < parts.length - 1 && <wbr />}
         </Fragment>
       ))}
     </>

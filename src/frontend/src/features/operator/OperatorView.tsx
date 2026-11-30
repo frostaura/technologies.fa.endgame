@@ -166,7 +166,7 @@ function OrganisationCard({ org }: { org: OperatorOrganisation }) {
         )}
       </div>
       {/* Every card has the same four figures in the same places. */}
-      <StatRow cols={4} className="gap-x-6 sm:gap-x-6">
+      <StatRow cols={4} className="gap-x-6 sm:gap-x-6 page-split:row-span-2">
         <Stat plain label="Balance" value={formatNumber(org.balance)} tone={org.balance < 0 ? "bad" : "ink"} />
         <Stat
           plain
@@ -188,7 +188,11 @@ function OrganisationCard({ org }: { org: OperatorOrganisation }) {
         </div>
       )}
       {/* On a phone the actions are a grid, never a row that wraps two and one (console-small 46): entering across the top. */}
-      <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 lg:col-span-2">
+      {/*
+        Where the page column is wide (page-split) the actions sit under the name, beside the figures, so a wide card
+        has no empty foot to its right (console-desktop 33); narrower, along the card's foot.
+      */}
+      <div className="flex flex-wrap content-start gap-2 max-sm:grid max-sm:grid-cols-2 lg:col-span-2 page-split:col-span-1 page-split:col-start-1">
         {!entry && (
           <Button size="sm" variant="secondary" className="max-sm:col-span-2" onClick={() => void go()} disabled={entering.isLoading}>
             {entering.isLoading ? "Entering…" : `Enter ${org.name}`}
@@ -198,7 +202,7 @@ function OrganisationCard({ org }: { org: OperatorOrganisation }) {
           Top up
         </Button>
         <Button size="sm" variant="secondary" aria-expanded={action === "overdraft"} onClick={() => open("overdraft")}>
-          Deepest overdraft
+          Overdraft limit
         </Button>
       </div>
       {action === "top-up" && (
@@ -319,8 +323,8 @@ function OverdraftForm({ org, onDone, onSaved }: { org: OperatorOrganisation; on
 
   return (
     <ConfirmCard
-      label={`Deepest overdraft for ${org.name}`}
-      question={`Deepest overdraft for ${org.name}`}
+      label={`Overdraft limit for ${org.name}`}
+      question={`Overdraft limit for ${org.name}`}
       confirm={saving.isLoading ? "Saving…" : "Save"}
       cancel="Not now"
       destructive={false}

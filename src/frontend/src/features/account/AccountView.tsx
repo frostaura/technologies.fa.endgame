@@ -73,7 +73,7 @@ function AccountBody({ me }: { me: Me }) {
           </div>
         </div>
         <StatRow cols={3} label="Your account at a glance" className="min-w-0 max-sm:grid-cols-3 max-sm:gap-x-3 lg:max-w-xl lg:flex-1 lg:border-l lg:pl-10">
-          <Stat plain label="Passkeys" value={formatNumber(me.passkeys)} caption={me.passkeys === 0 ? "None yet" : me.passkeys === 1 ? "One device" : "Any signs you in"} />
+          <Stat plain label="Passkeys" value={formatNumber(me.passkeys)} caption={me.passkeys === 0 ? "None yet" : me.passkeys === 1 ? "One device" : me.passkeys === 2 ? "Either works" : "Any one works"} />
           <Stat plain label="Organisations" value={formatNumber(organisations.length)} caption={organisations.length > 0 ? organisations.map((o) => o.name).join(", ") : "None yet"} />
           <Stat plain label="Roles" value={formatNumber(me.memberships.length)} caption={me.memberships.length === 1 ? "One grant" : "Each where it was set"} />
         </StatRow>
@@ -157,6 +157,17 @@ function savedPasskey(total: number): string {
   return total === 2 ? "The new passkey is saved. Either one signs you in now." : "The new passkey is saved. Any of them signs you in now.";
 }
 
+/**
+ * How many passkeys the account holds, said as a count, never as the heading of a list (console-desktop 43): the
+ * control plane keeps only each passkey's public half and a count is all it serves, so the page names where they live
+ * rather than promising a list it cannot show.
+ */
+function passkeyLine(total: number): string {
+  if (total === 0) return "No passkey is registered to this account yet.";
+  const which = total === 1 ? "it" : total === 2 ? "either one" : "any of them";
+  return `${plural(total, "passkey")} ${total === 1 ? "is" : "are"} registered to this account. Each lives on the device or in the password manager it was made with, and ${which} can sign you in.`;
+}
+
 /** Your passkeys: how many, and adding another on this device (ID-08). */
 function Passkeys({ me }: { me: Me }) {
   const [options] = usePasskeyRegisterOptionsMutation();
@@ -191,7 +202,7 @@ function Passkeys({ me }: { me: Me }) {
       <div className="flex min-w-0 flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4">
         <p className="flex items-center gap-3 text-ink">
           <Icon name="secrets" className="size-5 shrink-0 text-ink" />
-          {me.passkeys === 0 ? "No passkey is registered to this account yet." : `${plural(me.passkeys, "passkey")} can sign you in.`}
+          {passkeyLine(me.passkeys)}
         </p>
         <p className="max-w-prose text-ink-body">Add one from each phone and computer you use, so losing one never locks you out. A passkey in your phone&rsquo;s or browser&rsquo;s password manager comes with you to your other devices too.</p>
         {!supported && (

@@ -242,8 +242,6 @@ function EditHire({ hire, tree, onDone, onError }: { hire: Hire; tree: Tree | un
     // Its own budget caps what it can cost, so an expected cost above the budget is the budget (D24).
     const cap = draft.budget.trim() === "" ? null : Number(draft.budget.trim());
     const expectedMonthlyCredits = cap !== null && cap < expected ? cap : expected;
-    // A proposal always says why it is needed: emptying the reason is refused here rather than silently kept.
-    if (!reason.trim()) return setError("Say why this hire is needed; a proposal always gives its reason.");
     const change = hireEditFrom(before, draft, { reason: reason.trim(), expectedMonthlyCredits });
     setError(null);
     onError(null);

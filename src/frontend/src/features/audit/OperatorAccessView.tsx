@@ -17,7 +17,8 @@ import { adminLine } from "./operatorLogModel";
 const LOG_COLUMNS: Column[] = [
   { key: "when", header: "When", kind: "date", track: "minmax(11.5rem, auto)" },
   { key: "what", header: "What was done", kind: "grow" },
-  { key: "who", header: "By", kind: "text" },
+  // As wide as a name needs (real-stack 33): the e-mail is the name's tooltip, not a second line on every row.
+  { key: "who", header: "By", kind: "text", track: "minmax(9rem, auto)" },
 ];
 
 const LINES: Record<string, string> = {
@@ -123,9 +124,8 @@ export function OperatorAccessView() {
                           </span>
                         </Cell>
                         <Cell col="who">
-                          <span className="break-words text-sm text-ink-body">
-                            {entry.operator.displayName || "A FrostAura operator"}
-                            {entry.operator.email ? ` · ${entry.operator.email}` : ""}
+                          <span title={entry.operator.email || undefined} className="break-words text-sm text-ink-body">
+                            {entry.operator.displayName || entry.operator.email || "A FrostAura operator"}
                           </span>
                         </Cell>
                       </TableRow>

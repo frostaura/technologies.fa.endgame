@@ -89,20 +89,29 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
   // A page that also has side cards keeps them in the page column: beside the page from 3xl, under it below that.
   const docked = viewport === "desktop" && !!talk;
   const dock = useDockState(me?.user.id ?? null);
+  // The header stays put on a tablet and a desktop on EVERY page, not only beside the docked pane (real-stack 1): the
+  // balance, the bell and the way out are always in reach, and a page never scrolls them away while a pane stays. Its
+  // height is the page's scroll padding, so whatever a page scrolls into view (an add form, a confirmation) lands under it.
+  const sticky = !phone;
   const chrome = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = chrome.current;
     const root = document.documentElement;
-    if (!docked || !el) return;
-    const measure = () => root.style.setProperty("--shell-chrome", `${el.getBoundingClientRect().height}px`);
+    if (!sticky || !el) return;
+    const measure = () => {
+      const h = `${el.getBoundingClientRect().height}px`;
+      root.style.setProperty("--shell-chrome", h);
+      root.style.scrollPaddingTop = h;
+    };
     measure();
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     sizes?.observe(el);
     return () => {
       sizes?.disconnect();
       root.style.removeProperty("--shell-chrome");
+      root.style.scrollPaddingTop = "";
     };
-  }, [docked]);
+  }, [sticky]);
 
   // Every page's trail starts at the organisation and never names the same place twice in a row.
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
@@ -117,7 +126,7 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:bg-surface focus:px-4 focus:py-2">
           Skip to the content
         </a>
-        <div ref={chrome} className={docked ? "sticky top-0 z-30" : "contents"}>
+        <div ref={chrome} className={sticky ? "sticky top-0 z-30" : "contents"}>
         {me?.isOperator && <GodModeBand />}
         {phone ? (
           <PhoneHeader crumbs={trail} signedIn={!!me} />
@@ -257,7 +266,8 @@ function SidePanel({ children, beside = "lg", below = false }: { children: React
           "[&>[data-fold]]:!p-0 [&>*:only-child]:col-span-full",
           // A fieldset's legend would sit on the card's edge: it is the card's title instead.
           "[&>fieldset>legend]:float-left [&>fieldset>legend]:mb-3 [&>fieldset>legend]:w-full [&>fieldset>legend+*]:clear-both",
-          fits && (below ? "3xl:sticky 3xl:top-chrome" : beside === "lg" ? "lg:sticky lg:top-6" : "3xl:sticky 3xl:top-6"),
+          // Stuck under the sticky header, with the page's own 24 px of air above it (the padding the margin gives back).
+          fits && (below ? "3xl:sticky 3xl:top-chrome 3xl:-mt-6 3xl:pt-6" : beside === "lg" ? "lg:sticky lg:top-chrome lg:-mt-6 lg:pt-6" : "3xl:sticky 3xl:top-chrome 3xl:-mt-6 3xl:pt-6"),
         )}>
         {children}
       </div>

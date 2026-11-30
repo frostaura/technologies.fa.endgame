@@ -85,7 +85,15 @@ export function ContentGrid({ className, masonry = false, equal = false, label, 
 export function Welcome({ label, mark, title, action, state, className, children }: { label: string; mark?: ReactNode; title: ReactNode; action?: ReactNode; state?: string; className?: string; children?: ReactNode }) {
   return (
     <section aria-label={label} data-state={state} className={cn("mx-auto my-auto flex w-full max-w-welcome flex-col items-center gap-4 rounded-lg border bg-surface px-6 py-10 text-center shadow-card sm:px-12 sm:py-12", className)}>
-      {mark}
+      {/*
+        Every message page's mark in one frame (console-desktop 39): a 56 px tile, an icon at 28 px in it or the brand
+        mark filling it — never three treatments for three pages of one kind.
+      */}
+      {mark && (
+        <span data-welcome-mark="" className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-primary-tint text-primary [&>img]:size-full [&>img]:rounded-none [&>svg]:size-7">
+          {mark}
+        </span>
+      )}
       <h1 className={cn(TITLE, "text-balance")}>{title}</h1>
       {children && <div className="flex max-w-prose flex-col gap-3 text-pretty text-base text-ink-body">{children}</div>}
       {action && <div className="flex flex-wrap justify-center gap-3 pt-1">{action}</div>}
@@ -129,7 +137,9 @@ export function useFitsScreen<T extends HTMLElement>(top = 24) {
   const [fits, setFits] = useState(false);
   const measure = useCallback(() => {
     const el = ref.current;
-    if (el) setFits(el.offsetHeight + top * 2 <= window.innerHeight);
+    // The room under the shell's sticky header (`--shell-chrome`, kept current by the shell), not the whole window.
+    const chrome = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--shell-chrome")) || 0;
+    if (el) setFits(el.offsetHeight + top * 2 <= window.innerHeight - chrome);
   }, [top]);
   useEffect(() => {
     const el = ref.current;

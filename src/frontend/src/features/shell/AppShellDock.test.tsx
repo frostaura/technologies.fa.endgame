@@ -66,3 +66,21 @@ describe("the page column over its side cards", () => {
     expect((document.querySelector("main") as HTMLElement).className).not.toContain("flex-none");
   });
 });
+
+/** The header stays put on every page from a tablet up, with a docked pane or without one (real-stack 1, round five). */
+describe("the sticky header", () => {
+  it("sticks on a page with no conversation, and gives the page its height as scroll padding", async () => {
+    renderWithStore(
+      <AppShell crumbs={[{ label: "People" }]}>
+        <p>No pane here</p>
+      </AppShell>,
+    );
+    await screen.findByText("No pane here");
+    expect(screen.queryByRole("complementary", { name: "Conversation pane" })).toBeNull();
+    const header = document.querySelector("header") as HTMLElement;
+    expect(header.parentElement?.className).toContain("sticky");
+    expect(header.parentElement?.className).toContain("top-0");
+    expect(document.documentElement.style.getPropertyValue("--shell-chrome")).not.toBe("");
+    expect(document.documentElement.style.scrollPaddingTop).not.toBe("");
+  });
+});

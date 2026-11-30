@@ -18,6 +18,7 @@ import { BellIcon } from "../notifications/NotificationFeed";
 import { useUnread } from "../notifications/useUnread";
 import type { Crumb } from "./AppShell";
 import { crumbShort } from "./crumbs";
+import { isTypingField, phoneTab } from "./phoneModel";
 import { ModeToggle, SignOut } from "./shellControls";
 import { askToOpenTalkOnArrival } from "./talkContext";
 
@@ -29,7 +30,10 @@ import { askToOpenTalkOnArrival } from "./talkContext";
 export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: boolean }) {
   const [trail, setTrail] = useState(false);
   const { pathname } = useLocation();
-  const tucked = useTuckOnScroll();
+  const scrolledAway = useTuckOnScroll();
+  const typing = useTyping();
+  // While a field is typed into, the header steps aside too, so the field keeps the room above the keyboard (console-small 3).
+  const tucked = scrolledAway || typing;
   const titleAway = useTitleScrolledAway();
   const here = crumbs[crumbs.length - 1];
   const above = crumbs.slice(0, -1);
@@ -110,6 +114,40 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
       </Sheet>
     </header>
   );
+}
+
+/**
+ * Whether a field on the page is being typed into (`isTypingField`): the phone's bar and header step aside for the
+ * keyboard (console-small 3). The root carries `data-typing` (the bar hides on it) and `--nav-safe` drops to the safe
+ * area, so a page's sticky action bar docks to the keyboard.
+ */
+function useTyping() {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    const check = () => setTyping(isTypingField(document.activeElement));
+    // Focus moving from one field to the next passes through the body: read where it landed once it has.
+    const later = () => window.setTimeout(check, 0);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", later);
+    return () => {
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", later);
+      root.removeAttribute("data-typing");
+      root.style.removeProperty("--nav-safe");
+    };
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (typing) {
+      root.setAttribute("data-typing", "");
+      root.style.setProperty("--nav-safe", "env(safe-area-inset-bottom, 0px)");
+    } else {
+      root.removeAttribute("data-typing");
+      root.style.removeProperty("--nav-safe");
+    }
+  }, [typing]);
+  return typing;
 }
 
 /**
@@ -222,8 +260,10 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { credit
   const credits = useGetCreditsQuery(creditsScope ?? "", { skip: !creditsScope, pollingInterval: 30_000, skipPollingIfUnfocused: true });
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
   const balance = credits.data?.balance;
+  // While a sheet is open (the conversation, More) that sheet is where you are; otherwise the page's own tab.
+  const tab = talkOpen || more ? null : phoneTab(pathname);
   const items: NavItem[] = [
-    { key: "home", label: "Home", icon: <House className="size-5" />, href: home, current: pathname === "/" && !talkOpen && !more },
+    { key: "home", label: "Home", icon: <House className="size-5" />, href: home, current: tab === "home" },
     {
       key: "talk",
       label: "Talk",
@@ -246,7 +286,7 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { credit
             icon: <BellIcon unread={unread} />,
             href: paths.notifications(),
             name: unread ? `Alerts: ${unread} unread notifications` : "Alerts: notifications",
-            current: pathname === paths.notifications(),
+            current: tab === "alerts",
           },
         ]
       : []),
@@ -263,11 +303,11 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { credit
             icon: <Icon name="credits" className="size-5" />,
             href: paths.credits(),
             name: balance !== undefined ? `Credits: ${formatNumber(balance)} left` : credits.isError ? "Credits: the balance could not be read" : "Credits",
-            current: pathname === paths.credits(),
+            current: tab === "credits",
           },
         ]
       : []),
-    { key: "more", label: "More", icon: <Ellipsis className="size-5" />, name: "More: every page, your account and the mode", expanded: more, onClick: () => setMore(true), current: more },
+    { key: "more", label: "More", icon: <Ellipsis className="size-5" />, name: "More: every page, your account and the mode", expanded: more, onClick: () => setMore(true), current: more || tab === "more" },
   ];
   return (
     <>
@@ -327,7 +367,8 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             <ul className="flex flex-col">
               {pages.map((p) => (
                 <li key={p.key} className="border-b last:border-b-0">
-                  <Link href={p.href} onClick={onClose} className="flex min-h-touch items-center gap-3 rounded-xs py-2.5 text-ink">
+                  {/* Every row one height, with a line under its name or without (console-small 7). */}
+                  <Link href={p.href} onClick={onClose} className="flex min-h-14 items-center gap-3 rounded-xs py-2 text-ink">
                     <Icon name={p.icon} tinted className="size-5" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-medium">{p.label}</span>

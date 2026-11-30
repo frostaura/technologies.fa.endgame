@@ -94,7 +94,7 @@ describe("God mode", () => {
     stub({ "PUT /api/operator/organisations/acme/overdraft": () => new Promise<Response>((r) => setTimeout(() => r(problem(400, "Not a number")), 60)) });
     renderWithStore(<OperatorView />);
     const card = (await screen.findByRole("list", { name: "Organisations" })).querySelector('[data-org="acme"]') as HTMLElement;
-    fireEvent.click(within(card).getByRole("button", { name: "Deepest overdraft" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Overdraft limit" }));
     fireEvent.change(within(card).getByLabelText("The most it may go below zero"), { target: { value: "3000" } });
     fireEvent.click(within(card).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(within(card).getByText("3,000 below zero")).toBeTruthy());
@@ -107,12 +107,12 @@ describe("God mode", () => {
     stub({ "PUT /api/operator/organisations/acme/overdraft": json({ ...acme, overdraft: { ...acme.overdraft, frostauraLimit: 3000 } }) });
     renderWithStore(<OperatorView />);
     const card = (await screen.findByRole("list", { name: "Organisations" })).querySelector('[data-org="acme"]') as HTMLElement;
-    fireEvent.click(within(card).getByRole("button", { name: "Deepest overdraft" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Overdraft limit" }));
     fireEvent.change(within(card).getByLabelText("The most it may go below zero"), { target: { value: "3000" } });
     fireEvent.click(within(card).getByRole("button", { name: "Save" }));
     expect(await within(card).findByText(/may now go 3,000 below zero at most/)).toBeTruthy();
     expect(within(card).queryByLabelText("The most it may go below zero")).toBeNull();
-    expect(within(card).getByRole("button", { name: "Deepest overdraft" }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(card).getByRole("button", { name: "Overdraft limit" }).getAttribute("aria-expanded")).toBe("false");
   });
 
   it("refuses a margin below one and asks before changing the prices", async () => {

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { MemoryChange } from "@/store/types";
-import { expectedMonthly, groupedTools, memoryChangeTitle, memoryChangeWhy, nameWithRole, personLabels, plainTool, toolLabel, workStatus } from "./workforceModel";
+import { draftProblem, expectedMonthly, groupedTools, memoryChangeTitle, memoryChangeWhy, nameWithRole, personLabels, plainTool, toolLabel, workStatus } from "./workforceModel";
 
 const SRC = path.join(import.meta.dirname, "../../../..");
 
@@ -108,5 +108,15 @@ describe("telling people and work apart", () => {
     expect(groups.map((g) => g.title)).toEqual(["Reading", "Changing the work", "Keeping track and others", "Other"]);
     expect(groups.find((g) => g.title === "Changing the work")?.tools).toEqual(["edit_file", "run(npm test)"]);
     expect(groups.find((g) => g.title === "Other")?.tools).toEqual(["mystery_tool"]);
+  });
+});
+
+describe("what a filled job draft can get wrong (round five)", () => {
+  const draft = { name: "Kasper", role: "Software engineer", mandate: "", tools: [], services: [], modelTier: "", reportsTo: "", budget: "" };
+  it("says only what a filled form can reach: an empty name or role keeps the button off instead (filled)", () => {
+    expect(draftProblem(draft)).toBeNull();
+    expect(draftProblem({ ...draft, budget: "lots" })).toBe("A budget is a number of credits a month, or empty for none of its own.");
+    expect(draftProblem({ ...draft, budget: "-3" })).not.toBeNull();
+    expect(draftProblem({ ...draft, budget: " 400 " })).toBeNull();
   });
 });

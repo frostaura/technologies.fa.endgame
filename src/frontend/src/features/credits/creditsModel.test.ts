@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BudgetLine } from "@/store/types";
-import { capAbove, noCapLine, paceLine } from "./creditsModel";
+import { capAbove, foldLoneApps, noCapLine, paceLine } from "./creditsModel";
 
 describe("paceLine", () => {
   it("never says about 0 months", () => {
@@ -36,5 +36,26 @@ describe("the cap that holds a row", () => {
   it("says so when nothing above has one, instead of pointing at a cap that does not exist", () => {
     expect(capAbove(lines, lines[4] as BudgetLine)).toBeNull();
     expect(noCapLine(lines, lines[0] as BudgetLine)).toBe("No cap here or above it");
+  });
+});
+
+describe("a project that is its one app (console-desktop 24, real-stack 35)", () => {
+  const line = (scope: string, level: BudgetLine["level"], name: string, spent: number, cap: number | null, appId: string | null = null): BudgetLine => ({ scope, name, level, depth: scope.split("/").length - 1, spentCredits: spent, capCredits: cap, appId });
+  it("is one row, named and linked as the app; an app with a cap or a name of its own keeps its row", () => {
+    const lines = [
+      line("n", "organisation", "Northwind", 200, null),
+      line("n/l", "division", "Learning", 200, 400),
+      line("n/l/notes", "project", "Course Notes", 47, null),
+      line("n/l/notes/notes", "app", "Course Notes", 47, null, "a1"),
+      line("n/l/stock", "project", "Stock Counter", 120, 120),
+      line("n/l/stock/stock", "app", "Stock Counter", 120, 100, "a2"),
+      line("n/l/rota", "project", "Rota", 33, null),
+      line("n/l/rota/web", "app", "Rota web", 33, null, "a3"),
+    ];
+    const folded = foldLoneApps(lines);
+    expect(folded.map((l) => l.name)).toEqual(["Northwind", "Learning", "Course Notes", "Stock Counter", "Stock Counter", "Rota", "Rota web"]);
+    const notes = folded.find((l) => l.scope === "n/l/notes");
+    expect(notes?.asApp).toBe(true);
+    expect(notes?.appId).toBe("a1");
   });
 });

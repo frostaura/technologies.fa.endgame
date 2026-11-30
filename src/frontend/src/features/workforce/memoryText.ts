@@ -7,7 +7,7 @@
  */
 
 /** The harness's marker where it dropped the middle of a long text (`OutputText.Truncate`). */
-const CUT = /\s*\.{3}\s*\[(\d[\d,]*) characters cut\]\s*\.{3}\s*/g;
+const CUT = /\s*\.{3}\s*\[(\d[\d,]*|N) characters cut\]\s*\.{3}\s*/g;
 /** An id the way the platform writes one. */
 const GUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 /** A path or address: words joined by slashes, with no space in it ("api/trips/…", "src/app.tsx"). */
@@ -27,10 +27,27 @@ export function isMachineText(text: string): boolean {
  */
 export function joinCut(text: string): string {
   return text
-    .replace(/\S*\s*\.{3}\s*\[\d[\d,]* characters cut\]\s*\.{3}\s*\S*/g, " … ")
+    .replace(/\S*\s*\.{3}\s*\[(?:\d[\d,]*|N) characters cut\]\s*\.{3}\s*\S*/g, " … ")
+    // A marker quoted without its dots (an employee writing about the marker itself).
+    .replace(/\[(?:\d[\d,]*|N) characters cut\]/g, "…")
     .replace(/\s+…\s+/g, " … ")
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+/**
+ * A memory's title or words as a person reads them (real-stack 63): the cut joined (`joinCut`), Markdown's code ticks
+ * and heading hashes dropped (the names they marked kept), and three dots written as the one ellipsis. The control
+ * plane serves memories this way too (`MemoryText.Readable`); this keeps an entry read before that rule, or the demo's,
+ * the same.
+ */
+export function readable(text: string): string {
+  return joinCut(text)
+    .replace(/`/g, "")
+    .replace(/(^|[\s"“'(])#{1,6}\s+/g, "$1")
+    .replace(/\.{3,}/g, "…")
+    .replace(/…(?:\s*…)+/g, "…")
+    .replace(/^[\s…]+/, "");
 }
 
 /** The evidence as kept, the marker said in words: "… 1,487 characters not kept …". */
@@ -44,7 +61,7 @@ export function evidenceText(text: string): string {
  * is all words and no evidence.
  */
 export function splitMemory(body: string): { words: string; evidence: string | null } {
-  if (!isMachineText(body)) return { words: body, evidence: null };
+  if (!isMachineText(body)) return { words: readable(body), evidence: null };
   const stops = [body.search(GUID), firstPath(body), body.search(/\.{3}\s*\[\d/)].filter((i) => i >= 0);
   const at = stops.length ? Math.min(...stops) : body.length;
   let head = body.slice(0, at);
@@ -57,7 +74,12 @@ export function splitMemory(body: string): { words: string; evidence: string | n
     const end = head.search(/[.!?](?=\s)[^.!?]*$/);
     if (end > 20) head = head.slice(0, end + 1);
   }
-  const words = joinCut(head).replace(/[\s,;:(–—-]+$/, "");
+  // Never a sentence that stops inside a quotation it opened ('Requirement k1 ("Delete.'): back to before the quote.
+  const quotes = head.match(/["“”]/g)?.length ?? 0;
+  if (quotes % 2 === 1) head = head.slice(0, Math.max(head.lastIndexOf('"'), head.lastIndexOf("“")));
+  const lastOpen = unclosedBracket(head);
+  if (lastOpen >= 0) head = head.slice(0, lastOpen);
+  const words = readable(head).replace(/[\s,;:(–—-]+$/, "");
   return { words: words.length >= 12 ? (/[.!?…]$/.test(words) ? words : `${words}.`) : "", evidence: evidenceText(body) };
 }
 

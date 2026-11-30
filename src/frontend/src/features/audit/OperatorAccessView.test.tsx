@@ -35,7 +35,8 @@ describe("OperatorAccessView", () => {
     const log = await screen.findByRole("list", { name: "Operator log" });
     const rows = within(log).getAllByRole("listitem");
     expect(within(rows[0] as HTMLElement).getByText("Added 500 credits")).toBeTruthy();
-    expect(within(rows[0] as HTMLElement).getByText("Fixture Operator · support@frostaura.test")).toBeTruthy();
+    // The name, with the e-mail as its tooltip rather than a second line on every row (real-stack 33).
+    expect(within(rows[0] as HTMLElement).getByText("Fixture Operator").getAttribute("title")).toBe("support@frostaura.test");
     expect(within(rows[1] as HTMLElement).getByText("Entered the organisation")).toBeTruthy();
     expect(within(rows[1] as HTMLElement).getByText("A FrostAura operator")).toBeTruthy();
     expect(api.calls.find((c) => c.path.startsWith("/api/audit"))?.path).toBe("/api/audit/operator-access?organisation=acme");

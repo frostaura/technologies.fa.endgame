@@ -40,7 +40,10 @@ describe("Your account", () => {
   it("lists the passkeys and every role held, in every organisation", async () => {
     stub();
     renderWithStore(<AccountView />);
-    expect(await screen.findByText(/2 passkeys can sign you in/)).toBeTruthy();
+    // A count, never the heading of a list the page does not show (console-desktop 43).
+    const line = await screen.findByText(/2 passkeys are registered to this account/);
+    expect(line.textContent).toContain("either one can sign you in");
+    expect(line.textContent).not.toMatch(/passkeys can sign you in\.$/);
     const roles = screen.getByRole("list", { name: "Your roles in each organisation" });
     expect(roles.textContent).toContain("Owner of the whole organisation");
     expect(roles.textContent).toContain("Builder of a division, labs");

@@ -62,3 +62,31 @@ export function noCapLine(lines: BudgetLine[], line: BudgetLine): string {
   const above = capAbove(lines, line);
   return above ? `No cap here; the cap on ${above.name}, ${formatCredits(above.capCredits ?? 0)}, holds` : "No cap here or above it";
 }
+
+/** A budget row as the tree draws it: a project that is its one app is one row (`asApp`). */
+export type BudgetRowLine = BudgetLine & { asApp?: boolean };
+
+/**
+ * A project whose one app has its name, no cap of its own and the same spending is the same thing said twice
+ * ("Course Notes", then "Course Notes app", the same figures; console-desktop 24, real-stack 35): it is one row — the
+ * project's, which holds the cap — named and linked as the app. An app with a cap of its own, a second app, or a name
+ * of its own keeps its row.
+ */
+export function foldLoneApps(lines: BudgetLine[]): BudgetRowLine[] {
+  const dropped = new Set<BudgetLine>();
+  const out: BudgetRowLine[] = [];
+  for (const line of lines) {
+    if (dropped.has(line)) continue;
+    if (line.level === "project") {
+      const apps = lines.filter((l) => l.level === "app" && l.scope.startsWith(`${line.scope}/`));
+      const app = apps.length === 1 ? apps[0] : undefined;
+      if (app && app.name === line.name && app.capCredits === null && app.spentCredits === line.spentCredits) {
+        dropped.add(app);
+        out.push({ ...line, appId: app.appId, asApp: true });
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
