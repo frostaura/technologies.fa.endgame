@@ -31,8 +31,8 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
   const [answer, state] = useAnswerApprovalMutation();
   const [optimistic, setOptimistic] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The note is a press away, in a card or standing alone, so the question and its answer stay short.
-  const [noting, setNoting] = useState(false);
+  // Standing alone, the note is offered open (the thread has room for it); inside a card it is a press away, so the card stays short.
+  const [noting, setNoting] = useState(standalone);
   const [note, setNote] = useState("");
   const [whole, setWhole] = useState(false);
   const noteId = useId();
@@ -93,9 +93,9 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
               {noting && (
                 <div className="flex flex-col gap-1">
                   <label htmlFor={noteId} className="text-sm text-ink-body">
-                    A note that goes back with your answer
+                    {standalone ? "Add a note (optional)" : "A note that goes back with your answer"}
                   </label>
-                  <Input id={noteId} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} autoComplete="off" autoFocus />
+                  <Input id={noteId} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} autoComplete="off" autoFocus={!standalone} />
                 </div>
               )}
               {/* On a phone the answer stays in reach above the bottom bar while the card is on screen. */}

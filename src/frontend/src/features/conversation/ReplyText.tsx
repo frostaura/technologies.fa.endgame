@@ -13,12 +13,15 @@ import { splitTables } from "./replyModel";
 export function ReplyText({ text, className }: { text: string; className?: string }) {
   const chunks = splitTables(text);
   const box = useRef<HTMLDivElement>(null);
-  useChipTitles(box, text);
+  const probe = useRef<HTMLSpanElement>(null);
+  useChipTitles(box, probe, text);
   if (chunks.length === 1 && chunks[0]?.kind === "text")
     return (
-      <div ref={box} className={cn("min-w-0", className)}>
-        <Markdown text={text} className={INLINE} />
-      </div>
+      <>
+        <Markdown text={text} className={cn(INLINE, className)} />
+        {/* Marks the words above for the chips' tooltips, adding no box of its own around them. */}
+        <span ref={probe} hidden />
+      </>
     );
   return (
     <div ref={box} className={cn("flex min-w-0 flex-col gap-2.5", className)}>
@@ -31,9 +34,9 @@ export function ReplyText({ text, className }: { text: string; className?: strin
  * A chip cut to the reply's width keeps its whole name in its tooltip (conversation 22): the kind it is ("Idea") and,
  * where the name does not fit, the name itself.
  */
-function useChipTitles(box: RefObject<HTMLDivElement | null>, text: string) {
+function useChipTitles(box: RefObject<HTMLDivElement | null>, probe: RefObject<HTMLSpanElement | null>, text: string) {
   useLayoutEffect(() => {
-    const el = box.current;
+    const el = box.current ?? probe.current?.previousElementSibling;
     if (!el) return;
     const name = () => {
       for (const a of el.querySelectorAll<HTMLAnchorElement>("a[data-chip]")) {
@@ -48,7 +51,7 @@ function useChipTitles(box: RefObject<HTMLDivElement | null>, text: string) {
     const watch = new ResizeObserver(name);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [box, text]);
+  }, [box, probe, text]);
 }
 
 /**
@@ -57,7 +60,7 @@ function useChipTitles(box: RefObject<HTMLDivElement | null>, text: string) {
  * (conversation 23, 29), and a chip is never wider than the reply: a long idea's name is cut with an ellipsis, never run
  * past the bubble or the screen (conversation 22).
  */
-const INLINE = "[&_a[data-chip]]:inline-block [&_a[data-chip]]:max-w-full [&_a[data-chip]]:truncate [&_a[data-chip]]:align-bottom [&_a[data-chip]]:ml-0 [&_p_code]:border-0 [&_p_code]:bg-quiet [&_p_code]:px-1 [&_p_code]:py-0 [&_p_code]:box-decoration-slice [&_li_code]:border-0 [&_li_code]:bg-quiet [&_li_code]:px-1 [&_li_code]:py-0 [&_a[data-chip]]:mr-0";
+const INLINE = "[&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_a[data-chip]]:inline-block [&_a[data-chip]]:max-w-full [&_a[data-chip]]:truncate [&_a[data-chip]]:align-bottom [&_a[data-chip]]:ml-0 [&_p_code]:border-0 [&_p_code]:bg-quiet [&_p_code]:px-1 [&_p_code]:py-0 [&_p_code]:box-decoration-slice [&_li_code]:border-0 [&_li_code]:bg-quiet [&_li_code]:px-1 [&_li_code]:py-0 [&_a[data-chip]]:mr-0";
 
 function ReplyTable({ head, rows, figures }: { head: string[]; rows: string[][]; figures: boolean[] }) {
   // The first column names the row; a right-aligned column is a figure; the rest are text.

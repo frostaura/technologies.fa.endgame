@@ -158,6 +158,50 @@ describe("the card's ends (conversation 36, 38)", () => {
   });
 });
 
+describe("the plan's track and a card cancelled part-way (conversation 30, 31, 32)", () => {
+  it("draws one segment per part it counts — the security review is a step, not a segment", async () => {
+    renderWithStore(<WorkCard runId="w1" kind="change" />);
+    await screen.findByText("Let members join a waitlist");
+    const send = stream();
+    act(() => {
+      FakeEventSource.latest().open();
+      send("run.started");
+      send("plan.proposed", { items: [{ id: "r1", text: "Members can join a waitlist", detail: "" }, { id: "r2", text: "Everything still works", detail: "" }] });
+      send("plan.accepted");
+      send("evaluation.passed", { item: "r1", summary: "Checked." });
+      send("evaluation.passed", { item: "r2", summary: "Checked." });
+      send("message", { kind: "agent.start", agent: "security-reviewer-0" });
+      flushRunStreams();
+    });
+    expect(screen.getByText(/2 of 2 parts done/)).toBeTruthy();
+    expect(document.querySelectorAll("[data-plan-track] [data-segment]")).toHaveLength(2);
+    expect(document.querySelector("[data-review]")).toBeTruthy();
+  });
+
+  it("paints a part that was under way when the work was cancelled grey, never the failure red, and keeps the estimate's tick", async () => {
+    renderWithStore(<WorkCard runId="w1" kind="change" />);
+    await screen.findByText("Let members join a waitlist");
+    const send = stream();
+    act(() => {
+      FakeEventSource.latest().open();
+      send("run.started");
+      send("estimate.made", { credits: 10 });
+      send("model.replied", { settledCredits: 2 });
+      send("plan.proposed", { items: [{ id: "r1", text: "Members can join a waitlist", detail: "" }, { id: "r2", text: "Everything still works", detail: "" }] });
+      send("plan.accepted");
+      send("evaluation.passed", { item: "r1", summary: "Checked." });
+      send("message", { kind: "agent.start", agent: "builder-r2-0" });
+      send("run.finished", { outcome: "cancelled" });
+      flushRunStreams();
+    });
+    const segments = [...document.querySelectorAll("[data-plan-track] [data-segment]")].map((s) => s.getAttribute("data-segment"));
+    expect(segments).toEqual(["passed", "stopped"]);
+    expect(document.querySelector("[data-segment=stopped]")?.className).not.toMatch(/bg-attention/);
+    expect(document.querySelector("[data-credit-meter] [data-estimate-tick]")).toBeTruthy();
+    expect(document.querySelector("[data-overrun]")).toBeNull();
+  });
+});
+
 /**
  * What a redraw of the card costs as a build streams in: about 2,000 events stored in batches of 20, each batch one
  * React commit, timed by React's own profiler. A batch arrives at most every 50 ms; a commit must stay well inside a frame.

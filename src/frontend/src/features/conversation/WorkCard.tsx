@@ -192,7 +192,8 @@ function Workers({ work }: { work: WorkView }) {
 }
 
 function contractorRole(role: string | null): string {
-  return role && /research/i.test(role) ? "research contractor" : "contractor";
+  // The card's researchers are the same people its section names: one noun for them (conversation 36).
+  return role && /research/i.test(role) ? "researcher" : "contractor";
 }
 
 function span(ms: number): string {
@@ -280,7 +281,7 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
       {reestimate && (
         <span className="text-xs text-ink-muted" data-reestimate="">
           Re-estimated after planning: about {formatCredits(reestimate.to)}
-          {reestimate.from !== null && ` (was about ${formatNumber(reestimate.from)})`}
+          {reestimate.from !== null && <span className="whitespace-nowrap"> (was about {formatNumber(reestimate.from)})</span>}
           {reestimate.reason && <span className="sr-only"> {reestimate.reason}</span>}
         </span>
       )}
@@ -612,7 +613,7 @@ function Researchers({ researchers, stacked, paused, toggle }: { researchers: Re
                 </span>
                 <span className="text-xs tabular-nums text-ink-muted">
                   {r.state === "working"
-                    ? `${paused ? "Waiting · " : ""}${r.maxSearches ? `${Math.min(r.searches, r.maxSearches)} of ${r.maxSearches} searches` : plural(r.searches, "search", "searches")}`
+                    ? `${paused ? "Paused at " : ""}${r.maxSearches ? `${Math.min(r.searches, r.maxSearches)} of ${r.maxSearches} searches` : plural(r.searches, "search", "searches")}`
                     : `${r.state === "done" ? "Reported" : "Stopped"} · ${plural(r.searches, "search", "searches")}`}
                 </span>
               </span>
