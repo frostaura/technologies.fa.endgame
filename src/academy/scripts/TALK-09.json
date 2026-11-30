@@ -39,13 +39,18 @@
         },
         {
           "wait": {
-            "text": "Needs you"
+            "text": "A question"
+          }
+        },
+        {
+          "click": {
+            "text": "Add a note"
           }
         },
         {
           "type": {
             "into": {
-              "text": "Add a note (optional)"
+              "text": "A note that goes back with your answer"
             },
             "text": "Not this month."
           }

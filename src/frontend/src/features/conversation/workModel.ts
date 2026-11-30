@@ -11,7 +11,7 @@ import { outcomeOf } from "../runs/timeline";
  * {@link deriveRun}; the card memoises it by the log, which only ever grows.
  */
 
-export type PartState = "waiting" | "working" | "checking" | "repair" | "passed" | "carried" | "needs-look" | "failed";
+export type PartState = "waiting" | "working" | "checking" | "repair" | "passed" | "carried" | "needs-look" | "failed" | "stopped";
 
 export type TaskRole = "build" | "check" | "repair" | "review" | "other";
 
@@ -398,7 +398,8 @@ export function deriveWork(events: readonly RunEvent[], mode: Mode = "normal"): 
   // Once the work has ended, nothing is "working now".
   const ended = run.status === "finished" || run.status === "failed" || run.status === "cancelled";
   if (ended) {
-    for (const part of ordered) if (part.state === "working" || part.state === "checking" || part.state === "repair") part.state = run.status === "finished" ? "passed" : "failed";
+    // Cancelled part-way, what was under way stopped — it did not fail, so it is never drawn as a failure (conversation 31).
+    for (const part of ordered) if (part.state === "working" || part.state === "checking" || part.state === "repair") part.state = run.status === "finished" ? "passed" : run.status === "cancelled" ? "stopped" : "failed";
     active = null;
   }
 
@@ -442,6 +443,8 @@ export function partStateLabel(state: PartState, repairs: number): string {
       return "Needs a look";
     case "failed":
       return "Did not pass";
+    case "stopped":
+      return "Stopped part-way";
   }
 }
 

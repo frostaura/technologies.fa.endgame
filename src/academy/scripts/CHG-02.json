@@ -47,7 +47,7 @@
       "act": [
         {
           "wait": {
-            "text": "Needs you"
+            "text": "A question"
           }
         }
       ],
@@ -128,7 +128,7 @@
             },
             {
               "wait": {
-                "text": "Needs you"
+                "text": "A question"
               }
             },
             {

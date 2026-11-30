@@ -31,6 +31,7 @@ import { contentsOf, suggestedPrompts, targetsOf, type Target } from "../convers
 import { answeredAt, interrupted, receiptsOf, segmentsOf, turnsOf, type HistoryTurn, type Receipt, type SaidLine } from "../conversation/turnModel";
 import { useDraftFiles } from "../conversation/useDraftFiles";
 import { useOpenAtLatestCard } from "../conversation/threadOpening";
+import { useKeyboardInset } from "../conversation/useKeyboardInset";
 import { WorkCard } from "../conversation/WorkCard";
 import { CardApproval } from "../conversation/CardApproval";
 import { ReplyText } from "../conversation/ReplyText";
@@ -90,6 +91,8 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   // Opened, the thread shows the newest card's head, never a card sliced by the header (real-stack 12, conversation 4, 5).
   useOpenAtLatestCard(logRef, key, !(variant === "docked" && !!dock?.collapsed && !dock?.drawerOpen));
   const [dragging, setDragging] = useState(false);
+  // A phone's sheet gives way to the on-screen keyboard: its foot is padded by what the keyboard covers (console-small 3).
+  const keyboard = useKeyboardInset(inSheet);
   const [threadBox, setThreadBox] = useState<HTMLDivElement | null>(null);
   const [said, setSaid] = useState("");
   const announce = useCallback((text: string) => setSaid(text), []);
@@ -185,6 +188,8 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
         }}
         onDrop={onDrop}
+        style={keyboard > 0 ? { paddingBottom: keyboard } : undefined}
+        data-keyboard={keyboard > 0 || undefined}
         className="relative flex h-full min-h-0 flex-col"
       >
         <PaneHeader selection={selection} name={name} inSheet={inSheet} onEmployeePage={onEmployeePage} busy={busy} onGo={go} full={full} />
@@ -557,7 +562,7 @@ function LevelLine({ selection, onGo, className }: { selection: Selection; onGo:
       <span className="shrink-0 text-eyebrow font-semibold uppercase">{LEVEL[selection.kind]}</span>
       {shown.length > 0 && <span aria-hidden className="shrink-0">·</span>}
       {shown.map((c, i) => (
-        <span key={c.selection.scope} className={cn("flex min-w-0 items-center gap-1", i === 0 && shown.length > 1 && "shrink-[3]")}>
+        <span key={c.selection.scope} className={cn("flex min-w-0 items-center gap-1", i === 0 && shown.length > 1 && "max-w-28 shrink-0")}>
           {i > 0 && <span aria-hidden className="shrink-0">›</span>}
           <button
             type="button"

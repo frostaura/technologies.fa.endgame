@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ConversationAttachment } from "@/store/types";
 import { formatBytes, openAttachment, useAttachmentUrl, type DraftFile } from "./attachments";
+import { Lightbox } from "./Lightbox";
 
 /** How many chips show before the rest fold into "+n": two rows, whether two across or one. */
 const SHOWN = { 1: 2, 2: 4 } as const;
@@ -137,18 +138,35 @@ export function SentAttachments({ files, align = "end" }: { files: ConversationA
   );
 }
 
+/**
+ * A picture sent in the thread: a framed thumbnail up to 240 px wide at its own shape, so what the reply talks about can
+ * be seen (real-stack 13); pressed, it opens large in the pane ({@link Lightbox}).
+ */
 function SentImage({ file }: { file: ConversationAttachment }) {
   const { url, failed } = useAttachmentUrl(file.id);
+  // The thumbnail it opened from, while the picture is open large: the lightbox is laid over the pane that holds it.
+  const [from, setFrom] = useState<HTMLElement | null>(null);
   return (
-    <a
-      href={url ?? undefined}
-      target="_blank"
-      rel="noopener"
-      aria-label={`Open ${file.name}`}
-      className="flex h-thumb min-w-thumb max-w-sent items-center justify-center overflow-hidden rounded-xs border bg-ground text-ink-muted"
-    >
-      {url ? <img src={url} alt={file.name} className="h-full w-auto max-w-sent object-contain" /> : failed ? <TriangleAlert aria-hidden className="size-4" /> : <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
-    </a>
+    <>
+      {/* A link to the picture itself (a new tab, where script is off); pressed, it opens large in the pane. */}
+      <a
+        href={url ?? undefined}
+        target="_blank"
+        rel="noopener"
+        onClick={(e) => {
+          if (!url) return;
+          e.preventDefault();
+          setFrom(e.currentTarget);
+        }}
+        aria-label={`See ${file.name} larger`}
+        title={file.name}
+        data-sent-image=""
+        className={cn("flex min-w-thumb w-sent max-w-full items-center justify-center overflow-hidden rounded-xs border border-border-strong bg-ground text-ink-muted shadow-card hover:border-primary", !url && "h-thumb")}
+      >
+        {url ? <img src={url} alt={file.name} className="max-h-48 w-full object-contain" /> : failed ? <TriangleAlert aria-hidden className="size-4" /> : <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
+      </a>
+      {from && url && <Lightbox url={url} name={file.name} from={from} onClose={() => setFrom(null)} />}
+    </>
   );
 }
 

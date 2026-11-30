@@ -214,7 +214,7 @@ export function Composer(p: ComposerProps) {
   const imagesRefused = !!(p.files.images && caps && !caps.attachments.images);
   const blocked = p.files.uploading ? "Wait for the files to be added." : imagesRefused ? imageRefusal(caps, p.name) : null;
   // A "/" or "@" a tool put in the box while its menu is open is not a message: Send stays off (conversation 18).
-  const typed = open && before.current !== null ? before.current : p.draft;
+  const typed = !open || !menu ? p.draft : menu.kind === "slash" ? "" : `${p.draft.slice(0, menu.start)}${p.draft.slice(menu.start + 1 + menu.filter.length)}`;
   const empty = typed.trim().length === 0 && p.files.ready.length === 0;
   const canSend = !empty && !blocked && p.estimate.kind !== "loading";
   // While a reply is being written and nothing new is typed, the send button is the stop button, in the same place.

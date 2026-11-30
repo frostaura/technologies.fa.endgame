@@ -7,7 +7,7 @@ const HEAD_ROOM = 24;
 const SETTLE_MS = 4000;
 
 /** What a thread opens on: the newest work card, or an approval standing alone in the thread. */
-const CARD = "[data-work-card], [data-card-approval=standalone]";
+const CARD = "[data-work-card], [data-standalone-approval]";
 
 /**
  * Where the thread should stand when it opens (real-stack 12, conversation 4): at its foot — unless the newest card is
