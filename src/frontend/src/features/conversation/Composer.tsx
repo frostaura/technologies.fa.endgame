@@ -79,8 +79,8 @@ export interface ComposerProps {
 
 /** The width from which the composer's tools are named under their icons (a phone at 375 included); narrower, icons with their names in a tooltip. */
 const LABELLED_FROM = 340;
-/** The width from which files waiting to go sit two across. */
-const TWO_ACROSS_FROM = 340;
+/** The width from which files waiting to go sit two across: narrower (a phone), one across, so a name keeps its words (conversation 16). */
+const TWO_ACROSS_FROM = 420;
 /** The window height below which the tools are never named under their icons (`short:`). */
 const SHORT_FROM = 500;
 
@@ -213,7 +213,9 @@ export function Composer(p: ComposerProps) {
 
   const imagesRefused = !!(p.files.images && caps && !caps.attachments.images);
   const blocked = p.files.uploading ? "Wait for the files to be added." : imagesRefused ? imageRefusal(caps, p.name) : null;
-  const empty = p.draft.trim().length === 0 && p.files.ready.length === 0;
+  // A "/" or "@" a tool put in the box while its menu is open is not a message: Send stays off (conversation 18).
+  const typed = !open || !menu ? p.draft : menu.kind === "slash" ? "" : `${p.draft.slice(0, menu.start)}${p.draft.slice(menu.start + 1 + menu.filter.length)}`;
+  const empty = typed.trim().length === 0 && p.files.ready.length === 0;
   const canSend = !empty && !blocked && p.estimate.kind !== "loading";
   // While a reply is being written and nothing new is typed, the send button is the stop button, in the same place.
   const stopping = p.live && empty;
@@ -301,6 +303,8 @@ export function Composer(p: ComposerProps) {
             "absolute bottom-full z-30 mb-2 flex flex-col overflow-y-auto border bg-surface shadow-raised",
             // On a phone or a tablet: a sheet the conversation's width, rising from the composer.
             sheetLike ? "inset-x-0 max-h-sheet-menu rounded-t-lg p-2 pb-3" : cn("max-h-popover rounded-md p-1.5", p.flush ? "inset-x-0" : "inset-x-4"),
+            // "What it can use here" scrolls inside: its foot fades so a cut line reads as more below (conversation 19).
+            panel && !open && "fade-b",
           )}
           data-composer-popover={panel && !open ? "can-use" : menu?.kind}
         >
@@ -406,7 +410,8 @@ export function Composer(p: ComposerProps) {
           <ToolButton label="Actions" text="Actions" showText={labelled} onClick={() => (open && menu?.kind === "slash" ? dismissMenu() : openWith("/"))} pressed={open && menu?.kind === "slash"} disabled={actions.length === 0}>
             <SquareSlash aria-hidden className="size-5 shrink-0" />
           </ToolButton>
-          {p.onRetarget && p.targets.length > 0 && (
+          {/* In every composer, so the toolbar never changes between pages: off where there is nobody beneath to send it to (real-stack 17). */}
+          {(
             <ToolButton
               label="Mention someone"
               text="Mention"
@@ -419,6 +424,7 @@ export function Composer(p: ComposerProps) {
                 openWith(p.draft && !/\s$/.test(p.draft) ? `${p.draft} @` : `${p.draft}@`);
               }}
               pressed={open && menu?.kind === "mention"}
+              disabled={!p.onRetarget || p.targets.length === 0}
             >
               <AtSign aria-hidden className="size-5 shrink-0" />
             </ToolButton>
@@ -441,7 +447,7 @@ export function Composer(p: ComposerProps) {
             ))}
           </span>
           {stopping ? (
-            <button type="button" onClick={p.onStop} aria-label="Stop the reply" title="Stop the reply" className="ml-1 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-ink text-primary-ink transition hover:bg-ink-body motion-reduce:transition-none">
+            <button type="button" onClick={p.onStop} aria-label="Stop the reply" title="Stop the reply" className="ml-1 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-primary text-primary-ink shadow-press transition hover:bg-primary-hover motion-reduce:transition-none">
               <Square aria-hidden className="size-3.5 fill-current" />
             </button>
           ) : (
@@ -450,7 +456,7 @@ export function Composer(p: ComposerProps) {
               disabled={!canSend}
               aria-label="Send"
               data-ready={canSend || undefined}
-              className="ml-1 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-primary text-primary-ink shadow-press transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-quiet disabled:text-ink-muted/50 disabled:shadow-none motion-reduce:transition-none"
+              className="ml-1 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-primary text-primary-ink shadow-press transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:border disabled:border-border-strong disabled:bg-surface disabled:text-ink-muted disabled:shadow-none motion-reduce:transition-none"
             >
               <ArrowUp aria-hidden className="size-5" strokeWidth={2.5} />
             </button>
@@ -476,7 +482,7 @@ export function Composer(p: ComposerProps) {
         aria-live="polite"
       >
         {p.estimate.kind === "failed" && <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-attention-text" />}
-        <span className="line-clamp-2 min-w-0">
+        <span className="wrap-balance line-clamp-2 min-w-0">
           {p.estimate.kind === "loading" && "Working out what a message costs…"}
           {costShort}
           {filesCounted && " Files counted."}

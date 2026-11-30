@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowUpRight, Check, ChevronDown, Clock, Eye, History, LockKeyhole, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Clock, Eye, History, LockKeyhole, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Chip, PersonChip } from "@/components/ui/chip";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
@@ -192,7 +192,8 @@ function Workers({ work }: { work: WorkView }) {
 }
 
 function contractorRole(role: string | null): string {
-  return role && /research/i.test(role) ? "research contractor" : "contractor";
+  // The card's researchers are the same people its section names: one noun for them (conversation 36).
+  return role && /research/i.test(role) ? "researcher" : "contractor";
 }
 
 function span(ms: number): string {
@@ -249,7 +250,11 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
   }
   const over = shown(spent) > shown(estimate);
   const stopped = status === "failed" || status === "cancelled";
-  const tick = over ? (estimate / spent) * 100 : 0;
+  // One language on every card (conversation 32): the track is the estimate, its tick always drawn where the estimate
+  // ends; what was used is one fill — the accent while the work runs or finished, ink once it stopped — and only what
+  // went past the tick is red.
+  const tick = over ? (estimate / spent) * 100 : 100;
+  const used = stopped ? "bg-ink-muted" : "bg-primary";
   return (
     <div className="flex flex-col gap-1" data-credit-meter={over ? "over" : stopped ? "stopped" : ""}>
       <div className="flex items-center gap-2.5">
@@ -262,16 +267,10 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
           className="relative flex h-3 flex-1 items-center"
         >
           <span className="relative h-1.5 w-full overflow-hidden rounded-full bg-quiet">
-            {over ? (
-              <>
-                <span className="absolute inset-y-0 left-0 bg-ink-muted" style={{ width: `${tick}%` }} />
-                <span data-overrun="" className="absolute inset-y-0 right-0 bg-attention" style={{ width: `${100 - tick}%` }} />
-              </>
-            ) : (
-              <span className={cn("absolute inset-y-0 left-0 rounded-full transition-width duration-500 motion-reduce:transition-none", stopped ? "bg-ink-muted" : "bg-primary")} style={{ width: `${Math.max(2, Math.min(1, spent / estimate) * 100)}%` }} />
-            )}
+            <span data-used="" className={cn("absolute inset-y-0 left-0 transition-width duration-500 motion-reduce:transition-none", used)} style={{ width: `${over ? tick : Math.max(2, Math.min(1, spent / estimate) * 100)}%` }} />
+            {over && <span data-overrun="" className="absolute inset-y-0 right-0 bg-attention" style={{ width: `${100 - tick}%` }} />}
           </span>
-          {over && <span aria-hidden data-estimate-tick="" className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: `${tick}%` }} />}
+          <span aria-hidden data-estimate-tick="" className={cn("absolute inset-y-0 w-0.5 rounded-full bg-ink", over ? "-translate-x-1/2" : "-translate-x-full")} style={{ left: `${tick}%` }} />
         </div>
         <span className={cn("shrink-0 text-xs tabular-nums", over ? "font-semibold text-attention-text" : "text-ink-muted")}>
           {formatNumber(spent)} of {done ? "" : "about "}
@@ -282,7 +281,7 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
       {reestimate && (
         <span className="text-xs text-ink-muted" data-reestimate="">
           Re-estimated after planning: about {formatCredits(reestimate.to)}
-          {reestimate.from !== null && ` (was about ${formatNumber(reestimate.from)})`}
+          {reestimate.from !== null && <span className="whitespace-nowrap"> (was about {formatNumber(reestimate.from)})</span>}
           {reestimate.reason && <span className="sr-only"> {reestimate.reason}</span>}
         </span>
       )}
@@ -305,6 +304,8 @@ const STATE_STYLE: Record<PartState, { dot: string; bar: string; tone: BadgeTone
   carried: { dot: "border-success bg-success-tint text-success-text", bar: "border border-success bg-success-tint", tone: "good" },
   "needs-look": { dot: "border-warn bg-surface text-warn-text", bar: "bg-warn", tone: "warn" },
   failed: { dot: "border-attention bg-attention text-primary-ink", bar: "bg-attention", tone: "bad" },
+  // Cancelled part-way: grey, never the failure red (conversation 31).
+  stopped: { dot: "border-border-strong bg-quiet text-ink-muted", bar: "bg-border-strong", tone: "neutral" },
 };
 
 /** A node's mark: an empty ring waits; a ring with a moving arc works; a tick passed; a clock-back was done before. */
@@ -325,21 +326,24 @@ function StateIcon({ state }: { state: PartState }) {
       return <Eye aria-hidden className={cls} />;
     case "failed":
       return <X aria-hidden className={cls} strokeWidth={3} />;
+    case "stopped":
+      return <Square aria-hidden className="size-2.5 fill-current" />;
     default:
       return null;
   }
 }
 
-/** The plan's summary track: every part at a glance, in order, each the same width, and one for the security review. */
+/**
+ * The plan's summary track: one equal segment per part it counts, in order — so "2 of 2 parts done" is two segments
+ * (conversation 30). The security review is a step of its own in the stepper, not a part, so it has no segment.
+ */
 function Track({ work }: { work: WorkView }) {
-  const reviewState = reviewStateOf(work);
-  if (work.parts.length + (reviewState ? 1 : 0) < 2) return null;
+  if (work.parts.length < 2) return null;
   return (
     <div aria-hidden className="flex gap-1" data-plan-track="">
       {work.parts.map((part) => (
         <span key={part.id} data-segment={part.state} className={cn("h-1.5 min-w-0 flex-1 overflow-hidden rounded-full", STATE_STYLE[part.state].bar)} />
       ))}
-      {reviewState && <span data-segment="review" className={cn("h-1.5 min-w-0 flex-1 rounded-full", STATE_STYLE[reviewState].bar)} />}
     </div>
   );
 }
@@ -609,7 +613,7 @@ function Researchers({ researchers, stacked, paused, toggle }: { researchers: Re
                 </span>
                 <span className="text-xs tabular-nums text-ink-muted">
                   {r.state === "working"
-                    ? `${paused ? "Waiting · " : ""}${r.maxSearches ? `${Math.min(r.searches, r.maxSearches)} of ${r.maxSearches} searches` : plural(r.searches, "search", "searches")}`
+                    ? `${paused ? "Paused at " : ""}${r.maxSearches ? `${Math.min(r.searches, r.maxSearches)} of ${r.maxSearches} searches` : plural(r.searches, "search", "searches")}`
                     : `${r.state === "done" ? "Reported" : "Stopped"} · ${plural(r.searches, "search", "searches")}`}
                 </span>
               </span>

@@ -39,12 +39,12 @@
         },
         {
           "wait": {
-            "text": "Needs you"
+            "text": "A question"
           }
         }
       ],
       "highlight": {
-        "text": "Needs you",
+        "text": "A question",
         "note": "The conversation’s own checkpoint, under the message that led to it."
       }
     },
