@@ -333,9 +333,12 @@ export function draftOf(who: { name: string; role: string; reportsTo: PersonRef 
   };
 }
 
-/** What is wrong with a draft, said plainly, or null. */
+/**
+ * What is wrong with a filled-in draft, said plainly, or null. An empty name or role is not one of them: every form
+ * that saves a draft keeps its button off until both hold something (`filled`), so only what a filled form can get
+ * wrong is said here.
+ */
 export function draftProblem(draft: JobDraftShape): string | null {
-  if (!draft.name.trim() || !draft.role.trim()) return "It needs a name and a role.";
   const budget = draft.budget.trim();
   if (budget !== "" && !(Number.isFinite(Number(budget)) && Number(budget) >= 0)) return "A budget is a number of credits a month, or empty for none of its own.";
   return null;

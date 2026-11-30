@@ -325,8 +325,8 @@ function RaiseHire({ scope, name, tree, onClose }: { scope: string; name: string
     const wrong = draftProblem(draft);
     const expected = Number(cost.trim());
     if (wrong) return setError(wrong);
-    if (cost.trim() === "" || !Number.isFinite(expected) || expected < 0) return setError("Say what it should cost a month, in credits.");
-    if (!reason.trim()) return setError("Say why the hire is needed.");
+    // Filled in (the button is off until it is), but not a number of credits.
+    if (!Number.isFinite(expected) || expected < 0) return setError("Say what it should cost a month, in credits.");
     setError(null);
     try {
       const budget = draft.budget.trim();

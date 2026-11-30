@@ -1232,10 +1232,6 @@ function MemoryForm({ employee, entry, includeArchived, onDone, className }: { e
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!title.trim() || !body.trim()) {
-      setError("Give it a short title and say what it should remember.");
-      return;
-    }
     setError(null);
     try {
       if (entry)
