@@ -43,7 +43,7 @@ export function BottomNav({ items, label = "Main" }: { items: NavItem[]; label?:
             <>
               {/*
                 Every tab is its icon over its word, on every persona's bar, so no tab changes shape (console-small 2): a
-                balance is the word under the credits icon ("1,840"), red only at a real limit — never a badge on the icon.
+                balance is the word under the credits icon ("1,840"), red only at a real limit — never a mark over the icon.
               */}
               <span aria-hidden className="relative flex">
                 {item.icon}
