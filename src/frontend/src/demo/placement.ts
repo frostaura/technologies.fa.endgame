@@ -57,10 +57,16 @@ export function shownFraction(box: Box, view: Box): number {
 /**
  * How far the ring stands off each side: `RING_PAD` when there is room, and where a neighbour's
  * words come closer, the ring's line is set in the middle of the gap so it never paints over them —
- * but never closer than `RING_MIN`, which keeps a line of breathing room around what is ringed.
+ * `RING_MIN` of breathing room where the gap allows it, and closer to what is ringed where it does
+ * not: a ring may hug its subject, it may never strike through a neighbour's words.
  */
 export function ringInsets(target: Box, content: Box[], pad = RING_PAD, line = RING_LINE): Insets {
-  const fit = (gap: number) => Math.max(Math.min(RING_MIN, pad), Math.min(pad, Math.floor((gap - line) / 2)));
+  // In the middle of the gap, up to `pad`; at least `RING_MIN` where the gap allows it — and where a
+  // neighbour's words stand closer still, nearer the subject rather than across those words.
+  const fit = (gap: number) => {
+    const middle = Math.floor((gap - line) / 2);
+    return middle >= RING_MIN ? Math.min(pad, middle) : Math.max(0, Math.min(Math.min(RING_MIN, pad), middle));
+  };
   let top = Infinity;
   let bottom = Infinity;
   let left = Infinity;
@@ -90,6 +96,8 @@ export function ringBox(target: Box, insets: Insets, line = RING_LINE): Box {
 
 /** The room a ring keeps from the edge of its view (the frame's edge, a pane's), where its subject leaves room for it. */
 export const EDGE_ROOM = 8;
+/** The least it keeps, even round a subject that touches the edge (a header across the top): never drawn on the frame's own edge. */
+export const EDGE_MIN = 4;
 
 /**
  * A ring that would stand off a subject touching the view's edge is drawn inside the edge instead,
@@ -122,13 +130,16 @@ export const RING_CLEAR = 2 * RING_MIN + RING_LINE;
 
 /**
  * What the ring surrounds, grown to take in words standing so close to it that the ring's line
- * would run through them — the label above a title, the hint under it, the avatar beside a name
- * — so a stacked header is ringed as the one block it reads as. It grows a little at most
- * (`grow` pixels each way), so a dense list is never swallowed row by row.
+ * would run through them — the label above a title, the hint under it, the avatar beside a name,
+ * every line of a title or a paragraph that wraps — so a stacked header is ringed as the one block
+ * it reads as. It takes a block whole or not at all: where the whole block is more than a little
+ * bigger (`grow` pixels each way, or most of the view), the subject is ringed alone and its line set
+ * in the gaps around it (`ringInsets`), never across the middle of a paragraph. So a dense list is
+ * never swallowed row by row, and a two-line title is never cut after its first line.
  */
-export function absorbNeighbours(subject: Box, content: Box[], view: Size, grow = 64, clear = RING_CLEAR): Box {
+export function absorbNeighbours(subject: Box, content: Box[], view: Size, grow = 160, clear = RING_CLEAR): Box {
   let out = subject;
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 12; pass++) {
     let next = out;
     for (const c of content) {
       // Its own words, or what it sits in: nothing to take in.
@@ -144,12 +155,39 @@ export function absorbNeighbours(subject: Box, content: Box[], view: Size, grow 
         || (acrossY && ((c.right <= out.left && out.left - c.right < clear) || (c.left >= out.right && c.left - out.right < clear)));
       if (near) next = union(next, c);
     }
-    if (next === out) break;
+    if (next === out) return out;
     const within = height(next) <= height(subject) + grow && width(next) <= width(subject) + grow && height(next) <= view.height * 0.62 && width(next) <= view.width;
-    if (!within) break;
+    // Part of a block is worse than none of it: the ring would stop on its next line. Words touching it
+    // (the rest of a line it ends, a label set flush above it) are still taken, however far they run
+    // within the view, so its line can pass.
+    if (!within) return clear > 2 ? absorbNeighbours(subject, content, view, Infinity, 2) : subject;
     out = next;
   }
-  return out;
+  return subject;
+}
+
+/**
+ * The words and controls the ring's line runs through: a box the ring overlaps that neither sits
+ * wholly inside its line nor wholly holds the ring (a picture or a chart it is drawn over). A ring
+ * that cuts a line of words reads as a strike-through; the academy's script check fails on any.
+ */
+export function crossings(ring: Box, content: Box[], view: Box, line = RING_LINE): Box[] {
+  // A side cut by the edge of the view is not drawn: nothing crosses it.
+  const inner = {
+    left: ring.left < view.left ? -Infinity : ring.left + line,
+    top: ring.top < view.top ? -Infinity : ring.top + line,
+    right: ring.right > view.right ? Infinity : ring.right - line,
+    bottom: ring.bottom > view.bottom ? Infinity : ring.bottom - line,
+  };
+  return content.filter((c) => {
+    if (shownFraction(c, view) < 0.5 || overlap(c, ring) <= 0) return false;
+    // A line the view's own edge already cuts (a word running off a phone's width, a line half under the fold) is cut by that edge, not by the ring.
+    if (c.left < view.left - 1 || c.right > view.right + 1 || c.top < view.top - 1 || c.bottom > view.bottom + 1) return false;
+    if (holds(inner, c, 1) || holds(c, ring, 1)) return false;
+    // Touching by a pixel (a rounding, a descender) is not crossing.
+    const o = intersect(c, ring);
+    return width(o) > 2 && height(o) > 2;
+  });
 }
 
 /** One element on the way up from what a step names: its box, and whether it is drawn as a card (a border, a shadow, a ground of its own, or a list item). */
@@ -190,14 +228,18 @@ export function chooseSubject(named: Box, chain: Rung[], view: Size, share = 0.6
 
 /**
  * How far to scroll a view so a subject shows whole: not at all when it already does, with the
- * margin; else its top is set a margin under the view's top, so a card is read from its beginning
- * and nothing above it is sliced; and a subject taller than the view is set so that what was named
- * inside it is in view too.
+ * margin; one below the fold that fits is moved up just enough to show whole, a margin above the
+ * view's foot; one cut by the view's top has its top set a margin under it, so a card is read from
+ * its beginning and nothing above it is sliced; and a subject taller than the view is set so that
+ * what was named inside it is in view too.
  */
 export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MARGIN): number {
   const roomy = { left: view.left, right: view.right, top: view.top + margin, bottom: view.bottom - margin };
   if (subject.top >= roomy.top && subject.bottom <= roomy.bottom) return 0;
   const by = subject.top - roomy.top;
+  // Below the fold and short enough to show whole: moved up only as far as it needs, so the page
+  // moves as little as it can (HIRE-04's console header scrolled away for a form 58 px down).
+  if (height(subject) <= height(roomy) && subject.top >= roomy.top) return subject.bottom - roomy.bottom;
   if (height(subject) <= height(roomy)) return by;
   // Taller than the view: its top, unless what was named would then be below the fold.
   return named.bottom - by > roomy.bottom ? named.top - roomy.top : by;
@@ -219,6 +261,9 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER)
     { left: ring.left - hang, top: ring.bottom - 8 },
     { left: ring.right - 8, top: ring.bottom - 8 },
     { left: ring.right + 2, top: ring.top + 6 },
+    // A ring against the view's edge (a header across the top): its number hangs under it, never on the edge.
+    { left: ring.left + 6, top: ring.bottom + 2 },
+    { left: ring.right - size - 6, top: ring.bottom + 2 },
   ];
   const inView = (c: { left: number; top: number }) => c.left >= view.left + 2 && c.top >= view.top + 2 && c.left + size <= view.right - 2 && c.top + size <= view.bottom - 2;
   const covers = (c: { left: number; top: number }) => avoid.reduce((sum, b) => sum + overlap(b, { left: c.left, top: c.top, right: c.left + size, bottom: c.top + size }), 0);

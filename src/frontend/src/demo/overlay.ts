@@ -1,4 +1,4 @@
-import { absorbNeighbours, chooseSubject, holds, intersect, keepInside, markerAt, ringBox, ringInsets, shownFraction, union, type Box, type Rung } from "./placement";
+import { absorbNeighbours, chooseSubject, crossings, EDGE_MIN, EDGE_ROOM, RING_LINE, RING_MIN, holds, intersect, keepInside, MARKER, markerAt, overlap, ringBox, ringInsets, shownFraction, union, type Box, type Rung } from "./placement";
 
 /**
  * The academy's marks on the page: a spotlight ring around what a step is about, with the step's
@@ -59,32 +59,49 @@ const boxOf = (el: Element): Box => {
 };
 
 /**
+ * Whether an element's words are drawn for the eye: not hidden, not transparent, and not words for a
+ * screen reader only (clipped to nothing, as `sr-only` does).
+ */
+function seen(el: Element | null): boolean {
+  if (!el) return false;
+  if (typeof (el as HTMLElement).checkVisibility === "function" && !(el as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  for (let p: Element | null = el, i = 0; p && i < 4; p = p.parentElement, i++) {
+    const s = (p.ownerDocument.defaultView ?? window).getComputedStyle(p);
+    if (s.clip && s.clip !== "auto") return false;
+  }
+  return true;
+}
+
+/**
  * What the page shows inside the viewport: each run of words and each control, image or chart, in
  * the demo's own page coordinates (an Edge page's frame included). The ring stands clear of them.
  */
-function contentBoxes(): Box[] {
-  const out: Box[] = [];
+/** A box on the page: a run of words, or a control, picture or chart (`text` false), and what draws it. */
+type Content = Box & { text: boolean; el?: Element };
+
+function contentBoxes(): Content[] {
+  const out: Content[] = [];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const push = (r: DOMRect, dx: number, dy: number) => {
+  const push = (r: DOMRect, dx: number, dy: number, text = false, el?: Element) => {
     if (r.width * r.height < 4) return;
-    const b = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy };
+    const b = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy, text, el };
     if (b.right <= 0 || b.bottom <= 0 || b.left >= vw || b.top >= vh) return;
     out.push(b);
   };
   const visit = (doc: Document, dx: number, dy: number) => {
     if (!doc.body) return;
     const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.nodeValue?.trim() && !n.parentElement?.closest("[data-demo-chrome], script, style, title") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+      acceptNode: (n) => (n.nodeValue?.trim() && !n.parentElement?.closest("[data-demo-chrome], script, style, title") && seen(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
     });
     const range = doc.createRange();
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) push(r, dx, dy);
+      for (const r of range.getClientRects()) push(r, dx, dy, true, n.parentElement ?? undefined);
     }
     for (const el of doc.querySelectorAll("input, textarea, select, button, img, canvas, video, svg, [role=img], [role=progressbar]")) {
       if (el.closest("[data-demo-chrome]") || el.parentElement?.closest("svg")) continue;
-      push(el.getBoundingClientRect(), dx, dy);
+      push(el.getBoundingClientRect(), dx, dy, false, el);
     }
     for (const frame of doc.querySelectorAll("iframe")) {
       try {
@@ -98,6 +115,27 @@ function contentBoxes(): Box[] {
   };
   visit(document, 0, 0);
   return out;
+}
+
+/**
+ * What a ring's line must not run through: words, and a field, picture or icon the size of one. A
+ * button is judged by its words (they are words on the page too): its box is mostly padding, and a
+ * row drawn as one big button the ring sits inside is crossed only at its edge.
+ */
+const struck = (content: Content[]): Content[] => content.filter((c) => c.text || (c.bottom - c.top <= 48 && !c.el?.matches("button, [role=button]")));
+
+/** The words and controls a ring's line runs through, of those that are seen. */
+const crossed = (ring: Box, content: Content[], clip: Box): Content[] => (crossings(ring, struck(content), clip) as Content[]).filter((c) => !hidden(c));
+
+/** Words drawn under something else (the page behind a dialog the ring is in): no line can cross what is not seen. */
+function hidden(c: Content): boolean {
+  const el = c.el;
+  if (!el || el.ownerDocument !== document) return false;
+  const x = Math.min(Math.max((c.left + c.right) / 2, 0), window.innerWidth - 1);
+  const y = Math.min(Math.max((c.top + c.bottom) / 2, 0), window.innerHeight - 1);
+  const hit = document.elementFromPoint(x, y);
+  if (!hit || hit.closest("[data-demo-chrome]")) return false;
+  return !(hit === el || el.contains(hit) || hit.contains(el));
 }
 
 const CARDISH = "li, article, fieldset, dialog, tr, [role=group], [role=region], [role=listitem], [role=row], [role=article], [role=dialog], [data-card]";
@@ -116,6 +154,40 @@ function isCard(el: HTMLElement): boolean {
     if (ground !== parent && s.borderRadius !== "0px") return true;
   }
   return false;
+}
+
+/** The layer an element is drawn in over the page (a menu, a dropdown), itself included: its ring keeps inside it, off the page and the bars behind. */
+function layerOf(el: HTMLElement): HTMLElement | null {
+  for (let p: HTMLElement | null = el; p && p !== el.ownerDocument.body; p = p.parentElement) {
+    const st = (p.ownerDocument.defaultView ?? window).getComputedStyle(p);
+    // Fixed over the page, or floating on it with a shadow of its own (a dropdown from the header).
+    if (st.position === "fixed" || (st.position === "absolute" && st.boxShadow !== "none" && p.getBoundingClientRect().height > 120)) {
+      const r = p.getBoundingClientRect();
+      return r.height < (p.ownerDocument.defaultView ?? window).innerHeight * 0.95 ? p : null;
+    }
+  }
+  return null;
+}
+
+/** A strip across the top of the view an element sits in (God mode's band): its ring stays inside it, off the bar under it. */
+function stripAround(el: HTMLElement): HTMLElement | null {
+  const win = el.ownerDocument.defaultView ?? window;
+  for (let p = el.parentElement; p && p !== el.ownerDocument.body; p = p.parentElement) {
+    const r = p.getBoundingClientRect();
+    if (r.top <= 1 && r.left <= 1 && r.right >= win.innerWidth - 1 && r.height < 80) return p;
+    if (r.height >= 80) return null;
+  }
+  return null;
+}
+
+/** The nearest card or bar around an element (not the element itself), whose edge its ring keeps inside. */
+function cardAround(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== el.ownerDocument.body; p = p.parentElement) {
+    const s = (p.ownerDocument.defaultView ?? window).getComputedStyle(p);
+    if (s.display === "contents") continue;
+    if (isCard(p) || parseFloat(s.borderBottomWidth) > 0) return p;
+  }
+  return null;
 }
 
 /** Things a learner presses or types into: ringed as themselves, not as the card around them. */
@@ -155,24 +227,35 @@ export function subjectOf(el: HTMLElement, region = false): HTMLElement {
 function bars(el: Element): { top: number; bottom: number } {
   let top = 0;
   let bottom = window.innerHeight;
-  // Drawn in a layer of its own (a sheet, a dialog, the God-mode band, a bar itself): no bar stands over it.
+  // Drawn in a layer of its own (a sheet, a dialog, a bar itself): no bar stands over it.
   for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) {
     if (p.ownerDocument !== document) break;
-    if (/fixed|sticky/.test(getComputedStyle(p).position)) return { top, bottom };
+    // A sheet or dialog fixed over the page; a layer stuck beside it (the docked pane) still sits under the console's top bar.
+    if (getComputedStyle(p).position === "fixed") return { top, bottom };
   }
   const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
   // The console's own top bar: whatever stands stuck at the top of the window (the header, or the
   // sticky box it sits in). It stands over the page only once stuck there: above it (a God-mode band
   // at the page's top, before any scroll) the page is still seen.
-  let bar: Element | null = document.elementFromPoint(window.innerWidth / 2, 1);
-  while (bar && bar !== document.body && !/sticky|fixed/.test(getComputedStyle(bar).position)) bar = bar.parentElement;
-  if (bar && bar !== document.body && !bar.contains(el) && !bar.closest("[data-demo-chrome]")) {
+  // Bars stack (God mode's band, then a phone's header under it): each one stuck under the last is counted too.
+  for (let i = 0; i < 3; i++) {
+    let bar: Element | null = document.elementFromPoint(window.innerWidth / 2, top + 1);
+    while (bar && bar !== document.body && !/sticky|fixed/.test(getComputedStyle(bar).position)) bar = bar.parentElement;
+    if (!bar || bar === document.body || bar.contains(el) || bar.closest("[data-demo-chrome]")) break;
     const h = bar.getBoundingClientRect();
-    if (h.top <= 1 && h.height < window.innerHeight / 3) top = Math.max(top, h.bottom);
+    if (h.top > top + 1 || h.bottom <= top + 1 || h.height >= window.innerHeight / 3) break;
+    top = h.bottom;
   }
   if (nav && !nav.contains(el)) {
     const r = nav.getBoundingClientRect();
     if (r.height > 0) bottom = Math.min(bottom, r.top);
+  }
+  // A page's own bar stuck to the foot above that (a form's sticky row of actions): the page is seen above it too.
+  let foot: Element | null = document.elementFromPoint(window.innerWidth / 2, bottom - 2);
+  while (foot && foot !== document.body && !/sticky|fixed/.test(getComputedStyle(foot).position)) foot = foot.parentElement;
+  if (foot && foot !== document.body && foot !== nav && !foot.contains(el) && (el === document.body || !el.contains(foot)) && !foot.closest("[data-demo-chrome], [data-bottom-nav]")) {
+    const f = foot.getBoundingClientRect();
+    if (f.bottom >= bottom - 2 && f.height < window.innerHeight / 3) bottom = Math.min(bottom, f.top);
   }
   return { top, bottom };
 }
@@ -211,8 +294,10 @@ export function clipFor(el: Element): Box {
 
 let refind: (() => HTMLElement | null) | null = null;
 /** Brings what is ringed back into view when the page moves it out (a conversation that follows its newest reply down). */
-let keep: (() => void) | null = null;
+let keep: ((want?: Box, current?: HTMLElement) => void) | null = null;
 let kept = { times: 0, at: 0 };
+/** How many times a squeezed ring has had its area scrolled, this spotlight. */
+let squeezes = 0;
 let lostSince = 0;
 let number: number | null = null;
 /** Still drawn: in the page, or in an Edge page's frame that is itself still in the page (a removed frame's nodes stay "connected" to its own document). */
@@ -223,9 +308,14 @@ function onPage(el: Element): boolean {
   return win === window || (win.frameElement !== null && onPage(win.frameElement));
 }
 
-let placed: { key: string; at: number; ring: Box; marker: { left: number; top: number } | null } | null = null;
-/** What the ring showed last, for the academy's checks (`endgameDemo.ring()`). */
-let last: { shown: boolean; ring: Box | null; visible: Box | null; clip: Box | null; named: Box | null } = { shown: false, ring: null, visible: null, clip: null, named: null };
+let placed: { key: string; at: number; ring: Box; marker: { left: number; top: number } | null; crossed: Box[]; around: Box } | null = null;
+/**
+ * What the ring showed last, for the academy's checks (`endgameDemo.ring()`): its box, the part in
+ * view, what it is cut to, what was named, the words its line runs through, and the number's place.
+ */
+interface Shown { shown: boolean; ring: Box | null; visible: Box | null; clip: Box | null; named: Box | null; crossed: Box[]; marker: Box | null }
+const NOTHING: Shown = { shown: false, ring: null, visible: null, clip: null, named: null, crossed: [], marker: null };
+let last: Shown = NOTHING;
 
 /** What stands over a page as a whole: a dialog, a sheet, the device's own prompt. */
 const MODAL = "[role=dialog], [role=alertdialog], dialog[open], [aria-modal=true], [data-demo-device]";
@@ -265,7 +355,7 @@ export function coveringLayer(el: HTMLElement): HTMLElement | null {
 function hide() {
   if (ring) ring.hidden = true;
   if (marker) marker.hidden = true;
-  last = { ...last, shown: false, visible: null };
+  last = { ...last, shown: false, visible: null, marker: null };
 }
 
 function place() {
@@ -314,13 +404,62 @@ function place() {
     // ring goes round what was named, whole, rather than round a card shown in part.
     if (!inside(subject) && subject.bottom - subject.top <= clip.bottom - clip.top && inside(named)) subject = named;
     const content = contentBoxes();
+    // A subject that is not drawn as a card (a row of the layout, wider than what is in it) is ringed
+    // round what it shows — its words and controls — not round the empty width of its box.
+    const shownEl = subjectEl && onPage(subjectEl) ? subjectEl : tracked;
+    if (!asRegion && !isCard(shownEl)) {
+      const ink = content.filter((c) => holds(subject, c, 1) && c.right - c.left > 1);
+      if (ink.length) subject = ink.reduce<Box>((a, c) => union(a, c), named);
+    }
     // Words standing so close that the ring's line would cross them (the label over a title, the hint
     // under it) are taken in, so a stacked header is ringed as one block.
-    if (!asRegion) {
+    // A layer floating over the page (a dropdown) is its own block: the page's words behind it are not its neighbours.
+    const floating = layerOf(shownEl);
+    if (!asRegion && !floating) {
       const grown = absorbNeighbours(subject, content, view);
       if (inside(grown) || !inside(subject)) subject = grown;
     }
-    const around = ringBox(subject, ringInsets(subject, content));
+    let around = ringBox(subject, ringInsets(subject, content));
+    // Inside a card or a bar of its own (a hosted app's address strip, a tile), the ring stays inside
+    // it: its room around the subject never runs over the card's edge into the next one.
+    // A layer floating over the page holds its ring even when it is rung as a region (a dropdown, rung whole).
+    const strip = !asRegion && !floating ? stripAround(shownEl) : null;
+    const holder = floating ?? strip ?? (!asRegion ? cardAround(shownEl) : null);
+    // A strip across the top of the view (God mode's band): ringed just inside itself, never over the bar under it.
+    if (named.top <= clip.top + 1 && named.left <= clip.left + 1 && named.right >= clip.right - 1 && named.bottom - named.top < view.height / 3) {
+      around = keepInside(around, named, 1);
+    }
+    const held = (ring: Box): Box => {
+      if (!holder) return ring;
+      const whole = boxOf(holder);
+      // A panel anchored to the console's top bar (the bell's dropdown, tucked a few pixels under it) is
+      // ringed from the bar's edge down: its ring never stands over the bar.
+      const h = floating && holder.ownerDocument === document ? { ...whole, top: Math.max(whole.top, clipFor(document.body).top) } : whole;
+      if (!holds(whole, subject, 1) || holds(h, ring, 0)) return ring;
+      const kept = keepInside(ring, h, 1, subject, RING_MIN + RING_LINE);
+      // A floating panel rung whole, or a control in a strip across the top, is ringed inside its holder's edge,
+      // never over the bar beside it.
+      if (floating || strip) return kept;
+      // Only where the card leaves room for the line beside the subject: a subject that fills its card
+      // on a side (a list row's words to its edge) keeps its ring outside it there, never through its words.
+      const room = RING_LINE + 1;
+      return {
+        left: subject.left - h.left >= room ? kept.left : ring.left,
+        top: subject.top - h.top >= room ? kept.top : ring.top,
+        right: h.right - subject.right >= room ? kept.right : ring.right,
+        bottom: h.bottom - subject.bottom >= room ? kept.bottom : ring.bottom,
+      };
+    };
+    around = held(around);
+    // Words the line would still run through that sit mostly inside it (a figure's note tucked under
+    // it, a line set tight beside it) are taken in, so the line passes outside them.
+    for (let pass = 0; pass < 3; pass++) {
+      const ring0 = around;
+      const cut = crossed(ring0, content, clip).filter((c) => overlap(c, ring0) >= 0.5 * Math.max(1, (c.right - c.left) * (c.bottom - c.top)));
+      if (!cut.length) break;
+      subject = cut.reduce(union, subject);
+      around = held(ringBox(subject, ringInsets(subject, content)));
+    }
     // A subject that shows whole is ringed whole: where its room around would run past the edge of
     // its scroll area (a card the width of a phone, a pane's last row), the ring is drawn inside that
     // edge, clear of it where the subject leaves room. One cut by the edge is left cut, and so shown
@@ -328,11 +467,34 @@ function place() {
     const whole = inside(subject);
     // A subject bigger than its scroll area (a whole app's page, a long list) is ringed where it shows.
     const bigger = subject.bottom - subject.top > clip.bottom - clip.top;
-    const drawn = whole || bigger ? keepInside(bigger ? intersect(around, clip) : around, clip, 1, bigger ? undefined : subject) : keepInside(around, { left: 0, top: -Infinity, right: view.width, bottom: Infinity });
+    const drawn = whole || bigger ? keepInside(bigger ? intersect(around, clip) : around, clip, EDGE_MIN, bigger ? undefined : subject) : keepInside(around, { left: 0, top: -Infinity, right: view.width, bottom: Infinity });
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
     const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, content);
-    placed = { key, at: now, ring: drawn, marker: markerBox };
+    placed = { key, at: now, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
+      // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
+      // page sets against its own edge (a bottom bar's labels) are where that ring has to run.
+      // Words under what was named itself (a line box a control is drawn over) are not seen where the ring runs.
+      .filter((c) => overlap(c, named) <= 0)
+      .filter((c) => !bigger || (c.top > clip.top + EDGE_ROOM + 4 && c.bottom < clip.bottom - EDGE_ROOM - 4 && c.left > clip.left + EDGE_ROOM + 4 && c.right < clip.right - EDGE_ROOM - 4))
+      .map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) };
+    // A ring squeezed against the edge of its scroll area (a field scrolled flush under the top, its
+    // label above it) would run through what it takes in: the area is scrolled to show it whole.
+    // (Squeezed: the edge's least room, `EDGE_MIN`, would clamp the ring into what it takes in. A scroll
+    // area cut short by the window's foot, as here, is scrolled up with the page; so the ring is judged
+    // against the window's height, not the part of the area now in view.)
+    const squeezed = whole && !bigger && (around.top < clip.top + EDGE_MIN || around.bottom > clip.bottom - EDGE_MIN) && around.bottom - around.top <= view.height * 0.8;
+    // Its own few tries, apart from the tries that bring back a subject scrolled out of view.
+    if (squeezed && keep && squeezes < 3) {
+      squeezes += 1;
+      keep(around, tracked ?? undefined);
+      // Not drawn squeezed for a moment first: measured again once its area has moved, so the learner
+      // (and the script check) never sees the ring run through what it takes in.
+      placed = null;
+      hide();
+      frame = requestAnimationFrame(place);
+      return;
+    }
   }
   const box = placed.ring;
   // Out of view (scrolled past, under a bar): no ring at all until what it marks is back.
@@ -343,10 +505,10 @@ function place() {
     // Scrolled away by the page itself after it was shown: brought back, a few times at most.
     if (keep && kept.times < 3 && now - kept.at > 500) {
       kept = { times: kept.times + 1, at: now };
-      keep();
+      keep(undefined, tracked ?? undefined);
     }
     hide();
-    last = { shown: false, ring: box, visible: null, clip, named };
+    last = { ...NOTHING, ring: box, clip, named };
     frame = requestAnimationFrame(place);
     return;
   }
@@ -355,7 +517,7 @@ function place() {
   const degenerate = visible.right - visible.left < 8 || visible.bottom - visible.top < 8;
   if (degenerate) {
     hide();
-    last = { shown: false, ring: box, visible: null, clip, named };
+    last = { ...NOTHING, ring: box, clip, named };
     frame = requestAnimationFrame(place);
     return;
   }
@@ -364,7 +526,7 @@ function place() {
   const cut = (visible.bottom - visible.top) * (visible.right - visible.left) < 0.85 * (box.bottom - box.top) * (box.right - box.left);
   if (cut && box.bottom - box.top <= clip.bottom - clip.top && keep && kept.times < 3 && now - kept.at > 500) {
     kept = { times: kept.times + 1, at: now };
-    keep();
+    keep(undefined, tracked ?? undefined);
   }
   ring.hidden = false;
   // The light outline is drawn outside the element's own box: the box is set one pixel inside the ring's.
@@ -376,12 +538,12 @@ function place() {
     // Cut where its scroll area ends: never drawn over a sticky header, a bar, or the next pane.
     clipPath: `inset(${Math.max(0, visible.top - box.top - 1)}px ${Math.max(0, box.right - visible.right - 1)}px ${Math.max(0, box.bottom - visible.bottom - 1)}px ${Math.max(0, visible.left - box.left - 1)}px)`,
   });
+  const at = placed.marker;
   if (marker) {
-    const at = placed.marker;
     marker.hidden = !at;
     if (at) Object.assign(marker.style, { left: `${at.left}px`, top: `${at.top}px` });
   }
-  last = { shown: true, ring: box, visible, clip, named };
+  last = { shown: true, ring: box, visible, clip, named, crossed: placed.crossed, marker: at ? { left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER } : null };
   frame = requestAnimationFrame(place);
 }
 
@@ -390,7 +552,7 @@ function place() {
  * under its frame starts with the same number); `region` rings a region as it is, where a step
  * shows a state rather than a control. `again` finds the element anew when the screen replaces it.
  */
-export function showSpotlight(el: HTMLElement, options: { marker?: number | null; region?: boolean; keep?: () => void } = {}, again?: () => HTMLElement | null) {
+export function showSpotlight(el: HTMLElement, options: { marker?: number | null; region?: boolean; keep?: (want?: Box, current?: HTMLElement) => void } = {}, again?: () => HTMLElement | null) {
   clearSpotlight();
   tracked = el;
   asRegion = !!options.region;
@@ -399,6 +561,7 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   refind = again ?? null;
   keep = options.keep ?? null;
   kept = { times: 0, at: performance.now() };
+  squeezes = 0;
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
   ring = layer("pointer-events-none fixed z-50 rounded-md border-2 border-primary outline outline-1 outline-surface motion-safe:transition-[left,top,width,height] motion-safe:duration-200");
@@ -428,7 +591,7 @@ export function clearSpotlight() {
   lostSince = 0;
   placed = null;
   number = null;
-  last = { shown: false, ring: null, visible: null, clip: null, named: null };
+  last = NOTHING;
 }
 
 /** A new screen or a new lesson: what the step before rang no longer matters. */
@@ -436,9 +599,46 @@ export function forgetSteps() {
   rung = [];
 }
 
+/**
+ * The bars a drawn ring's line stands over: a fixed or sticky layer (the console's header, a phone's
+ * bottom bar, a pane's sticky head) found under the line that does not hold what is ringed. The ring
+ * is cut to the area its subject is seen in, so this is always empty unless that cut is wrong.
+ */
+function barsUnder(): string[] {
+  const v = last.visible;
+  if (!last.shown || !v || !tracked) return [];
+  const el = tracked;
+  const doc = document;
+  const points: [number, number][] = [];
+  const midX = (v.left + v.right) / 2;
+  const midY = (v.top + v.bottom) / 2;
+  // In the middle of the ring's accent line (2 px in from its outer edge), not on its light outline.
+  if (last.ring && v.top <= last.ring.top + 1) points.push([midX, v.top + 2], [v.left + 12, v.top + 2], [v.right - 12, v.top + 2]);
+  if (last.ring && v.bottom >= last.ring.bottom - 1) points.push([midX, v.bottom - 2], [v.left + 12, v.bottom - 2], [v.right - 12, v.bottom - 2]);
+  if (last.ring && v.left <= last.ring.left + 1) points.push([v.left + 2, midY]);
+  if (last.ring && v.right >= last.ring.right - 1) points.push([v.right - 2, midY]);
+  const found = new Set<string>();
+  for (const [x, y] of points) {
+    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+    const hit = doc.elementFromPoint(x, y);
+    if (!hit || hit.ownerDocument !== doc || hit.closest("[data-demo-chrome]")) continue;
+    for (let p: Element | null = hit; p && p !== doc.body; p = p.parentElement) {
+      if (p.contains(el) || el.contains(p)) break;
+      const pos = getComputedStyle(p).position;
+      if (pos === "fixed" || pos === "sticky") {
+        const r = p.getBoundingClientRect();
+        // A bar: a strip across the view at its top or its foot, not a pane beside the page.
+        if (r.height < window.innerHeight / 3) found.add(`${p.tagName.toLowerCase()}${p.getAttribute("data-bottom-nav") !== null ? "[data-bottom-nav]" : ""} at ${Math.round(r.top)}–${Math.round(r.bottom)}`);
+        break;
+      }
+    }
+  }
+  return [...found];
+}
+
 /** What the ring shows now, in the demo's page coordinates: for the academy's checks of every step. */
 export function ringState() {
-  return { ...last, marker: number, region: asRegion, tracking: tracked !== null };
+  return { ...last, number, region: asRegion, tracking: tracked !== null, under: barsUnder() };
 }
 
 /** A small pointer, its tip on the point it names: an arrow outlined in white so it reads on any ground. */

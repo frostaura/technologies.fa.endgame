@@ -89,18 +89,18 @@
     {
       "step": 4,
       "kind": "demo",
+      "note": "Could the AI models not be reached, the reply says so plainly — and nothing is charged.",
       "highlight": {
-        "text": "See credits",
-        "note": "It is kept in the conversation’s history."
+        "none": "No world here has its AI models out of reach; the reply it would give is quoted in the step."
       }
     },
     {
       "step": 5,
       "kind": "demo",
+      "note": "Any other failure reads “I could not finish answering that. Please ask again.”",
       "highlight": {
         "none": "No world here fails for a reason of its own; the stop notice shown when no reply comes at all is played under “The reply never came”, below."
-      },
-      "note": "Any other failure reads “I could not finish answering that. Please ask again.”"
+      }
     }
   ],
   "variations": [

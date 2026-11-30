@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BESIDE_GAP, BESIDE_MIN, chooseConsole, DESK_MOST, fitFrame, FLOOR_SCALE, laptopLayout, MIN_SCALE, PHONE_MOST, shortAddress, sideScale, stackScale } from "./geometry.ts";
+import { BESIDE_GAP, BESIDE_MIN, chooseConsole, DESK_MOST, fitFrame, FLOOR_SCALE, laptopLayout, MIN_SCALE, PHONE_MOST, RAIL_MIN, railRoom, shortAddress, sideScale, stackScale } from "./geometry.ts";
 import { CONSOLE, LAPTOP_QUERY, SIDE_QUERY, STACK_QUERY } from "../theme/tokens.ts";
 
 describe("the frame", () => {
@@ -80,5 +80,19 @@ describe("the phone's console", () => {
       expect(c.fit.scale).toBeGreaterThanOrEqual(MIN_SCALE);
       expect(space.width - c.fit.width - BESIDE_GAP).toBeGreaterThanOrEqual(BESIDE_MIN);
     }
+  });
+});
+
+describe("the steps rail beside a laptop's console with the steps under it", () => {
+  it("is drawn in the width the frame's height leaves at 1280–1512, so the console is never centred in empty gutters", () => {
+    for (const win of [{ width: 1280, height: 800 }, { width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1512, height: 900 }]) {
+      expect(railRoom(win), `${win.width} × ${win.height}`).toBeGreaterThanOrEqual(RAIL_MIN);
+      // The console keeps its scale: the rail takes only what the frame leaves.
+      expect(stackScale(win)).toBeGreaterThanOrEqual(FLOOR_SCALE);
+    }
+  });
+
+  it("is not drawn where the frame takes the width (a 1,100 px window)", () => {
+    expect(railRoom({ width: 1100, height: 900 })).toBe(0);
   });
 });

@@ -52,9 +52,9 @@
       "step": 5,
       "kind": "demo",
       "goto": "/apps/{app}",
+      "note": "An app's own AI calls also stop at its monthly allowance.",
       "highlight": {
-        "text": "Cost this month",
-        "note": "An app's own AI calls also stop at its monthly allowance."
+        "none": "An app's allowance stops its own AI calls inside the app; the console shows it only once it is reached."
       }
     }
   ]

@@ -105,6 +105,17 @@
       "clock": {
         "seek": "change:finished"
       },
+      "highlight": {
+        "selector": "[data-work-card]",
+        "note": "Once the plan is agreed the estimate is made again, with the figure it replaces and why; the meter runs past it when the work costs more."
+      }
+    },
+    {
+      "step": 6,
+      "kind": "demo",
+      "clock": {
+        "seek": "change:finished"
+      },
       "act": [
         {
           "wait": {

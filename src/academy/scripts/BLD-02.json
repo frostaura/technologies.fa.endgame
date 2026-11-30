@@ -26,9 +26,9 @@
     {
       "step": 2,
       "kind": "demo",
+      "note": "Over its budget, or under checkpoints, a hire is proposed instead and waits for you; the work goes on meanwhile.",
       "highlight": {
-        "text": "joins as a",
-        "note": "Each hire says the role, the monthly limit and why."
+        "none": "This build is within its budget, so its hire is made at once: nothing is proposed in this world."
       }
     }
   ],

@@ -23,9 +23,9 @@
     {
       "step": 2,
       "kind": "demo",
+      "note": "Court booking is shared. Had it been public, this would add that it becomes private.",
       "highlight": {
-        "text": "It becomes the newest version, made by you",
-        "note": "Court booking is shared. Had it been public, this would add that it becomes private."
+        "none": "Court booking is shared, not public, so the dialog has no line about it becoming private."
       }
     },
     {
@@ -59,10 +59,6 @@
     {
       "step": 5,
       "kind": "demo",
-      "highlight": {
-        "text": "Brought back an earlier version",
-        "note": "A new version, made by Lena, is live now."
-      },
       "act": [
         {
           "clock": {
@@ -74,7 +70,11 @@
             "text": "Brought back an earlier version"
           }
         }
-      ]
+      ],
+      "note": "A new version, made by Lena, is rebuilt and started.",
+      "highlight": {
+        "none": "Dock makes the new version and rebuilds the app behind the page; the next step shows what it says when it is done."
+      }
     },
     {
       "step": 6,

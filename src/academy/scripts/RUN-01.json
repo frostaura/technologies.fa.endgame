@@ -12,7 +12,7 @@
         "pause": true
       },
       "highlight": {
-        "text": "Started",
+        "selector": "h1",
         "note": "The work opens on its title, its status and when it started."
       }
     },
@@ -64,8 +64,8 @@
         }
       ],
       "highlight": {
-        "text": "Finished",
-        "note": "When it finishes the stream closes."
+        "text": "Outcome",
+        "note": "When it finishes the stream closes, and one card says how it ended."
       }
     },
     {
@@ -73,7 +73,7 @@
       "kind": "demo",
       "highlight": {
         "selector": "section[aria-label='Cost']",
-        "note": "Where the page is wide enough, it is two columns: how it ended and “Step by step” at the left, the cost and “The plan” at the right."
+        "note": "On a page 1,180 px wide or more it is two columns; beside the docked conversation, as here, the page has less, so one: how it ended, the cost, “The plan”, then “Step by step”."
       }
     }
   ]

@@ -26,9 +26,9 @@
     {
       "step": 2,
       "kind": "demo",
+      "note": "Over budget, the run pauses (RUN-09) — in auto-mode and under checkpoints alike.",
       "highlight": {
-        "text": "Estimate",
-        "note": "The “Estimate” figure follows it."
+        "none": "This build stays within its budget; the pause is taught in RUN-09."
       }
     }
   ]

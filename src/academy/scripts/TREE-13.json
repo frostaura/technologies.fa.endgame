@@ -9,7 +9,7 @@
       "step": 1,
       "kind": "demo",
       "highlight": {
-        "text": "Manage Technologies",
+        "selector": "a[aria-label='Manage Technologies']",
         "note": "Each division's header on the chart, and each project card, has Manage."
       }
     },

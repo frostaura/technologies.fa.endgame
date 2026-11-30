@@ -92,6 +92,22 @@ export function stackSpace(win: { width: number; height: number }): { width: num
   return { width: win.width - PLAYER.stackGutters, height: win.height - PLAYER.titleRow - PLAYER.stackGaps - PLAYER.bar };
 }
 
+/** The least width of the steps rail beside a laptop's console with the steps under it: a step's number and a few words a line. */
+export const RAIL_MIN = 176;
+/** The gap between the frame and the rail (`gap-5`). */
+export const RAIL_GAP = 20;
+
+/**
+ * The width a window leaves beside the laptop's console when the steps are under it (`stack`): the
+ * console is as large as the window's height allows, so a window wider than that leaves a strip at
+ * its right. 0 where the strip is narrower than `RAIL_MIN` (the frame then has the width alone).
+ */
+export function railRoom(win: { width: number; height: number }): number {
+  const frame = fitFrame(stackSpace(win), "desk", DESK_MOST, FLOOR_SCALE).width;
+  const room = win.width - PLAYER.stackGutters - frame - RAIL_GAP;
+  return room >= RAIL_MIN ? Math.floor(room) : 0;
+}
+
 /**
  * How a laptop window lays the player out: `side`, the frame beside the steps column, wherever that
  * gives the laptop's console 0.8 or more; else `stack`, the frame across the page with the steps

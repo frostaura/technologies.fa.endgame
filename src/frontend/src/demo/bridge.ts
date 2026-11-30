@@ -1,11 +1,11 @@
 import { clock } from "./server/engine";
 import { answering, getSession, getWorld, goto, holdAnswers, holdingAnswers, reset, seekTo } from "./host";
-import { approveWhileWaiting, deviceAsking } from "./device";
+import { approveWhileWaiting, deviceAsking, newScreen, pressed } from "./device";
 import { currentAddress } from "@/lib/router";
 import { breakpoints } from "@/lib/tokens";
 import { currentViewport } from "@/lib/useViewport";
 import { clearSpotlight, clipFor, coveringLayer, forgetSteps, moveCursor, pageRect, ringState, showSpotlight, subjectOf } from "./overlay";
-import { snapScroll } from "./placement";
+import { snapScroll, type Box } from "./placement";
 
 /**
  * The academy bridge (ARCH-009): a small postMessage protocol through which a parent frame drives
@@ -367,6 +367,9 @@ async function lookInSheets(target: Target | string, field: boolean, show: boole
   return null;
 }
 
+/** How long a step's `wait` for something on screen waits before the step fails: long enough for a busy machine, never a fixed pause. */
+const WAIT_PATIENCE = 15_000;
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -406,9 +409,15 @@ function pageBars(el: Element): { top: number; bottom: number } {
  * element it holds in view (`snapScroll`). `subject` is what is shown (the card around a heading);
  * `el` is what the step named.
  */
-function reveal(el: Element, smooth: boolean, subject: Element = el) {
+function reveal(el: Element, smooth: boolean, subject: Element = el, want?: Box) {
   const behavior: ScrollBehavior = smooth ? "smooth" : "auto";
-  const box4 = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  // `want`: the ring's own box, words it took in and its room included, when it came out bigger than
+  // the subject (in the demo's own page only: an Edge page's frame has its own coordinates).
+  const extra = want && el.ownerDocument === document ? want : null;
+  const box4 = (r: DOMRect) => {
+    const b = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    return extra ? { left: Math.min(b.left, extra.left), top: Math.min(b.top, extra.top), right: Math.max(b.right, extra.right), bottom: Math.max(b.bottom, extra.bottom) } : b;
+  };
   /** How far the scroll areas already asked have moved the element, for the ones outside them. */
   let moved = 0;
   for (let box = el.parentElement; box && box !== el.ownerDocument.documentElement && box !== el.ownerDocument.body; box = box.parentElement) {
@@ -435,7 +444,8 @@ function reveal(el: Element, smooth: boolean, subject: Element = el) {
   const win = windowOf(el);
   const bars = pageBars(el);
   const shift = (r: DOMRect) => ({ left: r.left, right: r.right, top: r.top - moved, bottom: r.bottom - moved });
-  const s = shift(subject.getBoundingClientRect());
+  const s0 = shift(subject.getBoundingClientRect());
+  const s = extra ? { left: Math.min(s0.left, extra.left), right: Math.max(s0.right, extra.right), top: Math.min(s0.top, extra.top - moved), bottom: Math.max(s0.bottom, extra.bottom - moved) } : s0;
   const n = shift(el.getBoundingClientRect());
   let by = snapScroll(s, n, { left: 0, right: win.innerWidth, top: bars.top, bottom: bars.bottom });
   // A phone's header tucks away while the page is read downward and comes back the moment the page moves up. Tucked, it
@@ -546,6 +556,18 @@ async function approach(el: HTMLElement) {
   await moveCursor(r.left + Math.min(r.width / 2, 24), r.bottom - Math.min(6, r.height / 4));
 }
 
+/** The control to press, still on the page and enabled: found again if the screen redrew it, waited for while disabled (at most `WAIT_PATIENCE`). */
+async function pressable(target: Target | string, el: HTMLElement): Promise<HTMLElement> {
+  const until = performance.now() + WAIT_PATIENCE;
+  let current = el;
+  for (;;) {
+    if (!current.isConnected) current = (await waitFor(target, false, 6000, true, false, 1200).catch(() => null)) ?? current;
+    const disabled = current.matches(":disabled, [aria-disabled=true]");
+    if ((current.isConnected && !disabled) || performance.now() > until) return current;
+    await sleep(80);
+  }
+}
+
 /** The window an element lives in: the console's, or an Edge page's frame. */
 const windowOf = (el: Element) => (el.ownerDocument.defaultView ?? window) as typeof window;
 
@@ -579,9 +601,15 @@ function tabFrom(from: HTMLElement) {
 }
 
 async function perform(action: Action) {
+  // A step's own press, in the console or in an Edge page's frame: what it starts may ask the device.
+  if ("click" in action || "press" in action || "type" in action || "select" in action) pressed();
   if ("click" in action) {
-    const el = await waitFor(action.click, false, 6000, true, false, 1200);
+    let el = await waitFor(action.click, false, 6000, true, false, 1200);
     await approach(el);
+    // Pressed as it is now: the screen may have drawn the control again while the pointer travelled
+    // (VERD-06's "Build it with this change" re-rendered under it, and the press went to a removed
+    // node), or kept it disabled while it still loads. The press waits on that state, not on time.
+    el = await pressable(action.click, el);
     focusUnlessEmbedded(el);
     el.click();
     await sleep(instantNow ? 30 : 200);
@@ -668,7 +696,9 @@ async function perform(action: Action) {
       if (typeof action.wait === "number") {
         await sleep(instantNow ? Math.min(action.wait, 50) : action.wait);
         await quiet();
-      } else await waitFor(action.wait);
+      // On state, not on time: what the step waits for shows when the work it started gets there,
+      // however loaded the machine (RUN-07, VERD-07, BLD-08, CHG-01 timed out at 6 s under load).
+      } else await waitFor(action.wait, false, WAIT_PATIENCE);
     } finally {
       approveWhileWaiting(false);
     }
@@ -701,6 +731,7 @@ export function runClock(args: ClockArgs) {
 export const endgameDemo = {
   /** Resolves once the new screen has been drawn, so what a step then acts on is that screen's. */
   async goto(args: { route?: string; persona?: string; scenario?: string }) {
+    newScreen();
     holdAnswers(false);
     clearSpotlight();
     forgetSteps();
@@ -748,7 +779,7 @@ export const endgameDemo = {
     }
     const subject = close ? subjectOf(el, !!args.region) : around;
     reveal(el, !reduced(), subject);
-    showSpotlight(el, { marker: typeof args.marker === "number" ? args.marker : null, region: !!args.region, keep: () => reveal(el, false, subject) }, () => find(target, false, false, true));
+    showSpotlight(el, { marker: typeof args.marker === "number" ? args.marker : null, region: !!args.region, keep: (want, current) => (current && current !== el && current.isConnected ? reveal(current, false, current, want) : reveal(el, false, subject, want)) }, () => find(target, false, false, true));
     await scrolledToRest(el);
     return true;
   },
@@ -792,6 +823,7 @@ export const endgameDemo = {
   /** Resolves once nothing on the screen is still loading (at most `ms`). */
   settled,
   reset() {
+    newScreen();
     holdAnswers(false);
     clearSpotlight();
     forgetSteps();

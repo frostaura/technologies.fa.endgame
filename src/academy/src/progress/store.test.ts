@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createProgressStore } from "./store.ts";
-import { KEY, LEGACY_KEY, encode, view, empty, type Resolve } from "./model.ts";
+import { KEY, LEGACY_KEY, encode, setDone, view, empty, type Resolve } from "./model.ts";
 
 const resolve: Resolve = (id) => ({ "ID-01": 7, "ID-02": 4 } as Record<string, number>)[id] !== undefined ? { id, steps: ({ "ID-01": 7, "ID-02": 4 } as Record<string, number>)[id] ?? 0 } : undefined;
 
@@ -86,7 +86,7 @@ describe("the progress store", () => {
   it("imports a code merged with what is here, and refuses what is not a code", () => {
     const store = createProgressStore({ storage: () => memory(), resolve, now: () => 5 });
     store.view("ID-01", 2, 7);
-    expect(store.importText(encode(view(empty(), "ID-02", 4, 4, 9000)))).toBe(1);
+    expect(store.importText(encode(setDone(view(empty(), "ID-02", 4, 4, 9000), "ID-02", true, 9001)))).toBe(1);
     expect(store.get().progress.flows["ID-02"]?.done).toBe(true);
     expect(store.get().progress.flows["ID-01"]?.step).toBe(2);
     expect(store.importText("not a code")).toBeNull();

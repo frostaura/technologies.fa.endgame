@@ -64,12 +64,6 @@
     },
     {
       "flow": "TALK-01",
-      "step": 3,
-      "size": "phone",
-      "reason": "On a phone the conversation is a sheet whose header carries only whom it talks to; the hint under it and the “Also happening here” line are the docked pane's on a laptop (TALK-01 step 1, TALK-04 step 1)."
-    },
-    {
-      "flow": "TALK-01",
       "step": 7,
       "size": "phone",
       "reason": "On a phone the conversation is a sheet whose header carries only whom it talks to; the hint under it and the “Also happening here” line are the docked pane's on a laptop (TALK-01 step 1, TALK-04 step 1)."

@@ -52,6 +52,10 @@ export function DemoFrame({
   const bridge = useRef<DemoBridge | null>(null);
   const [state, setState] = useState<BridgeState>("loading");
   const [busy, setBusy] = useState(false);
+  /** The pointer is moving over the frame: "Try it yourself" is offered. */
+  const [offer, setOffer] = useState(false);
+  const offerRest = useRef(0);
+  useEffect(() => () => window.clearTimeout(offerRest.current), []);
   const stateRef = useRef(onState);
   const spotRef = useRef(onPlayed);
   const routeRef = useRef(onRoute);
@@ -145,9 +149,27 @@ export function DemoFrame({
       />
       {/* While a lesson plays, a clear shield keeps a stray click from derailing it; on hover or focus it says it can be taken over. */}
       {state === "ready" && !interactive && (
-        <button type="button" onClick={onTry} className="group absolute inset-0 cursor-pointer bg-transparent focus-visible:ring-inset" aria-label="Try it yourself: hand the live console to me" data-testid="frame-shield">
-          <span className="pointer-events-none absolute inset-0 bg-ink/0 transition-colors duration-200 group-hover:bg-ink/25 group-focus-visible:bg-ink/25" aria-hidden="true" />
-          <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-primary-ink opacity-0 shadow-raised transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
+        // The offer shows when the pointer moves over the frame (or the keyboard reaches it) — never because the
+        // page scrolled the frame under a pointer resting there, and it steps back once the pointer rests.
+        <button
+          type="button"
+          onClick={onTry}
+          onPointerMove={() => {
+            setOffer(true);
+            window.clearTimeout(offerRest.current);
+            offerRest.current = window.setTimeout(() => setOffer(false), 1800);
+          }}
+          onPointerLeave={() => {
+            window.clearTimeout(offerRest.current);
+            setOffer(false);
+          }}
+          className="group absolute inset-0 cursor-pointer bg-transparent focus-visible:ring-inset"
+          aria-label="Try it yourself: hand the live console to me"
+          data-testid="frame-shield"
+          data-offer={offer || undefined}
+        >
+          <span className={`pointer-events-none absolute inset-0 transition-colors duration-200 group-focus-visible:bg-ink/25 ${offer ? "bg-ink/25" : "bg-ink/0"}`} aria-hidden="true" />
+          <span className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-primary-ink shadow-raised transition-opacity duration-200 group-focus-visible:opacity-100 ${offer ? "opacity-100" : "opacity-0"}`} aria-hidden="true">
             Try it yourself
           </span>
         </button>

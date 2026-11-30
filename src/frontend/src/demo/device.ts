@@ -62,8 +62,28 @@ export function cancelDeviceRequest() {
   current?.resolve(null);
 }
 
+/**
+ * When the academy last put a new screen up (a lesson started, a step's `goto`), and when anything
+ * was last pressed. A sign-in begun on the screen before — its press made, its request still on its
+ * way when the screen changed — never opens its sheet over the new one (ID-02's sheet stood over its
+ * branch's sign-in screen): the device is asked only for a press made on the screen now shown.
+ */
+let screenAt = -Infinity;
+let pressAt = -Infinity;
+/** How long after a new screen a request with no press behind it is taken for the screen before's. */
+const STALE_MS = 3000;
+export function newScreen() {
+  screenAt = performance.now();
+  current?.resolve(null);
+}
+/** Something was pressed on the screen shown now (a step's click, or the learner's own, wherever it lands). */
+export function pressed() {
+  pressAt = performance.now();
+}
+
 /** Ask "the device"; resolves with the chosen account id (or "ok"), or null when cancelled. */
 export function askDevice(request: Omit<DeviceRequest, "resolve">): Promise<string | null> {
+  if (screenAt > pressAt && performance.now() - screenAt < STALE_MS) return Promise.resolve(null);
   current?.resolve(null);
   return new Promise((resolve) => {
     const req: DeviceRequest = {
@@ -116,6 +136,7 @@ function credential(id: string, kind: "create" | "get") {
  * sign-in, which accounts this device holds passkeys for.
  */
 export function installDevice(accounts: () => { id: string; label: string }[]) {
+  window.addEventListener("click", pressed, true);
   const fake = {
     async create(options?: CredentialCreationOptions) {
       const pk = options?.publicKey;

@@ -120,22 +120,22 @@ export function migrateLegacy(raw: unknown, resolve: Resolve): Progress {
 }
 
 /**
- * A step was shown for a moment: it is seen, it is where the learner left off, today counts toward
- * the streak, and reaching the last step makes the flow done.
+ * A step was shown for a moment: it is seen, it is where the learner left off, and today counts
+ * toward the streak. Seeing a step never makes a flow done — not even its last one, which a flow of
+ * one step shows the moment it opens: a flow is done when the learner says so, with "Finish" on its
+ * last step or its done toggle (`setDone`).
  */
 export function view(p: Progress, flow: string, step: number, steps: number, now: number): Progress {
   if (steps < 1) return p;
   const n = clamp(step, 1, steps);
   const was = p.flows[flow];
-  const furthest = Math.max(was?.furthest ?? 0, n);
-  const doneNow = !was?.done && n === steps;
   const entry: FlowProgress = {
     step: n,
-    furthest,
-    done: !!was?.done || n === steps,
+    furthest: Math.max(was?.furthest ?? 0, n),
+    done: !!was?.done,
     started: was?.started || now,
     seen: now,
-    doneAt: was?.done ? was.doneAt : doneNow ? now : 0,
+    doneAt: was?.done ? was.doneAt : 0,
   };
   return { ...p, flows: { ...p.flows, [flow]: entry }, last: { flow, step: n, at: now }, days: sortedDays([...p.days, localDay(now)]) };
 }

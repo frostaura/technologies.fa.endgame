@@ -27,20 +27,30 @@
           "clock": {
             "speed": 2
           }
-        },
+        }
+      ],
+      "note": "Wren already researches for Northwind, so nobody is hired: research starts at once.",
+      "highlight": {
+        "none": "Northwind's research is Wren's already, so no “Hired” line appears in this run."
+      }
+    },
+    {
+      "step": 3,
+      "kind": "demo",
+      "act": [
         {
           "wait": {
             "text": "Research started"
           }
         }
       ],
+      "note": "First one quick check against FrostAura's red lines, with no web search; an idea that plainly crosses one stops there (VERD-10).",
       "highlight": {
-        "text": "Step by step",
-        "note": "Wren already researches here, so nobody is hired; research starts."
+        "none": "The demo's research run goes straight to its three researchers: its red-lines check is not drawn as a group of its own."
       }
     },
     {
-      "step": 3,
+      "step": 4,
       "kind": "demo",
       "highlight": {
         "text": "Research · Research started",
@@ -48,7 +58,7 @@
       }
     },
     {
-      "step": 4,
+      "step": 5,
       "kind": "demo",
       "clock": {
         "seek": "research:strand-existing"
@@ -66,7 +76,7 @@
       }
     },
     {
-      "step": 5,
+      "step": 6,
       "kind": "demo",
       "clock": {
         "seek": "research:judging"
@@ -84,7 +94,7 @@
       }
     },
     {
-      "step": 6,
+      "step": 7,
       "kind": "demo",
       "clock": {
         "seek": "research:verdict"
@@ -102,7 +112,7 @@
       }
     },
     {
-      "step": 7,
+      "step": 8,
       "kind": "demo",
       "clock": {
         "seek": "research:decided"
@@ -120,10 +130,11 @@
       }
     },
     {
-      "step": 8,
+      "step": 9,
       "kind": "demo",
-      "clock": {
-        "seek": "research:finished"
+      "highlight": {
+        "text": "The verdict is ready",
+        "note": "The run finishes: “The verdict is ready”, with “Read it”."
       },
       "act": [
         {
@@ -131,19 +142,7 @@
             "text": "The verdict is ready"
           }
         }
-      ],
-      "highlight": {
-        "text": "Endgame · Building has started",
-        "note": "Finished, and in auto-mode the build follows on its own: “Building has started”."
-      }
-    },
-    {
-      "step": 9,
-      "kind": "demo",
-      "highlight": {
-        "text": "The verdict is ready",
-        "note": "The run finishes: “The verdict is ready”, with “Read it”."
-      }
+      ]
     }
   ],
   "variations": [

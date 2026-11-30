@@ -18,7 +18,15 @@ import { expect, test, type Page } from "@playwright/test";
  * - (c) nothing is written over the console: no caption bubble (the academy sets a step's words in
  *   a strip under its frame);
  * - (d) it is not the step before again: a step may ring the same thing as the one before only to
- *   say something new about it (its caption differs); the same ring with the same caption fails.
+ *   say something new about it (its caption differs); the same ring with the same caption fails;
+ * - (e) the ring holds what the step names, whole, and its line runs through no words or controls
+ *   (a ring that stops on a title's second line reads as a strike-through);
+ * - (f) no bar of the console (its header, a phone's bottom bar) is drawn over the ring, and the
+ *   step's number hangs on its ring, never apart from it.
+ *
+ * And, without playing anything, each script's caption is held to its flow step: a step whose ring
+ * names words that the flow's step before or after quotes, and its own step does not, is off by one
+ * (the caption beside step N would describe step N + 1).
  *
  * At run time a highlight that finds nothing goes unlit so a lesson never breaks in front of a
  * learner; here it fails, naming flow, step and size, unless tests-demo/academy-allowlist.json lists
@@ -81,6 +89,16 @@ interface RingState {
   shown: boolean;
   ring: Box | null;
   visible: Box | null;
+  /** What the step named, as the ring measured it. */
+  named: Box | null;
+  /** The words and controls the ring's line runs through. */
+  crossed: Box[];
+  /** Where the step's number is drawn. */
+  marker: Box | null;
+  /** The fixed or sticky bars found under the ring's drawn line. */
+  under: string[];
+  /** The part of the console the named thing can be seen in (the view less its bars, its scroll area). */
+  clip: Box | null;
 }
 
 const only = (process.env.ACADEMY_FLOWS ?? "")
@@ -107,6 +125,64 @@ test("reads the academy's step scripts", () => {
   expect(unmarked, "demo steps with no highlight and no `none` marker").toEqual([]);
 });
 
+/** Each flow's numbered steps, as `docs/flows` writes them (continuation lines included): what the Steps list beside the console shows. */
+function flowSteps(): Map<string, Map<number, string>> {
+  const docs = path.join(import.meta.dirname, "..", "..", "..", "docs", "flows");
+  const out = new Map<string, Map<number, string>>();
+  for (const file of readdirSync(docs).filter((f) => /^0\d.*\.md$/.test(f))) {
+    let flow: Map<number, string> | null = null;
+    let inSteps = false;
+    let step = 0;
+    for (const line of readFileSync(path.join(docs, file), "utf8").split("\n")) {
+      const head = /^###\s+([A-Z]+-\d+)\b/.exec(line);
+      if (head?.[1]) {
+        flow = new Map();
+        out.set(head[1], flow);
+        inSteps = false;
+        step = 0;
+        continue;
+      }
+      if (!flow) continue;
+      if (/^- \*\*Steps:\*\*/.test(line)) {
+        inSteps = true;
+        continue;
+      }
+      if (/^- \*\*/.test(line) || /^#/.test(line)) inSteps = false;
+      if (!inSteps) continue;
+      // A step is a numbered item, or a bullet where a flow lists its steps unnumbered; deeper lines belong to it.
+      const n = /^ {2}(\d+)\.\s/.exec(line);
+      if (n?.[1]) step = Number(n[1]);
+      else if (/^ {2}- /.test(line)) step += 1;
+      if (step) flow.set(step, `${flow.get(step) ?? ""} ${line}`);
+    }
+  }
+  return out;
+}
+
+/** Words compared as a reader compares them: quotes, emphasis and spacing set aside. */
+const plainWords = (s: string) => s.toLowerCase().replace(/[“”"‘’'`*_]/g, "").replace(/\s+/g, " ").trim();
+
+test("every script's caption is about its own flow step, never the one before or after", () => {
+  const flows = flowSteps();
+  const off: string[] = [];
+  for (const s of scripts) {
+    const steps = flows.get(s.flow);
+    if (!steps) continue;
+    for (const st of s.steps) {
+      const words = st.highlight?.text ? plainWords(st.highlight.text) : "";
+      if (words.length < 6) continue;
+      const has = (n: number) => plainWords(steps.get(n) ?? "").includes(words);
+      if (has(st.step)) continue;
+      // A step that types into or presses what it rings is about that control, whatever its words.
+      const acted = JSON.stringify(st.act ?? []);
+      if (acted.includes(JSON.stringify(st.highlight?.text))) continue;
+      const other = [st.step + 1, st.step - 1].find(has);
+      if (other) off.push(`${s.flow} step ${st.step} rings “${st.highlight?.text}”, which flow step ${other} names and step ${st.step} does not: its caption is off by one`);
+    }
+  }
+  expect(off).toEqual([]);
+});
+
 /** A script, or one of its variations (numbered from 1), as one thing to play. */
 const plays = scripts.flatMap((s) => [
   { script: s, variation: undefined as number | undefined, name: `${s.flow} plays on both consoles (${s.persona}, ${s.scenario})` },
@@ -115,6 +191,8 @@ const plays = scripts.flatMap((s) => [
 
 const near = (a: Box | null, b: Box | null, px = 4) => !!a && !!b && Math.abs(a.left - b.left) <= px && Math.abs(a.top - b.top) <= px && Math.abs(a.right - b.right) <= px && Math.abs(a.bottom - b.bottom) <= px;
 const area = (b: Box) => Math.max(0, b.right - b.left) * Math.max(0, b.bottom - b.top);
+const holdsBox = (outer: Box, inner: Box, slack = 2) => outer.left <= inner.left + slack && outer.top <= inner.top + slack && outer.right >= inner.right - slack && outer.bottom >= inner.bottom - slack;
+const touching = (a: Box, b: Box, px = 4) => a.left - px < b.right && a.right + px > b.left && a.top - px < b.bottom && a.bottom + px > b.top;
 
 function caller(page: Page) {
   return (op: string, ...args: unknown[]) =>
@@ -181,9 +259,10 @@ for (const { script, variation, name } of plays) {
           state = again;
         }
         here[step.step] = state.route;
-        // The ring as the learner sees it a moment later: drawn and still (two reads 150 ms apart agree; at most 2 s).
+        // The ring as the learner sees it a moment later: drawn and still (two reads 150 ms apart agree) — waited for
+        // on that state, up to 6 s, so a machine under load does not fail a step whose ring is merely late.
         let ring = (await call("ring")) as RingState;
-        for (let i = 0; i < 13 && !step.highlight?.none; i++) {
+        for (let i = 0; i < 40 && !step.highlight?.none; i++) {
           await page.waitForTimeout(150);
           const again = (await call("ring")) as RingState;
           const still = again.shown && ring.shown && near(again.visible, ring.visible, 1);
@@ -197,6 +276,13 @@ for (const { script, variation, name } of plays) {
           if (!ring.shown || !ring.ring || !ring.visible) failed = `no ring is drawn (what it names is out of view or covered)`;
           else if (ring.visible.left < view.left - 1 || ring.visible.top < view.top - 1 || ring.visible.right > view.right + 1 || ring.visible.bottom > view.bottom + 1) failed = `the ring runs outside the console (${JSON.stringify(ring.visible)})`;
           else if (area(ring.visible) < 0.85 * area(ring.ring)) failed = `only part of the ring shows (${Math.round((100 * area(ring.visible)) / area(ring.ring))}%): what it rings is cut by the edge of its scroll area`;
+          // (e) the ring holds what it names, whole, with room: its line never runs through words.
+          // (a subject the width of the console is ringed just inside its edge: a few pixels in, never more)
+          else if (ring.named && holdsBox(ring.clip ?? view, ring.named, 0) && !holdsBox(ring.ring, ring.named, 6)) failed = `the ring (${JSON.stringify(ring.ring)}) does not hold what the step names (${JSON.stringify(ring.named)})`;
+          else if (ring.crossed.length) failed = `the ring's line runs through ${ring.crossed.length} line(s) of words or controls, first at ${JSON.stringify(ring.crossed[0])}`;
+          // (f) no bar of the console stands over the ring, and its number hangs on it.
+          else if (ring.under.length) failed = `the ring is drawn over the console's ${ring.under.join(", ")}`;
+          else if (ring.marker && !touching(ring.marker, ring.visible)) failed = `the step's number (${JSON.stringify(ring.marker)}) is drawn apart from its ring (${JSON.stringify(ring.visible)})`;
           // (d) not the step before again.
           else if (previous && near(previous.ring, ring.visible) && previous.note === note) failed = `the same ring and caption as the step before`;
           else counted.rings += 1;

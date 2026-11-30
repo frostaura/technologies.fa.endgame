@@ -36,6 +36,14 @@
     {
       "step": 3,
       "kind": "demo",
+      "highlight": {
+        "text": "See what it costs",
+        "note": "First what it would cost."
+      }
+    },
+    {
+      "step": 4,
+      "kind": "demo",
       "act": [
         {
           "click": {
@@ -50,12 +58,15 @@
       ],
       "highlight": {
         "text": "About 2 credits",
-        "note": "The cost first."
+        "note": "About 2 credits, with the most it can ever cost; then “Suggest ideas”, or “Not now”."
       }
     },
     {
-      "step": 4,
+      "step": 5,
       "kind": "demo",
+      "clock": {
+        "speed": 4
+      },
       "act": [
         {
           "click": {
@@ -70,18 +81,7 @@
       ],
       "highlight": {
         "text": "Watch it work",
-        "note": "Then start it: the page checks for new suggestions while Endgame reads what Northwind holds."
-      }
-    },
-    {
-      "step": 5,
-      "kind": "demo",
-      "clock": {
-        "speed": 4
-      },
-      "highlight": {
-        "text": "Watch it work",
-        "note": "The page checks for new suggestions while Endgame reads what Northwind holds."
+        "note": "Started: the page checks for new suggestions while Endgame reads what Northwind holds."
       }
     },
     {

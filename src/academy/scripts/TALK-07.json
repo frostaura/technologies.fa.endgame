@@ -67,6 +67,17 @@
     {
       "step": 4,
       "kind": "demo",
+      "highlight": {
+        "text": "Approve",
+        "note": "Approve it: the idea is recorded with its research estimate, and research is queued."
+      }
+    },
+    {
+      "step": 5,
+      "kind": "demo",
+      "clock": {
+        "seek": "research:started"
+      },
       "act": [
         {
           "click": {
@@ -91,25 +102,7 @@
       ],
       "highlight": {
         "text": "Research has started",
-        "note": "Approved: the idea is recorded with its research estimate, and the reply confirms it."
-      }
-    },
-    {
-      "step": 5,
-      "kind": "demo",
-      "clock": {
-        "seek": "research:started"
-      },
-      "act": [
-        {
-          "wait": {
-            "text": "researching an idea"
-          }
-        }
-      ],
-      "highlight": {
-        "text": "researching an idea",
-        "note": "Research is under way; a “Verdict waiting” card follows when it ends."
+        "note": "The reply confirms it: research has started, and a “Verdict waiting” card follows when it ends."
       }
     }
   ]
