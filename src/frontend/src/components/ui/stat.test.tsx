@@ -67,3 +67,20 @@ describe("a button", () => {
     expect(button.className).toContain("-mr-2");
   });
 });
+
+describe("a row's tiles, round five", () => {
+  it("counts only its tiles: a note under four tiles never lays them out three and one", () => {
+    render(
+      <StatRow cols={4}>
+        <Stat label="A" value="1" />
+        <Stat label="B" value="2" />
+        <Stat label="C" value="3" />
+        <Stat label="D" value="4" />
+        <p className="col-span-full">A note under them.</p>
+      </StatRow>,
+    );
+    const row = document.querySelector("[data-stat-row]") as HTMLElement;
+    expect(row.className).toContain("grid-cols-2");
+    expect(row.className).not.toContain("grid-cols-6");
+  });
+});
