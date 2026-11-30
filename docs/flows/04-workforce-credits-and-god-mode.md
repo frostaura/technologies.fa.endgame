@@ -782,7 +782,7 @@ Shared vocabulary used below:
 - **Needs:** operator.
 - **Steps:**
   1. Under the section's line "Entering one is logged where its Owner can read it.", one card per organisation, one under another, every card on the same grid: the name with a badge "In credit", "Below zero" or "At its limit", and "<slug> · since <date>" (plus the status when not active).
-  2. Beside it, in the same four places on every card, "Balance" (red below zero), "Overdraft allowed" ("<n> below zero", the limit that holds, with whose it is: "Set by you", "Their own limit" when theirs is tighter, or "Yours · theirs <n>"), "Apps" and "Last active" ("Never"). The actions ("Enter <Org>", "Top up", "Deepest overdraft") run along the card's foot (on a phone, "Enter <Org>" across the top and the other two side by side under it), and a form they open spans the card.
+  2. Beside it, in the same four places on every card, "Balance" (red below zero), "Overdraft allowed" ("<n> below zero", the limit that holds, with whose it is: "Set by you", "Their own limit" when theirs is tighter, or "Yours · theirs <n>"), "Apps" and "Last active" ("Never"). The actions ("Enter <Org>", "Top up", "Overdraft limit") run along the card's foot (where the page is wide, under the name, beside the figures) (on a phone, "Enter <Org>" across the top and the other two side by side under it), and a form they open spans the card.
   3. Waiting requests show "One top-up request is waiting." or "<n> top-up requests are waiting." under the name.
 - **You know it worked when:** a card is listed for each organisation.
 - **Variations and refusals:** empty "No organisations yet" with "Provision the first one for an invited Owner." Failed: "The organisations could not be loaded". Technical mode adds the id.
@@ -895,10 +895,10 @@ Shared vocabulary used below:
 - **Level:** Operator
 - **Learn first:** OP-02, CRED-05.
 - **What you learn:** FrostAura sets the outer limit, and everything inside the organisation can only be tighter.
-- **Starts at:** an organisation card. Press "Deepest overdraft".
+- **Starts at:** an organisation card. Press "Overdraft limit".
 - **Needs:** operator.
 - **Steps:**
-  1. A card opens headed "Deepest overdraft for <Name>". Fill in "The most it may go below zero", with the hint "No interest and no fees, ever. At the limit its employees stop and its apps pause; nothing is deleted."
+  1. A card opens headed "Overdraft limit for <Name>". Fill in "The most it may go below zero", with the hint "No interest and no fees, ever. At the limit its employees stop and its apps pause; nothing is deleted."
   2. Press "Save" ("Not now" beside it). The card updates at once; once saved the form closes and the card reads "<Name> may now go <n> below zero at most. Its own limit can only be tighter." until the next action on it.
   3. Routing is recalculated, and the Owner's log gets "Changed the deepest overdraft to <n> credits below zero".
 - **You know it worked when:** "Overdraft allowed" on the card shows the new figure.

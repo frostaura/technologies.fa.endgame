@@ -411,8 +411,11 @@ test.describe("round four", () => {
     await open(page, "god-mode", undefined, "operator");
     const card = page.locator("[data-org]").first();
     const top = await card.getByRole("button", { name: "Top up" }).boundingBox();
-    const deepest = await card.getByRole("button", { name: "Deepest overdraft" }).boundingBox();
+    const deepest = await card.getByRole("button", { name: "Overdraft limit" }).boundingBox();
     expect(Math.abs((top?.y ?? 0) - (deepest?.y ?? -99))).toBeLessThanOrEqual(1);
+    // Nothing on a card's buttons is cut at 375 ("Deepest overdr…", console-small 34).
+    const clipped = await card.getByRole("button").evaluateAll((els) => els.filter((b) => [b, ...b.querySelectorAll("span")].some((e) => e.scrollWidth > e.clientWidth + 0.5)).map((b) => b.textContent));
+    expect(clipped).toEqual([]);
   });
 
   test("System in technical mode: what is not answering first, each card ending with its content (console-desktop 41)", async ({ page }) => {
