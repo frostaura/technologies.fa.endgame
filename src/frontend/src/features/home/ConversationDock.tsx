@@ -496,7 +496,7 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
       : selection.kind === "app"
         ? `About ${name} only: ask about it, or ask for a change to it.`
         : onEmployeePage
-          ? `Only ${name} hears this, from its job and memory.`
+          ? `Only ${name} hears this, and answers from its job and what it remembers.`
           : null;
   const level = <LevelLine selection={selection} onGo={onGo} className={inSheet ? "short:hidden" : "low:hidden"} />;
   // An employee talked to away from their own page: their record, one press from the header.

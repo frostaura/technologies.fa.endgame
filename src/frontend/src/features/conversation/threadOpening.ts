@@ -49,6 +49,8 @@ export function useOpenAtLatestCard(ref: RefObject<HTMLElement | null>, key: str
     let width = log.clientWidth;
     let shown = log.clientHeight > 0;
     let anchor: { el: Element; offset: number } | null = null;
+    /** Where this hook last put the thread: a scroll anywhere else (not the foot) was someone else's — a person, a link, a lesson. */
+    let placed = -1;
 
     const place = () => {
       if (touched || log.clientHeight === 0 || Date.now() > until) return;
@@ -56,11 +58,14 @@ export function useOpenAtLatestCard(ref: RefObject<HTMLElement | null>, key: str
       const cards = log.querySelectorAll(CARD);
       const card = cards[cards.length - 1]?.getBoundingClientRect() ?? null;
       log.scrollTop = openingScroll({ top: log.getBoundingClientRect().top, scrollTop: log.scrollTop }, card);
+      placed = log.scrollTop;
     };
     const byHand = () => {
       touched = true;
     };
     const onScroll = () => {
+      const atFoot = log.scrollHeight - log.scrollTop - log.clientHeight <= 2;
+      if (!touched && log.clientHeight > 0 && Math.abs(log.scrollTop - placed) > 2 && !atFoot) touched = true;
       if (touched) anchor = anchorOf(log);
     };
     const onContent = () => place();
