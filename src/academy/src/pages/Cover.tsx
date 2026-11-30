@@ -72,11 +72,12 @@ export function Cover() {
         {wide && <ShareCard className="mt-10" />}
         {wide && <PdfLinks className="mt-4" />}
       </div>
-      <div className="min-w-0 lg:col-span-5 lg:col-start-8">
+      {/* The figures sit at the column's foot, level with the downloads, so the two columns end together. */}
+      <div className="min-w-0 lg:col-span-5 lg:col-start-8 lg:flex lg:flex-col lg:self-stretch">
         <h2 className="font-display text-xl font-semibold text-ink">Four paths, in order</h2>
         <p className="mt-1 text-sm text-ink-muted">Each puts every “learn first” ahead of the flow that needs it.</p>
         <PathRows className="mt-4" />
-        <Figures className="mt-8" />
+        <Figures className="mt-8 lg:mt-auto lg:pt-8" />
         {!wide && <PdfLinks className="mt-6" />}
       </div>
       {/* Below a wide screen the card to hand the academy on comes after the paths: one card, in one place. */}

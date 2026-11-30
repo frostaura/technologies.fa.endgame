@@ -25,10 +25,11 @@ function ChoiceCard({ to, count, title, blurb, tag }: { to: string; count: numbe
           <span className={`${ui.figure} text-3xl`}>{count}</span>
           <span className="text-sm text-ink-muted">flows</span>
         </span>
+        {/* A tag sits on the count's line, so it never makes its card taller than its row's siblings. */}
+        {tag && <Tag>{tag}</Tag>}
       </span>
       <span className="mt-3 font-display text-xl font-semibold text-ink group-hover:text-primary-link">{title}</span>
       <span className="mt-1.5 text-sm text-ink-muted">{blurb}</span>
-      {tag && <span className="mt-3"><Tag>{tag}</Tag></span>}
     </a>
   );
 }

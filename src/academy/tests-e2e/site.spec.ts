@@ -66,3 +66,83 @@ test("search asks for every word: a phrase with a nonsense word finds nothing, a
   await page.goto("./#/search?q=secret");
   await expect(page.getByRole("main").getByRole("combobox", { name: "Search the academy" })).toHaveValue("secret");
 });
+
+test("the cover's two columns end together at 2560, with no channel between the share card and the paths", async ({ browser }) => {
+  const { page, close } = await at(browser, 2560, 1300);
+  await page.goto("./");
+  const share = await page.getByTestId("share-card").boundingBox();
+  const paths = await page.getByRole("heading", { name: "Four paths, in order" }).boundingBox();
+  const pdfs = await page.getByTestId("pdf-links").boundingBox();
+  const figures = await page.getByTestId("figures").first().boundingBox();
+  expect(share && paths && pdfs && figures).toBeTruthy();
+  // The card runs to its column's edge: the gap to the paths is the grid's gap, not a channel.
+  expect(paths!.x - (share!.x + share!.width)).toBeLessThan(120);
+  expect(Math.abs(pdfs!.y + pdfs!.height - (figures!.y + figures!.height))).toBeLessThan(16);
+  // The figures open without a rule before the first.
+  const firstRule = await page.locator("[data-testid=figures] > div").first().evaluate((el) => getComputedStyle(el).borderLeftWidth);
+  expect(firstRule).toBe("0px");
+  await close();
+});
+
+test("the 404's two columns start on one line, and About's two columns end together", async ({ browser }) => {
+  const { page, close } = await at(browser, 1512, 900);
+  await page.goto("./#/nope");
+  const eyebrow = await page.getByText("Not found", { exact: true }).boundingBox();
+  const right = await page.getByRole("heading", { name: "Start from a path" }).boundingBox();
+  expect(Math.abs((right?.y ?? 0) - (eyebrow?.y ?? 999))).toBeLessThan(12);
+  await page.goto("./#/about");
+  const ends = await page.evaluate(() => {
+    const grid = document.querySelector("main .grid");
+    return [...(grid?.children ?? [])].map((c) => c.getBoundingClientRect().bottom);
+  });
+  expect(ends.length).toBe(2);
+  expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0))).toBeLessThan(160);
+  await close();
+});
+
+test("a reference entry carries no done mark, and a flow id never breaks at its hyphen", async ({ page }) => {
+  await page.goto("./#/reach/none");
+  const rows = page.locator("main ol > li");
+  await expect(rows.first()).toBeVisible();
+  for (const row of await rows.all()) await expect(row.getByText(/^(Done|Started|Not started)$/)).toHaveCount(0);
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await page.goto("./#/path/Core");
+  const broken = await page.evaluate(() =>
+    [...document.querySelectorAll("main *")].filter((el) => el.children.length === 0 && /^[A-Z]{2,5}-\d{2}$/.test(el.textContent ?? "") && el.getClientRects().length > 1).map((el) => el.textContent),
+  );
+  expect(broken).toEqual([]);
+});
+
+test("the progress page's off buttons stay legible, and a refused code marks the field until it is edited", async ({ page }) => {
+  await page.goto("./#/progress");
+  const off = page.getByRole("button", { name: "Download a file" });
+  await expect(off).toBeDisabled();
+  expect(await off.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+  const field = page.getByLabel("Paste a progress code, or choose a file.");
+  await field.fill("EGA2.nonsense");
+  await page.getByRole("button", { name: "Bring it in" }).click();
+  await expect(page.getByText("That is not a progress code or file from this academy.")).toBeVisible();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await field.fill("EGA2.something else");
+  await expect(page.getByText("That is not a progress code or file from this academy.")).toHaveCount(0);
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+});
+
+test("on a phone the search sheet is titled for search and holds one height as results come and go", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Search the academy" }).click();
+  const sheet = page.getByRole("dialog", { name: "Search the academy" });
+  await expect(sheet).toBeVisible();
+  const box = sheet.getByRole("combobox");
+  await box.fill("passkey");
+  await expect(sheet.getByRole("option").first()).toBeVisible();
+  const withResults = (await sheet.boundingBox())?.y;
+  await box.fill("xyzzyqq");
+  await expect(sheet.getByText(/No flow mentions/)).toBeVisible();
+  const without = (await sheet.boundingBox())?.y;
+  expect(withResults).toBeDefined();
+  expect(Math.abs((withResults ?? 0) - (without ?? 0))).toBeLessThan(2);
+  await context.close();
+});
