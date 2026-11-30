@@ -48,12 +48,12 @@ const NOW = new Date("2026-11-25T10:00:00Z");
  * Print copies: JPEG quality, and how many pixels the smallest text in each gets. The screen is
  * captured at twice its pixels and drawn down so its smallest text is `PRINT_TEXT_PX` pixels high
  * (never more than 1.5 pixels per CSS pixel, never under 1.05): 12 px console text keeps 14 px, so
- * a picture prints at about 170 ppi and its words stay sharp on paper. JPEG at a low quality
- * carries that many pixels in fewer bytes than fewer pixels at a higher one — text edges are what
- * the eye reads, and they survive — which, with crops cut to the card alone, is what keeps
- * academy.pdf a download (at most 15 MB) rather than a payload.
+ * a picture prints at about 170 ppi and its words stay sharp on paper. The quality is the
+ * lowest at which text edges carry no visible blocks (0.12 printed soft, blocky words); what pays
+ * for it is the PDF's own structure packed into object streams (`tools/pdf-pack.ts`) and crops cut
+ * to what they show, which keep academy.pdf a download (at most 15 MB) rather than a payload.
  */
-const PRINT_QUALITY = Number(process.env.PRINT_QUALITY ?? 0.12);
+const PRINT_QUALITY = Number(process.env.PRINT_QUALITY ?? 0.2);
 /**
  * Where a branch of "What else can happen" ends is printed smaller than a step's own picture — it
  * sits under one line naming the branch, and the lesson's steps carry the detail — at about the
@@ -63,10 +63,10 @@ const VARIATION_PRINT = 0.64;
 const PRINT_TEXT_PX = Number(process.env.PRINT_TEXT_PX ?? 14);
 export const printScale = (font: number) => (font > 0 ? Math.min(1.5, Math.max(1.05, PRINT_TEXT_PX / font)) : 1.2);
 /**
- * The print copies' shape: the crop rules, the print scale and the encoding. When any of them
+ * The print copies' shape: the crop rules, how the screen is read, the print scale and the encoding. When any of them
  * changes, every print copy is captured again rather than reused.
  */
-const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), JSON.stringify(PRINT_SHOT), PRINT_QUALITY, PRINT_TEXT_PX, VARIATION_PRINT, PAPER_HIDES].join("\n"))).slice(0, 12);
+const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), JSON.stringify(PRINT_SHOT), PRINT_QUALITY, PRINT_TEXT_PX, VARIATION_PRINT, PAPER_HIDES, String(readScene)].join("\n"))).slice(0, 12);
 /**
  * What a print copy never shows: the caption bubble, the soft cursor and the ring's number — on
  * paper the step's own words sit beside it; whatever `isolate` set aside; and the ground of what
@@ -326,7 +326,8 @@ async function readScene(page: Page): Promise<Scene> {
         if (r.width < 24 || r.height < 16 || r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh) continue;
         const cs = getComputedStyle(el);
         const sides = (["Top", "Right", "Bottom", "Left"] as const).filter((side) => parseFloat(cs[`border${side}Width`]) > 0 && cs[`border${side}Style`] !== "none").length;
-        if (sides >= 3 || cs.boxShadow !== "none" || el.matches(INTERACTIVE)) {
+        // A picture (a logo, an icon, an avatar) is a box too: an edge never slices one into a stray bar.
+        if (sides >= 3 || cs.boxShadow !== "none" || el.matches(INTERACTIVE) || el.matches("img, svg, canvas, video")) {
           if (shown(el)) boxes.push(rectOf(r, dx, dy));
         }
       }
