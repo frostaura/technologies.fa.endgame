@@ -80,13 +80,13 @@ test.describe("the docked pane by the window's width", () => {
     await noSideways(page);
   });
 
-  test("the collapsed rail runs the window's height, its count of the work under way a badge", async ({ page }) => {
+  test("the collapsed rail runs the window's height, its count of the work under way said as work, never a bare digit", async ({ page }) => {
     await open(page, "talk-many-parts", 1512, 900);
     await page.getByRole("button", { name: "Collapse the pane" }).click();
     const rail = await page.locator("aside[data-dock=collapsed] button").boundingBox();
     const aside = await page.locator("aside[data-dock=collapsed]").boundingBox();
     expect(rail?.height).toBe(aside?.height);
-    await expect(page.locator("[data-rail-busy]")).toHaveText(/^\d+$/);
+    await expect(page.locator("[data-rail-busy]")).toHaveText(/^\d+\s*at work$/);
   });
 });
 
@@ -152,5 +152,138 @@ test.describe("the work card", () => {
     await expect(page.locator("[data-failure]")).toContainText(/Part \d of \d did not pass/);
     await expect(page.locator("[data-plan=summary] [data-plan-track]")).toBeVisible();
     await holdsInside(page, "[data-work-card]");
+  });
+});
+
+/** The round-five review of the pane (visual-review-4): what it found, held. */
+test.describe("round five", () => {
+  async function talk(page: Page) {
+    await page.getByRole("button", { name: /^Talk/ }).first().click();
+    await page.locator("[data-pane-header=sheet]").waitFor();
+    await page.waitForTimeout(400);
+  }
+
+  /** The newest card's head is in view under the header: never a card cut by it (real-stack 12, conversation 4). */
+  async function headInView(page: Page) {
+    const r = await page.evaluate(() => {
+      const logs = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0);
+      const log = logs[logs.length - 1] as HTMLElement;
+      const cards = log.querySelectorAll<HTMLElement>("[data-work-card], [data-standalone-approval]");
+      const card = cards[cards.length - 1] as HTMLElement;
+      const status = card.querySelector("[data-status-chip], header") as HTMLElement;
+      return { top: log.getBoundingClientRect().top, cardTop: card.getBoundingClientRect().top, statusTop: status.getBoundingClientRect().top, bottom: log.getBoundingClientRect().bottom };
+    });
+    expect(r.cardTop, "the card's head is cut by the header").toBeGreaterThanOrEqual(r.top);
+    expect(r.statusTop).toBeLessThan(r.bottom);
+  }
+
+  for (const [w, h] of [
+    [375, 812],
+    [1512, 900],
+  ] as const)
+    test(`a reply's chips are cut to the reply, and nothing scrolls sideways (${w}×${h}, conversation 22)`, async ({ page }) => {
+      await open(page, "talk-rich-replies", w, h);
+      if (w < 640) await talk(page);
+      const over = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("[data-reply] a[data-chip]")].filter((a) => a.getBoundingClientRect().right > (a.closest("[data-reply]") as HTMLElement).getBoundingClientRect().right + 1).map((a) => a.textContent),
+      );
+      expect(over).toEqual([]);
+      const sideways = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-thread]")].some((t) => t.scrollWidth > t.clientWidth + 1));
+      expect(sideways).toBe(false);
+      await noSideways(page);
+    });
+
+  test("a phone's employee header: the level on one line, the title on one line, and one close only (conversation 11)", async ({ page }) => {
+    await open(page, "talk-plan-approval-employee", 375, 812);
+    await talk(page);
+    const header = page.locator("[data-pane-header=sheet]");
+    const level = await header.locator("[data-level]").boundingBox();
+    const title = await header.getByRole("heading", { name: "Talking to Kasper" }).boundingBox();
+    expect(level?.height ?? 99, "the level wraps").toBeLessThanOrEqual(28);
+    expect(title?.height ?? 99).toBeLessThanOrEqual(26);
+    await expect(header.getByRole("button", { name: "Talk to all of Northwind again" })).toBeVisible();
+    // The sheet's close is the only ×: nothing in the header is an unlabelled close.
+    const bare = await header.locator("button").evaluateAll((bs) => bs.filter((b) => !(b.textContent ?? "").trim()).map((b) => b.getAttribute("aria-label")));
+    expect(bare).toEqual([]);
+    await headInView(page);
+  });
+
+  test("docked, the employee and the app headers keep their level on one line beside the controls (conversation 12)", async ({ page }) => {
+    for (const scenario of ["talk-plan-approval-employee", "talk-plan-approval-app"]) {
+      await open(page, scenario, 1512, 900);
+      const level = await page.locator("[data-pane-header=docked] [data-level]").boundingBox();
+      expect(level?.height ?? 99, "the level wraps").toBeLessThanOrEqual(28);
+      await headInView(page);
+    }
+  });
+
+  test("the pane opens with the newest card's head in view, docked and in the drawer", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1366, 768);
+    await headInView(page);
+    await open(page, "talk-plan-approval", 1024, 768);
+    await page.getByRole("button", { name: /^Open the conversation with/ }).click();
+    await page.waitForTimeout(500);
+    await headInView(page);
+  });
+
+  test("a phone's tray: a refused file's notice whole, and every file there to take off before sending (conversation 15)", async ({ page }) => {
+    await open(page, "quiet", 375, 812);
+    await talk(page);
+    await page.getByLabel("Message Northwind").fill("one\ntwo\nthree\nfour");
+    await page.locator('input[type="file"]').first().setInputFiles([
+      { name: "notes-from-meeting.txt", mimeType: "text/plain", buffer: Buffer.from("hello") },
+      { name: "setup.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") },
+      { name: "budget-spreadsheet.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n".repeat(2000)) },
+    ]);
+    await expect(page.locator("[data-refused]")).toHaveCount(1);
+    const refused = await page.locator("[data-refused]").boundingBox();
+    const box = await page.getByLabel("Message Northwind").boundingBox();
+    expect((refused?.y ?? 0) + (refused?.height ?? 0)).toBeLessThanOrEqual(box?.y ?? 0);
+    for (const name of ["notes-from-meeting.txt", "budget-spreadsheet.csv"]) await expect(page.getByRole("button", { name: `Take off ${name}` })).toBeInViewport();
+    await noSideways(page);
+  });
+
+  test("at 1,024 Escape on a composer menu closes the menu, never the drawer (conversation 6)", async ({ page }) => {
+    await open(page, "quiet", 1024, 768);
+    await page.getByRole("button", { name: /^Open the conversation with/ }).click();
+    await page.getByRole("button", { name: "Actions" }).click();
+    await expect(page.locator("[data-composer-popover]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-composer-popover]")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Conversation" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Conversation" })).toHaveCount(0);
+  });
+
+  test("a plan's track has one segment per part it counts (conversation 30)", async ({ page }) => {
+    for (const scenario of ["talk-over-estimate", "talk-retry-carried"]) {
+      await open(page, scenario, 1512, 1400);
+      const card = page.locator("[data-work-card]").last();
+      const label = (await card.locator("[data-parts-done]").textContent()) ?? "";
+      const parts = Number(/of (\d+) part/.exec(label)?.[1]);
+      await expect(card.locator("[data-plan-track] [data-segment]")).toHaveCount(parts);
+    }
+  });
+
+  test("full width at 2,560: the panel beside the thread runs the pane's height at its edge (conversation 1)", async ({ page }) => {
+    await open(page, "talk-many-parts", 2560, 1300);
+    await page.getByRole("button", { name: "Open full width" }).click();
+    const side = await page.locator("[data-full-side]").boundingBox();
+    const pane = await page.locator("aside[data-dock=full]").boundingBox();
+    expect(Math.round((side?.x ?? 0) + (side?.width ?? 0))).toBe(Math.round((pane?.x ?? 0) + (pane?.width ?? 0)));
+    expect(Math.abs((side?.height ?? 0) - (pane?.height ?? 0))).toBeLessThanOrEqual(2);
+    await noSideways(page);
+  });
+
+  test("an answer still waiting above what can be seen is said at the thread's foot (conversation 26)", async ({ page }) => {
+    await open(page, "talk-long-history", 1512, 900);
+    await page.locator("[data-thread]").evaluate((t) => (t.scrollTop = t.scrollHeight));
+    const waiting = page.locator("[data-waiting-above]");
+    if ((await page.locator("[data-approval-actions]").count()) > 0) {
+      await expect(waiting).toBeVisible();
+      await waiting.click();
+      await expect(page.locator("[data-approval-actions]").first()).toBeInViewport();
+    }
   });
 });
