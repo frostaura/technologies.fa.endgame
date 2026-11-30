@@ -286,6 +286,54 @@ describe("the one confirmation, flat inside a card", () => {
   });
 });
 
+describe("the one confirmation, one layout everywhere (round five)", () => {
+  it("lays out its two choices the same way whatever their words: stacked on a phone, side by side from sm", () => {
+    render(<ConfirmCard label="Drop" question="Drop this idea?" confirm="Yes" cancel="No" onCancel={() => undefined} onConfirm={() => undefined} />);
+    const short = screen.getByRole("group", { name: "Drop" }).querySelector("[data-confirm-choices]")?.className;
+    cleanup();
+    render(<ConfirmCard label="Let go" question="Let Kasper go?" confirm="Yes, let Kasper go" cancel="Keep" onCancel={() => undefined} onConfirm={() => undefined} />);
+    const long = screen.getByRole("group", { name: "Let go" }).querySelector("[data-confirm-choices]")?.className;
+    expect(short).toBe(long);
+    expect(short).toContain("flex-col");
+    expect(short).toContain("sm:flex-row");
+    // Neither choice is stretched to its neighbour's width: each hugs its words above one least width.
+    for (const b of screen.getAllByRole("button")) expect(b.className).toContain("sm:min-w-28");
+  });
+
+  it("is sized to what it holds — a question and two buttons is compact; a form's fields take the form's width", () => {
+    render(<ConfirmCard label="Drop" question="Drop this idea?" confirm="Yes" cancel="No" onCancel={() => undefined} onConfirm={() => undefined} />);
+    expect(screen.getByRole("group", { name: "Drop" }).className).toContain("sm:w-fit");
+    cleanup();
+    render(
+      <ConfirmCard destructive={false} label="Budget" question="Change the budget" confirm="Save" cancel="Cancel" onCancel={() => undefined} onSubmit={(e) => e.preventDefault()}>
+        <input aria-label="Credits" />
+      </ConfirmCard>,
+    );
+    expect(screen.getByRole("form", { name: "Budget" }).className).not.toContain("sm:w-fit");
+  });
+
+  it("points at the control that opened it", () => {
+    const rect = (left: number, width: number) => ({ left, right: left + width, width, top: 0, bottom: 40, height: 40, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const column = document.createElement("div");
+    document.body.appendChild(column);
+    column.getBoundingClientRect = () => rect(0, 1000);
+    const trigger = document.createElement("button");
+    column.appendChild(trigger);
+    trigger.getBoundingClientRect = () => rect(100, 80);
+    trigger.click();
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this === column ? rect(0, 1000) : this === trigger ? rect(100, 80) : rect(0, 360);
+    });
+    render(<ConfirmCard label="Pointed" question="Remove it?" confirm="Remove" cancel="Keep it" onCancel={() => undefined} onConfirm={() => undefined} />, { container: column });
+    const card = screen.getByRole("group", { name: "Pointed" });
+    expect(card.hasAttribute("data-pointer")).toBe(true);
+    expect(card.style.marginLeft).toBe("100px");
+    expect(card.style.getPropertyValue("--confirm-pointer")).toBe("40px");
+    spy.mockRestore();
+    column.remove();
+  });
+});
+
 describe("the one check box and radio", () => {
   it("are the house's own, in a row a finger presses whole", () => {
     render(

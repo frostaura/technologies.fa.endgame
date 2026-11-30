@@ -21,7 +21,9 @@ if (typeof document !== "undefined")
  * Anchor `card` horizontally to the control that opened it: under it, starting at its left edge when the
  * control sits in the left half of the card's column, ending at its right edge when it sits in the right
  * half. Vertically the card is in the flow — the page puts it in the same row or cell as its trigger, so it
- * pushes what follows down and never covers the next row.
+ * pushes what follows down and never covers the next row. Its pointer (`--confirm-pointer`, the distance from
+ * the card's left edge) is set over the middle of the control, so the card reads as that control's, wherever
+ * the page put it.
  */
 function anchorToTrigger(el: HTMLElement | null) {
     const column = el?.parentElement;
@@ -38,17 +40,24 @@ function anchorToTrigger(el: HTMLElement | null) {
     if (trigger.right < box.left || trigger.left > box.right) return;
     const atRight = trigger.left + trigger.width / 2 > box.left + box.width / 2;
     const offset = atRight ? Math.max(0, box.right - trigger.right) : Math.max(0, trigger.left - box.left);
-    const room = Math.max(0, box.width - width);
+    const shift = Math.min(offset, Math.max(0, box.width - width));
     if (atRight) {
       el.style.marginLeft = "auto";
-      el.style.marginRight = `${Math.min(offset, room)}px`;
-    } else el.style.marginLeft = `${Math.min(offset, room)}px`;
+      el.style.marginRight = `${shift}px`;
+    } else el.style.marginLeft = `${shift}px`;
+    const cardLeft = atRight ? box.right - shift - width : box.left + shift;
+    const middle = trigger.left + trigger.width / 2 - cardLeft;
+    // Only where it really points at the control: a card that could not reach it shows no pointer.
+    if (middle >= 16 && middle <= width - 16) {
+      el.style.setProperty("--confirm-pointer", `${Math.round(middle)}px`);
+      el.dataset.pointer = "";
+    }
 }
 
 /**
  * The one confirmation (ARCH-011), and the one inline form: a card in the flow, directly under the control
  * that asked (anchored to it, see {@link anchorToTrigger}), with the question, what follows, an optional field, and
- * on one line a confirm and an outlined safe choice of equal size. Used wherever something is dropped,
+ * the two choices: a confirm and an outlined safe choice. Used wherever something is dropped,
  * cancelled, declined, deleted, removed, revoked or let go — and, with `destructive={false}`, for a short
  * form that changes a setting in place (a budget, a manager). Escape is the way back. It scrolls itself fully
  * into view, above a phone's bottom bar.
@@ -112,12 +121,16 @@ export function ConfirmCard({
       </p>
       {detail && <p className="text-sm text-ink-body">{detail}</p>}
       {children}
-      {/* The two choices, the same size, on one line: what was asked, then the safe way back. */}
-      <div className="flex flex-wrap gap-2 pt-1 max-sm:[&>*]:grow sm:inline-grid sm:w-fit sm:auto-cols-fr sm:grid-flow-col">
-        <Button variant={destructive ? "danger" : "primary"} type={onSubmit ? "submit" : "button"} onClick={onSubmit ? undefined : onConfirm} disabled={busy}>
+      {/*
+        The two choices, always laid out the same way: what was asked first, then the safe way back. Side by side from
+        sm, each hugging its words above one least width (a "Yes" is never a sliver beside a "Keep"); on a phone stacked,
+        each the card's full width, so no label is ever cut or a row left uneven by the length of its words.
+      */}
+      <div data-confirm-choices="" className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+        <Button variant={destructive ? "danger" : "primary"} type={onSubmit ? "submit" : "button"} onClick={onSubmit ? undefined : onConfirm} disabled={busy} className="sm:min-w-28">
           {confirm}
         </Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel} className="sm:min-w-28">
           {cancel}
         </Button>
       </div>
@@ -125,7 +138,16 @@ export function ConfirmCard({
   );
   const look = cn(
     "flex w-full max-w-form shrink-0 scroll-mb-nav-safe scroll-mt-4 flex-col gap-2 text-left outline-none",
-    flat ? "pt-2" : "rounded-md border border-border-strong bg-surface p-4 shadow-raised",
+    // Sized to what it holds — a question and two buttons is a compact card, not a 640 px box — and a form's fields
+    // (children) give it the form's width.
+    !children && "sm:w-fit sm:min-w-80",
+    flat
+      ? "pt-2"
+      : cn(
+          "relative mt-2 rounded-md border border-border-strong bg-surface p-4 shadow-raised",
+          // The pointer: a small notch in the card's own edge, over the middle of the control that asked.
+          "data-[pointer]:before:absolute data-[pointer]:before:-top-1.5 data-[pointer]:before:left-[var(--confirm-pointer)] data-[pointer]:before:size-3 data-[pointer]:before:-translate-x-1/2 data-[pointer]:before:rotate-45 data-[pointer]:before:border-l data-[pointer]:before:border-t data-[pointer]:before:border-border-strong data-[pointer]:before:bg-surface data-[pointer]:before:content-['']",
+        ),
     className,
   );
   const keys = (e: KeyboardEvent) => e.key === "Escape" && onCancel();

@@ -140,7 +140,7 @@ const COLUMNS: Record<"member" | "invitation", Column[]> = {
 /** A table of grants (the shared {@link Table}): a header row and a row per person, cards where it is narrow. */
 function Rows({ label, variant, members, row }: { label: string; variant: keyof typeof COLUMNS; members: Member[]; row: (m: Member) => ReactNode }) {
   return (
-    <Table label={label} columns={COLUMNS[variant]} at="wide">
+    <Table label={label} columns={COLUMNS[variant]} at="medium">
       {members.map(row)}
     </Table>
   );
@@ -265,8 +265,8 @@ function MemberRow({
               {renewed.expiresAt ? ` until ${formatDate(renewed.expiresAt)}` : ` for ${INVITATION_DAYS} days`}; the code they had before no longer does.
             </OneTime>
           )}
-          {variant === "invitation" && editable && !inherited && !confirm && (
-            <Button size="sm" variant="danger-outline" className="self-start" disabled={removing.isLoading} onClick={() => setConfirm(true)}>
+          {variant === "invitation" && editable && !inherited && (
+            <Button size="sm" variant="danger-outline" className="self-start" aria-expanded={confirm} disabled={removing.isLoading} onClick={() => setConfirm((x) => !x)}>
               Remove {member.displayName}
             </Button>
           )}
@@ -311,8 +311,9 @@ function MemberRow({
         <span className="text-sm text-ink-muted">{member.hasPasskey ? `Since ${formatDate(member.grantedAt)}` : pendingLine(member.invitationExpiresAt)}</span>
       </Cell>
       <Cell col="action">
-        {variant === "member" && editable && !inherited && !confirm && (
-          <Button size="sm" variant="danger-outline" aria-label={`Remove ${member.displayName}`} title={`Remove ${member.displayName}`} disabled={removing.isLoading} onClick={() => setConfirm(true)}>
+        {/* It stays while its confirmation is open, so the card's pointer has the control it belongs to (console-desktop 27). */}
+        {variant === "member" && editable && !inherited && (
+          <Button size="sm" variant="danger-outline" aria-label={`Remove ${member.displayName}`} title={`Remove ${member.displayName}`} aria-expanded={confirm} disabled={removing.isLoading} onClick={() => setConfirm((x) => !x)}>
             Remove
           </Button>
         )}
