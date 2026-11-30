@@ -100,7 +100,7 @@
         }
       ],
       "highlight": {
-        "text": "Step by step",
+        "selector": "h1",
         "note": "You land on the research run, under your new organisation’s name."
       }
     }

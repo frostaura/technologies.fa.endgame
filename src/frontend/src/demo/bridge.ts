@@ -1,6 +1,6 @@
 import { clock } from "./server/engine";
 import { answering, getSession, getWorld, goto, holdAnswers, holdingAnswers, reset, seekTo } from "./host";
-import { approveWhileWaiting, deviceAsking } from "./device";
+import { approveWhileWaiting, deviceAsking, newScreen, pressed } from "./device";
 import { currentAddress } from "@/lib/router";
 import { breakpoints } from "@/lib/tokens";
 import { currentViewport } from "@/lib/useViewport";
@@ -589,6 +589,8 @@ function tabFrom(from: HTMLElement) {
 }
 
 async function perform(action: Action) {
+  // A step's own press, in the console or in an Edge page's frame: what it starts may ask the device.
+  if ("click" in action || "press" in action || "type" in action || "select" in action) pressed();
   if ("click" in action) {
     const el = await waitFor(action.click, false, 6000, true, false, 1200);
     await approach(el);
@@ -713,6 +715,7 @@ export function runClock(args: ClockArgs) {
 export const endgameDemo = {
   /** Resolves once the new screen has been drawn, so what a step then acts on is that screen's. */
   async goto(args: { route?: string; persona?: string; scenario?: string }) {
+    newScreen();
     holdAnswers(false);
     clearSpotlight();
     forgetSteps();
@@ -804,6 +807,7 @@ export const endgameDemo = {
   /** Resolves once nothing on the screen is still loading (at most `ms`). */
   settled,
   reset() {
+    newScreen();
     holdAnswers(false);
     clearSpotlight();
     forgetSteps();

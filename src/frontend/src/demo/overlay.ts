@@ -76,16 +76,16 @@ function seen(el: Element | null): boolean {
  * What the page shows inside the viewport: each run of words and each control, image or chart, in
  * the demo's own page coordinates (an Edge page's frame included). The ring stands clear of them.
  */
-/** A box on the page: a run of words, or a control, picture or chart (`text` false). */
-type Content = Box & { text: boolean };
+/** A box on the page: a run of words, or a control, picture or chart (`text` false), and what draws it. */
+type Content = Box & { text: boolean; el?: Element };
 
 function contentBoxes(): Content[] {
   const out: Content[] = [];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const push = (r: DOMRect, dx: number, dy: number, text = false) => {
+  const push = (r: DOMRect, dx: number, dy: number, text = false, el?: Element) => {
     if (r.width * r.height < 4) return;
-    const b = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy, text };
+    const b = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy, text, el };
     if (b.right <= 0 || b.bottom <= 0 || b.left >= vw || b.top >= vh) return;
     out.push(b);
   };
@@ -97,11 +97,11 @@ function contentBoxes(): Content[] {
     const range = doc.createRange();
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) push(r, dx, dy, true);
+      for (const r of range.getClientRects()) push(r, dx, dy, true, n.parentElement ?? undefined);
     }
     for (const el of doc.querySelectorAll("input, textarea, select, button, img, canvas, video, svg, [role=img], [role=progressbar]")) {
       if (el.closest("[data-demo-chrome]") || el.parentElement?.closest("svg")) continue;
-      push(el.getBoundingClientRect(), dx, dy);
+      push(el.getBoundingClientRect(), dx, dy, false, el);
     }
     for (const frame of doc.querySelectorAll("iframe")) {
       try {
@@ -121,7 +121,21 @@ function contentBoxes(): Content[] {
  * What a ring's line must not run through: words, and a control the size of one (a button, a field).
  * A row drawn as one big button the ring sits inside is crossed only at its edge, not through words.
  */
-const struck = (content: Content[]): Box[] => content.filter((c) => c.text || c.bottom - c.top <= 48);
+const struck = (content: Content[]): Content[] => content.filter((c) => c.text || c.bottom - c.top <= 48);
+
+/** The words and controls a ring's line runs through, of those that are seen. */
+const crossed = (ring: Box, content: Content[], clip: Box): Content[] => (crossings(ring, struck(content), clip) as Content[]).filter((c) => !hidden(c));
+
+/** Words drawn under something else (the page behind a dialog the ring is in): no line can cross what is not seen. */
+function hidden(c: Content): boolean {
+  const el = c.el;
+  if (!el || el.ownerDocument !== document) return false;
+  const x = Math.min(Math.max((c.left + c.right) / 2, 0), window.innerWidth - 1);
+  const y = Math.min(Math.max((c.top + c.bottom) / 2, 0), window.innerHeight - 1);
+  const hit = document.elementFromPoint(x, y);
+  if (!hit || hit.closest("[data-demo-chrome]")) return false;
+  return !(hit === el || el.contains(hit) || hit.contains(el));
+}
 
 const CARDISH = "li, article, fieldset, dialog, tr, [role=group], [role=region], [role=listitem], [role=row], [role=article], [role=dialog], [data-card]";
 const transparent = (c: string) => c === "transparent" || /rgba\([^)]*,\s*0\)$/.test(c);
@@ -360,7 +374,7 @@ function place() {
     // it, a line set tight beside it) are taken in, so the line passes outside them.
     for (let pass = 0; pass < 3; pass++) {
       const ring0 = around;
-      const cut = crossings(ring0, struck(content), clip).filter((c) => overlap(c, ring0) >= 0.5 * Math.max(1, (c.right - c.left) * (c.bottom - c.top)));
+      const cut = crossed(ring0, content, clip).filter((c) => overlap(c, ring0) >= 0.5 * Math.max(1, (c.right - c.left) * (c.bottom - c.top)));
       if (!cut.length) break;
       subject = cut.reduce(union, subject);
       around = ringBox(subject, ringInsets(subject, content));
@@ -376,7 +390,7 @@ function place() {
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
     const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, content);
-    placed = { key, at: now, ring: drawn, marker: markerBox, crossed: crossings(drawn, struck(content), clip) };
+    placed = { key, at: now, ring: drawn, marker: markerBox, crossed: crossed(drawn, content, clip).map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) };
     // A ring squeezed against the edge of its scroll area (a field scrolled flush under the top, its
     // label above it) would run through what it takes in: the area is scrolled to show it whole.
     const squeezed = whole && !bigger && (around.top < clip.top - 1 || around.bottom > clip.bottom + 1) && around.bottom - around.top <= clip.bottom - clip.top;
@@ -500,11 +514,11 @@ function barsUnder(): string[] {
   const points: [number, number][] = [];
   const midX = (v.left + v.right) / 2;
   const midY = (v.top + v.bottom) / 2;
-  // On the line itself, a pixel in from the outer edge, on each side the cut leaves drawn.
-  if (last.ring && v.top <= last.ring.top + 1) points.push([midX, v.top + 1], [v.left + 12, v.top + 1], [v.right - 12, v.top + 1]);
-  if (last.ring && v.bottom >= last.ring.bottom - 1) points.push([midX, v.bottom - 1], [v.left + 12, v.bottom - 1], [v.right - 12, v.bottom - 1]);
-  if (last.ring && v.left <= last.ring.left + 1) points.push([v.left + 1, midY]);
-  if (last.ring && v.right >= last.ring.right - 1) points.push([v.right - 1, midY]);
+  // In the middle of the ring's accent line (2 px in from its outer edge), not on its light outline.
+  if (last.ring && v.top <= last.ring.top + 1) points.push([midX, v.top + 2], [v.left + 12, v.top + 2], [v.right - 12, v.top + 2]);
+  if (last.ring && v.bottom >= last.ring.bottom - 1) points.push([midX, v.bottom - 2], [v.left + 12, v.bottom - 2], [v.right - 12, v.bottom - 2]);
+  if (last.ring && v.left <= last.ring.left + 1) points.push([v.left + 2, midY]);
+  if (last.ring && v.right >= last.ring.right - 1) points.push([v.right - 2, midY]);
   const found = new Set<string>();
   for (const [x, y] of points) {
     if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
