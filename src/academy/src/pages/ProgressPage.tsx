@@ -65,11 +65,11 @@ export function ProgressPage() {
         <div className="mt-8 space-y-3">
           <ResumeCard />
           {next && progress.last && progress.flows[progress.last.flow]?.done !== true && next.flow.id !== progress.last.flow && (
-            // What comes after the flow being read: one quiet row that is plainly a link.
-            <a href={href(`/flow/${next.flow.id}`)} className="group flex min-h-touch w-fit max-w-full items-center gap-3 rounded-md border bg-surface px-4 py-3 transition-colors hover:border-primary-line hover:bg-ground" data-testid="next-up">
+            // What comes after the flow being read: one quiet row as wide as the card above it, plainly a link.
+            <a href={href(`/flow/${next.flow.id}`)} className="group flex min-h-touch w-full items-center gap-3 rounded-md border bg-surface px-4 py-3 transition-colors hover:border-primary-line hover:bg-ground" data-testid="next-up">
               <span className="shrink-0 text-sm text-ink-muted">Next up</span>
               <span className="min-w-0 truncate text-sm font-medium text-ink group-hover:text-primary-link"><span className="font-mono text-xs font-semibold text-primary-link">{next.flow.id}</span> {next.flow.title}{next.before ? ` — first, for ${next.before.id}` : ""}</span>
-              <span aria-hidden="true" className="shrink-0 text-primary-link transition-transform group-hover:translate-x-0.5">→</span>
+              <span aria-hidden="true" className="ml-auto shrink-0 text-primary-link transition-transform group-hover:translate-x-0.5">→</span>
             </a>
           )}
         </div>
@@ -93,7 +93,7 @@ export function ProgressPage() {
         />
       </dl>
 
-      <h2 className="mt-14 font-display text-2xl font-semibold text-ink">Paths and badges</h2>
+      <h2 className="mt-14 font-display text-2xl font-semibold text-ink">Your paths</h2>
       <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {CLIENT_LEVELS.map((level, i) => <PathProgress key={level} level={level} index={i} />)}
       </ul>
@@ -106,7 +106,7 @@ export function ProgressPage() {
             <Medal earned={m.earned} emblem={m.id} progress={m.progress} label={m.earned ? `${m.title}: earned` : `${m.title}: not yet, ${m.toGo || m.detail}`} />
             <span className="min-w-0">
               <span className={`block font-semibold ${m.earned ? "text-ink" : "text-ink-body"}`}>{m.title}</span>
-              <span className="block text-sm tabular-nums text-ink-muted">{m.earned ? (m.at ? `Earned ${shortDate(m.at)}` : "Earned") : m.toGo || m.detail}</span>
+              <span className="block text-sm tabular-nums text-ink-muted">{m.earned ? (m.at ? `Earned ${shortDate(m.at)}` : "Earned") : shortToGo(m.toGo) || m.detail}</span>
             </span>
           </li>
         ))}
@@ -196,8 +196,8 @@ function MoveControls() {
   };
 
   const card = `${ui.card} flex flex-col p-5`;
-  // A control that cannot act yet reads as such: a dashed edge and muted words, plainly unlike one that can.
-  const quiet = `${ui.quiet} disabled:border-dashed disabled:bg-ground disabled:text-ink-muted disabled:opacity-100 disabled:hover:bg-ground`;
+  // A control that cannot act yet reads as such: a dashed edge and muted words, plainly unlike one that can, and still legible.
+  const quiet = ui.quietOff;
   return (
     // Three cards, each ending with its content: the buttons right under what they do.
     // Three cards of one height, each with its buttons on one line at its foot, so the three rows of buttons line up.
@@ -234,7 +234,19 @@ function MoveControls() {
       <div className={card}>
         <h3 className="font-semibold text-ink">Import</h3>
         <label htmlFor={pasteId} className="mt-1 text-sm text-ink-muted">Paste a progress code, or choose a file.</label>
-        <input id={pasteId} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="A code starting EGA2." className="mt-3 min-h-touch w-full rounded-xs border bg-surface px-3 font-mono text-xs text-ink placeholder:text-ink-muted" />
+        {/* Two lines that wrap anywhere, so a pasted code shows from its start ("EGA2.…"), not its tail; editing clears a stale answer, and a refused code marks the field. */}
+        <textarea
+          id={pasteId}
+          rows={2}
+          value={paste}
+          onChange={(e) => {
+            setPaste(e.target.value);
+            setMessage(null);
+          }}
+          placeholder="A code starting EGA2."
+          aria-invalid={message?.ok === false || undefined}
+          className={`mt-3 min-h-touch w-full resize-none break-all rounded-xs border bg-surface px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted ${message?.ok === false ? "border-attention-text" : ""}`}
+        />
         <p role="status" className={`mt-2 min-h-5 text-sm ${message?.ok === false ? "text-attention-text" : "text-success-text"}`}>{message?.text ?? ""}</p>
         <div className="mt-auto flex flex-wrap gap-2 pt-2" data-testid="card-actions">
           <button type="button" className={quiet} disabled={!paste.trim()} onClick={() => bringIn(paste)}>Bring it in</button>
@@ -280,4 +292,9 @@ function MoveControls() {
       </Sheet>
     </div>
   );
+}
+
+/** A milestone's "to go" on one line in its narrow card: "31 flows to go on Developer" reads "31 to go on Developer". */
+function shortToGo(toGo: string): string {
+  return toGo.replace(/ flows? to go on /, " to go on ");
 }

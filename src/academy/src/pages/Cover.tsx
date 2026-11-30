@@ -37,10 +37,10 @@ export function Figures({ className = "" }: { className?: string }) {
     [figures.paths, "paths"],
   ];
   return (
-    // Four cells of one width, each with the same rule and inset, so no figure sits apart from the rest.
+    // Four cells of one width; a rule between each, never before the first.
     <dl className={`grid grid-cols-4 gap-2 sm:gap-4 ${className}`} data-testid="figures">
       {rows.map(([n, label]) => (
-        <div key={label} className="min-w-0 border-l pl-3 sm:pl-4">
+        <div key={label} className="min-w-0 border-l pl-3 first:border-l-0 first:pl-0 sm:pl-4 sm:first:pl-0">
           <dd className={`${ui.figure} text-2xl sm:text-3xl`} data-figure={label}>{n}</dd>
           <dt className="mt-1 text-sm text-ink-muted">{label}</dt>
         </div>
@@ -68,8 +68,9 @@ export function Cover() {
           <a href={href("/demo")} className={`${ui.outline} px-6 text-base`}>Open the live demo</a>
         </div>
         {/* The card to hand it on, then the downloads under it; the figures sit under the paths, so the two columns end together. */}
-        {wide && <ShareCard className="mt-10 max-w-read" />}
-        {wide && <PdfLinks className="mt-4 max-w-read" />}
+        {/* As wide as their column, so on a very wide screen no channel opens between them and the paths. */}
+        {wide && <ShareCard className="mt-10" />}
+        {wide && <PdfLinks className="mt-4" />}
       </div>
       <div className="min-w-0 lg:col-span-5 lg:col-start-8">
         <h2 className="font-display text-xl font-semibold text-ink">Four paths, in order</h2>
@@ -184,7 +185,7 @@ export function PathCards() {
               <ul className="mt-3 space-y-1.5 border-t pt-3 text-sm text-ink-body">
                 {/* A taller window lists more of each path, so the page fills it rather than leaving a band above the footer. */}
                 {shown.map((f, n) => (
-                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : n < 8 ? "hidden tall:flex" : "hidden taller:flex"}`}><span className="w-14 shrink-0 font-mono text-xs leading-5 text-ink-muted">{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
+                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : n < 8 ? "hidden tall:flex" : "hidden taller:flex"}`}><span className="w-14 shrink-0 font-mono text-xs font-semibold leading-5 text-primary-link">{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
                 ))}
                 {more(4) > 0 && <li className={`pl-16 text-xs text-ink-muted ${more(8) !== more(4) ? "tall:hidden" : ""}`}>and {more(4)} more</li>}
                 {more(8) > 0 && more(8) !== more(4) && <li className={`hidden pl-16 text-xs text-ink-muted tall:block ${more(13) !== more(8) ? "taller:hidden" : ""}`}>and {more(8)} more</li>}

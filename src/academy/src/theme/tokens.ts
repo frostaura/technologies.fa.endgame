@@ -176,6 +176,8 @@ export const academy = {
     ring: "3.25rem",
     "ring-lg": "7rem",
     medal: "3.5rem",
+    /** The search sheet on a phone: one height from the first letter typed, so its top edge never moves as results come and go. */
+    "sheet-search": "80svh",
   },
   maxHeight: { sheet: "88dvh" },
   /** The stepper's sticky offset under the header. */

@@ -43,13 +43,10 @@ export function About() {
           <h2 className="mt-12 font-display text-2xl font-semibold text-ink">Your progress</h2>
           <p className="mt-2 max-w-read text-sm text-ink-muted">Progress is kept on this device only; nothing leaves it. See it, move it to another device, or reset it on <a className={ui.textLink} href={href("/progress")}>your progress</a>.</p>
 
-          <h2 className="mt-12 font-display text-2xl font-semibold text-ink">Sources</h2>
-          <ul className="mt-3 space-y-1 font-mono text-xs text-ink-muted">{site.builtFrom.map((f) => <li key={f}>{f}</li>)}</ul>
-          <p className="mt-6 text-sm text-ink-muted">Step scripts follow <a className={ui.textLink} href="./schema/step-script.schema.json">the step-script schema</a>.</p>
         </div>
 
-        {/* The coverage stays in view beside the longer reading column, so neither column ends in a void. */}
-        <aside className="min-w-0 max-w-site space-y-4 lg:sticky lg:top-header lg:self-start lg:pt-4" aria-labelledby="coverage-h">
+        {/* The coverage and the sources beside the reading column: the two end together. */}
+        <aside className="min-w-0 max-w-site space-y-4 lg:pt-4" aria-labelledby="coverage-h">
           <h2 id="coverage-h" className="font-display text-2xl font-semibold text-ink">Coverage</h2>
           <p className="text-sm text-ink-muted">Across all {c.flows} flows, the operator handbook's included: a step script tells the live console, a terminal, a request panel or an e-mail what to show beside each step.</p>
           <dl className="grid gap-4 sm:grid-cols-2" data-testid="coverage">
@@ -74,6 +71,11 @@ export function About() {
             <ul className="mt-3 grid grid-cols-ids gap-1.5">{c.scripted.map((id) => <li key={id}><IdChip id={id} /></li>)}</ul>
           </details>
           <p className="text-sm text-ink-muted">Flows without a script still show every step, and a screen flow opens the live console on the screen it starts at.</p>
+
+          {/* Where it is read from closes the column, so the two columns end together. */}
+          <h2 className="pt-6 font-display text-2xl font-semibold text-ink">Sources</h2>
+          <ul className="space-y-1 font-mono text-xs text-ink-muted">{site.builtFrom.map((f) => <li key={f}>{f}</li>)}</ul>
+          <p className="text-sm text-ink-muted">Step scripts follow <a className={ui.textLink} href="./schema/step-script.schema.json">the step-script schema</a>.</p>
         </aside>
       </div>
     </Page>

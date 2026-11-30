@@ -39,7 +39,8 @@ export function PathPage({ level, operator = false }: { level: Level; operator?:
     <ListLayout
       crumbs={operator ? [{ label: "Operator handbook", to: "/operator" }, { label: t?.title ?? level }] : [{ label: "Learn", to: "/learn" }, { label: `${t?.title ?? level} path` }]}
       title={t?.title ?? level}
-      lede={LEVEL_BLURB[level]}
+      // The README's own words for the path, once: its lede, never repeated under the progress.
+      lede={t?.summary?.replace(/^FrostAura only:\s*/, "") || LEVEL_BLURB[level]}
       aside={
         <>
           {s && (
@@ -59,7 +60,7 @@ export function PathPage({ level, operator = false }: { level: Level; operator?:
               </a>
               <p className="mt-2 text-sm text-ink-muted">
                 Next up: {next.flow.title}
-                {next.before ? <> — learn it first, for {next.before.id}</> : null}
+                {next.before ? <> — learn it first, for <span className="whitespace-nowrap">{next.before.id}</span></> : null}
               </p>
             </div>
           ) : (
@@ -69,7 +70,6 @@ export function PathPage({ level, operator = false }: { level: Level; operator?:
               </a>
             )
           )}
-          {t?.summary && <p className="mt-8 text-sm text-ink-muted">{t.summary}</p>}
         </>
       }
     >
