@@ -46,8 +46,8 @@ The header names who is being talked to and the level. The level is ONE line in 
 (`LevelLine`): its kind, then the way up — the organisation's name (pressed, the whole organisation is
 talked to again) and the level just above — cut with an ellipsis before it wraps, the full way up in its
 tooltip; no bare ×. Docked, that line runs across the top beside the controls (wider or narrower from 1,500 px —
-two glyphs, no pressed state — full width, collapse), with the avatar, the title and a one-line hint under it at every
-level, so the header is one height; an employee's record is a press beside their name. The "also happening" strip is a solid band with a divider, every row with the
+two glyphs, no pressed state — full width, collapse), with the avatar, the title and a one-line hint under it where the
+level has one, the title block the avatar's height, so the header is one height at every level; an employee's record is a press beside their name. The "also happening" strip is a solid band with a divider, every row with the
 same dot, the security reviewer "reviewing" whatever the work is. The thread fades at both ends
 (`fade-y`). It opens at its foot, moved up just far enough that the head of the newest turn — the
 newest card (what the work is, its status, its meter) when it is newer than the last question, else that question

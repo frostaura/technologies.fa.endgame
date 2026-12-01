@@ -490,15 +490,15 @@ function scopeCrumbs(selection: Selection): { label: string; selection: Selectio
  */
 function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full }: { selection: Selection; name: string; inSheet: boolean; onEmployeePage: boolean; busy: Busy[]; onGo: (s: Selection) => void; full: boolean }) {
   const dock = useDockLayout();
-  // Every level says one line under its title, so the header is one height at every level (conversation 6).
+  // The hint is one line, never two, so the header's height moves by one line at most between levels (conversation 6).
   const hint =
     selection.kind === "organisation"
       ? "Select a division, project or employee to narrow this."
       : selection.kind === "app"
         ? `About ${name} only: ask about it, or ask for a change to it.`
-        : selection.kind === "employee"
-          ? `Only ${name} hears this, and answers from its job and memory.`
-          : `About ${name} and everything beneath it.`;
+        : onEmployeePage
+          ? `Only ${name} hears this, and answers from its job and what it remembers.`
+          : null;
   const level = <LevelLine selection={selection} onGo={onGo} className={inSheet ? "short:hidden" : "low:hidden"} />;
   // An employee talked to away from their own page: their record, one press from the header.
   const record = selection.kind === "employee" && selection.employeeId && !onEmployeePage && (
@@ -534,7 +534,7 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
         <span className="order-1 flex min-w-0 flex-1 low:hidden">{level}</span>
         <span aria-hidden className="order-2 basis-full low:hidden" />
         <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="md" shape={selection.kind === "employee" ? "round" : "square"} className="order-3 low:hidden" />
-        <div className="order-3 flex min-w-0 flex-1 flex-col low:flex-row low:items-center low:gap-2">
+        <div className="order-3 flex min-h-10 min-w-0 flex-1 flex-col justify-center low:min-h-0 low:flex-row low:items-center low:gap-2">
           <h2 className="wrap-balance line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal low:line-clamp-1 low:min-w-0 low:flex-1 low:text-sm" title={`Talking to ${name}`}>
             Talking to {name}
           </h2>

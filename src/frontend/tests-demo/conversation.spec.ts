@@ -334,14 +334,16 @@ test.describe("round six", () => {
       const box = page.getByLabel("Message Northwind");
       await box.fill(`Look at https://example.com/${"path/".repeat(55)}end please`);
       await box.press("Enter");
-      await expect(page.locator("[data-own-message]")).toHaveCount(1);
+      await expect(page.locator("[data-own-message]:visible")).toHaveCount(1);
       await box.fill(`Then ${"W".repeat(120)} end`);
       await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
       await box.press("Enter");
-      await expect(page.locator("[data-own-message]")).toHaveCount(2);
+      await expect(page.locator("[data-own-message]:visible")).toHaveCount(2);
       const r = await page.evaluate((sel) => {
-        const log = ([...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0 && sel === "visible").pop() as HTMLElement).getBoundingClientRect();
-        return [...document.querySelectorAll<HTMLElement>("[data-own-message], [data-own-message] *")].filter((e) => e.getBoundingClientRect().width > 0).map((e) => ({ l: e.getBoundingClientRect().left - log.left, r: log.right - e.getBoundingClientRect().right, sw: e.scrollWidth - e.clientWidth }));
+        void sel;
+        const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
+        const box = log.getBoundingClientRect();
+        return [...log.querySelectorAll<HTMLElement>("[data-own-message], [data-own-message] *")].filter((e) => e.getBoundingClientRect().width > 0).map((e) => ({ l: e.getBoundingClientRect().left - box.left, r: box.right - e.getBoundingClientRect().right, sw: e.scrollWidth - e.clientWidth }));
       }, THREAD);
       for (const b of r) {
         expect(b.l, "a bubble starts left of the thread").toBeGreaterThanOrEqual(0);

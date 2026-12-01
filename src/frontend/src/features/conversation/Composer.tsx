@@ -300,7 +300,8 @@ export function Composer(p: ComposerProps) {
           className={cn(
             // Opaque, its own shadow and edge say it is above the thread: nothing behind it is dimmed or shows through (conversation 34, 35).
             "absolute bottom-full z-30 mb-2 flex flex-col border bg-surface shadow-raised",
-            panel && !open ? "overflow-hidden" : "overflow-y-auto",
+            // Clipped, never a scroll box itself: focusing a switch inside must scroll only the list (TALK-20).
+            panel && !open ? "overflow-clip" : "overflow-y-auto",
             // On a phone or a tablet: a sheet the conversation's width, rising from the composer.
             sheetLike ? "inset-x-0 max-h-sheet-menu rounded-t-lg p-2 pb-3" : cn("max-h-popover rounded-md p-1.5", p.flush ? "inset-x-0" : "inset-x-4"),
           )}
