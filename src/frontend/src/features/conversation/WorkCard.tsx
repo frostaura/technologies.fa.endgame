@@ -52,7 +52,14 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
   const waiting = work.pending.length > 0 && !done;
   // Finished: the plan folds to its track, its toggle in the same place whether it is open or not (conversation 37).
   const toggle = done ? <PlanToggle open={planShown} onToggle={() => setPlanShown((s) => !s)} /> : null;
-  const receipts = useMemo(() => receiptsOf(log.events).filter((r) => r.answer === "approved" || r.answer === "rejected"), [log.events]);
+  // The answers given, read from the log only when one more is answered — never a second pass over a long log per batch.
+  const answeredKey = work.run.approvals
+    .filter((a) => a.answer === "approved" || a.answer === "rejected")
+    .map((a) => `${a.id}:${a.answer}`)
+    .join(",");
+  const [held, setHeld] = useState<{ key: string; receipts: Receipt[] }>({ key: "", receipts: [] });
+  if (held.key !== answeredKey) setHeld({ key: answeredKey, receipts: answeredKey ? receiptsOf(log.events).filter((r) => r.answer === "approved" || r.answer === "rejected") : [] });
+  const receipts = held.receipts;
   const me = useGetMeQuery(undefined).data?.user.displayName ?? null;
 
   return (

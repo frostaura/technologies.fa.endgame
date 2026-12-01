@@ -145,7 +145,7 @@ while the card waits for you), then "Reported · *n* searches". The approval is 
 under the plan (`CardApproval`): the question, three lines of what approving does, Approve, Decline,
 "Add a note", and what declining does, said once — the approval's own "If you decline, …" sentence where
 it has one (`declineWords`). The conversation's own checkpoints, standing alone in the thread, are the
-same section in a card headed like a work card ("A question", "Waiting for you"), the note a press away as in every approval. In a card the section is held at the thread's foot while the card
+same section in a card headed like a work card ("A question", "Waiting for you"), the note field open (the same growing box). In a card the section is held at the thread's foot while the card
 above it is read, so its title and Approve are seen together; an answer given there stays on the card as a receipt
 (Approved or Declined, by you, when, the note). A finished card folds its plan to the header and track (its
 Show/Hide toggle in the same place open or folded), then **one outcome**: the sentence — a failure as a

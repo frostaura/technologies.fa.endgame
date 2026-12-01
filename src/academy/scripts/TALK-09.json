@@ -43,14 +43,9 @@
           }
         },
         {
-          "click": {
-            "text": "Add a note"
-          }
-        },
-        {
           "type": {
             "into": {
-              "text": "A note that goes back with your answer"
+              "text": "Add a note (optional)"
             },
             "text": "Not this month."
           }

@@ -110,7 +110,7 @@ function Thumb({ preview, kind, uploading, failed, name }: { preview: string | n
   if (preview && kind === "image" && !failed)
     return (
       <>
-        <button type="button" onClick={(e) => setFrom(e.currentTarget)} aria-label={`See ${name} larger`} title={`See ${name} larger`} data-draft-preview="" className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-xxs bg-ground hover:ring-2 hover:ring-primary-line">
+        <button type="button" onClick={(e) => setFrom(e.currentTarget)} aria-label={`See ${name} larger`} title={`See ${name} larger`} data-draft-preview="" className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-xxs hover:ring-2 hover:ring-primary-line">
           <img src={preview} alt="" className="size-full object-cover" />
           {uploading && (
             <span className="absolute inset-0 flex items-center justify-center bg-surface/70">
