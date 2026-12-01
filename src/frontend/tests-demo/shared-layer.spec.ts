@@ -79,8 +79,12 @@ for (const [width, height] of [
     for (const f of FORMS) {
       test(`${f.name} keeps the phone layout, its field and its primary action usable`, async ({ page }) => {
         await open(page, f.scenario, f.route);
-        const bar = await page.locator("[data-bottom-nav]").boundingBox();
-        expect(bar?.y ?? 0, "the bar is at the foot, not a rail at the side").toBeGreaterThan(height / 2);
+        // New idea has its own action bar, and the bottom bar steps aside for it (console-small #40): no bar, no rail.
+        if (f.route === "/start") await expect(page.locator("[data-bottom-nav]")).toBeHidden();
+        else {
+          const bar = await page.locator("[data-bottom-nav]").boundingBox();
+          expect(bar?.y ?? 0, "the bar is at the foot, not a rail at the side").toBeGreaterThan(height / 2);
+        }
         const main = await page.locator("main").boundingBox();
         expect(main?.width ?? 0, "the page keeps the window's width").toBeGreaterThanOrEqual(width - 1);
         const title = await page.getByRole("heading", { level: 1 }).first().boundingBox();
@@ -93,7 +97,7 @@ for (const [width, height] of [
         await action.scrollIntoViewIfNeeded();
         await expect(action).toBeInViewport();
         const a = await action.boundingBox();
-        const nav = await page.locator("[data-bottom-nav]").boundingBox();
+        const nav = f.route === "/start" ? null : await page.locator("[data-bottom-nav]").boundingBox();
         expect((a?.y ?? 0) + (a?.height ?? 0), "the primary action is above the bar").toBeLessThanOrEqual((nav?.y ?? height) + 1);
         const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
         expect(sw).toBeLessThanOrEqual(cw);
@@ -275,11 +279,14 @@ test.describe("round five on a phone (375 × 812)", () => {
     expect(await page.locator("[data-nav=more]").getAttribute("aria-current")).toBe("page");
     await open(page, "employee-memory");
     expect(await page.locator("[data-nav=home]").getAttribute("aria-current")).toBe("page");
-    await open(page, "quiet", "/start");
-    await page.getByLabel("The idea").focus();
+    // Typed into on a page that keeps the bar (New idea has none: its own action bar takes the foot, console-small #40).
+    await open(page, "quiet", "/people?scope=northwind");
+    await page.getByLabel("E-mail address").focus();
     await expect(page.locator("[data-bottom-nav]")).toBeHidden();
-    await page.getByLabel("The idea").blur();
+    await page.getByLabel("E-mail address").blur();
     await expect(page.locator("[data-bottom-nav]")).toBeVisible();
+    await open(page, "quiet", "/start");
+    await expect(page.locator("[data-bottom-nav]")).toBeHidden();
   });
 
   test("four figure tiles are two by two at one size (console-small 25)", async ({ page }) => {

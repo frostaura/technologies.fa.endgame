@@ -80,7 +80,7 @@ async function talkInOneTap(page: Page, box: RegExp) {
   await expect(sheet.getByRole("button", { name: "Send" })).toBeEnabled();
 }
 
-const SCREENS: { name: string; scenario: string; route?: string; persona?: string; primary: (p: Page) => Locator }[] = [
+const SCREENS: { name: string; scenario: string; route?: string; persona?: string; barless?: true; primary: (p: Page) => Locator }[] = [
   { name: "home", scenario: "default", route: "/", primary: (p) => p.getByRole("link", { name: "New idea" }) },
   { name: "a run waiting for approval", scenario: "build-waiting-on-plan", primary: (p) => p.getByRole("region", { name: "Waiting for your approval" }).getByRole("button").first() },
   { name: "a finished run", scenario: "build-published", primary: (p) => p.getByRole("heading", { level: 1 }) },
@@ -96,7 +96,7 @@ const SCREENS: { name: string; scenario: string; route?: string; persona?: strin
   { name: "notifications", scenario: "default", route: "/notifications", primary: (p) => p.getByRole("button", { name: "Mark all read" }) },
   { name: "manage", scenario: "manage-tree", route: "/tree", primary: (p) => p.getByRole("navigation", { name: "Every part of the organisation" }) },
   { name: "a verdict", scenario: "verdict-build", primary: (p) => p.getByRole("heading", { level: 1 }) },
-  { name: "a new idea", scenario: "default", route: "/start", primary: (p) => p.getByLabel("The idea") },
+  { name: "a new idea", scenario: "default", route: "/start", barless: true, primary: (p) => p.getByLabel("The idea") },
   { name: "ideas from the portfolio", scenario: "default", route: "/suggestions?scope=northwind", primary: (p) => p.getByRole("heading", { level: 1 }) },
   { name: "AI assistants", scenario: "default", route: "/assistants", primary: (p) => p.getByRole("heading", { level: 1 }) },
   { name: "your account", scenario: "account", primary: (p) => p.getByRole("button", { name: /passkey/i }).first() },
@@ -109,8 +109,16 @@ test.describe("the console on a phone", () => {
     test(`${s.name}: one column, its main action in the first screen, the bottom bar in reach`, async ({ page }) => {
       const problems = await open(page, s.scenario, s.route, s.persona);
       await noSideways(page);
-      await inFirstScreen(page, s.primary(page));
-      await bottomBar(page);
+      if (s.barless) {
+        // A page with its own action bar: the bottom bar steps aside and that bar docks to the screen's foot (console-small #40).
+        await expect(s.primary(page)).toBeInViewport();
+        await expect(page.locator("[data-bottom-nav]")).toBeHidden();
+        const bar = page.locator("[data-start-bar]");
+        await expect.poll(async () => { const b = await bar.boundingBox(); return Math.round((b?.y ?? 0) + (b?.height ?? 0)); }, { message: "the page's action bar is at the screen's foot" }).toBe(812);
+      } else {
+        await inFirstScreen(page, s.primary(page));
+        await bottomBar(page);
+      }
       expect(problems).toEqual([]);
     });
   }
@@ -262,6 +270,8 @@ test.describe("the console on a phone", () => {
     // Reading what was said before while a reply arrives: left there, with a way down to it.
     await sheet.getByLabel(/^Message /).fill("What is Rosa building?");
     await sheet.getByRole("button", { name: "Send" }).click();
+    // Scrolled up by the person (a touch on the thread), which hands it back from following their own send (conversation 22).
+    await log.dispatchEvent("touchstart");
     await log.evaluate((el) => el.scrollTo({ top: 0 }));
     const jump = sheet.getByRole("button", { name: "New reply" });
     await expect(jump).toBeVisible({ timeout: 20_000 });
