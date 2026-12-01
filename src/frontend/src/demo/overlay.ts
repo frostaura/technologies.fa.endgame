@@ -118,14 +118,17 @@ function contentBoxes(): Content[] {
 }
 
 /** Every control's whole box (a link's padding included), in the demo's page coordinates: the step's number keeps off all of it. */
-function controlBoxes(): Box[] {
+function controlBoxes(modal: Element | null = null): Box[] {
   const out: Box[] = [];
   const visit = (doc: Document, dx: number, dy: number) => {
     for (const el of doc.querySelectorAll(CONTROL)) {
       if (el.closest("[data-demo-chrome]")) continue;
       const r = el.getBoundingClientRect();
       if (r.width * r.height < 4) continue;
-      out.push({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy });
+      const box = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy };
+      // Over a dialog's scrim, a control the dialog covers is not seen: the number may sit over it.
+      if (modal && !modal.contains(el) && hidden({ ...box, text: false, el })) continue;
+      out.push(box);
     }
     for (const f of doc.querySelectorAll("iframe")) {
       try {
@@ -320,6 +323,8 @@ export function clipFor(el: Element): Box {
 }
 
 let refind: (() => HTMLElement | null) | null = null;
+/** The first part ringed for a subject too big to ring whole (`partOf`), this placement. */
+let partShown: HTMLElement | null = null;
 /** Brings what is ringed back into view when the page moves it out (a conversation that follows its newest reply down). */
 let keep: ((want?: Box, current?: HTMLElement) => void) | null = null;
 let kept = { times: 0, at: 0 };
@@ -335,13 +340,48 @@ function onPage(el: Element): boolean {
   return win === window || (win.frameElement !== null && onPage(win.frameElement));
 }
 
-let placed: { key: string; at: number; ring: Box; marker: { left: number; top: number } | null; crossed: Box[]; around: Box } | null = null;
+let placed: { key: string; at: number; ring: Box; marker: { left: number; top: number; inside?: true } | null; crossed: Box[]; around: Box } | null = null;
 /**
  * What the ring showed last, for the academy's checks (`endgameDemo.ring()`): its box, the part in
  * view, what it is cut to, what was named, the words its line runs through, and the number's place.
  */
-interface Shown { shown: boolean; ring: Box | null; visible: Box | null; clip: Box | null; named: Box | null; crossed: Box[]; marker: Box | null }
+interface Shown { shown: boolean; ring: Box | null; visible: Box | null; clip: Box | null; named: Box | null; crossed: Box[]; marker: Box | null; whole?: boolean }
 const NOTHING: Shown = { shown: false, ring: null, visible: null, clip: null, named: null, crossed: [], marker: null };
+
+const boxArea = (b: Box) => Math.max(0, b.right - b.left) * Math.max(0, b.bottom - b.top);
+
+/** A subject taller than the view it is seen in, or covering most of it (60 %): the whole screen, not a part of it. */
+export function wholeView(subject: Box, clip: Box, view = window.innerHeight): boolean {
+  // Judged against a real view (the window less its bars, a pane): a card that clips its own overflow is not one.
+  if (clip.bottom - clip.top < 0.4 * view) return false;
+  return subject.bottom - subject.top > clip.bottom - clip.top + 2 || boxArea(intersect(subject, clip)) > 0.6 * boxArea(clip);
+}
+
+/**
+ * The first meaningful part of a subject too big to ring whole: going down from it toward what was
+ * named (or, where it is the subject itself, its first part with words in it — a header row, the
+ * first card), the first element that fits the view, at most 62 % of its height and 60 % of its area.
+ */
+function partOf(subject: HTMLElement, named: HTMLElement, clip: Box): HTMLElement | null {
+  const fits = (b: Box) => b.bottom - b.top <= 0.62 * (clip.bottom - clip.top) && boxArea(b) <= 0.6 * boxArea(clip);
+  const kidsOf = (el: Element): HTMLElement[] =>
+    [...el.children].flatMap((k) => {
+      if (!(k instanceof (k.ownerDocument.defaultView ?? window).HTMLElement) || k.closest("[data-demo-chrome]")) return [];
+      if ((k.ownerDocument.defaultView ?? window).getComputedStyle(k).display === "contents") return kidsOf(k);
+      const b = boxOf(k);
+      // Something to see: a box of a size, with words or a control in it, and not a screen reader's alone.
+      return b.right - b.left >= 40 && b.bottom - b.top >= 16 && seen(k) && (k.innerText ?? "").trim().length > 0 ? [k] : [];
+    });
+  let cur: HTMLElement = subject;
+  for (let depth = 0; depth < 10; depth++) {
+    const kids = kidsOf(cur);
+    const next = cur !== named && cur.contains(named) ? kids.find((k) => k.contains(named)) ?? kids[0] : kids[0];
+    if (!next) return null;
+    if (fits(boxOf(next))) return next;
+    cur = next;
+  }
+  return null;
+}
 let last: Shown = NOTHING;
 
 /** What stands over a page as a whole: a dialog, a sheet, the device's own prompt. */
@@ -480,21 +520,51 @@ function place() {
   const now = performance.now();
   // Measured again when the control moves, and every so often while it stays (the page may still be filling in).
   if (!placed || placed.key !== key || now - placed.at > 400) {
-    let subject = boxOf(subjectEl && onPage(subjectEl) ? subjectEl : tracked);
+    partShown = null;
+    let shownEl = subjectEl && onPage(subjectEl) ? subjectEl : tracked;
+    let subject = boxOf(shownEl);
     // The ring always holds every line of what was named: a subject that came out shorter than its
     // words (a row that collapsed, a line box under a taller label) is grown to them.
     if (!holds(subject, named)) subject = union(subject, named);
+    // The whole screen is the subject (a region that fills the view): it is ringed by nothing — a ring
+    // a few pixels inside the frame reads as a second bezel (visual review 6, frame #5).
+    // Judged against the screen the learner sees (the window less the console's bars), never a card that clips its own overflow.
+    const screenView = clipFor(document.body);
+    if (asRegion && wholeView(subject, screenView)) {
+      hide();
+      placed = null;
+      last = { ...NOTHING, whole: true, named, clip };
+      frame = requestAnimationFrame(place);
+      return;
+    }
+    // Taller than its view, or most of it: the ring goes round its first meaningful part — the part
+    // that holds what was named, else its header row or first card — never cut by the view's edge
+    // through its rows (frame #4).
+    if (!asRegion && wholeView(subject, screenView)) {
+      const part = partOf(shownEl, tracked, clip);
+      if (part) {
+        partShown = part;
+        shownEl = part;
+        subject = boxOf(part);
+        if (!holds(subject, named) && holds(clip, named, 0) && named.bottom - named.top <= 0.62 * (clip.bottom - clip.top)) subject = union(subject, named);
+      }
+    }
     const inside = (b: Box) => b.left >= clip.left - 2 && b.right <= clip.right + 2 && b.top >= clip.top - 2 && b.bottom <= clip.bottom + 2;
     // A card its scroll area cuts (a long reply in a pane), when what was named in it shows whole: the
     // ring goes round what was named, whole, rather than round a card shown in part.
     if (!inside(subject) && subject.bottom - subject.top <= clip.bottom - clip.top && inside(named)) subject = named;
-    const content = contentBoxes();
+    // Inside a dialog or sheet standing over the page, only the dialog's own words are its neighbours:
+    // the page behind its scrim is not seen, and taking it in rang the section behind the dialog
+    // (visual review 6, frame #1: ID-08 step 2 rang "Your passkeys" around the device's prompt).
+    const modal = shownEl.closest<HTMLElement>(MODAL) ?? tracked.closest<HTMLElement>(MODAL);
+    const content = modal ? contentBoxes().filter((c) => !c.el || modal.contains(c.el) || !hidden(c)) : contentBoxes();
     // A subject that is not drawn as a card (a row of the layout, wider than what is in it) is ringed
     // round what it shows — its words and controls — not round the empty width of its box.
-    const shownEl = subjectEl && onPage(subjectEl) ? subjectEl : tracked;
     if (!asRegion && !isCard(shownEl)) {
       const ink = content.filter((c) => holds(subject, c, 1) && c.right - c.left > 1);
-      if (ink.length) subject = ink.reduce<Box>((a, c) => union(a, c), named);
+      // From what was named — unless it is bigger than the part ringed for it (a whole list, rung by its first row).
+      const seed = holds(subject, named, 1) ? named : ink[0];
+      if (ink.length && seed) subject = ink.reduce<Box>((a, c) => union(a, c), seed);
     }
     // Words standing so close that the ring's line would cross them (the label over a title, the hint
     // under it) are taken in, so a stacked header is ringed as one block.
@@ -559,7 +629,7 @@ function place() {
     const drawn = whole || bigger ? keepInside(bigger ? intersect(around, clip) : around, clip, EDGE_MIN, bigger ? undefined : subject) : keepInside(around, { left: 0, top: -Infinity, right: view.width, bottom: Infinity });
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
-    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, [...content, ...controlBoxes()], MARKER, clearGround);
+    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, [...content, ...controlBoxes(modal)], MARKER, clearGround);
     placed = { key, at: now, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
       // page sets against its own edge (a bottom bar's labels) are where that ring has to run.
@@ -623,7 +693,8 @@ function place() {
   const upper = clip.top + 0.5 * (clip.bottom - clip.top);
   if (!cut && box.top > upper && clip.bottom - clip.top >= 360 && keep && kept.times < 3 && now - kept.at > 500 && moreBelow(tracked) > 8) {
     kept = { times: kept.times + 1, at: now };
-    keep(undefined, tracked ?? undefined);
+    // The part ringed for a subject too big to ring whole is what is brought up, not the whole subject again.
+    keep(undefined, partShown ?? tracked ?? undefined);
   }
   setShown(ring, true);
   // The light outline is drawn outside the element's own box: the box is set one pixel inside the ring's.
@@ -639,6 +710,9 @@ function place() {
   if (marker) {
     setShown(marker, !!at);
     if (at) Object.assign(marker.style, { left: `${at.left}px`, top: `${at.top}px` });
+    // Set inside the ring over what it holds: a white halo keeps the number apart from the words under it.
+    marker.toggleAttribute("data-inside", !!at?.inside);
+    for (const c of ["ring-4", "ring-surface"]) marker.classList.toggle(c, !!at?.inside);
   }
   last = { shown: true, ring: box, visible, clip, named, crossed: placed.crossed, marker: at ? { left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER } : null };
   frame = requestAnimationFrame(place);

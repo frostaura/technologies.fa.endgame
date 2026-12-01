@@ -215,9 +215,23 @@ describe("the step's number and what shows", () => {
     expect(at.left).toBeGreaterThanOrEqual(2);
   });
 
-  it("is not drawn at all where every place touching the ring is taken: never over words or a control (frame #12)", () => {
+  it("goes inside the ring where no place outside it is clear: a ring never shows without its number (visual review 6, frame #2)", () => {
+    // A phone's card the width of the view, rows set tight above and below it: inside, on the ring's own ground, clear of its words.
+    const ring = box(4, 120, 386, 300);
+    const words = [box(0, 90, 390, 118), box(0, 302, 390, 330), box(20, 136, 300, 156), box(20, 170, 360, 290)];
+    const at = markerAt(ring, box(0, 0, 390, 640), words);
+    if (!at) throw new Error("no number");
+    const b = { left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER };
+    expect(b.left >= ring.left && b.right <= ring.right && b.top >= ring.top && b.bottom <= ring.bottom).toBe(true);
+    expect(words.every((w) => overlap(w, b) === 0)).toBe(true);
+    expect(at.inside).toBeUndefined();
+  });
+
+  it("where every place is taken, still carries its number: in the ring's top-left corner, on a halo (frame #2)", () => {
     const ring = box(0, 0, 390, 640);
-    expect(markerAt(ring, box(0, 0, 390, 640), [box(0, 0, 390, 640)])).toBeNull();
+    const at = markerAt(ring, box(0, 0, 390, 640), [box(0, 0, 390, 640)]);
+    expect(at?.inside).toBe(true);
+    expect(at && at.left <= ring.left + 8 && at.top <= ring.top + 8).toBe(true);
   });
 
   it("slides along the ring's edge to clear ground, past a button beside its corner and a neighbouring row", () => {

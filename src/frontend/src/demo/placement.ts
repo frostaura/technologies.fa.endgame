@@ -265,9 +265,9 @@ export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MA
  * outside another corner, or anywhere along the ring's edges, touching it. A number never sits on
  * words, a control or another card, where it reads as part of them (visual review 5, frame #12: a
  * count badge on "Operator access", over an "Open" button, on "Remove"): where no clear place
- * touches the ring, there is no number on the ring (the caption under the frame carries it).
+ * touches the ring outside, it is set inside the ring (below), so every ring carries its number.
  */
-export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true): { left: number; top: number } | null {
+export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true): { left: number; top: number; inside?: true } | null {
   const hang = size - 8;
   const candidates = [
     { left: ring.left - hang, top: ring.top - hang },
@@ -293,5 +293,24 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER,
     return avoid.every((a) => overlap(a, around) === 0) && free(b);
   };
   for (const c of candidates) if (inView(c) && clear(c)) return c;
-  return null;
+  // No clear ground outside the ring (a card the width of a phone, rows set tight above it): the
+  // number goes inside the ring, on what the ring holds — its top-left corner first, then the other
+  // corners and along its inside edges, wherever no words or control are under it; and where none is
+  // clear, in the top-left corner all the same, on a white halo (`inside`). A ring never shows
+  // without its number (visual review 6, frame #2: 71 of 172 phone rings had none).
+  const inset = RING_LINE + 2;
+  const within = [
+    { left: ring.left + inset, top: ring.top + inset },
+    { left: ring.right - inset - size, top: ring.top + inset },
+    { left: ring.left + inset, top: ring.bottom - inset - size },
+    { left: ring.right - inset - size, top: ring.bottom - inset - size },
+  ];
+  for (let x = ring.left + inset + 8; x <= ring.right - inset - size - 8; x += 8) within.push({ left: x, top: ring.top + inset }, { left: x, top: ring.bottom - inset - size });
+  for (let y = ring.top + inset + 8; y <= ring.bottom - inset - size - 8; y += 8) within.push({ left: ring.left + inset, top: y }, { left: ring.right - inset - size, top: y });
+  const roomy = ring.right - ring.left >= size + 2 * inset && ring.bottom - ring.top >= size + 2 * inset;
+  const clearInside = (c: { left: number; top: number }) => avoid.every((a) => overlap(a, boxAt(c)) === 0);
+  if (roomy) for (const c of within) if (inView(c) && clearInside(c)) return c;
+  const home = within[0] as { left: number; top: number };
+  const kept = { left: Math.min(Math.max(home.left, view.left + 2), view.right - size - 2), top: Math.min(Math.max(home.top, view.top + 2), view.bottom - size - 2) };
+  return { ...kept, inside: true };
 }

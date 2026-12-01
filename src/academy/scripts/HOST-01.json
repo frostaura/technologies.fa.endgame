@@ -21,7 +21,7 @@
         }
       ],
       "highlight": {
-        "testId": "hosted-waiting",
+        "testId": "hosted-waking-status",
         "note": "Asleep: the edge starts one wake, shared by every visitor arriving now. The first visitor waits a moment."
       }
     },

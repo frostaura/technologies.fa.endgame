@@ -33,14 +33,15 @@ export function fitFrame(space: { width: number; height: number }, device: Conso
 }
 
 /**
- * The least scale the laptop's console is drawn at beside the steps. Its body text is 14 px and its
- * small text 12 px; at 0.8 they read at 11.2 and 9.6 px, the smallest a learner reads without
- * leaning in. At 0.575 (a 1280 × 800 window, before this rule) they were 8 and 6.9 px.
+ * The scale a phone's console reads at beside its caption. (The laptop's console's body text is
+ * 14 px and its small text 12 px; at 0.8 they read at 11.2 and 9.6 px.)
  */
 export const MIN_SCALE = 0.8;
 /**
- * The least it is drawn at anywhere: with the site's header kept in view (the player never scrolls
- * the page), a 1366 × 768 laptop gives 0.71 and a 1280 × 800 one 0.75.
+ * The least the laptop's console is drawn at anywhere: with the site's header kept in view (the
+ * player never scrolls the page), a 1366 × 768 laptop gives 0.71 and a 1280 × 800 one 0.75 — the
+ * most a 1280 × 800 console can have in a window of that height under a 72 px header with the
+ * caption-and-controls bar under it (ARCH-010).
  */
 export const FLOOR_SCALE = 0.7;
 /** The most the laptop's console is enlarged: past it, on a 4K screen, it stops being a laptop's screen. */
@@ -59,86 +60,52 @@ export const BESIDE_GAP = 24;
 export const PLAYER = {
   /** The site's header (`h-header`). */
   header: 72,
-  /** The title band over the side-by-side player: the crumbs, then one line of title, at `xl:py-4`. */
-  band: 90,
-  /** The caption-and-controls bar under a laptop's console (`h-bar`), and the gap above it. */
-  bar: 64,
-  barGap: 10,
-  /** The player's foot (`pb-4`). */
-  foot: 16,
-  /** The page's gutters at `lg:px-10`, the header's own edge: beside the steps and with the steps under the frame alike. */
+  /** The page's widest content (`max-w-site`, 137.5 rem): past it the page's edges stay where the header's do. */
+  site: 2200,
+  /** The page's gutters at `lg:px-10`, the header's own edge. */
   gutters: 80,
-  stackGutters: 80,
-  /** The gap between the frame's column and the steps column (`xl:gap-8`), and that column's least width (22 rem). */
-  gap: 32,
-  side: 352,
-  /** Over the frame when the steps are under it and the rail has no room for the title: the one-line title row (`h-title-row`). */
+  /** The gap under the header (`pt-2`), over the bar (`gap-2`) and under it at the window's foot (`pb-2`). */
+  top: 8,
+  barGap: 8,
+  foot: 8,
+  /** The caption-and-controls bar under a laptop's console (`h-bar`). */
+  bar: 64,
+  /** The gap between the frame and the column beside it (`gap-5`), and that column's least width. */
+  gap: 20,
+  column: 200,
+  /** Over the frame when no column fits beside it: the one-line title row (`h-title-row`). */
   titleRow: 40,
-  /** With the steps under the frame: the gap under the header (`pt-2`) and the gap over the bar (`gap-2`). */
-  stackGaps: 16,
-  /** With the steps under the frame: the room kept under the bar, at the window's foot. */
-  stackFoot: 8,
 } as const;
 
-/** The scale the laptop's console gets beside the steps column in a window this size. */
-export function sideScale(win: { width: number; height: number }): number {
-  const c = CONSOLE.desk;
-  const width = win.width - PLAYER.gutters - PLAYER.gap - PLAYER.side - 2 * c.bezel;
-  const height = win.height - PLAYER.header - PLAYER.band - PLAYER.barGap - PLAYER.bar - PLAYER.foot - c.chrome - 2 * c.bezel;
-  return Math.min(width / c.width, height / c.height);
-}
-
-/** The scale the laptop's console gets with the steps under it (`stackPlan`). */
-export function stackScale(win: { width: number; height: number }): number {
-  return stackPlan(win).fit.scale;
-}
-
-/** The least width of the steps rail beside a laptop's console with the steps under it: the flow's title and its steps, a few words a line. */
-export const RAIL_MIN = 200;
-/** The gap between the frame and the rail (`gap-5`). */
-export const RAIL_GAP = 20;
-
-/** How the page is laid out with the steps under the laptop's console: the frame, where the title goes, and the rail's width. */
-export interface StackPlan {
+/** How a laptop window lays the player out: the frame, and the column beside it (0: none, the title over the frame). */
+export interface DeskPlan {
   fit: FrameFit;
-  /** The flow's title heads the rail beside the frame; else it is a one-line row over the frame. */
-  titleBeside: boolean;
-  /** The rail's width beside the frame (0: no rail, "Steps" in the bar opens them). */
-  rail: number;
+  /** The column beside the frame: the flow's title, its steps in full, how it ends and its details. */
+  beside: boolean;
+  /** That column's width (0: no column; the title is a row over the frame and "Steps" opens them). */
+  column: number;
 }
 
 /**
- * The steps-under layout (`stack`), chosen from the window alone, never by a flow or a step. The
- * page is never scrolled by the player (visual review 5, frame #2): the site's header stays, and the
- * frame, its bar and the title all fit under it. The frame is as large as the window's height
- * allows under the header and over the bar; where that leaves room at its right, the title and the
- * steps rail stand there, the title heading the rail; where it does not (a window about as wide as
- * the frame), the title is a one-line row over the frame and the frame takes the height left.
+ * The one layout of the player in a laptop window (1,100 px and wider), chosen from the window alone —
+ * never by a flow, a step or a branch — so a window has one frame geometry for every lesson. The page
+ * is never scrolled by the player (visual review 5, frame #2): the site's header stays, the frame and
+ * its bar fit under it, and the frame is as large as the window's height allows. The width it leaves
+ * is the column beside it, headed by the flow's title — the same page at every width (visual review 6,
+ * academy #4). Where the frame at that height would leave the column less than its least width, the
+ * frame gives up width down to `FLOOR_SCALE`; where even that leaves no column (a window about as wide
+ * as the frame), the title is a row over the frame and the steps follow under the player.
  */
-export function stackPlan(win: { width: number; height: number }): StackPlan {
-  const width = win.width - PLAYER.stackGutters;
-  const height = win.height - PLAYER.header - PLAYER.stackGaps - PLAYER.bar - PLAYER.stackFoot;
-  const beside = fitFrame({ width, height }, "desk", DESK_MOST, FLOOR_SCALE);
-  const room = width - beside.width - RAIL_GAP;
-  if (room >= RAIL_MIN) return { fit: beside, titleBeside: true, rail: Math.floor(room) };
-  const over = fitFrame({ width, height: height - PLAYER.titleRow - PLAYER.stackGaps / 2 }, "desk", DESK_MOST, FLOOR_SCALE);
-  const left = width - over.width - RAIL_GAP;
-  return { fit: over, titleBeside: false, rail: left >= RAIL_MIN ? Math.floor(left) : 0 };
-}
-
-/** The width a window leaves beside the laptop's console with the steps under it for the rail (0: none). */
-export function railRoom(win: { width: number; height: number }): number {
-  return stackPlan(win).rail;
-}
-
-/**
- * How a laptop window lays the player out: `side`, the frame beside the steps column, wherever that
- * gives the laptop's console 0.8 or more; else `stack`, the frame across the page with the steps
- * under it and the caption and controls in a bar fixed to the window's foot. The console is the
- * laptop's either way: the page changes shape, never the console.
- */
-export function laptopLayout(win: { width: number; height: number }): "side" | "stack" {
-  return sideScale(win) >= MIN_SCALE ? "side" : "stack";
+export function deskPlan(win: { width: number; height: number }): DeskPlan {
+  const width = Math.min(win.width, PLAYER.site) - PLAYER.gutters;
+  const height = win.height - PLAYER.header - PLAYER.top - PLAYER.barGap - PLAYER.bar - PLAYER.foot;
+  const tall = fitFrame({ width, height }, "desk", DESK_MOST, FLOOR_SCALE);
+  const room = width - tall.width - PLAYER.gap;
+  if (room >= PLAYER.column) return { fit: tall, beside: true, column: Math.floor(room) };
+  const narrow = fitFrame({ width: width - PLAYER.gap - PLAYER.column, height }, "desk", DESK_MOST);
+  if (narrow.scale >= FLOOR_SCALE) return { fit: narrow, beside: true, column: Math.floor(width - narrow.width - PLAYER.gap) };
+  const over = fitFrame({ width, height: height - PLAYER.titleRow - PLAYER.top }, "desk", DESK_MOST, FLOOR_SCALE);
+  return { fit: over, beside: false, column: 0 };
 }
 
 /** How the stage sets its caption: under the frame, or in a column beside it. */

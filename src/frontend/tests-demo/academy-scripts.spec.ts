@@ -29,7 +29,12 @@ import { expect, test, type Page } from "@playwright/test";
  * - (h) the step's number, measured on the page itself, sits on no words and no control (frame #12),
  *   and never shows without its ring (frame #13);
  * - (i) what the caption quotes is on the screen: each “quoted” phrase of the step's note can be read
- *   in the console when the step ends (frame #14, #16: captions describing a state not shown).
+ *   in the console when the step ends (frame #14, #16: captions describing a state not shown);
+ * - (j) every ring carries its number (visual review 6, frame #2: 71 of 172 phone rings had none); a
+ *   region that is the whole screen is ringed by nothing (frame #5), and says so (`whole`).
+ *
+ * And, embedded in a page as the academy embeds it, at a phone's and a tablet's width, the lessons
+ * whose console brings things into view by itself never scroll that page (frame #3).
  *
  * And, without playing anything, each script's caption is held to its flow step: a step whose ring
  * names words that the flow's step before or after quotes, and its own step does not, is off by one
@@ -93,6 +98,8 @@ interface Box {
   bottom: number;
 }
 interface RingState {
+  /** The subject is the whole screen (a region filling the view): no ring is drawn, by design. */
+  whole?: boolean;
   /** What is actually drawn, read from the page. */
   drawn?: { ring: boolean; marker: boolean };
   /** How far the view the ringed thing scrolls in could still scroll down. */
@@ -203,6 +210,12 @@ const plays = scripts.flatMap((s) => [
 const near = (a: Box | null, b: Box | null, px = 4) => !!a && !!b && Math.abs(a.left - b.left) <= px && Math.abs(a.top - b.top) <= px && Math.abs(a.right - b.right) <= px && Math.abs(a.bottom - b.bottom) <= px;
 const area = (b: Box) => Math.max(0, b.right - b.left) * Math.max(0, b.bottom - b.top);
 const holdsBox = (outer: Box, inner: Box, slack = 2) => outer.left <= inner.left + slack && outer.top <= inner.top + slack && outer.right >= inner.right - slack && outer.bottom >= inner.bottom - slack;
+const intersectBox = (a: Box, b: Box): Box => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+/**
+ * Most of the screen, as the demo's `wholeView` judges it against the console less its bars (about 120 px of a
+ * phone's or a laptop's height): over half the console's area, or taller than most of it.
+ */
+const bigSubject = (named: Box, view: Box) => named.bottom - named.top > 0.62 * (view.bottom - view.top - 120) || area(intersectBox(named, view)) > 0.5 * area(view);
 const touching = (a: Box, b: Box, px = 4) => a.left - px < b.right && a.right + px > b.left && a.top - px < b.bottom && a.bottom + px > b.top;
 
 function caller(page: Page) {
@@ -284,16 +297,21 @@ for (const { script, variation, name } of plays) {
         if (!failed && !step.highlight?.none) {
           const view: Box = { left: 0, top: 0, right: size.width, bottom: size.height };
           // (b) a ring, drawn, whole, and inside the console.
-          if (!ring.shown || !ring.ring || !ring.visible) failed = `no ring is drawn (what it names is out of view or covered)`;
+          if (ring.whole && step.highlight?.region) counted.rings += 1;
+          else if (!ring.shown || !ring.ring || !ring.visible) failed = `no ring is drawn (what it names is out of view or covered)`;
           else if (ring.visible.left < view.left - 1 || ring.visible.top < view.top - 1 || ring.visible.right > view.right + 1 || ring.visible.bottom > view.bottom + 1) failed = `the ring runs outside the console (${JSON.stringify(ring.visible)})`;
           else if (area(ring.visible) < 0.85 * area(ring.ring)) failed = `only part of the ring shows (${Math.round((100 * area(ring.visible)) / area(ring.ring))}%): what it rings is cut by the edge of its scroll area`;
           // (e) the ring holds what it names, whole, with room: its line never runs through words.
           // (a subject the width of the console is ringed just inside its edge: a few pixels in, never more)
-          else if (ring.named && holdsBox(ring.clip ?? view, ring.named, 0) && !holdsBox(ring.ring, ring.named, 6)) failed = `the ring (${JSON.stringify(ring.ring)}) does not hold what the step names (${JSON.stringify(ring.named)})`;
+          // A subject that is most of the screen is ringed by its first part, inside it (frame #4, #5): the ring is then owed to lie on it, not to hold it.
+          else if (ring.named && bigSubject(ring.named, view) && area(intersectBox(ring.visible, ring.named)) < 0.5 * area(ring.visible)) failed = `the ring (${JSON.stringify(ring.ring)}) is not on the part of what the step names (${JSON.stringify(ring.named)})`;
+          else if (ring.named && !bigSubject(ring.named, view) && holdsBox(ring.clip ?? view, ring.named, 0) && !holdsBox(ring.ring, ring.named, 6)) failed = `the ring (${JSON.stringify(ring.ring)}) does not hold what the step names (${JSON.stringify(ring.named)})`;
           else if (ring.crossed.length) failed = `the ring's line runs through ${ring.crossed.length} line(s) of words or controls, first at ${JSON.stringify(ring.crossed[0])}`;
           // (f) no bar of the console stands over the ring, and its number hangs on it.
           else if (ring.under.length) failed = `the ring is drawn over the console's ${ring.under.join(", ")}`;
           else if (ring.marker && !touching(ring.marker, ring.visible)) failed = `the step's number (${JSON.stringify(ring.marker)}) is drawn apart from its ring (${JSON.stringify(ring.visible)})`;
+          // (j) no ring without its number.
+          else if (!ring.marker || !ring.drawn?.marker) failed = `the ring carries no number`;
           // (d) not the step before again.
           else if (previous && near(previous.ring, ring.visible) && previous.note === note) failed = `the same ring and caption as the step before`;
           // Judged against the console's view under its top bar: a list clipped short inside the page (a run's part) is not the view the learner reads.
@@ -383,11 +401,21 @@ async function markerProblem(page: Page): Promise<string | null> {
       const r = el.getBoundingClientRect();
       return s.display !== "none" && s.visibility !== "hidden" && r.width > 4 && r.height > 4 ? r : null;
     };
-    const m = shownEl(document.querySelector("[data-demo-marker]"));
+    const mark = document.querySelector("[data-demo-marker]");
+    const m = shownEl(mark);
     if (!m) return null;
-    if (!shownEl(document.querySelector("[data-demo-spotlight]"))) return "the step's number shows with no ring";
+    const ringBox = shownEl(document.querySelector("[data-demo-spotlight]"));
+    if (!ringBox) return "the step's number shows with no ring";
+    // Set inside its ring on a white halo, where no clear ground touched the ring outside: inside the ring is all it owes.
+    if (mark?.hasAttribute("data-inside")) return m.left >= ringBox.left - 2 && m.right <= ringBox.right + 2 && m.top >= ringBox.top - 2 && m.bottom <= ringBox.bottom + 2 ? null : "the step's number, set inside its ring, is drawn outside it";
     const hits: string[] = [];
     const meets = (r: DOMRect | { left: number; top: number; right: number; bottom: number }) => Math.min(r.right, m.right) - Math.max(r.left, m.left) > 1 && Math.min(r.bottom, m.bottom) - Math.max(r.top, m.top) > 1;
+    // Words and controls a dialog's scrim stands over are not seen: a number over them sits on the scrim.
+    const covered = (doc: Document, el: Element, r: DOMRect) => {
+      if (doc !== document) return false;
+      const hit = document.elementFromPoint(Math.min(Math.max((r.left + r.right) / 2, 0), innerWidth - 1), Math.min(Math.max((r.top + r.bottom) / 2, 0), innerHeight - 1));
+      return !!hit && !(hit === el || el.contains(hit) || hit.contains(el)) && !!hit.closest("[role=dialog], [aria-modal=true], [data-demo-device]") && !hit.closest("[role=dialog], [aria-modal=true], [data-demo-device]")?.contains(el);
+    };
     const visit = (doc: Document, dx: number, dy: number) => {
       const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
       const range = doc.createRange();
@@ -396,14 +424,14 @@ async function markerProblem(page: Page): Promise<string | null> {
         if (!n.nodeValue?.trim() || !el || el.closest("[data-demo-chrome], script, style") || !el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
         // Words for a screen reader only (clipped to a pixel, as `sr-only` does) are not seen.
         const box = el.getBoundingClientRect();
-        if (box.width <= 1 || box.height <= 1 || (getComputedStyle(el).clip || "auto") !== "auto") continue;
+        if (box.width <= 1 || box.height <= 1 || (getComputedStyle(el).clip || "auto") !== "auto" || covered(doc, el, box)) continue;
         range.selectNodeContents(n);
         for (const r of range.getClientRects()) if (meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy })) hits.push(`the words “${n.nodeValue.trim().slice(0, 40)}”`);
       }
       for (const el of doc.querySelectorAll("button, a[href], input, select, textarea, [role=button], [role=link], [role=tab]")) {
         if (el.closest("[data-demo-chrome]") || !(el as HTMLElement).checkVisibility?.()) continue;
         const r = el.getBoundingClientRect();
-        if (r.width * r.height > 0 && meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy })) hits.push(`the ${el.tagName.toLowerCase()} “${(el.textContent ?? el.getAttribute("aria-label") ?? "").trim().slice(0, 40)}”`);
+        if (r.width * r.height > 0 && !covered(doc, el, r) && meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy })) hits.push(`the ${el.tagName.toLowerCase()} “${(el.textContent ?? el.getAttribute("aria-label") ?? "").trim().slice(0, 40)}”`);
       }
       for (const f of doc.querySelectorAll("iframe")) {
         const inner = f.contentDocument;
@@ -445,4 +473,45 @@ async function steady(page: Page) {
     last = now;
   }
   return last ?? "still answering";
+}
+
+/** The lessons whose console scrolls something into view by itself (a chosen graph's tabs, a key, a chart), as visual review 6 found them scrolling the academy's page. */
+const EMBEDDED = ["ONT-02", "ONT-04", "ORG-19"].filter(wanted);
+
+for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }]) {
+  test(`embedded at ${viewport.width} wide, the console never scrolls the page around it, at any step of ${EMBEDDED.join(", ") || "(none)"} (frame #3)`, async ({ page }) => {
+    test.skip(EMBEDDED.length === 0);
+    await page.setViewportSize(viewport);
+    // A page of the demo's own origin, as the academy is, taller than the window, with the console in a phone's frame part-way down.
+    await page.route("**/demo/academy-host.html", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><meta charset="utf-8"><body style="margin:0"><div style="height:160px">Lesson title</div><iframe id="f" src="./index.html?embed=1" style="width:390px;height:640px;border:0"></iframe><div style="height:3000px"></div></body>`,
+      }),
+    );
+    await page.goto("/technologies.fa.endgame/demo/academy-host.html");
+    const frame = page.frameLocator("#f");
+    await expect(frame.locator("body")).toBeAttached();
+    const inner = page.frames().find((f) => f.url().includes("embed=1"));
+    if (!inner) throw new Error("the demo frame did not load");
+    await inner.waitForFunction(() => "endgameDemo" in window);
+    const call = (op: string, ...args: unknown[]) => inner.evaluate(async ([o, a]) => (window as unknown as { endgameDemo: Record<string, (...x: unknown[]) => unknown> }).endgameDemo[o as string]?.(...(a as unknown[])), [op, args] as const);
+    const moved: string[] = [];
+    for (const flow of EMBEDDED) {
+      const s = scripts.find((x) => x.flow === flow);
+      if (!s) continue;
+      await call("reset");
+      await call("goto", { route: s.start, persona: s.persona, scenario: s.scenario });
+      for (const st of s.steps.filter((x) => x.kind === "demo")) {
+        if (st.goto) await call("goto", { route: st.goto, ...(st.persona ? { persona: st.persona } : {}), ...(st.scenario ? { scenario: st.scenario } : {}) });
+        if (st.clock) await call("clock", st.clock);
+        if (st.act) await call("act", st.act, false, st.step).catch(() => undefined);
+        if (st.highlight) await call("highlight", { ...st.highlight, marker: st.step });
+        await page.waitForTimeout(400);
+        const y = await page.evaluate(() => window.scrollY);
+        if (y !== 0) moved.push(`${flow} step ${st.step}: the page scrolled to ${y}`);
+      }
+    }
+    expect(moved).toEqual([]);
+  });
 }

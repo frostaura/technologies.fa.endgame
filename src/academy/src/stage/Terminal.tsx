@@ -25,9 +25,10 @@ export function Terminal({ step }: { step: TerminalStep }) {
   const lines = Math.max(0, shown - step.command.length);
   // The house palette: a light pane filling the stage's own frame from the top, never a dark slab.
   return (
-    // On the frame's ground, a terminal window as tall as what it prints: a short command never sits alone in a field of white (academy #8).
+    // On the frame's ground, the terminal window (academy #8).
     <ScrollPane className="bg-ground p-4 sm:p-6" label={`Terminal: ${step.command}`} testId="terminal">
-      <pre className="rounded-md border bg-surface px-5 py-4 font-mono text-xs leading-relaxed text-ink shadow-card sm:text-sm">
+      {/* A terminal window filling the frame, as a terminal does: its output from the top, never a few lines over an empty frame (frame #17). */}
+      <pre className="min-h-full rounded-md border bg-surface px-5 py-4 font-mono text-xs leading-relaxed text-ink shadow-card sm:text-sm">
         <span className="font-semibold text-primary">$ </span>
         <span>{typed}</span>
         {shown < step.command.length && <span className="animate-pulse text-primary">▍</span>}
