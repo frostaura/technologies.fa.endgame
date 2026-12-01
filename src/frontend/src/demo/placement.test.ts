@@ -151,7 +151,19 @@ describe("scrolling a subject into view", () => {
 
   it("snaps a card cut by the view's top to a margin under the header, never slicing it", () => {
     const by = snapScroll(box(0, 30, 400, 300), box(0, 40, 100, 60), v, 20);
-    expect(30 - by).toBe(64 + 20);
+    expect(30 - by).toBeGreaterThanOrEqual(64 + 20);
+    expect(30 - by).toBeLessThanOrEqual(64 + 20 + 72);
+  });
+
+  it("never parks a subject at the view's foot with what it introduces hidden below: its top goes a margin under the view's top (frame #8)", () => {
+    // CHG-04: "History" sits in the lower part of the view, whole — its versions under it, out of view.
+    const history = box(0, 690, 300, 730);
+    const by = snapScroll(history, history, v, 20);
+    // In the view's upper part, a little room above it for its heading.
+    expect(690 - by).toBeGreaterThanOrEqual(64 + 20);
+    expect(690 - by).toBeLessThanOrEqual(64 + 0.4 * (800 - 64));
+    // In the view's upper part it stays where it is.
+    expect(snapScroll(box(0, 300, 300, 340), box(0, 300, 300, 340), v, 20)).toBe(0);
   });
 
   it("brings a card below the fold up whole, its actions at its foot included", () => {
@@ -161,9 +173,11 @@ describe("scrolling a subject into view", () => {
     expect(card.top - by).toBeGreaterThanOrEqual(64);
   });
 
-  it("moves the page as little as it can for a subject just under the fold (HIRE-04's form)", () => {
+  it("sets a form just under the fold with its top under the header, whole (HIRE-04's form)", () => {
     const form = box(0, 560, 400, 822);
-    expect(snapScroll(form, box(0, 570, 100, 590), v, 20)).toBe(822 - (800 - 20));
+    const by = snapScroll(form, box(0, 570, 100, 590), v, 20);
+    expect(560 - by).toBeGreaterThanOrEqual(64 + 20);
+    expect(822 - by).toBeLessThanOrEqual(800 - 20);
   });
 
   it("keeps what was named in view inside a subject taller than the view", () => {
@@ -182,9 +196,11 @@ describe("the step's number and what shows", () => {
 
   it("hangs outside the ring's top-left corner, inside the view", () => {
     const at = markerAt(box(100, 100, 300, 200), box(0, 0, 1280, 800));
+    if (!at) throw new Error("no place");
     expect(at.left + MARKER).toBeLessThanOrEqual(100 + 8);
     expect(at.top + MARKER).toBeLessThanOrEqual(100 + 8);
     const edge = markerAt(box(0, 0, 300, 200), box(0, 0, 1280, 800));
+    if (!edge) throw new Error("no place");
     expect(edge.left).toBeGreaterThanOrEqual(0);
     expect(edge.top).toBeGreaterThanOrEqual(0);
   });
@@ -194,15 +210,25 @@ describe("the step's number and what shows", () => {
     const ring = box(1, 120, 389, 260);
     const firstWord = box(16, 134, 120, 152);
     const at = markerAt(ring, box(0, 0, 390, 640), [firstWord, box(16, 160, 300, 178)]);
+    if (!at) throw new Error("no place");
     expect(overlap({ left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER }, firstWord)).toBe(0);
     expect(at.left).toBeGreaterThanOrEqual(2);
   });
 
-  it("goes where it covers least when every place is taken", () => {
+  it("is not drawn at all where every place touching the ring is taken: never over words or a control (frame #12)", () => {
     const ring = box(0, 0, 390, 640);
-    const at = markerAt(ring, box(0, 0, 390, 640), [box(0, 0, 390, 640)]);
-    expect(at.left).toBeGreaterThanOrEqual(2);
-    expect(at.top).toBeGreaterThanOrEqual(2);
+    expect(markerAt(ring, box(0, 0, 390, 640), [box(0, 0, 390, 640)])).toBeNull();
+  });
+
+  it("slides along the ring's edge to clear ground, past a button beside its corner and a neighbouring row", () => {
+    // BLD-10 step 3: the corners are on the "Open" button above and the row beside; the edge further along is clear.
+    const ring = box(40, 620, 460, 700);
+    const open = box(40, 570, 460, 618);
+    const at = markerAt(ring, box(0, 0, 500, 900), [open, box(0, 702, 460, 760)], MARKER, (b) => b.left > 200);
+    if (!at) throw new Error("no place");
+    const b = { left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER };
+    expect(overlap(b, open)).toBe(0);
+    expect(b.left).toBeGreaterThan(200);
   });
 
   it("keeps a ring clear of the frame's edge where its subject leaves room", () => {
@@ -233,6 +259,7 @@ describe("a ring against the frame's edge", () => {
     const ring = box(4, 4, 1276, 82);
     const logo = box(20, 10, 160, 60);
     const at = markerAt(ring, box(0, 0, 1280, 800), [logo]);
+    if (!at) throw new Error("no place");
     expect(at.top).toBeGreaterThanOrEqual(ring.bottom);
   });
 });

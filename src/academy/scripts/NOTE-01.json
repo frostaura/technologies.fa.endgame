@@ -10,7 +10,7 @@
       "kind": "demo",
       "highlight": {
         "selector": "button[aria-label^='Notifications'], a[aria-label^='Alerts']",
-        "note": "The bell counts the unread notices: a coral badge, and a label read out as “Notifications, 7 unread”. It asks again every 30 seconds."
+        "note": "The bell counts the unread notices: a coral badge, and a label that reads out how many are unread. It asks again every 30 seconds."
       }
     }
   ],

@@ -13,7 +13,7 @@
       },
       "highlight": {
         "text": "Estimated the cost",
-        "note": "The estimate is the first step, then “Work started”."
+        "note": "The estimate is the first step, with its credits; the work starts after it."
       }
     },
     {
@@ -27,11 +27,16 @@
           "clock": {
             "speed": 2
           }
+        },
+        {
+          "wait": {
+            "text": "Work started"
+          }
         }
       ],
-      "note": "Wren already researches for Northwind, so nobody is hired: research starts at once.",
       "highlight": {
-        "none": "Northwind's research is Wren's already, so no “Hired” line appears in this run."
+        "text": "Work started",
+        "note": "Work started. Wren already researches for Northwind, so nobody is hired here: research begins at once."
       }
     },
     {
@@ -44,9 +49,9 @@
           }
         }
       ],
-      "note": "First one quick check against FrostAura's red lines, with no web search; an idea that plainly crosses one stops there (VERD-10).",
       "highlight": {
-        "none": "The demo's research run goes straight to its three researchers: its red-lines check is not drawn as a group of its own."
+        "text": "Research started",
+        "note": "First one quick check against FrostAura's red lines, with no web search; this idea is clear, so research starts. One that plainly crosses a line stops there (VERD-10)."
       }
     },
     {

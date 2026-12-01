@@ -10,7 +10,7 @@ import { RequestPanel } from "./RequestPanel.tsx";
 import { EmailCard } from "./EmailCard.tsx";
 import { CodePanel } from "./CodePanel.tsx";
 import { Facts } from "./Facts.tsx";
-import { chooseConsole, fitFrame, DESK_MOST, FLOOR_SCALE, PLAYER, stackSpace, type Arrangement, type FrameFit } from "./geometry.ts";
+import { chooseConsole, PLAYER, stackPlan, type Arrangement, type FrameFit } from "./geometry.ts";
 import { Inline } from "../components/Inline.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { shotFor } from "../lib/data.ts";
@@ -64,7 +64,7 @@ export interface StageStatus {
   replayable: boolean;
 }
 
-export function Stage({ flow, script, active, run, interactive, onTry, onBack, branch, nav, extra, mode, device, big = false, onBig, stepText, onStatus, reserve = 0, captured = (n) => shotFor(flow.id, n) }: {
+export function Stage({ flow, script, active, run, interactive, onTry, onBack, branch, nav, extra, aside, mode, device, big = false, onBig, stepText, onStatus, reserve = 0, captured = (n) => shotFor(flow.id, n) }: {
   flow: Flow;
   script: StepScript | undefined;
   active: number;
@@ -83,6 +83,8 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   nav?: (labels: boolean) => ReactNode;
   /** Another control for the bar under a laptop's console when the steps are under the frame: "Steps". */
   extra?: ReactNode;
+  /** Beside a phone's console, under its caption: the steps, so the column by the frame is never an empty strip. */
+  aside?: ReactNode;
   mode: PlayerMode;
   /** Which fixed console this flow is taught on. */
   device: ConsoleSize;
@@ -103,6 +105,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   const [route, setRoute] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  /** The caption under a laptop's console is cut at two lines: where it is, "More" opens it in full. */
+  const captionRef = useRef<HTMLParagraphElement>(null);
+  const [clipped, setClipped] = useState(false);
   const media = mediaOf(flow, script, active);
   const usesFrame = useMemo(() => flow.steps.some((s) => mediaOf(flow, script, s.n) === "demo"), [flow, script]);
   const played = useRef(0);
@@ -165,14 +170,13 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       const gap = 10;
       if (laptop) {
         // Beside the steps (and in full screen), the largest console its column holds over its bar;
-        // with the steps under it, the largest the window holds under the title row and over the bar
-        // fixed to the window's foot — never under 0.75, where the page scrolls instead.
+        // with the steps under it, the size the window alone gives it (`stackPlan`): under the site's
+        // header and over the bar, the page never scrolled to make room.
         const r = inside(box);
         const bar = PLAYER.bar + PLAYER.barGap;
-        const stacked = stackSpace({ width: document.documentElement.clientWidth, height: window.innerHeight });
         const next = full || mode !== "stack"
           ? chooseConsole({ width: r.width, height: r.height, caption: 0, nav: bar }, "desk")
-          : { fit: fitFrame({ width: stacked.width, height: stacked.height }, "desk", DESK_MOST, FLOOR_SCALE), arrangement: "stacked" as const };
+          : { fit: stackPlan({ width: document.documentElement.clientWidth, height: window.innerHeight }).fit, arrangement: "stacked" as const };
         setChoice((was) => (was && was.fit.width === next.fit.width && was.fit.height === next.fit.height && was.fit.device === next.fit.device ? was : next));
         return;
       }
@@ -189,11 +193,14 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         space = { width: r.width, height: r.height - head, caption, nav };
       } else {
         // On a phone or tablet held upright the frame takes the height the screen leaves it: the
-        // window, less what is above it and the controls fixed to the bottom edge.
+        // window, less what is above it and the controls fixed to the bottom edge. The width is the
+        // stage's own, never the frame's slot: the slot is as wide as the frame when it sits beside
+        // its caption, and measuring it chose the other layout on the next pass (at 768 the frame
+        // flipped between beside and under its caption by lesson and on every branch).
         const r = el.getBoundingClientRect();
         const top = r.top + window.scrollY;
         const height = Math.max((mode === "tablet" ? 360 : 300) + caption, window.innerHeight - top - reserve - 8);
-        space = { width: r.width, height, caption, nav: 0 };
+        space = { width: inside(box).width, height, caption, nav: 0 };
       }
       // A phone on its side draws the phone's console, its words in the page's strip beside it.
       const next = mode === "landscape" && !big ? { ...chooseConsole({ ...space, caption: 0 }, "phone"), arrangement: "stacked" as const } : chooseConsole(space, device);
@@ -277,7 +284,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           : showFrame && !script
             ? "This is the screen the flow starts on. Try it yourself to explore."
             : stepText ?? null;
-  const more = phoneWords && branch ? <span className="font-semibold text-attention-text">What else can happen: {branch.title}</span> : phoneWords && note && stepText ? stepText : null;
+  const more = phoneWords && branch ? <span className="font-semibold text-ink">What else can happen: {branch.title}</span> : phoneWords && note && stepText ? stepText : null;
   // On the phone's console a step can name a laptop's control: the strip says so, rather than leave a picture with nothing ringed.
   const elsewhere = laptopOnly !== null && laptopOnly === request?.key && fit?.device === "phone" && media === "demo" && !interactive && !unavailable;
 
@@ -295,7 +302,8 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   // before the step's words), with a way back to the flow's steps beside it. Nothing is added over
   // or around the frame, so the frame keeps its size and place.
   // On a phone the strip has two short lines: the step's words lead, and "More" names the branch.
-  const branchTag = branch && !phoneWords ? <span className="font-semibold text-attention-text">{branch.title} · </span> : null;
+  // A branch is named in the ink, not the error colour: most branches are not refusals ("Nothing measured yet").
+  const branchTag = branch && !phoneWords && !beside ? <span className="font-semibold text-ink">{branch.title} · </span> : null;
   const leave = branch ? (
     <button type="button" onClick={branch.onClose} className={`${ui.icon} -my-2 shrink-0`} aria-label="Back to the steps" data-testid="branch-close">
       <Icon d={CLOSE} />
@@ -311,7 +319,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         </div>
       )}
       {step?.kind === "terminal" && <Terminal key={`${active}-${run}`} step={step} />}
-      {step?.kind === "request" && <RequestPanel step={step} />}
+      {step?.kind === "request" && <RequestPanel step={step} wide={fit.device === "desk"} />}
       {step?.kind === "email" && <EmailCard step={step} />}
       {step?.kind === "code" && <CodePanel key={`${active}-${run}`} step={step} />}
       {shot && (media === "image" || (media === "demo" && unavailable)) && (
@@ -336,6 +344,29 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       <Icon d={full ? SHRINK : EXPAND} />
     </button>
   ) : null;
+
+  // The step's words in full, from "More": the branch it belongs to, the caption, then — once, and only
+  // where the caption is the ring's note rather than the step's own words — the flow's words for the step.
+  const captionSheet = (
+    <Sheet open={expanded} onClose={() => setExpanded(false)} title={branch ? branch.title : `Step ${marker}`}>
+      {expanded && (
+        <div className="mt-3 space-y-3 text-base leading-relaxed text-ink" data-testid="caption-more">
+          {branch && <p className="text-sm font-semibold text-ink-muted">What else can happen</p>}
+          {lead && <p>{lead}</p>}
+          {note && stepText && !branch && <p className="border-t pt-3 text-ink-body">{stepText}</p>}
+        </div>
+      )}
+    </Sheet>
+  );
+  useLayoutEffect(() => {
+    const el = captionRef.current;
+    if (!el) return;
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
 
   // Laptop only: the step's subject is a laptop's control the phone's console does not have.
   const laptopChip = elsewhere ? <span className={`${ui.chip} mr-1.5 align-middle`} data-testid="laptop-only">On a laptop</span> : null;
@@ -371,7 +402,13 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {leave}
             {markerDot}
-            <p className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{branchTag}{lead}</p>
+            <p ref={captionRef} className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{branchTag}{lead}</p>
+            {/* Cut at two lines: the rest is a press away, never lost (academy review 5, #2). */}
+            {clipped && (
+              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center px-1 text-sm font-medium text-primary-link" data-testid="caption-more-button">
+                More
+              </button>
+            )}
           </div>
         )}
         {fullButton}
@@ -382,6 +419,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             <div className="shrink-0">{nav(room >= 1100)}</div>
           </>
         )}
+        {captionSheet}
       </div>
     );
     // Beside the steps and with the steps under it alike, the frame starts at the page's left edge.
@@ -431,9 +469,17 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         </div>
       ) : (
         <>
+          {beside && (
+            // Beside the frame: the step's number and what is playing on one line, the close at its end, the words under them at the card's full width.
+            <div className="flex min-w-0 items-center gap-2.5" data-testid="caption-head">
+              {markerDot}
+              <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-ink">{branch ? branch.title : `Step ${marker}`}</p>
+              {leave}
+            </div>
+          )}
           <div className={`flex min-w-0 ${beside ? "items-start gap-3" : "flex-1 items-center gap-3"}`}>
-            {leave}
-            {markerDot}
+            {!beside && leave}
+            {!beside && markerDot}
             <div className="min-w-0 flex-1">
               <p
                 className={`text-balance leading-snug text-ink ${beside ? "text-base" : "text-sm 4xl:text-base"} ${beside ? "" : phoneWords ? "line-clamp-2" : "line-clamp-2 4xl:line-clamp-3"}`}
@@ -459,17 +505,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
 
         </>
       )}
-      {phoneWords && (
-        <Sheet open={expanded} onClose={() => setExpanded(false)} title={`Step ${marker}`}>
-          {expanded && (
-            <div className="mt-3 space-y-3 text-base leading-relaxed text-ink" data-testid="caption-more">
-              {more && <p className="text-sm">{more}</p>}
-              {lead && <p>{lead}</p>}
-              {stepText && lead !== stepText && <p className="text-ink-body">{stepText}</p>}
-            </div>
-          )}
-        </Sheet>
-      )}
+      {phoneWords && captionSheet}
     </div>
   );
 
@@ -502,6 +538,15 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       <div className={beside ? `flex min-h-0 gap-6 ${fill ? "flex-1" : ""}` : "contents"}>
         <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside ? "min-h-0 flex-1" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
           {frame}
+          {elsewhere && fit && (
+            // A laptop's control the phone's console does not have: the frame says so over the console,
+            // rather than show an unrelated screen with nothing ringed (frame #16).
+            <div className="absolute inset-0 mx-auto flex flex-col items-center justify-center gap-3 rounded-xl border-4 border-ink bg-surface/95 p-5 text-center" style={{ width: `${fit.width}px` }} data-testid="laptop-only-screen">
+              <svg viewBox="0 0 24 24" className="size-8 text-primary" aria-hidden="true"><path d="M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v9H4zM2 18h20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <p className="text-sm font-semibold text-ink">On a laptop's screen</p>
+              <p className="text-sm leading-snug text-ink-body">This step shows a part of the console only a laptop's screen has. Open this flow on a laptop to watch it.</p>
+            </div>
+          )}
           {turnUpright && fit && (
             // Over the small console, in the phone's own frame: hold the phone upright, or see it here anyway.
             <div className="absolute inset-0 mx-auto flex flex-col items-center justify-center gap-3 rounded-xl border-4 border-ink bg-surface p-4 text-center" style={{ width: `${fit.width}px` }} data-testid="turn-upright">
@@ -514,7 +559,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         </div>
         {/* Beside a phone's console, its caption in the column next to it; else under the frame. A phone on its side gives the frame the whole height: the step's words are in the strip beside it. */}
         {beside ? (
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-3" data-testid="beside-column">
             {strip}
             {fullButton && !interactive && (
               <button type="button" onClick={() => (onBig ? onBig(true) : toggleFull())} className={ui.small}>
@@ -522,6 +567,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
                 {onBig ? "Larger console" : full ? "Leave full screen" : "Full screen"}
               </button>
             )}
+            {aside && !full && <div className="flex min-h-0 w-full flex-1 flex-col border-t pt-3">{aside}</div>}
           </div>
         ) : (mode !== "landscape" || big) && <div className={`flex shrink-0 ${mode === "desk" && !full ? "justify-start" : "justify-center"}`}>{strip}</div>}
       </div>

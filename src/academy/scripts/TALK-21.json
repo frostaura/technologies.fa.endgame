@@ -79,17 +79,10 @@
     {
       "step": 3,
       "kind": "demo",
-      "act": [
-        {
-          "wait": {
-            "selector": "[data-open-part]"
-          }
-        }
-      ],
       "highlight": {
-        "selector": "[data-open-part]",
-        "note": "The part being worked on: its tasks, who holds each, and what its tools did. Select another part to open it."
-      }
+        "none": "A change has no researchers: a research card sets them side by side, played under What else can happen as “Research: the researchers side by side”."
+      },
+      "note": "Research sets its researchers side by side, with what each looks for and the searches each has used. This change has none: watch it under What else can happen."
     },
     {
       "step": 4,

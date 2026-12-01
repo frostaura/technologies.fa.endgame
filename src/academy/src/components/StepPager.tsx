@@ -59,13 +59,15 @@ export function StepPager({ active, total, furthest, onPrev, onNext, end, resume
       <StepTrack total={total} furthest={furthest} active={active} className="mx-auto mt-1.5 max-w-md" />
     </div>
   );
-  const action = (label: string, d: string, onClick: () => void, disabled: boolean, extra: Record<string, unknown> = {}) => (
-    <button type="button" onClick={onClick} disabled={disabled} className={labels ? `${ui.small} shrink-0 whitespace-nowrap px-4` : ui.icon} aria-label={label} {...extra}>
+  // "Try it yourself" while it is on reads as pressed (the accent's tint and edge), never as switched off (frame #26).
+  const action = (label: string, d: string, onClick: () => void, disabled: boolean, extra: Record<string, unknown> = {}, on = false) => (
+    <button type="button" onClick={onClick} disabled={disabled} className={`${labels ? `${ui.small} shrink-0 whitespace-nowrap px-4` : ui.icon} ${on ? "border-primary bg-primary-tint text-primary-link hover:bg-primary-tint" : ""}`} aria-label={label} {...extra}>
       <Icon d={d} />
       {labels && <span>{label}</span>}
     </button>
   );
-  const tryIt = actions && actions.hasTry !== false && action("Try it yourself", HAND, actions.onTry, !actions.canTry || actions.trying, { "aria-pressed": actions.trying });
+  const trying = !!actions?.trying;
+  const tryIt = actions && actions.hasTry !== false && action("Try it yourself", HAND, actions.onTry, !actions.canTry && !trying, { "aria-pressed": trying }, trying);
   const again = actions && actions.hasReplay !== false && action("Show me again", AGAIN, actions.onReplay, !actions.canReplay);
   const prev = (
     <button type="button" onClick={onPrev} disabled={active <= 1} className={`${ui.quiet} min-w-touch shrink-0 px-0`} aria-label="Previous step">
@@ -75,8 +77,9 @@ export function StepPager({ active, total, furthest, onPrev, onNext, end, resume
   const next = (
     <span className={`flex shrink-0 ${variant === "inline" ? "w-next-bar" : "w-next-sm"}`}>
       {active < total ? (
-        <button type="button" onClick={onNext} className={`${ui.primary} w-full px-4`} aria-label="Next step">
-          <span className={variant === "inline" ? "" : "sr-only"}>Next</span>
+        // While the learner drives, "Back to the lesson" is the one primary in the bar: Next steps back to a quiet edge (academy #11).
+        <button type="button" onClick={onNext} className={`${trying ? ui.quiet : ui.primary} w-full !px-3`} aria-label="Next step">
+          <span>Next</span>
           <Chevron />
         </button>
       ) : (

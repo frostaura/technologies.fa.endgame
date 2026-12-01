@@ -19,7 +19,7 @@
       "goto": "/__app/{app}/path/_endgame/auth/sign-up",
       "highlight": {
         "text": "Create your sign-in for Court booking",
-        "note": "On sign-up the button is “Continue without a passkey”, but not here: Court booking is shared, so an invitation code is required."
+        "note": "There is no “Continue without a passkey” here: Court booking is shared, so an invitation code is required."
       }
     }
   ]

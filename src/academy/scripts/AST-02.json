@@ -64,13 +64,18 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "Make the key"
           }
         }
       ],
       "highlight": {
-        "text": "Make the key",
+        "text": "Making the key…",
         "note": "“Making the key…” while the server makes it."
       }
     },
@@ -78,6 +83,11 @@
       "step": 5,
       "kind": "demo",
       "act": [
+        {
+          "clock": {
+            "release": true
+          }
+        },
         {
           "wait": 1500
         }

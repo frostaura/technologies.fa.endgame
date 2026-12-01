@@ -22,7 +22,14 @@ import { expect, test, type Page } from "@playwright/test";
  * - (e) the ring holds what the step names, whole, and its line runs through no words or controls
  *   (a ring that stops on a title's second line reads as a strike-through);
  * - (f) no bar of the console (its header, a phone's bottom bar) is drawn over the ring, and the
- *   step's number hangs on its ring, never apart from it.
+ *   step's number hangs on its ring, never apart from it;
+ * - (g) the ring is not parked at the foot of the console with what it introduces hidden below:
+ *   where its view has more below it, the ring's top is in the upper 60 % of the visible console
+ *   and its foot clear of the console's foot (visual review 5, frame #8);
+ * - (h) the step's number, measured on the page itself, sits on no words and no control (frame #12),
+ *   and never shows without its ring (frame #13);
+ * - (i) what the caption quotes is on the screen: each “quoted” phrase of the step's note can be read
+ *   in the console when the step ends (frame #14, #16: captions describing a state not shown).
  *
  * And, without playing anything, each script's caption is held to its flow step: a step whose ring
  * names words that the flow's step before or after quotes, and its own step does not, is off by one
@@ -86,6 +93,10 @@ interface Box {
   bottom: number;
 }
 interface RingState {
+  /** What is actually drawn, read from the page. */
+  drawn?: { ring: boolean; marker: boolean };
+  /** How far the view the ringed thing scrolls in could still scroll down. */
+  more?: number;
   shown: boolean;
   ring: Box | null;
   visible: Box | null;
@@ -285,7 +296,18 @@ for (const { script, variation, name } of plays) {
           else if (ring.marker && !touching(ring.marker, ring.visible)) failed = `the step's number (${JSON.stringify(ring.marker)}) is drawn apart from its ring (${JSON.stringify(ring.visible)})`;
           // (d) not the step before again.
           else if (previous && near(previous.ring, ring.visible) && previous.note === note) failed = `the same ring and caption as the step before`;
+          // Judged against the console's view under its top bar: a list clipped short inside the page (a run's part) is not the view the learner reads.
+          else if (ring.more && parked(ring.visible, { ...view, top: (ring.clip ?? view).top, bottom: Math.max((ring.clip ?? view).bottom, view.bottom - 72) }, ring.more)) failed = `the ring is parked low in the console (${Math.round(ring.visible.top)}–${Math.round(ring.visible.bottom)} of ${Math.round((ring.clip ?? view).top)}–${Math.round((ring.clip ?? view).bottom)}) with what it introduces hidden below`;
           else counted.rings += 1;
+        }
+        // (h) the number, measured on the page: on nothing, and never without its ring.
+        if (!failed) failed = await markerProblem(page);
+        // (i) what the caption quotes is on screen.
+        if (!failed && note) {
+          // A control the step itself pressed (and so left behind) is not owed to the screen.
+          const pressed = JSON.stringify(step.act ?? []).toLowerCase();
+          const missing = (await unseenQuotes(page, note)).filter((q) => !pressed.includes(JSON.stringify(q.toLowerCase())));
+          if (missing.length) failed = `the caption quotes ${missing.map((q) => `“${q}”`).join(", ")}, which the console does not show`;
         }
         if (step.highlight?.none) counted.marked += 1;
         // (c) nothing over the console.
@@ -337,6 +359,75 @@ for (const { script, variation, name } of plays) {
     test.info().annotations.push({ type: "steps", description: JSON.stringify(counted) });
     expect([...failures, ...passedButAllowed, ...errors.map((e) => `${script.flow}: console error: ${e}`)]).toEqual([]);
   });
+}
+
+/** A ring that starts below the upper 60 % of its view, where scrolling what is left below would have brought it up there. */
+function parked(ring: Box, view: Box, more: number): boolean {
+  const h = view.bottom - view.top;
+  // A short scroll area (a list over a phone's composer, a menu, a short sheet) holds the subject and little else: judged only where it is a real view.
+  if (h < 360) return false;
+  // Parked: it starts in the view's lower part. A subject that starts high and fills the rest of the view is not parked.
+  return ring.top > view.top + 0.6 * h && ring.top - more <= view.top + 0.6 * h;
+}
+
+/**
+ * The step's number as drawn on the page: what it sits on (a run of words, a control — in the
+ * console or an Edge page's frame), and whether it shows with no ring. Measured from the page, not
+ * from what the overlay meant to draw.
+ */
+async function markerProblem(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const shownEl = (el: Element | null) => {
+      if (!el) return null;
+      const s = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return s.display !== "none" && s.visibility !== "hidden" && r.width > 4 && r.height > 4 ? r : null;
+    };
+    const m = shownEl(document.querySelector("[data-demo-marker]"));
+    if (!m) return null;
+    if (!shownEl(document.querySelector("[data-demo-spotlight]"))) return "the step's number shows with no ring";
+    const hits: string[] = [];
+    const meets = (r: DOMRect | { left: number; top: number; right: number; bottom: number }) => Math.min(r.right, m.right) - Math.max(r.left, m.left) > 1 && Math.min(r.bottom, m.bottom) - Math.max(r.top, m.top) > 1;
+    const visit = (doc: Document, dx: number, dy: number) => {
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      const range = doc.createRange();
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const el = n.parentElement;
+        if (!n.nodeValue?.trim() || !el || el.closest("[data-demo-chrome], script, style") || !el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
+        // Words for a screen reader only (clipped to a pixel, as `sr-only` does) are not seen.
+        const box = el.getBoundingClientRect();
+        if (box.width <= 1 || box.height <= 1 || (getComputedStyle(el).clip || "auto") !== "auto") continue;
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects()) if (meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy })) hits.push(`the words “${n.nodeValue.trim().slice(0, 40)}”`);
+      }
+      for (const el of doc.querySelectorAll("button, a[href], input, select, textarea, [role=button], [role=link], [role=tab]")) {
+        if (el.closest("[data-demo-chrome]") || !(el as HTMLElement).checkVisibility?.()) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width * r.height > 0 && meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy })) hits.push(`the ${el.tagName.toLowerCase()} “${(el.textContent ?? el.getAttribute("aria-label") ?? "").trim().slice(0, 40)}”`);
+      }
+      for (const f of doc.querySelectorAll("iframe")) {
+        const inner = f.contentDocument;
+        const r = f.getBoundingClientRect();
+        if (inner?.body) visit(inner, dx + r.left + f.clientLeft, dy + r.top + f.clientTop);
+      }
+    };
+    visit(document, 0, 0);
+    return hits.length ? `the step's number sits on ${hits[0]}` : null;
+  });
+}
+
+/** The phrases a caption quotes (“…” or "…", three characters or more) that cannot be read on the console's screen. */
+async function unseenQuotes(page: Page, note: string): Promise<string[]> {
+  // A quote the caption says is absent ("offers no “Continue without a passkey”", "There is no “waking up” page") is not owed to the screen.
+  const quotes = [...note.matchAll(/[“"]([^”"]{3,}?)[”"]/g)].filter((q) => !/\b(no|not|never|without)\s+(an?\s+|the\s+)?$/i.test(note.slice(Math.max(0, (q.index ?? 0) - 16), q.index))).map((q) => q[1] ?? "").filter((q) => !/[{}]/.test(q));
+  if (!quotes.length) return [];
+  const text = await page.evaluate(() => {
+    const read = (doc: Document): string => `${doc.body?.innerText ?? ""}\n${[...doc.querySelectorAll("input, textarea")].map((el) => `${(el as HTMLInputElement).value} ${el.getAttribute("placeholder") ?? ""}`).join("\n")}\n${[...doc.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label")).join("\n")}\n${[...doc.querySelectorAll("iframe")].map((f) => (f.contentDocument ? read(f.contentDocument) : "")).join("\n")}`;
+    return read(document);
+  });
+  const flat = (s: string) => s.toLowerCase().replace(/[‘’']/g, "'").replace(/[…]/g, "...").replace(/\s+/g, " ");
+  const seen = flat(text);
+  return quotes.filter((q) => !seen.includes(flat(q).trim()));
 }
 
 /** The demo's state once what the step started has been answered and nothing still changes (two reads 400 ms apart agree; at most 8 s). */

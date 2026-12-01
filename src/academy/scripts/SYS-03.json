@@ -17,7 +17,7 @@
       ],
       "highlight": {
         "text": "Check again",
-        "note": "System status, with Check again. On a first load it reads “Checking every service…”."
+        "note": "System status, with Check again; on a first load it says it is checking every service."
       }
     },
     {

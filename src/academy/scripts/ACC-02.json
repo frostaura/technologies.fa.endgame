@@ -51,7 +51,7 @@
       "highlight": {
         "none": "This sign-in is for an app shared with chosen people; a public app’s page, which ends with “Back to …”, is ACC-05’s."
       },
-      "note": "For a public app only, the page ends with “Back to …”, the way to where the visitor was going."
+      "note": "Only a public app's page ends with a way back to where the visitor was going; this shared app's does not (ACC-05)."
     }
   ],
   "variations": [

@@ -41,7 +41,7 @@
           }
         }
       ],
-      "note": "While work runs, “Held for calls” shows what is held “Until settled”.",
+      "note": "While work runs, what is held for model calls shows until it is settled.",
       "highlight": {
         "none": "This work has finished, so nothing is held for calls any more."
       }

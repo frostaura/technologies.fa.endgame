@@ -67,7 +67,7 @@
       ],
       "highlight": {
         "selector": "[data-dock=narrow]",
-        "note": "Open again, docked at the right edge. On a window 1,500 px or wider, “Make the pane wider” widens it too."
+        "note": "Open again, docked at the right edge. On a window 1,500 px or wider, a control in its header widens it too."
       }
     }
   ]

@@ -97,7 +97,7 @@
     {
       "step": 5,
       "kind": "demo",
-      "note": "Any other failure reads “I could not finish answering that. Please ask again.”",
+      "note": "Any other failure says plainly that the answer could not be finished, and asks you to ask again.",
       "highlight": {
         "none": "No world here fails for a reason of its own; the stop notice shown when no reply comes at all is played under “The reply never came”, below."
       }

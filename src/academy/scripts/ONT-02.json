@@ -59,11 +59,19 @@
       "kind": "demo",
       "highlight": {
         "selector": "[data-person='Odile']",
-        "note": "Each person: their name (it opens their page), their role, “Working” while at work, and what they work on. Their reports sit indented under them."
+        "note": "Each person: their name (it opens their page), their role, the accent dot while at work, and one line per place they work on."
       }
     },
     {
       "step": 5,
+      "kind": "demo",
+      "highlight": {
+        "selector": "[data-person='Odile'] ul[data-mark='reports-to']",
+        "note": "Her reports sit indented under her, on a rule; a contractor an employee briefed would sit under that employee."
+      }
+    },
+    {
+      "step": 6,
       "kind": "demo",
       "highlight": {
         "selector": "ul[aria-label='Who works on what']",
