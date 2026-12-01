@@ -215,6 +215,12 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
             </span>
           </div>
         </div>
+        {/*
+          The conversation's launcher (a phone or a tablet) belongs to the header: on a phone between who this is and the
+          actions, so the "More" menu opens under it and never over it (console-small 5 #25); on a tablet a row of its own
+          under the actions, never two screens down under the memory (console-small 5 #26).
+        */}
+        {employee.kind === "employee" && !released && <TalkLauncher className="basis-full sm:order-last" />}
         {actions.buttons}
       </header>
 
@@ -269,8 +275,6 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
             </Fold>
           </div>
         )}
-        {/* A phone or a tablet: the button that opens this employee's conversation, near the top on a phone. */}
-        {employee.kind === "employee" && !released && <TalkLauncher className="max-sm:-order-1" />}
       </div>
     </>
   );

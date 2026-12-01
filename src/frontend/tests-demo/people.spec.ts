@@ -307,3 +307,34 @@ test.describe("round six: a memory reads as a person wrote it (real-stack 5 #1)"
     await expect(lessons.first().getByRole("button", { name: "Show the evidence" })).toHaveCount(0);
   });
 });
+
+test.describe("round six: Talk sits in the employee's header on a phone and a tablet (console-small 5 #25, #26)", () => {
+  for (const [width, height, touch] of [
+    [375, 812, true],
+    [768, 1024, false],
+  ] as const) {
+    test(`at ${width}, Talk is above the figures, and the More menu never covers it`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+      const page = await context.newPage();
+      await open(page, "employee-memory");
+      const talk = page.locator("[data-talk-launcher]");
+      await expect(talk).toBeVisible();
+      const t = (await talk.boundingBox())!;
+      const figures = (await page.getByRole("region", { name: "Track record" }).boundingBox())!;
+      expect(t.y + t.height, "Talk ends above the figures").toBeLessThanOrEqual(figures.y);
+      const more = page.getByRole("main").getByRole("button", { name: "More" });
+      if (await more.count()) {
+        await more.click();
+        const menuId = await more.getAttribute("aria-controls");
+        const popover = page.locator(`[id="${menuId}"]`);
+        await expect(popover).toBeVisible();
+        // Placed under its trigger once it has opened (the menu eases in).
+        await page.waitForTimeout(400);
+        const menu = (await popover.boundingBox())!;
+        const overlap = Math.max(0, Math.min(t.y + t.height, menu.y + menu.height) - Math.max(t.y, menu.y));
+        expect(overlap, "the menu opens below Talk").toBe(0);
+      }
+      await context.close();
+    });
+  }
+});
