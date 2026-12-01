@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState, type JSX } from "react";
 import { ArrowLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { answersReleased } from "../host";
+import { answersReleased, holdingAnswers } from "../host";
 import { deviceFor } from "./device";
 import { EdgeDocument } from "./EdgeDocument";
 import {
@@ -103,16 +103,19 @@ export function HostedAppView({ ctx }: { ctx: HostedContext }): JSX.Element {
   const woke = useEffectEvent(() => ctx.onWake?.());
   useEffect(() => {
     if (!waking) return;
-    // A step that holds answers (HOST-01's "waking") holds the wake too; the timer starts once they are let go.
+    // A step that holds answers (HOST-01's "waking") holds the wake too; the timer starts once they
+    // are let go. With nothing held it starts at once, in this effect, so the wait is exactly wakeMs.
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    void answersReleased().then(() => {
+    const start = () => {
       if (cancelled) return;
       timer = setTimeout(() => {
         setWokenApp(app.id);
         woke();
       }, wakeMs);
-    });
+    };
+    if (holdingAnswers()) void answersReleased().then(start);
+    else start();
     return () => {
       cancelled = true;
       clearTimeout(timer);
