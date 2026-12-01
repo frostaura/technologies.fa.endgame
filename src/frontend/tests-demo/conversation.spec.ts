@@ -287,3 +287,210 @@ test.describe("round five", () => {
     }
   });
 });
+
+test.describe("round six", () => {
+  async function talk(page: Page) {
+    await page.getByRole("button", { name: /^Talk/ }).first().click();
+    await page.locator("[data-pane-header=sheet]").waitFor();
+    await page.waitForTimeout(400);
+  }
+
+  /** The thread in view (a sheet, a drawer or the dock), found in the page. */
+  const THREAD = "visible";
+
+  for (const [w, h] of [
+    [1280, 800],
+    [1512, 900],
+  ] as const)
+    test(`"An answer is waiting" moves the THREAD to the question and never the window (${w}, conversation 11)`, async ({ page }) => {
+      await open(page, "talk-long-history", w, h);
+      await page.waitForTimeout(800);
+      const pill = page.locator("[data-waiting-above]");
+      await expect(pill).toBeVisible();
+      await pill.click();
+      await page.waitForTimeout(1200);
+      const r = await page.evaluate((sel) => {
+        const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0 && sel === "visible").pop() as HTMLElement;
+        const q = document.querySelector("[data-approval-actions]") as HTMLElement;
+        const card = q.closest("[data-standalone-approval], [data-work-card]") as HTMLElement;
+        return { scrollY: window.scrollY, docScroll: document.documentElement.scrollTop, cardTop: card.getBoundingClientRect().top - log.getBoundingClientRect().top, actionsBottom: q.getBoundingClientRect().bottom, logBottom: log.getBoundingClientRect().bottom };
+      }, THREAD);
+      expect(r.scrollY, "the window scrolled").toBe(0);
+      expect(r.docScroll).toBe(0);
+      // The card's head sits just under the thread's top, clear of the fade, and its Approve is on screen.
+      expect(r.cardTop).toBeGreaterThanOrEqual(0);
+      expect(r.cardTop).toBeLessThanOrEqual(48);
+      expect(r.actionsBottom).toBeLessThanOrEqual(r.logBottom);
+      await expect(pill).toHaveCount(0);
+    });
+
+  for (const [w, h] of [
+    [375, 812],
+    [1280, 800],
+  ] as const)
+    test(`a 300-character link and a 120-character word stay inside their bubbles (${w}, conversation 15)`, async ({ page }) => {
+      await open(page, "quiet", w, h);
+      if (w < 640) await talk(page);
+      const box = page.getByLabel("Message Northwind");
+      await box.fill(`Look at https://example.com/${"path/".repeat(55)}end please`);
+      await box.press("Enter");
+      await expect(page.locator("[data-own-message]:visible")).toHaveCount(1);
+      await box.fill(`Then ${"W".repeat(120)} end`);
+      await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+      await box.press("Enter");
+      await expect(page.locator("[data-own-message]:visible")).toHaveCount(2);
+      const r = await page.evaluate((sel) => {
+        void sel;
+        const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
+        const box = log.getBoundingClientRect();
+        return [...log.querySelectorAll<HTMLElement>("[data-own-message], [data-own-message] *")].filter((e) => e.getBoundingClientRect().width > 0).map((e) => ({ l: e.getBoundingClientRect().left - box.left, r: box.right - e.getBoundingClientRect().right, sw: e.scrollWidth - e.clientWidth }));
+      }, THREAD);
+      for (const b of r) {
+        expect(b.l, "a bubble starts left of the thread").toBeGreaterThanOrEqual(0);
+        expect(b.r, "a bubble ends right of the thread").toBeGreaterThanOrEqual(0);
+        expect(b.sw, "a bubble's words run past it").toBeLessThanOrEqual(1);
+      }
+      await noSideways(page);
+    });
+
+  for (const [w, h] of [
+    [375, 812],
+    [1512, 900],
+  ] as const)
+    test(`"Can use" is opaque: only its own words fade, and nothing behind it shows through (${w}, conversation 34)`, async ({ page }) => {
+      await open(page, "quiet", w, h);
+      await page.getByRole("button", { name: /Learning/ }).first().click();
+      if (w < 640) await talk(page);
+      await page.getByRole("button", { name: "What it can use here" }).click();
+      const panel = page.locator("[data-composer-popover=can-use]");
+      await expect(panel).toBeVisible();
+      const r = await panel.evaluate((el) => {
+        const masked = (e: Element) => {
+          const s = getComputedStyle(e);
+          return (s.maskImage || s.webkitMaskImage || "none") !== "none";
+        };
+        const opaque = (e: Element) => /^rgb\(/.test(getComputedStyle(e).backgroundColor);
+        // A fade may only fade a box's OWN overflow: the box scrolls, and something opaque that does not fade stands behind it.
+        const fades = [el, ...el.querySelectorAll("*")].filter(masked).map((e) => {
+          let up: Element | null = e.parentElement;
+          let backed = false;
+          while (up && up !== el.parentElement) {
+            if (opaque(up) && !masked(up)) backed = true;
+            up = up.parentElement;
+          }
+          return { scrolls: e.scrollHeight > e.clientHeight, backed, self: e === el };
+        });
+        return { panelMasked: masked(el), panelOpaque: opaque(el), fades };
+      });
+      expect(r.panelMasked, "the panel itself fades: what is behind it shows through").toBe(false);
+      expect(r.panelOpaque).toBe(true);
+      for (const f of r.fades) {
+        expect(f.self).toBe(false);
+        expect(f.scrolls, "a fade on something that does not scroll").toBe(true);
+        expect(f.backed, "a fade with nothing opaque behind it").toBe(true);
+      }
+      // Nothing behind the panel is dimmed into a grey band either (conversation 35).
+      await expect(page.locator("[data-scrim]")).toHaveCount(0);
+    });
+
+  test("Actions from its button opens the menu and types nothing into the message (conversation 42)", async ({ page }) => {
+    await open(page, "quiet", 1512, 900);
+    const box = page.getByLabel("Message Northwind");
+    await box.fill("Make the kitchen app faster");
+    await page.getByRole("button", { name: "Actions" }).click();
+    await expect(page.getByRole("listbox", { name: "Actions" })).toBeVisible();
+    await expect(box).toHaveValue("Make the kitchen app faster");
+  });
+
+  /** The visible thread's box and the top of a selector's last match inside it. */
+  async function topIn(page: Page, selector: string) {
+    return page.evaluate((sel) => {
+      const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
+      const all = log.querySelectorAll<HTMLElement>(sel);
+      const el = all[all.length - 1] as HTMLElement;
+      return { rel: el.getBoundingClientRect().top - log.getBoundingClientRect().top, logH: log.clientHeight };
+    }, selector);
+  }
+
+  for (const [w, h] of [
+    [375, 812],
+    [1512, 900],
+  ] as const)
+    test(`a long reply opens on its question, never on its tail (${w}, conversation 12)`, async ({ page }) => {
+      await open(page, "talk-rich-replies", w, h);
+      if (w < 640) await talk(page);
+      await page.waitForTimeout(600);
+      const head = await topIn(page, "[data-own-message]");
+      expect(head.rel, "the newest question is above the view").toBeGreaterThanOrEqual(0);
+      expect(head.rel).toBeLessThan(head.logH / 2);
+    });
+
+  test("switching to full width lands on the newest card's head, not mid-card (conversation 2)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1512, 900);
+    await page.waitForTimeout(4500);
+    await page.getByRole("button", { name: "Open full width" }).click();
+    await page.waitForTimeout(800);
+    const card = await topIn(page, "[data-work-card]");
+    expect(card.rel, "the card's head is under the header").toBeGreaterThanOrEqual(0);
+    expect(card.rel).toBeLessThanOrEqual(40);
+  });
+
+  for (const [w, h] of [
+    [1920, 1080],
+    [2560, 1300],
+  ] as const)
+    test(`full width uses the room at ${w}: a wide column beside the panel (conversation 1)`, async ({ page }) => {
+      await open(page, "talk-plan-approval", w, h);
+      await page.getByRole("button", { name: "Open full width" }).click();
+      const column = await page.locator("[data-full-column]").boundingBox();
+      const side = await page.locator("[data-full-side]").boundingBox();
+      expect(column?.width ?? 0).toBeGreaterThanOrEqual(860);
+      // The gap either side of the column is no more than the column itself: never a narrow column in a sea of white.
+      const left = (column?.x ?? 0);
+      const right = (side?.x ?? w) - ((column?.x ?? 0) + (column?.width ?? 0));
+      expect(Math.max(left, right)).toBeLessThan(column?.width ?? 0);
+      await noSideways(page);
+    });
+
+  test("a card waiting for you: its title and Approve on screen together at 1280×800, and no stuck clock (conversation 14, 31)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1280, 800);
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => {
+      const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
+      const card = [...log.querySelectorAll<HTMLElement>("[data-work-card]")].pop() as HTMLElement;
+      const title = card.querySelector("h3") as HTMLElement;
+      const approve = [...card.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Approve") as HTMLElement;
+      const box = log.getBoundingClientRect();
+      const inView = (e: HTMLElement) => e.getBoundingClientRect().top >= box.top && e.getBoundingClientRect().bottom <= box.bottom;
+      return { title: inView(title), approve: inView(approve), timing: card.querySelector("[data-timing]")?.textContent ?? "" };
+    });
+    expect(r.title).toBe(true);
+    expect(r.approve).toBe(true);
+    expect(r.timing).not.toMatch(/Working 0 s/);
+  });
+
+  test("researchers are rows like the plan's, never boxed options (conversation 28)", async ({ page }) => {
+    await open(page, "talk-web-search-approval", 1512, 1300);
+    const boxed = await page.locator("[data-researcher]").evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopWidth !== "0px").length);
+    expect(boxed).toBe(0);
+  });
+
+  test("a part whose check needs a look is amber, never a failure (conversation 29)", async ({ page }) => {
+    await open(page, "talk-part-states", 1512, 1300);
+    await expect(page.locator("[data-needs-look]")).toHaveCount(1);
+    await expect(page.locator("[data-failure]")).toHaveCount(1);
+  });
+
+  test("collapsed, the rail says an answer is waiting, read up it (conversation 5)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1512, 900);
+    await page.getByRole("button", { name: "Collapse the pane" }).click();
+    await expect(page.locator("[data-rail-waiting]")).toBeVisible();
+    await expect(page.getByRole("button", { name: /an answer is waiting for you/ })).toBeVisible();
+    const rail = await page.locator("aside[data-dock=collapsed]").boundingBox();
+    for (const sel of ["[data-rail-waiting]", "[data-rail-busy]"]) {
+      const b = await page.locator(sel).boundingBox();
+      expect((b?.x ?? 0) - (rail?.x ?? 0), `${sel} touches the rail's left edge`).toBeGreaterThanOrEqual(8);
+      expect((rail?.x ?? 0) + (rail?.width ?? 0) - ((b?.x ?? 0) + (b?.width ?? 0)), `${sel} touches the window's edge`).toBeGreaterThanOrEqual(8);
+    }
+  });
+});

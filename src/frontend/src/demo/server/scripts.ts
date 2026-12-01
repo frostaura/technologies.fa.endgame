@@ -1482,7 +1482,8 @@ function richAnswer(world: World, scope: string, q: string, who: Employee | unde
     const role = (e: Employee) => e.role.replace(/^\w/, (c) => c.toLowerCase()).replace(/^qa\b/i, "QA");
     return [
       `${people.length === 1 ? "One person works" : `${people.length} people work`} on ${name}:`,
-      people.slice(0, 8).map((e) => `- ${personChip(e)}${e.name === e.role ? "" : ` — ${role(e)}`}: ${e.jobDescription.mandate}`).join("\n"),
+      // One separator on every row: the person, their role after a comma, then a colon (conversation 17).
+      people.slice(0, 8).map((e) => `- ${personChip(e)}${e.name === e.role ? "" : `, ${role(e)}`}: ${e.jobDescription.mandate}`).join("\n"),
       lead ? `${personChip(lead)} answers for all of it.` : `Ask any of them here, or open their record for what they remember.`,
     ];
   }

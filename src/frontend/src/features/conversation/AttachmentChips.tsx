@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { FileText, LoaderCircle, TriangleAlert, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ConversationAttachment } from "@/store/types";
 import { formatBytes, openAttachment, useAttachmentUrl, type DraftFile } from "./attachments";
@@ -55,10 +54,11 @@ export function DraftChips({ files, onRemove, imagesRefused = false, columns = 2
             <DraftChip key={f.key} file={f} why={null} onRemove={onRemove} />
           ))}
           {kept.length > shown.length && (
-            <li className="flex">
-              <Button variant="secondary" className="h-full min-h-touch w-full" onClick={() => setAll(true)} aria-label={`Show ${kept.length - shown.length} more files`}>
+            // A quiet link, lighter than the files it stands for, never the look of the main action (conversation 38).
+            <li className="flex items-center">
+              <button type="button" onClick={() => setAll(true)} aria-label={`Show ${kept.length - shown.length} more files`} className="flex min-h-touch items-center rounded-xs px-2 text-sm font-semibold text-primary-link hover:text-primary-hover">
                 +{kept.length - shown.length} more
-              </Button>
+              </button>
             </li>
           )}
           {all && kept.length > limit + 1 && (
@@ -83,7 +83,7 @@ function DraftChip({ file: f, why, onRemove }: { file: DraftFile; why: string | 
       data-refused={refused || undefined}
       className={cn("flex min-w-chip-draft items-center gap-2 rounded-xs border py-1 pl-1 pr-0.5 text-sm", refused ? "items-start border-attention-line bg-attention-tint text-attention-text" : "bg-surface text-ink")}
     >
-      <Thumb preview={f.preview} kind={f.kind} uploading={f.state === "uploading"} failed={refused} />
+      <Thumb preview={f.preview} kind={f.kind} uploading={f.state === "uploading"} failed={refused} name={f.name} />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="flex min-w-0 font-medium" title={f.name}>
           <span className="truncate">{stem}</span>
@@ -104,7 +104,23 @@ function DraftChip({ file: f, why, onRemove }: { file: DraftFile; why: string | 
   );
 }
 
-function Thumb({ preview, kind, uploading, failed }: { preview: string | null; kind: DraftFile["kind"]; uploading: boolean; failed: boolean }) {
+function Thumb({ preview, kind, uploading, failed, name }: { preview: string | null; kind: DraftFile["kind"]; uploading: boolean; failed: boolean; name: string }) {
+  // A picture waiting to go opens large, as one in the thread does, so it can be checked before it is sent (conversation 40).
+  const [from, setFrom] = useState<HTMLElement | null>(null);
+  if (preview && kind === "image" && !failed)
+    return (
+      <>
+        <button type="button" onClick={(e) => setFrom(e.currentTarget)} aria-label={`See ${name} larger`} title={`See ${name} larger`} data-draft-preview="" className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-xxs hover:ring-2 hover:ring-primary-line">
+          <img src={preview} alt="" className="size-full object-cover" />
+          {uploading && (
+            <span className="absolute inset-0 flex items-center justify-center bg-surface/70">
+              <LoaderCircle aria-hidden className="size-4 animate-spin text-primary motion-reduce:animate-none" />
+            </span>
+          )}
+        </button>
+        {from && <Lightbox url={preview} name={name} from={from} onClose={() => setFrom(null)} />}
+      </>
+    );
   return (
     <span className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-xxs bg-ground">
       {preview && kind === "image" ? <img src={preview} alt="" className="size-full object-cover" /> : failed ? <TriangleAlert aria-hidden className="size-4" /> : <FileText aria-hidden className="size-4 text-ink-muted" />}

@@ -162,3 +162,14 @@ describe("a long build stays cheap to read", () => {
     expect(w.parts[0]?.tools.actions.length).toBeLessThanOrEqual(200);
   });
 });
+
+describe("a check that needs a look (conversation 29)", () => {
+  it("stays 'needs a look' when its task then ends unsuccessfully, never a failure", () => {
+    const log = buildLog();
+    log.push(e("evaluation.failed", { item: "r1", round: 1, final: true, needsLook: true, summary: "Not sent back for repair: the check needs a look." }));
+    log.push(e("task.failed", { taskId: "t1", summary: "The check needs a look." }));
+    log.push(e("run.finished", { status: "failed" }));
+    const w = deriveWork(log, "normal");
+    expect(w.parts[0]?.state).toBe("needs-look");
+  });
+});

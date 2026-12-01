@@ -62,11 +62,16 @@ function useChipTitles(box: RefObject<HTMLDivElement | null>, probe: RefObject<H
  */
 const INLINE = "[&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_a[data-chip]]:inline-block [&_a[data-chip]]:max-w-full [&_a[data-chip]]:truncate [&_a[data-chip]]:align-bottom [&_a[data-chip]]:ml-0 [&_p_code]:border-0 [&_p_code]:bg-quiet [&_p_code]:px-1 [&_p_code]:py-0 [&_p_code]:box-decoration-slice [&_li_code]:border-0 [&_li_code]:bg-quiet [&_li_code]:px-1 [&_li_code]:py-0 [&_a[data-chip]]:mr-0";
 
+/** In a row drawn as a card, each figure ends at one right edge in tabular numerals, so a card's figures form a column (conversation 18). */
+const FIGURES = "[&_.tbl-cell[data-kind=figure]]:tabular-nums [&_.tbl-cell[data-kind=figure]>*:last-child]:text-right";
+
 function ReplyTable({ head, rows, figures }: { head: string[]; rows: string[][]; figures: boolean[] }) {
   // The first column names the row; a right-aligned column is a figure; the rest are text.
-  const columns: Column[] = head.map((h, c) => ({ key: `c${c}`, header: h, kind: c === 0 ? "grow" : figures[c] ? "figure" : "text" }));
+  // A name column beside figures only takes a share like theirs, so no figure header wraps beside a half-empty name (conversation 19).
+  const allFigures = figures.slice(1).every(Boolean);
+  const columns: Column[] = head.map((h, c) => ({ key: `c${c}`, header: h, kind: c === 0 ? (allFigures ? "text" : "grow") : figures[c] ? "figure" : "text" }));
   return (
-    <Table label={head.join(", ")} columns={columns} at="narrow" className="shadow-none [&_.tbl-head]:px-3 [&_li]:px-3 [&_li]:py-2.5" testId="reply-table">
+    <Table label={head.join(", ")} columns={columns} at="narrow" className={cn("shadow-none [&_.tbl-head]:px-3 [&_li]:px-3 [&_li]:py-2.5", FIGURES)} testId="reply-table">
       {rows.map((row, r) => (
         <TableRow key={r} data-reply-row="">
           {row.map((cell, c) => (

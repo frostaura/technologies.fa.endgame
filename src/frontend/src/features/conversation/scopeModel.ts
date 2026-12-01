@@ -112,9 +112,15 @@ export interface Target {
 }
 
 export function targetsOf(contents: ScopeContents, selection: { scope: string; employeeId?: string }): Target[] {
+  // Each person once, and where they work on the second line, so two people of one name are told apart (real-stack 5).
+  const seen = new Set<string>();
   const employees: Target[] = contents.employees
-    .filter((e) => e.worker.id !== selection.employeeId)
-    .map((e) => ({ key: `e:${e.worker.id}`, label: e.worker.name, detail: e.worker.role, kind: "employee", scope: e.scope, trail: e.trail, employeeId: e.worker.id }));
+    .filter((e) => e.worker.id !== selection.employeeId && !seen.has(e.worker.id) && !!seen.add(e.worker.id))
+    .map((e) => {
+      const place = e.trail[e.trail.length - 1] ?? null;
+      const role = e.worker.role && e.worker.role.toLowerCase() !== e.worker.name.toLowerCase() ? e.worker.role : null;
+      return { key: `e:${e.worker.id}`, label: e.worker.name, detail: [role, place].filter(Boolean).join(" · ") || "Employee", kind: "employee" as const, scope: e.scope, trail: e.trail, employeeId: e.worker.id };
+    });
   const apps: Target[] = contents.apps.filter((a) => a.scope !== selection.scope).map((a) => ({ key: `a:${a.app.id}`, label: a.app.name, detail: `App in ${a.project.name}`, kind: "app", scope: a.scope, trail: a.trail }));
   return [...employees, ...apps];
 }

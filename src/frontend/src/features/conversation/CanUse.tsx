@@ -165,7 +165,7 @@ function Row({ icon, name, about }: { icon: ReactNode; name: string; about?: Rea
 
 function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-touch cursor-pointer items-center gap-3 rounded-xs px-1 hover:bg-ground">
+    <label className="relative flex min-h-touch cursor-pointer items-center gap-3 rounded-xs px-1 hover:bg-ground">
       <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span aria-hidden className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary motion-reduce:transition-none", on ? "bg-primary" : "bg-border-strong")}>
         <span className={cn("absolute left-0.5 top-0.5 size-4 rounded-full bg-surface shadow-toggle transition-transform motion-reduce:transition-none", on && "translate-x-4")} />

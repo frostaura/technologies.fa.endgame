@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, IdCard, Maximize2, MessageCircle, Minimize2, MoveHorizontal, PanelRightClose, Paperclip, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronsLeft, ChevronsRight, IdCard, Maximize2, MessageCircle, Minimize2, PanelRightClose, Paperclip, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -32,7 +32,7 @@ import { answeredAt, interrupted, receiptsOf, segmentsOf, turnsOf, type HistoryT
 import { useDraftFiles } from "../conversation/useDraftFiles";
 import { useOpenAtLatestCard } from "../conversation/threadOpening";
 import { useKeyboardInset } from "../conversation/useKeyboardInset";
-import { useWaitingAbove } from "../conversation/useWaitingAbove";
+import { answerWaiting, scrollToWaiting, useWaitingAbove } from "../conversation/useWaitingAbove";
 import { WorkCard } from "../conversation/WorkCard";
 import { CardApproval } from "../conversation/CardApproval";
 import { ReplyText } from "../conversation/ReplyText";
@@ -97,7 +97,6 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   const [dragging, setDragging] = useState(false);
   // A phone's sheet gives way to the on-screen keyboard: its foot is padded by what the keyboard covers (console-small 3).
   const keyboard = useKeyboardInset(inSheet);
-  const [threadBox, setThreadBox] = useState<HTMLDivElement | null>(null);
   const [said, setSaid] = useState("");
   const announce = useCallback((text: string) => setSaid(text), []);
 
@@ -170,9 +169,11 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   const answerer = selection.kind === "employee" ? name : null;
 
   const rail = variant === "docked" && !!dock?.collapsed;
+  // The runs of this conversation, turns and the work they started: the rail says when one waits for an answer (conversation 5).
+  const ownRuns = [...(turns ?? []).flatMap((t) => [t.runId, ...t.started.map((x) => x.runId)]), ...messages.flatMap((m) => (m.runId ? [m.runId] : []))];
   // Under DRAWER_UNTIL the rail stays, and the pane opens over the page's edge as a drawer (console-small 1).
   const inDrawer = rail && !!dock?.drawerOpen;
-  if (rail && !inDrawer) return <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} onOpen={() => dock.setCollapsed(false)} />;
+  if (rail && !inDrawer) return <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} runIds={ownRuns} onOpen={() => dock.setCollapsed(false)} />;
 
   const full = variant === "full";
   // Full width on a wide window: the thread keeps its reading width, and the room beside it holds the work and who is at it.
@@ -202,17 +203,17 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
         <PaneHeader selection={selection} name={name} inSheet={inSheet} onEmployeePage={onEmployeePage} busy={busy} onGo={go} full={full} />
         {!inSheet && !full && <AlsoHappening busy={busy} />}
 
-        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", full && "mx-auto w-full max-w-prose px-4 3xl:px-0")}>
-        <div ref={setThreadBox} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", full && cn("mx-auto w-full px-4 xl:px-0", FULL_COLUMN))}>
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             ref={logRef}
             role="log"
             aria-live="off"
             aria-label={`Conversation with ${name}`}
             data-thread=""
-            className={cn("fade-y flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain py-5", full ? "px-0" : "px-4", inSheet && "pr-3")}
+            className={cn("fade-y flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain scroll-py-8 py-5", full ? "px-0" : "px-4", inSheet && "pr-3")}
           >
-            <div className={cn("flex w-full flex-col gap-5", empty && "mt-auto")} data-full-column={full || undefined}>
+            <div className={cn("flex w-full flex-col gap-5", empty && "my-auto")} data-full-column={full || undefined}>
               {history.kind === "loading" && (
                 <div role="status" aria-busy="true" data-state="loading" className="flex flex-col gap-3.5">
                   <span className="sr-only">Loading what was said before</span>
@@ -259,7 +260,7 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
           // Docked just above the composer, outside the log so it is never over what was said, and not read out as part of it.
           <div className="flex shrink-0 flex-wrap justify-center gap-2 bg-surface pb-1 pt-1.5">
             {waitingAbove && (
-              <Button size="sm" variant="secondary" onClick={() => waitingAbove.closest("[data-standalone-approval], [data-work-card]")?.scrollIntoView({ block: "start", behavior: "smooth" })} className="rounded-full shadow-raised" data-waiting-above="">
+              <Button size="sm" variant="secondary" onClick={() => scrollToWaiting(logRef.current, waitingAbove)} className="rounded-full shadow-raised" data-waiting-above="">
                 <ArrowUp aria-hidden className="size-4" />
                 An answer is waiting
               </Button>
@@ -295,13 +296,12 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
               onStop={() => lastRun && void control({ id: lastRun, action: "cancel" })}
               onSend={submit}
               inSheet={inSheet}
-              scrimTarget={threadBox}
             />
           </div>
         </div>
         </div>
         </div>
-        {full && <FullWidthSide busy={busy} started={started} files={sentFiles} />}
+        {full && (busy.length > 0 || started.length > 0 || sentFiles.length > 0) && <FullWidthSide busy={busy} started={started} files={sentFiles} />}
 
         {dragging && (
           <div aria-hidden className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-primary bg-primary-tint/90 text-primary-hover">
@@ -318,7 +318,7 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   if (!inDrawer) return pane;
   return (
     <>
-      <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} onOpen={() => dock.setCollapsed(false)} />
+      <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} runIds={ownRuns} onOpen={() => dock.setCollapsed(false)} />
       <Drawer onClose={() => dock.setCollapsed(true)} inputId={inputId}>
         {pane}
       </Drawer>
@@ -365,7 +365,7 @@ function Drawer({ onClose, inputId, children }: { onClose: () => void; inputId: 
 }
 
 /**
- * Full width on a wide window (from 3xl): a panel the pane's whole height at its right edge, on its own ground under a
+ * Full width on a wide window (from xl), when it has something to list: a panel the pane's whole height at its right edge, on its own ground under a
  * rule — who is at work at this level, the work this conversation started (each a press from its card) and the files
  * sent in it — so the room the page gave up is used, and nothing floats in it (conversation 1).
  */
@@ -373,7 +373,7 @@ function FullWidthSide({ busy, started, files }: { busy: Busy[]; started: { runI
   const work = started.filter((s, i) => started.findIndex((x) => x.runId === s.runId) === i).reverse();
   const sent = files.filter((f, i) => files.findIndex((x) => x.id === f.id) === i).reverse();
   return (
-    <aside aria-label="Beside the conversation" data-full-side="" className="hidden w-aside-wide shrink-0 flex-col gap-6 overflow-y-auto border-l bg-ground px-6 py-5 3xl:flex">
+    <aside aria-label="Beside the conversation" data-full-side="" className="hidden w-aside shrink-0 flex-col gap-6 overflow-y-auto border-l bg-ground px-6 py-5 xl:flex 3xl:w-aside-wide">
       <section className="flex flex-col gap-2">
         <h3 className="text-eyebrow font-semibold uppercase text-ink-muted">At work here</h3>
         {busy.length === 0 ? (
@@ -490,6 +490,7 @@ function scopeCrumbs(selection: Selection): { label: string; selection: Selectio
  */
 function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full }: { selection: Selection; name: string; inSheet: boolean; onEmployeePage: boolean; busy: Busy[]; onGo: (s: Selection) => void; full: boolean }) {
   const dock = useDockLayout();
+  // The hint is one line, never two, so the header's height moves by one line at most between levels (conversation 6).
   const hint =
     selection.kind === "organisation"
       ? "Select a division, project or employee to narrow this."
@@ -523,34 +524,40 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
       </header>
     );
   return (
-    <header data-pane-header="docked" className={cn("flex shrink-0 border-b px-4 py-3 low:py-1.5", full && "justify-center 3xl:px-0")}>
+    <header data-pane-header="docked" className={cn("flex shrink-0 border-b px-4 py-3 low:py-1.5", full && "justify-center xl:px-0")}>
       {/* Full width: the header keeps to the conversation's own column, as the thread and the composer do. */}
       {/*
         Two rows: the level across the top, beside the pane's controls, so it has the header's width and stays one line
         (conversation 12); then who is talked to, the title with the whole width under it. A low window: one line.
       */}
-      <div className={cn("flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 low:flex-nowrap", full && "max-w-prose")}>
+      <div className={cn("flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 low:flex-nowrap", full && FULL_COLUMN)}>
         <span className="order-1 flex min-w-0 flex-1 low:hidden">{level}</span>
         <span aria-hidden className="order-2 basis-full low:hidden" />
         <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="md" shape={selection.kind === "employee" ? "round" : "square"} className="order-3 low:hidden" />
-        <div className="order-3 flex min-w-0 flex-1 flex-col low:flex-row low:items-center low:gap-2">
+        <div className="order-3 flex min-h-10 min-w-0 flex-1 flex-col justify-center low:min-h-0 low:flex-row low:items-center low:gap-2">
           <h2 className="wrap-balance line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal low:line-clamp-1 low:min-w-0 low:flex-1 low:text-sm" title={`Talking to ${name}`}>
             Talking to {name}
           </h2>
-          {hint && <span className="line-clamp-2 text-xs text-ink-muted low:hidden">{hint}</span>}
+          {hint && (
+            <span className="truncate text-xs text-ink-muted low:hidden" title={hint}>
+              {hint}
+            </span>
+          )}
         </div>
+        {/* The record sits by the name it belongs to, so the level line keeps the room beside the controls (conversation 7). */}
+        {record && <span className="order-3 -my-1.5 shrink-0 low:order-4">{record}</span>}
         {busy.length > 0 && (
-          // A low window, and full width below 3xl, say the work under way as a count beside the title (conversation 2).
-          <span className={cn("order-3 hidden low:block", full && "block 3xl:hidden")}>
+          // A low window, and full width below xl, say the work under way as a count beside the title (conversation 2).
+          <span className={cn("order-3 hidden low:block", full && "block xl:hidden")}>
             <BusyCount busy={busy} />
           </span>
         )}
         <div className="order-1 -my-1.5 -mr-2 flex shrink-0 items-center low:order-4 low:my-0" role="group" aria-label="The pane">
-          {record}
           {/* Wider only where the page has room to give it: never laid over the page (conversation 1). */}
           {dock && !dock.full && dock.canWiden && (
-            <HeaderButton label={dock.wide ? "Make the pane narrower" : "Make the pane wider"} onClick={() => dock.setWide(!dock.wide)} pressed={dock.wide}>
-              <MoveHorizontal aria-hidden className="size-4" />
+            // Two glyphs for two acts, no pressed state: wider points out to the page, narrower back to the edge (conversation 3).
+            <HeaderButton label={dock.wide ? "Make the pane narrower" : "Make the pane wider"} onClick={() => dock.setWide(!dock.wide)}>
+              {dock.wide ? <ChevronsRight aria-hidden className="size-4" /> : <ChevronsLeft aria-hidden className="size-4" />}
             </HeaderButton>
           )}
           {dock && (
@@ -654,7 +661,7 @@ function AlsoHappening({ busy }: { busy: Busy[] }) {
   const first = busy[0];
   if (!first) return null;
   return (
-    // Full width says it as a count in the header, and from 3xl in the panel beside the thread (conversation 2).
+    // Full width says it as a count in the header, and from xl in the panel beside the thread (conversation 2).
     <div data-also-happening="" className="relative z-10 shrink-0 border-b bg-ground px-4 text-sm text-ink-muted shadow-card low:hidden">
       <ul className="flex flex-col pb-0.5">
         {(open ? busy : [first]).map((w, i) => (
@@ -682,8 +689,9 @@ function AlsoHappening({ busy }: { busy: Busy[] }) {
  * one border (conversation 4): who it is, a chat mark, its name read up the rail, typing dots while a reply is written,
  * the number at work here as a badge under the name, and a marker when a reply arrived while it was closed.
  */
-function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Selection; name: string; live: boolean; busy: number; onOpen: () => void }) {
+function CollapsedRail({ selection, name, live, busy, runIds, onOpen }: { selection: Selection; name: string; live: boolean; busy: number; runIds: string[]; onOpen: () => void }) {
   const [unread, setUnread] = useState(false);
+  const waiting = useAppSelector((s) => answerWaiting(s.runs, runIds));
   const was = useRef(live);
   useEffect(() => {
     // A reply that finished while the pane was closed is news.
@@ -695,7 +703,7 @@ function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Sel
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Open the conversation with ${name}${unread ? ": a new reply" : ""}${busy > 0 ? `, ${busy} at work here` : ""}`}
+        aria-label={`Open the conversation with ${name}${waiting ? ": an answer is waiting for you" : unread ? ": a new reply" : ""}${busy > 0 ? `, ${busy} at work here` : ""}`}
         title={`Talk to ${name}`}
         className="flex h-full w-full flex-col items-center gap-3 py-4 text-ink-muted hover:bg-ground hover:text-ink"
       >
@@ -704,6 +712,13 @@ function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Sel
           {unread && <span data-unread="" className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-surface bg-primary" />}
         </span>
         <MessageCircle aria-hidden className="size-5 text-primary" />
+        {waiting && (
+          // An answer waits: said on the rail in the waiting tone, read up it like the name (conversation 5).
+          <span data-rail-waiting="" title="An answer is waiting for you" className="flex flex-col items-center gap-1.5 text-warn-text">
+            <span aria-hidden className="size-2 rounded-full bg-warn" />
+            <span className="text-vertical whitespace-nowrap text-xs font-semibold">Needs you</span>
+          </span>
+        )}
         <span className="text-vertical max-h-64 truncate text-sm font-semibold text-ink">Talk to {name}</span>
         {live && (
           <span className="flex flex-col items-center gap-1 text-xs" role="img" aria-label="A reply is being written">
@@ -712,12 +727,10 @@ function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Sel
         )}
         {busy > 0 && (
           // The work under way, said as such: a live dot, the count and "at work" under it — never a bare digit (conversation 8).
-          <span data-rail-busy="" title={`${busy} at work here`} className="flex flex-col items-center gap-0.5 text-primary-hover">
-            <span className="flex items-center gap-1 text-xs font-semibold tabular-nums">
-              <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
-              {busy}
-            </span>
-            <span className="text-eyebrow font-semibold text-ink-muted">at work</span>
+          // Read up the rail like the name, clear of both its edges (conversation 4, console-desktop 12).
+          <span data-rail-busy="" title={`${busy} at work here`} className="flex flex-col items-center gap-1.5 text-primary-hover">
+            <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+            <span className="text-vertical whitespace-nowrap text-xs font-semibold tabular-nums">{busy} at work</span>
           </span>
         )}
       </button>
@@ -733,7 +746,7 @@ function EmptyThread({ selection, name, suggestions, canStart, canAddress, onPic
   return (
     <div data-state="empty" className="flex flex-col gap-4 py-2">
       <div className="flex flex-col gap-1.5">
-        <p className="wrap-balance font-display text-lg font-semibold text-ink">{employee ? `Ask ${name} anything about its work` : `Ask about ${name}, or tell it what to change`}</p>
+        <p className="font-display text-lg font-semibold text-ink [text-wrap:pretty]">{employee ? `Ask ${name} anything about its work` : `Ask about ${name}, or tell it what to change`}</p>
         <p className="text-sm text-ink-muted">
           {employee ? `${name} answers from its job and what it remembers, and can take on work you give it.` : `${covers}${canStart ? " It can also start work here, asking you first." : ""}`}
         </p>
@@ -746,7 +759,7 @@ function EmptyThread({ selection, name, suggestions, canStart, canAddress, onPic
             <li key={s}>
               <button type="button" onClick={() => onPick(s)} className="flex min-h-touch w-full items-center gap-2.5 rounded-xs border bg-surface px-3.5 py-2 text-left text-sm text-ink-body shadow-card transition hover:border-primary-line hover:bg-primary-tint hover:text-ink motion-reduce:transition-none">
                 <MessageCircle aria-hidden className="size-4 shrink-0 text-primary" />
-                <span className="min-w-0">{s}</span>
+                <span className="min-w-0 [text-wrap:pretty]">{s}</span>
               </button>
             </li>
           ))}
@@ -757,6 +770,12 @@ function EmptyThread({ selection, name, suggestions, canStart, canAddress, onPic
 }
 
 const NONE: ChatMessage[] = [];
+
+/** Full width: the one column the header, thread and composer share — reading width, wider on a very wide screen (conversation 1). */
+const FULL_COLUMN = "max-w-prose 3xl:max-w-4xl";
+
+/** Every bubble and everything in it: never wider than its column, a long link or word broken anywhere (conversation 15). */
+const BREAKS = "min-w-0 [overflow-wrap:anywhere]";
 
 let sequence = 0;
 function newMessageId(): string {
@@ -772,11 +791,12 @@ function Sender({ name, mine = false }: { name: string; mine?: boolean }) {
 function OwnBubble({ who, text, attachments, at = null, sending = false, children }: { who: string; text: string; attachments: ConversationAttachment[]; at?: string | null; sending?: boolean; children?: ReactNode }) {
   const time = timeOf(at);
   return (
-    <div className="flex max-w-bubble flex-col gap-1.5 self-end" data-own-message="">
+    // A long link or word breaks anywhere rather than widening the bubble past the pane (conversation 15).
+    <div className={cn("flex max-w-bubble flex-col gap-1.5 self-end", BREAKS)} data-own-message="">
       <Sender name={who} mine />
       <SentAttachments files={attachments} />
       {text && (
-        <p title={time ?? undefined} className={cn("self-end whitespace-pre-line break-words rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", sending && "opacity-70")}>
+        <p title={time ?? undefined} className={cn("self-end whitespace-pre-line rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", sending && "opacity-70")}>
           {text}
         </p>
       )}
@@ -805,7 +825,7 @@ function DayDivider({ day }: { day: string }) {
 
 function Bubble({ lines, live }: { lines: SaidLine[]; live: boolean }) {
   return (
-    <div data-reply={live ? "live" : "earlier"} {...(live ? { [ARRIVAL]: "" } : {})} className="flex max-w-reply flex-col gap-2 self-start rounded-md rounded-bl-xs bg-ground px-4 py-3.5">
+    <div data-reply={live ? "live" : "earlier"} {...(live ? { [ARRIVAL]: "" } : {})} className={cn("flex max-w-reply flex-col gap-2 self-start rounded-md rounded-bl-xs bg-ground px-4 py-3.5", BREAKS)}>
       {lines.map((m) => (
         <ReplyText key={m.seq} text={m.text} />
       ))}
@@ -984,7 +1004,7 @@ function Steps({ steps, runId, toolCalls }: { steps: string[]; runId: string; to
   return (
     <div data-steps="" className="flex max-w-reply flex-col items-start text-sm">
       {/* The steps and the way to the whole run on one row, so the link belongs to it (conversation 25). */}
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3">
+      <div className="flex w-full min-w-0 items-start gap-x-3">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-touch min-w-0 items-start gap-2 rounded-xs py-1 text-left text-ink-muted hover:text-ink">
         <Icon name="plan" className="mt-0.5 size-4 shrink-0" />
         <span className="min-w-0">
@@ -994,7 +1014,7 @@ function Steps({ steps, runId, toolCalls }: { steps: string[]; runId: string; to
         </span>
         <ChevronDown aria-hidden className={cn("mt-0.5 size-4 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
       </button>
-      <Link href={paths.run(runId)} className={cn("flex shrink-0 items-center gap-0.5 rounded-xs text-xs font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+      <Link href={paths.run(runId)} className="mt-1 flex min-h-touch shrink-0 items-start gap-0.5 rounded-xs pt-0.5 text-xs font-semibold text-primary-link hover:text-primary-hover">
         See how it got there
         <ArrowUpRight aria-hidden className="size-3.5" />
       </Link>
@@ -1025,7 +1045,7 @@ function Notice({ text, budget, finished = false }: { text: string; budget: bool
       <div className="flex flex-col gap-2">
         {text}
         {budget && (
-          <Link href={paths.credits()} className="self-start rounded-xs font-semibold underline">
+          <Link href={paths.credits()} className={cn("self-start rounded-xs font-semibold text-primary-link hover:text-primary-hover", TAP)}>
             See credits
           </Link>
         )}
@@ -1036,6 +1056,8 @@ function Notice({ text, budget, finished = false }: { text: string; budget: bool
 
 /** A turn that ended with nothing said for it: said plainly, the whole width of a reply, and asked again in one press under it (conversation 26). */
 function Interrupted({ why, onRetry }: { why: string | null; onRetry?: () => void }) {
+  // Tried again: the question is asked again below, so this one says so and offers no second way (conversation 23).
+  const [tried, setTried] = useState(false);
   return (
     <div role="status" data-interrupted="" className="flex w-full max-w-reply flex-col items-start gap-2 rounded-md border border-attention-line bg-attention-wash px-3.5 py-3 text-sm">
       <p className="flex gap-2.5">
@@ -1045,12 +1067,25 @@ function Interrupted({ why, onRetry }: { why: string | null; onRetry?: () => voi
           {why && <span className="text-ink-body"> {why}</span>}
         </span>
       </p>
-      {onRetry && (
-        <Button size="sm" variant="secondary" className="ml-6" onClick={onRetry}>
-          <RotateCcw aria-hidden className="size-4" />
-          Try again
-        </Button>
-      )}
+      {onRetry &&
+        (tried ? (
+          <p data-tried-again="" className="ml-6 text-xs font-semibold text-ink-muted">
+            Tried again below
+          </p>
+        ) : (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="ml-6"
+            onClick={() => {
+              setTried(true);
+              onRetry();
+            }}
+          >
+            <RotateCcw aria-hidden className="size-4" />
+            Try again
+          </Button>
+        ))}
     </div>
   );
 }
