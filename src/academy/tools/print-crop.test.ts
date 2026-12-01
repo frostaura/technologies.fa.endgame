@@ -149,3 +149,28 @@ describe("a step that repeats the step before's picture (round five: 40)", () =>
     expect(ringBands([null], b(0, 0, 10, 10))).toEqual([]);
   });
 });
+
+describe("round six (academy 35, 38): a picture never cuts its own ring, and never shrinks to a sliver", () => {
+  it("pictures a dialog's ring whole when the ring reaches past the dialog's padding", () => {
+    const dialog = b(300, 200, 500, 260);
+    const ring = b(280, 180, 540, 330);
+    const crop = cropFor(scene({ target: b(320, 380, 460, 40), ring, dialog, ancestors: [{ box: dialog, card: true }] }));
+    expect(contains(crop.box, ring)).toBe(true);
+  });
+
+  it("pictures a card's ring whole, or does not picture the card alone", () => {
+    const card = b(200, 200, 400, 200);
+    const ring = b(190, 190, 420, 250);
+    const crop = cropFor(scene({ target: b(220, 380, 200, 40), ring, ancestors: [{ box: b(220, 380, 200, 40), card: false }, { box: card, card: true }] }));
+    expect(contains(crop.box, ring)).toBe(true);
+  });
+
+  it("grows a crop trimmed to a thin strip back to the least that can be recognised", () => {
+    // A wordmark alone in an otherwise empty header band, ringed: trimmed to the mark it would be a sliver.
+    const target = b(20, 14, 90, 24);
+    const crop = cropFor(scene({ target, ring: b(16, 10, 98, 32), lines: [line(48, 18, 60, 12)] }));
+    expect(crop.box.width).toBeGreaterThanOrEqual(CROP.floorWidth);
+    expect(crop.box.height).toBeGreaterThanOrEqual(CROP.floorHeight);
+    expect(contains(crop.box, target)).toBe(true);
+  });
+});

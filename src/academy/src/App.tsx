@@ -3,6 +3,7 @@ import { LEVELS, type Level } from "./content/types.ts";
 import { useLocation, href } from "./lib/router.ts";
 import { flow, isOperator } from "./lib/data.ts";
 import { Shell } from "./components/Shell.tsx";
+import { PageError } from "./components/PageError.tsx";
 import { Cover } from "./pages/Cover.tsx";
 import { Learn, PathPage } from "./pages/Learn.tsx";
 import { AreaPage, Browse, ReachPage, RolePage } from "./pages/Browse.tsx";
@@ -74,7 +75,7 @@ export function App() {
   return (
     <Shell operator={operator} player={head === "flow"}>
       <Title text={operator && !head.startsWith("flow") ? `Operator handbook · ${TITLE}` : title} />
-      {page}
+      <PageError resetKey={`${head}/${a}`}>{page}</PageError>
     </Shell>
   );
 }

@@ -11,11 +11,13 @@ export const ui = {
   success: `${pill} bg-success-text text-primary-ink hover:bg-ink`,
   quiet: `${pill} border text-ink hover:bg-ground`,
   /**
-   * A quiet control that is often off (nothing to export yet): off, it is a flat grey pill with its
-   * words in the muted ink and no edge — plainly not pressable, still legible, and never a dashed
-   * outline that reads as a placeholder. A line beside it says why it is off.
+   * A quiet control that is often off (nothing to export yet). On, it is the quiet pill with a firm
+   * edge; off, it is LIGHTER than that, never heavier: a faint hairline, no fill, its words in the
+   * muted ink at reduced strength — plainly not pressable, and never a filled grey pill that reads as
+   * more clickable than the outline beside it, nor a dashed outline that reads as a placeholder. A
+   * line beside it says why it is off.
    */
-  quietOff: `${shape} border text-ink hover:bg-ground disabled:cursor-not-allowed disabled:border-transparent disabled:bg-quiet disabled:text-ink-muted disabled:hover:bg-quiet`,
+  quietOff: `${shape} border border-border-strong bg-surface text-ink hover:bg-ground disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-ink-muted/60 disabled:hover:bg-transparent`,
   danger: `${pill} bg-attention-text text-primary-ink hover:bg-attention-strong`,
   /** A square, label-less control with an accessible name: 44 px, the smallest comfortable touch. */
   icon: "inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-ground disabled:cursor-not-allowed disabled:opacity-40",
@@ -31,6 +33,12 @@ export const ui = {
   chip: "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-body",
   /** A figure: the body face's fixed-width digits (the display face's flagged "1" reads heavier than its neighbours), so numbers line up and never jump. */
   figure: "font-sans font-bold tabular-nums tracking-tight text-ink",
+  /**
+   * A flow's id, the one way it is set everywhere it is shown (lists, search, the cover, progress,
+   * the PDFs): the accent's link ink, monospace, semibold, never broken at its hyphen. Its size
+   * follows the line it sits in.
+   */
+  id: "whitespace-nowrap font-mono font-semibold text-primary-link",
   /** A link set as text, on paper and on screen alike. */
   textLink: "font-medium text-primary-link underline decoration-primary-line underline-offset-4 hover:decoration-primary",
 } as const;

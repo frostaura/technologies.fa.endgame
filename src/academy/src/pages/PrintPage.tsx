@@ -10,6 +10,7 @@ import { stepOf } from "../bridge/player.ts";
 import { sentence } from "../content/text.ts";
 import type { ScriptStep } from "../content/scripts.ts";
 import { printMmPerPx } from "../theme/tokens.ts";
+import { ui } from "../components/ui.ts";
 
 /** A step's print picture: its file under ./shots/, and (from `make academy-shots`) its size in the console's CSS pixels. */
 interface Paper {
@@ -163,7 +164,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
               {s.flows.map((f) => (
                 <li key={f.id} className="break-inside-avoid border-b border-border/60 py-1">
                   <a href={`#flow-${f.id}`} className="grid grid-cols-contents items-baseline gap-x-3 text-ink no-underline">
-                    <span className="font-mono font-semibold text-primary-link">{f.id}</span>
+                    <span className={ui.id}>{f.id}</span>
                     {/* A title that wraps hangs under its own first word, clear of the id. */}
                     {/* Two flows of one title (one the organisation's, one the operator's) say where each sits. */}
                     <span className="min-w-0">{f.title}{s.flows.filter((o) => o.title === f.title).length > 1 && <span className="text-ink-muted"> · {area(f.area)?.title ?? `area ${f.area}`}</span>}</span>
@@ -246,7 +247,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
             return (
               <article key={f.id} id={`flow-${f.id}`} className={`${n ? "mt-10 border-t pt-6" : "mt-6"}`}>
                 <div className="break-inside-avoid">
-                  <p className="font-mono text-xs font-semibold text-primary-link">{f.id}</p>
+                  <p className={`${ui.id} text-xs`}>{f.id}</p>
                   <h3 className="mt-1 whitespace-pre-wrap wrap-balance font-display text-2xl font-semibold">{f.title}</h3>
                   {f.whatYouLearn && <p className="mt-2 text-base text-ink-body"><Inline text={sentence(f.whatYouLearn)} plainIds /></p>}
                   {f.who && <p className="mt-2 text-xs text-ink-muted">Who: <Inline text={f.who} plainIds /> · Starts at: <Inline text={f.startsAt} plainIds /></p>}

@@ -136,6 +136,19 @@ export function required(units: number): number {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Not a letter, a digit or a hyphen: a whole word ends here ("run" is not a word of "first-run", nor "13" of "KIT-13"). */
+const EDGE = "[\\p{L}\\p{N}-]";
+
+/** A word in any of its `forms`, standing whole: never inside a longer word or a hyphenated one. */
+export function wholeWord(word: string): RegExp {
+  return new RegExp(`(?<!${EDGE})(?:${forms(word).map(escape).join("|")})(?!${EDGE})`, "iu");
+}
+
+/** The start of a word still being typed: it opens a whole word ("passke" opens "passkey"). */
+function wordStart(word: string): RegExp {
+  return new RegExp(`(?<!${EDGE})${escape(word)}`, "iu");
+}
+
 /** The query's words, in order and next to each other ("god mode", "God-mode"), as one pattern. */
 function phrase(units: Unit[]): RegExp | null {
   if (units.length < 2) return null;
@@ -145,16 +158,15 @@ function phrase(units: Unit[]): RegExp | null {
 /**
  * Searches for flows that match every meaningful word of the query (see `required`), ranked:
  *
- * 1. the flow the query names by its id;
+ * 1. the flow the query names by its id — typed whole ("RUN-13") or as words ("run 13");
  * 2. flows whose title, then whose text, has the query's words as one phrase ("God mode");
  * 3. flows that match more of the words, then by relevance.
  *
- * A word counts when the flow has it whole or in one of its `forms`. Prefix and typo matches are
- * used only when no flow matches every word that way — so a word half typed still finds something,
- * but "mode" never pulls in every flow that says "model", nor "build" every flow for a Builder. A
- * hyphenated word (an id, "invite-only") matched in its parts alone is the same kind of loose match.
- *
- * `text`, where given, is each flow's title and full text, for the phrase ranking.
+ * A word counts only where the flow's text has it as a whole word, or in one of its `forms`: "run"
+ * is not found in "first-run", nor "13" in another flow's id "AST-13", nor "mode" in "model". Only
+ * when no flow has every word that way is the last word read as the start of a word still being
+ * typed ("passke"). `text` is each flow's title and full text; without it (a bare index) the words
+ * the index matched stand in for it.
  */
 export function search(index: MiniSearch<SearchDoc>, query: string, allow: (id: string) => boolean, limit = 12, text?: (id: string) => { title: string; body: string } | undefined): Hit[] {
   const q = query.trim();
@@ -171,37 +183,48 @@ export function search(index: MiniSearch<SearchDoc>, query: string, allow: (id: 
     tokenize: (t) => t.split(" ").filter(Boolean),
   });
   const need = required(units.length);
-  const exact = q.toUpperCase();
+  // The flow the query names: typed as its id, or as the id's words ("run 13" names RUN-13).
+  const named = new Set([q.toUpperCase(), units.map((u) => u.whole).join("-").toUpperCase()]);
   const whole = units.map((u) => new Set(forms(u.whole)));
-  const marks = [...new Set(units.flatMap((u) => [u.whole, ...u.parts]).flatMap(forms))];
+  const exactRe = units.map((u) => wholeWord(u.whole));
+  const lastRe = wordStart(units[units.length - 1]?.whole ?? "");
+  // The words to mark: each in its forms, and the words joined by hyphens ("God-mode"), marked whole.
+  const marks = [...new Set([...units.flatMap((u) => [u.whole, ...u.parts]).flatMap(forms), ...(units.length > 1 ? [units.map((u) => u.whole).join("-")] : [])])];
+  const re = phrase(units);
   const scored = results.map((r) => {
+    const id = String(r.id);
     const docTerms = r.terms.map((t) => t.toLowerCase());
-    const hit = new Set(r.queryTerms);
-    const strict = units.filter((_, i) => docTerms.some((t) => whole[i]?.has(t))).length;
-    const loose = units.filter((u) => hit.has(u.whole) || (u.parts.length > 0 && u.parts.every((p) => hit.has(p)))).length;
-    return { r, strict, loose, docTerms };
+    const t = text?.(id);
+    const all = t ? `${t.title} ${t.body}` : "";
+    // The words side by side ("God-mode") count as every word.
+    const strict = t ? (re?.test(all) ? units.length : exactRe.filter((w) => w.test(all)).length) : units.filter((_, i) => docTerms.some((d) => whole[i]?.has(d))).length;
+    // Every word but the last whole, and the last at least the start of a word.
+    const last = units[units.length - 1]?.whole ?? "";
+    const typing = t
+      ? exactRe.slice(0, -1).filter((w) => w.test(all)).length + (lastRe.test(all) ? 1 : 0)
+      : units.slice(0, -1).filter((_, i) => docTerms.some((d) => whole[i]?.has(d))).length + (docTerms.some((d) => d.startsWith(last)) ? 1 : 0);
+    return { r, id, strict: named.has(id) ? units.length : strict, typing: named.has(id) ? units.length : typing, docTerms };
   });
   const strictOnes = scored.filter((x) => x.strict >= need);
-  const kept = strictOnes.length ? strictOnes : scored.filter((x) => x.loose >= need);
-  const re = phrase(units);
+  const kept = strictOnes.length ? strictOnes : scored.filter((x) => x.typing >= need);
   const rank = (id: string) => {
     if (!re || !text) return 0;
     const t = text(id);
     return t ? (re.test(t.title) ? 2 : re.test(t.body) ? 1 : 0) : 0;
   };
-  const ranked = kept.map((x) => ({ ...x, phrase: rank(String(x.r.id)) }));
+  const ranked = kept.map((x) => ({ ...x, phrase: rank(x.id) }));
   ranked.sort(
     (a, b) =>
-      Number(String(b.r.id) === exact) - Number(String(a.r.id) === exact) ||
+      Number(named.has(b.id)) - Number(named.has(a.id)) ||
       b.phrase - a.phrase ||
       b.strict - a.strict ||
-      b.loose - a.loose ||
+      b.typing - a.typing ||
       b.r.score - a.r.score,
   );
-  return ranked.slice(0, limit).map(({ r, docTerms }) => ({
-    id: String(r.id),
+  return ranked.slice(0, limit).map(({ id, r }) => ({
+    id,
     score: r.score,
-    // Strict results mark the query's words in every form; a loose one also marks what it was found by.
-    terms: strictOnes.length ? marks : [...new Set([...marks, ...docTerms])],
+    // The query's words in every form; while the last is being typed, the words it starts.
+    terms: strictOnes.length ? marks : [...new Set([...marks, ...r.terms.map((t) => t.toLowerCase()).filter((t) => t.startsWith(units[units.length - 1]?.whole ?? ""))])],
   }));
 }

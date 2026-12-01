@@ -85,6 +85,13 @@ export const CROP = {
   /** A card pictured alone is at least this big: a smaller one is a row or a control, and the next card out says more. */
   aloneWidth: 240,
   aloneHeight: 96,
+  /**
+   * The least a picture is, however little it shows (round six, academy 38: a thin strip of a
+   * wordmark said nothing): trimming to what is shown stops here, and a crop smaller than this is
+   * grown back round its subject, so every picture carries enough of its screen to be recognised.
+   */
+  floorWidth: 280,
+  floorHeight: 80,
 } as const;
 
 /** The widest and tallest crop, in CSS pixels, whose smallest console text still prints at the minimum size across the page. */
@@ -212,7 +219,9 @@ export function cardFor(subject: Box, ancestors: Scene["ancestors"]): Box | null
 
 /** The crop of a card pictured alone: the card (and the ring, where it reaches past it) with even padding, when that is on the screen and prints legibly. */
 function aloneBox(card: Box, ring: Box | null, vw: number, vh: number): Box | null {
-  const whole = ring && contains(box(card.x - CROP.alonePad, card.y - CROP.alonePad, right(card) + CROP.alonePad, bottom(card) + CROP.alonePad), ring) ? union(card, ring) : card;
+  // The ring round the subject is pictured whole, never cut by the picture's edge (round six, academy
+  // 35: a dialog's ring left open at the foot): a card whose ring will not fit is not pictured alone.
+  const whole = ring && intersects(card, ring) ? union(card, ring) : card;
   const padded = box(whole.x - CROP.alonePad, whole.y - CROP.alonePad, right(whole) + CROP.alonePad, bottom(whole) + CROP.alonePad);
   if (whole.x < 0 || whole.y < 0 || right(whole) > vw || bottom(whole) > vh) return null;
   if (whole.width > MAX.width || whole.height > MAX.height) return null;
@@ -232,10 +241,12 @@ export function cropFor(input: Scene): Crop {
   const screen = box(0, 0, vw, vh);
   const ringed = scene.target && scene.ring ? union(scene.target, scene.ring) : (scene.target ?? scene.ring);
   // A dialog open over the ringed control is what the screen shows: the dialog is the picture.
-  const subject = ringed && scene.dialog && !contains(scene.dialog, ringed) ? null : ringed;
+  // (Judged by the ringed control: a ring drawn round the dialog itself reaches past it, and is still its subject.)
+  const inDialog = (x: Box) => !!scene.dialog && contains(scene.dialog, scene.target && contains(x, scene.target) ? scene.target : x);
+  const subject = ringed && scene.dialog && !inDialog(ringed) ? null : ringed;
   const fits = (c: Box) => c.width <= MAX.width && c.height <= MAX.height;
   // Alone where it can be: the open dialog, else the innermost card of a real size around the subject.
-  if (scene.dialog && (!subject || contains(scene.dialog, subject))) {
+  if (scene.dialog && (!subject || inDialog(subject))) {
     const alone = aloneBox(scene.dialog, subject && scene.ring ? scene.ring : null, vw, vh);
     if (alone) return withCut({ box: rounded(alone), font: smallest(scene.lines, alone), alone: "dialog" }, scene);
   } else if (subject) {
@@ -245,7 +256,7 @@ export function cropFor(input: Scene): Crop {
     if (alone) return withCut({ box: rounded(alone), font: smallest(scene.lines, alone), alone: at }, scene);
   }
   // Under a dialog the page is a dimmed backdrop: only what is inside the dialog keeps the crop's edges off it.
-  if (scene.dialog && (!subject || contains(scene.dialog, subject))) {
+  if (scene.dialog && (!subject || inDialog(subject))) {
     const dialog = scene.dialog;
     scene = { ...scene, lines: scene.lines.filter((l) => contains(dialog, l)), boxes: (scene.boxes ?? []).filter((x) => contains(dialog, x)) };
   }
@@ -284,6 +295,7 @@ export function cropFor(input: Scene): Crop {
   return finish(clampToScreen(box(x0, y0, x1, y1), vw, vh), oversized ? corner : focus, scene, vw, vh);
 }
 
+const screenBox = (vw: number, vh: number) => box(0, 0, vw, vh);
 const rounded = (b: Box) => box(Math.floor(b.x), Math.floor(b.y), Math.ceil(right(b)), Math.ceil(bottom(b)));
 
 /**
@@ -298,9 +310,28 @@ export function trim(crop: Box, keep: Box, scene: Pick<Scene, "lines" | "boxes">
   return box(Math.max(crop.x, held.x - CROP.pad), Math.max(crop.y, held.y - CROP.pad), Math.min(right(crop), right(held) + CROP.pad), Math.min(bottom(crop), bottom(held) + CROP.pad));
 }
 
+/** Grows a crop smaller than the floor back round what it keeps, within `room` (never past the screen). */
+export function floored(crop: Box, keep: Box, room: Box, vw: number, vh: number): Box {
+  if (crop.width >= CROP.floorWidth && crop.height >= CROP.floorHeight) return crop;
+  const grow = (from: number, to: number, size: number, lo: number, hi: number): [number, number] => {
+    if (to - from >= size) return [from, to];
+    const mid = (from + to) / 2;
+    let start = Math.max(lo, mid - size / 2);
+    const end = Math.min(hi, start + size);
+    start = Math.max(lo, end - size);
+    return [Math.min(start, from), Math.max(end, to)];
+  };
+  const [x0, x1] = grow(crop.x, right(crop), CROP.floorWidth, Math.max(0, Math.min(room.x, keep.x)), Math.min(vw, Math.max(right(room), right(keep))));
+  const [y0, y1] = grow(crop.y, bottom(crop), CROP.floorHeight, Math.max(0, Math.min(room.y, keep.y)), Math.min(vh, Math.max(bottom(room), bottom(keep))));
+  return box(x0, y0, x1, y1);
+}
+
 function finish(placed: Box, focus: Box, scene: Scene, vw: number, vh: number): Crop {
   const keep = box(Math.max(placed.x, focus.x), Math.max(placed.y, focus.y), Math.min(right(placed), right(focus)), Math.min(bottom(placed), bottom(focus)));
-  const snapped = rounded(trim(snap(placed, scene.lines, keep, vw, vh, scene.boxes ?? []), keep, scene));
+  const trimmed = trim(snap(placed, scene.lines, keep, vw, vh, scene.boxes ?? []), keep, scene);
+  // Too little to recognise: grown back to the floor inside the screen around it, then held off any line or box it would now cut.
+  const grown = floored(trimmed, keep, screenBox(vw, vh), vw, vh);
+  const snapped = rounded(grown === trimmed ? trimmed : snap(grown, scene.lines, keep, vw, vh, scene.boxes ?? []));
   const inside = scene.lines.filter((l) => contains(snapped, l) && intersects(snapped, l) && l.font > 0);
   return withCut({ box: snapped, font: inside.length ? Math.min(...inside.map((l) => l.font)) : 0 }, scene);
 }

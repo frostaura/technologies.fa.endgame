@@ -2,7 +2,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFlows } from "../../tools/parse-flows.ts";
-import { buildIndex, documentOf, forms, loadIndex, queryUnits, required, search, tokenize } from "./search.ts";
+import { buildIndex, documentOf, forms, loadIndex, queryUnits, required, search, tokenize, wholeWord } from "./search.ts";
 
 const content = parseFlows(path.resolve(import.meta.dirname, "../../../../docs/flows"));
 // The index the site loads: serialised at build, read back with the same options.
@@ -113,5 +113,31 @@ describe("search", () => {
   it("marks the same words in every result, so two identical lines are highlighted alike", () => {
     const hits = search(index, "approve build", all, 400);
     expect(new Set(hits.map((h) => h.terms.join(" "))).size).toBe(1);
+  });
+
+  // Academy round six (21): "run 13" returned AST-07, OPS-09 and ID-03 — "13" found only inside other
+  // flows' ids (AST-13), "run" inside "first-run" — and "god mode" the flows that said "Technical mode".
+  it("finds a word only where it stands whole: never inside a hyphenated word or another flow's id", () => {
+    const hits = search(index, "run 13", all, 400, text);
+    expect(hits[0]?.id).toBe("RUN-13");
+    const body = (id: string) => `${text(id)?.title} ${text(id)?.body}`;
+    for (const h of hits.slice(1)) {
+      expect(wholeWord("run").test(body(h.id)), h.id).toBe(true);
+      expect(wholeWord("13").test(body(h.id)), h.id).toBe(true);
+    }
+    expect(hits.map((h) => h.id)).not.toContain("AST-07");
+    expect(hits.map((h) => h.id)).not.toContain("ID-03");
+    for (const h of search(index, "god mode", all, 400, text)) {
+      const b = body(h.id);
+      expect(/(?<![\p{L}\p{N}-])god[\s-]+mode(?![\p{L}\p{N}-])/iu.test(b) || (wholeWord("god").test(b) && wholeWord("mode").test(b)), h.id).toBe(true);
+    }
+    expect(wholeWord("run").test("the first-run screen")).toBe(false);
+    expect(wholeWord("13").test("see AST-13")).toBe(false);
+    expect(wholeWord("approve").test("Approved.")).toBe(true);
+  });
+
+  it("names a flow whose id is the query's words joined, as well as typed whole", () => {
+    expect(search(index, "ops 12", all, 5, text)[0]?.id).toBe("OPS-12");
+    expect(search(index, "OPS-12", all, 5, text)[0]?.id).toBe("OPS-12");
   });
 });

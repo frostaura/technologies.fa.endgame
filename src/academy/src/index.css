@@ -133,6 +133,44 @@
   }
 }
 
+/*
+ * Browse's choice cards: one count of columns per width for every section of a page (`--cols`), so a
+ * full row's cards stand on the same columns all the way down. A short last row shares the row out
+ * between its cards (flex-grow) rather than leaving one card alone beside empty columns.
+ */
+@layer components {
+  .choice-grid {
+    --cols: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: theme("spacing.4");
+  }
+  .choice-grid > * {
+    min-width: 0;
+    flex: 1 1 calc((100% - (var(--cols) - 1) * theme("spacing.4")) / var(--cols));
+  }
+  @screen sm {
+    .choice-grid {
+      --cols: 2;
+    }
+  }
+  @screen md {
+    .choice-grid-5 {
+      --cols: 3;
+    }
+  }
+  @screen lg {
+    .choice-grid-4 {
+      --cols: 4;
+    }
+  }
+  @screen xl {
+    .choice-grid-5 {
+      --cols: 5;
+    }
+  }
+}
+
 /* Print: the print version lays every flow out as numbered steps; on screen pages, chrome goes. */
 @media print {
   @page {
@@ -174,10 +212,9 @@
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
   }
+  /* A placeholder keeps its token on paper: the tint and the monospace face (a static system face, so it embeds as text). */
   .print-doc var {
-    @apply border-0 bg-transparent p-0 not-italic text-ink-body;
-    font-family: "Inter Print", "Helvetica Neue", Arial, sans-serif;
-    font-size: inherit;
+    @apply not-italic;
   }
 
   html,

@@ -27,7 +27,7 @@ export function ShareCard({ className = "", children, size = "sm", side = false,
   return (
     // With `side` (a card in a column) what the page adds sits beside the code and the address once the
     // card is wide enough for three columns, from 1536 px; with `band` (a card as wide as the page), from a laptop up. Under them before.
-    <section aria-label="Share the academy" className={`${ui.card} min-w-0 p-5 sm:p-6 ${!children ? "" : band ? "lg:grid lg:grid-cols-share lg:gap-8" : side ? "2xl:grid 2xl:grid-cols-share 2xl:gap-8" : ""} ${className}`} data-testid="share-card">
+    <section aria-label="Share the academy" className={`${ui.card} min-w-0 p-5 sm:p-6 ${!children ? "" : band ? "lg:grid lg:grid-cols-share lg:gap-8 2xl:grid-cols-share-wide 2xl:gap-12" : side ? "2xl:grid 2xl:grid-cols-share 2xl:gap-8" : ""} ${className}`} data-testid="share-card">
       <div className={`flex flex-wrap items-start gap-5 ${!children ? "" : band ? "lg:contents" : side ? "2xl:contents" : ""}`}>
         <Qr size={size} className="hidden mouse:flex" />
         <div className="min-w-0 flex-1 basis-56">

@@ -68,7 +68,7 @@ export function ProgressPage() {
             // What comes after the flow being read: one quiet row as wide as the card above it, plainly a link.
             <a href={href(`/flow/${next.flow.id}`)} className="group flex min-h-touch w-full items-center gap-3 rounded-md border bg-surface px-4 py-3 transition-colors hover:border-primary-line hover:bg-ground" data-testid="next-up">
               <span className="shrink-0 text-sm text-ink-muted">Next up</span>
-              <span className="min-w-0 truncate text-sm font-medium text-ink group-hover:text-primary-link"><span className="font-mono text-xs font-semibold text-primary-link">{next.flow.id}</span> {next.flow.title}{next.before ? ` — first, for ${next.before.id}` : ""}</span>
+              <span className="min-w-0 truncate text-sm font-medium text-ink group-hover:text-primary-link"><span className={`${ui.id} text-xs`}>{next.flow.id}</span> {next.flow.title}{next.before ? ` — first, for ${next.before.id}` : ""}</span>
               <span aria-hidden="true" className="ml-auto shrink-0 text-primary-link transition-transform group-hover:translate-x-0.5">→</span>
             </a>
           )}
@@ -201,11 +201,11 @@ function MoveControls() {
   };
 
   const card = `${ui.card} flex flex-col p-5`;
-  // A control that cannot act yet reads as such — a flat grey pill, its words muted — with a line under it saying why.
+  // A control that cannot act yet reads lighter than one that can — a faint outline, its words muted — with a line under it saying why.
   const quiet = ui.quietOff;
   return (
-    // Three cards, each ending with its content: the buttons right under what they do.
-    // Three cards of one height, each with its buttons on one line at its foot, so the three rows of buttons line up.
+    // Three cards of one height, each with its buttons right under what they do (never pushed to the
+    // card's foot to line up with Import's taller field, which left a dead band in the other two).
     <div className="mt-6 grid gap-4 md:grid-cols-3" data-testid="move-cards">
       <div className={card}>
         <h3 className="font-semibold text-ink">Export</h3>
@@ -216,7 +216,7 @@ function MoveControls() {
             <input id={`${pasteId}-code`} readOnly value={code} onFocus={(e) => e.currentTarget.select()} className="mt-1 min-h-touch w-full text-ellipsis rounded-xs border bg-ground px-3 font-mono text-xs text-ink" />
           </div>
         )}
-        <div className="mt-auto flex flex-wrap gap-2 pt-4" data-testid="card-actions">
+        <div className="mt-4 flex flex-wrap gap-2" data-testid="card-actions">
           <button type="button" className={quiet} disabled={!flows} onClick={() => download("endgame-academy-progress.json", toFile(progress, Date.now()))}>Download a file</button>
           <button
             type="button"
@@ -240,10 +240,10 @@ function MoveControls() {
       <div className={card}>
         <h3 className="font-semibold text-ink">Import</h3>
         <label htmlFor={pasteId} className="mt-1 text-sm text-ink-muted">Paste a progress code, or choose a file.</label>
-        {/* Two lines that wrap anywhere, so a pasted code shows from its start ("EGA2.…"), not its tail; editing clears a stale answer, and a refused code marks the field. */}
+        {/* One line tall until something is pasted, wrapping anywhere, so a pasted code shows from its start ("EGA2.…"), not its tail; editing clears a stale answer, and a refused code marks the field. */}
         <textarea
           id={pasteId}
-          rows={2}
+          rows={1}
           value={paste}
           onChange={(e) => {
             setPaste(e.target.value);
@@ -253,8 +253,8 @@ function MoveControls() {
           aria-invalid={message?.ok === false || undefined}
           className={`mt-3 min-h-touch w-full resize-none break-all rounded-xs border bg-surface px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted ${message?.ok === false ? "border-attention-text" : ""}`}
         />
-        <p role="status" className={`mt-2 min-h-5 text-sm ${message?.ok === false ? "text-attention-text" : "text-success-text"}`}>{message?.text ?? ""}</p>
-        <div className="mt-auto flex flex-wrap gap-2 pt-2" data-testid="card-actions">
+        <p role="status" className={`text-sm ${message ? "mt-2" : ""} ${message?.ok === false ? "text-attention-text" : "text-success-text"}`}>{message?.text ?? ""}</p>
+        <div className="mt-2 flex flex-wrap gap-2" data-testid="card-actions">
           <button type="button" className={quiet} disabled={!paste.trim()} onClick={() => bringIn(paste)}>Bring it in</button>
           <label htmlFor={fileId} className={`${quiet} cursor-pointer focus-within:ring-2 focus-within:ring-primary`}>
             Choose a file
@@ -276,7 +276,7 @@ function MoveControls() {
       <div className={card}>
         <h3 className="font-semibold text-ink">Reset</h3>
         <p className="mt-1 text-sm text-ink-muted">Forget every flow, badge and where you left off, on this device.</p>
-        <div className="mt-auto pt-4" data-testid="card-actions">
+        <div className="mt-4" data-testid="card-actions">
           <button type="button" className={quiet} disabled={!flows && !progress.last} onClick={() => setConfirm(true)}>Reset progress…</button>
         </div>
         {!flows && !progress.last && <p className="mt-2 text-xs text-ink-muted" data-testid="off-reason">Nothing to reset yet.</p>}

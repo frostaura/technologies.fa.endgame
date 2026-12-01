@@ -11,6 +11,11 @@ import { Inline } from "../components/Inline.tsx";
 import { snippet } from "../lib/snippet.ts";
 import { Page } from "../components/Shell.tsx";
 import { ui } from "../components/ui.ts";
+import { Tag } from "../components/PageHeader.tsx";
+import { count } from "../lib/format.ts";
+import type { State } from "../lib/progress.ts";
+import type { Flow } from "../content/types.ts";
+import type { Hit } from "../content/search.ts";
 
 /**
  * The results of a search: the box to refine it and the results in the page's wide column, and
@@ -27,8 +32,10 @@ export function SearchPage({ q, operator }: { q: string; operator: boolean }) {
   const setOnly = (level: Level | null) => setFilter({ q, level });
   const on = only.q === q && only.level && levels.includes(only.level) ? only.level : null;
   const hits = on ? all.filter((h) => h.flow.level === on) : all;
-  // How many the other side has: a count and a link, never the flows themselves (client search never lists the handbook's).
-  const elsewhere = q ? searchFlows(q, operator ? "client" : "operator", 60).length : 0;
+  // What the other side has: from the handbook, its flows listed after the client results and marked
+  // as the handbook's (never mixed into them); from the client academy, a count and a link.
+  const handbook = q && !operator ? searchFlows(q, "operator", 60) : [];
+  const elsewhere = q && operator ? searchFlows(q, "client", 60).length : 0;
   const progress = useProgress();
   const named = q && hits[0]?.flow.id === q.trim().toUpperCase() ? hits[0] : undefined;
   return (
@@ -50,30 +57,31 @@ export function SearchPage({ q, operator }: { q: string; operator: boolean }) {
             </div>
           )}
           {q && !all.length && <div className={`${ui.card} mt-8`}><NoMatch query={q} scope={scope} className="p-5 sm:p-6" /></div>}
-          <ol className="mt-4 divide-y overflow-hidden rounded-lg border bg-surface shadow-card empty:hidden" data-testid="search-results">
+          {/* One column of rows to a laptop's width; on a very wide screen two, so every row keeps a readable measure and the page's width is used. */}
+          <ol className="mt-4 overflow-hidden rounded-lg border bg-border shadow-card empty:hidden 2xl:grid 2xl:grid-cols-2 divide-y 2xl:gap-px 2xl:divide-y-0" data-testid="search-results">
             {hits.map((h) => (
-              <li key={h.flow.id}>
-                <a href={href(`/flow/${h.flow.id}`)} className="group flex flex-col gap-1 px-4 py-4 hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0 sm:flex-row sm:gap-4 sm:px-6">
-                  <span className="whitespace-nowrap font-mono text-xs font-semibold leading-6 text-primary-link sm:w-16 sm:shrink-0">{h.flow.id}</span>
-                  {/* What it matched stays a readable line: on a very wide screen the chips take the room beside it. */}
-                  <span className="min-w-0 flex-1 2xl:flex 2xl:items-start 2xl:gap-8">
-                    <span className="block min-w-0 max-w-read 2xl:flex-1">
-                      <span className="block text-base font-medium leading-6 text-ink group-hover:text-primary-link">{highlight(h.flow.title, h.terms)}</span>
-                      <span className="mt-1 block text-sm text-ink-muted"><Inline text={snippet(h.flow, h.terms)} plainIds mark={h.terms} /></span>
-                    </span>
-                    <span className="mt-2 flex flex-wrap items-center gap-2 2xl:ml-auto 2xl:mt-0.5 2xl:w-56 2xl:shrink-0 2xl:justify-end"><LevelBadge level={h.flow.level} />{h.flow.reach !== "screen" && <ReachChip reach={h.flow.reach} />}<ProgressWord state={stateOf(progress, h.flow.id)} /></span>
-                  </span>
-                </a>
+              <li key={h.flow.id} className="bg-surface 2xl:last:odd:col-span-2">
+                <ResultRow hit={h} state={stateOf(progress, h.flow.id)} />
               </li>
             ))}
           </ol>
-          {q && elsewhere > 0 && (
+          {q && handbook.length > 0 && (
+            // The client academy's results never mix in the handbook's flows; what it has for the query is listed after them, each marked as the handbook's.
+            <section className="mt-10" aria-labelledby="search-handbook-h" data-testid="search-handbook">
+              <h2 id="search-handbook-h" className="font-display text-xl font-semibold text-ink">In the operator handbook</h2>
+              <p className="mt-1 text-sm text-ink-muted">{count(handbook.length, "flow")} for FrostAura’s operators, who run the platform.</p>
+              <ol className="mt-4 overflow-hidden rounded-lg border bg-border shadow-card 2xl:grid 2xl:grid-cols-2 divide-y 2xl:gap-px 2xl:divide-y-0">
+                {handbook.map((h) => (
+                  <li key={h.flow.id} className="bg-surface 2xl:last:odd:col-span-2">
+                    <ResultRow hit={h} state={stateOf(progress, h.flow.id)} handbook />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {q && operator && elsewhere > 0 && (
             <p className="mt-4 text-sm text-ink-muted" data-testid="search-elsewhere">
-              {operator ? (
-                <>The client academy has {elsewhere} more. <a className={ui.textLink} href={href(`/search?q=${encodeURIComponent(q)}`)}>Search it</a></>
-              ) : (
-                <>The operator handbook, for FrostAura alone, has {elsewhere} more. <a className={ui.textLink} href={href(`/search?q=${encodeURIComponent(q)}&scope=operator`)}>Search the handbook</a></>
-              )}
+              The client academy has {elsewhere} more. <a className={ui.textLink} href={href(`/search?q=${encodeURIComponent(q)}`)}>Search it</a>
             </p>
           )}
         </div>
@@ -86,9 +94,9 @@ export function SearchPage({ q, operator }: { q: string; operator: boolean }) {
           )}
           <h2 className={`font-display text-xl font-semibold text-ink ${q && levels.length > 1 ? "mt-10" : ""}`}>How to search</h2>
           <ul className="mt-4 space-y-3 text-sm text-ink-body">
-            <li><span className="font-medium text-ink">A flow id</span> opens that flow first: <span className="font-mono text-xs font-semibold text-primary-link">ID-02</span>.</li>
+            <li><span className="font-medium text-ink">A flow id</span> opens that flow first: <span className={`${ui.id} text-xs`}>ID-02</span>.</li>
             <li><span className="font-medium text-ink">Words from a screen</span> — a button, a heading, a message — find the flows that show them.</li>
-            <li><span className="font-medium text-ink">Every word counts</span>: a result has all of them, and the ones that have them side by side come first.</li>
+            <li><span className="font-medium text-ink">Every word counts</span>, as a whole word: a result has all of them, and the ones that have them side by side come first.</li>
             <li><span className="font-medium text-ink">From anywhere</span>, press <kbd className="rounded-xxs border px-1.5 font-mono text-xs text-ink-muted">/</kbd> to search.</li>
           </ul>
         </aside>
@@ -118,5 +126,28 @@ function LevelFilter({ levels, all, on, set, column = false }: { levels: Level[]
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * One result: its id in a fixed column, then the title with its path (and how it is reached, and how
+ * far the learner is) straight after it, and under them the line that shows why it matched.
+ */
+function ResultRow({ hit: h, state, handbook = false }: { hit: Hit & { flow: Flow }; state: State | undefined; handbook?: boolean }) {
+  return (
+    <a href={href(`/flow/${h.flow.id}`)} className="group flex h-full flex-col gap-1 px-4 py-4 hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0 sm:flex-row sm:gap-4 sm:px-6">
+      <span className={`${ui.id} text-xs leading-6 sm:w-16 sm:shrink-0`}>{h.flow.id}</span>
+      <span className="block min-w-0 max-w-read flex-1">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-base font-medium leading-6 text-ink group-hover:text-primary-link">{highlight(h.flow.title, h.terms)}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            {handbook ? <Tag>Operator handbook</Tag> : <LevelBadge level={h.flow.level} />}
+            {h.flow.reach !== "screen" && <ReachChip reach={h.flow.reach} />}
+            <ProgressWord state={state} />
+          </span>
+        </span>
+        <span className="mt-1 block text-sm text-ink-muted"><Inline text={snippet(h.flow, h.terms)} plainIds mark={h.terms} /></span>
+      </span>
+    </a>
   );
 }

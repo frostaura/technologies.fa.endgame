@@ -7,13 +7,19 @@ export const INLINE_STYLE: { strong: string; code: string; link: string; id: str
   strong: "font-semibold text-ink",
   code: "rounded-xxs bg-quiet px-1 py-px font-mono text-xs text-ink [overflow-wrap:anywhere]",
   link: "font-medium text-primary-link underline decoration-primary-line underline-offset-2 hover:decoration-primary",
-  id: "whitespace-nowrap font-mono text-xs font-semibold text-primary-link underline decoration-primary-line underline-offset-2 hover:decoration-primary",
   /**
-   * A placeholder reads as words inside the sentence, plainly set apart from them and never like a
-   * link (no underline, no link colour): upright, in the body ink, between thin angle brackets —
-   * "Leave ‹name›" — on the page and on paper alike.
+   * A flow id in running text: the one id style (`ui.id`), underlined as the link it is. On a touch
+   * screen its hit area reaches 44 px each way past the words (an invisible box round it), so an id
+   * of five characters is still a comfortable tap, and the line it sits in does not move.
    */
-  variable: "whitespace-nowrap font-sans not-italic font-medium text-ink-body",
+  id: "relative whitespace-nowrap font-mono text-xs font-semibold text-primary-link underline decoration-primary-line underline-offset-2 hover:decoration-primary touch:before:absolute touch:before:-inset-x-1 touch:before:-inset-y-3.5",
+  /**
+   * A placeholder is a token, plainly not a word of the sentence and never like a link (no
+   * underline, no link colour) nor like code (code has no edge): monospace on the page's tinted
+   * ground inside a hairline, upright, in the body ink, between thin angle brackets — "Leave ‹name›" — on the page and
+   * on paper alike.
+   */
+  variable: "whitespace-nowrap rounded-xxs border bg-ground px-1 font-mono text-xs not-italic font-medium text-ink-body",
   /** The angle brackets round a placeholder: quieter than its words. */
   bracket: "font-normal text-ink-muted",
 };

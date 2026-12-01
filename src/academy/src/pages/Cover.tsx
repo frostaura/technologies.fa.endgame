@@ -21,9 +21,10 @@ export function PdfLinks({ className = "" }: { className?: string }) {
   if (!PDFS) return null;
   return (
     // Two pills of one width, side by side where both labels fit whole; stacked as wide as the column where they do not.
-    <p className={`grid grid-cols-pdfs gap-2 ${className}`} data-testid="pdf-links">
-      <a className={`${ui.small} w-full whitespace-nowrap`} href="./academy.pdf" download><PdfIcon />The academy (PDF)</a>
-      <a className={`${ui.small} w-full whitespace-nowrap`} href="./operator-handbook.pdf" download><PdfIcon />Operator handbook (PDF)</a>
+    // On a very wide screen each pill is as wide as its words: never two 340 px pills holding a short label.
+    <p className={`grid grid-cols-pdfs gap-2 2xl:flex 2xl:flex-wrap ${className}`} data-testid="pdf-links">
+      <a className={`${ui.small} w-full whitespace-nowrap 2xl:w-auto`} href="./academy.pdf" download><PdfIcon />The academy (PDF)</a>
+      <a className={`${ui.small} w-full whitespace-nowrap 2xl:w-auto`} href="./operator-handbook.pdf" download><PdfIcon />Operator handbook (PDF)</a>
     </p>
   );
 }
@@ -33,7 +34,7 @@ export function Downloads() {
   return (
     <div data-testid="downloads">
       <p className="text-sm font-medium text-ink">Read it offline</p>
-      <p className="mt-1 text-sm text-ink-muted">Every flow, step by step, as a document to keep. The operator handbook is for FrostAura alone.</p>
+      <p className="mt-1 max-w-read text-sm text-ink-muted">Every flow, step by step, as a document to keep. The operator handbook is for FrostAura alone.</p>
       <PdfLinks className="mt-3" />
     </div>
   );
@@ -70,8 +71,9 @@ export function Cover() {
     // code, its address and the downloads side by side — so no column runs on alone past the other.
     // On a phone the paths come straight after the introduction, in the first screen.
     <>
-    <section className={`${ui.container} grid gap-10 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-20`}>
-      <div className="min-w-0 animate-rise lg:col-span-7">
+    <section className={`${ui.container} grid gap-10 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-16`}>
+      {/* From a laptop up the two columns share the width evenly, and the introduction sits centred against the paths: neither column stops short with a band of nothing under it. */}
+      <div className="min-w-0 animate-rise lg:col-span-7 lg:self-center xl:col-span-6">
         <h1 className="wrap-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 2xl:text-cover">The Endgame Academy</h1>
         <p className="mt-4 max-w-read text-pretty text-lead-sm text-ink-body sm:mt-5 sm:text-lead">
           Every flow in Endgame, taught step by step beside a live copy of the console, so you watch the product change and then try it yourself.
@@ -83,7 +85,7 @@ export function Cover() {
         </div>
         {wide && <Figures className="mt-10 max-w-read" />}
       </div>
-      <div className="min-w-0 lg:col-span-5 lg:col-start-8">
+      <div className="min-w-0 lg:col-span-5 lg:col-start-8 xl:col-span-6 xl:col-start-7">
         <h2 className="font-display text-xl font-semibold text-ink">Four paths, in order</h2>
         <p className="mt-1 text-sm text-ink-muted">Each puts every “learn first” ahead of the flow that needs it.</p>
         <PathRows className="mt-4" />
@@ -124,7 +126,7 @@ function StartHere() {
             <a href={href(`/flow/${f.id}`)} className={ui.cardLink}>
               <span className="flex items-center gap-3 text-xs text-ink-muted">
                 <span className="font-semibold tabular-nums">{from + i + 1}</span>
-                <span className="font-mono font-semibold text-primary-link">{f.id}</span>
+                <span className={ui.id}>{f.id}</span>
               </span>
               <span className="mt-2 font-display text-lg font-semibold text-ink group-hover:text-primary-link">{f.title}</span>
               <span className="mt-1.5 line-clamp-3 text-sm text-ink-muted">{f.whatYouLearn ? sentence(plain(f.whatYouLearn)) : ""}</span>
@@ -196,18 +198,19 @@ export function PathCards() {
               <ul className="mt-3 space-y-1.5 border-t pt-3 text-sm text-ink-body">
                 {/* A taller window lists more of each path, so the page fills it rather than leaving a band above the footer. */}
                 {shown.map((f, n) => (
-                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : n < 8 ? "hidden tall:flex" : "hidden taller:flex"}`}><span className="w-14 shrink-0 font-mono text-xs font-semibold leading-5 text-primary-link">{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
+                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : n < 8 ? "hidden tall:flex" : "hidden taller:flex"}`}><span className={`${ui.id} w-14 shrink-0 text-xs leading-5`}>{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
                 ))}
                 {more(4) > 0 && <li className={`pl-16 text-xs text-ink-muted ${more(8) !== more(4) ? "tall:hidden" : ""}`}>and {more(4)} more</li>}
                 {more(8) > 0 && more(8) !== more(4) && <li className={`hidden pl-16 text-xs text-ink-muted tall:block ${more(13) !== more(8) ? "taller:hidden" : ""}`}>and {more(8)} more</li>}
                 {more(13) > 0 && more(13) !== more(8) && <li className="hidden pl-16 text-xs text-ink-muted taller:block">and {more(13)} more</li>}
               </ul>
               {/* The foot starts on one line across the row (its rule level with its siblings'), and "Next" never runs past two lines. */}
+              {/* "Next" keeps room for its two lines on every card, so the ring and the words sit at one height across the row however the titles wrap. */}
               <span className="mt-5 flex items-center gap-3 self-start border-t pt-4">
                 <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} />
                 <span className="min-w-0 text-sm">
                   <span className="block font-semibold tabular-nums text-ink">{s.done} of {s.total} done</span>
-                  <span className="line-clamp-2 block text-xs text-ink-muted">{s.complete ? "Path complete" : next ? <>Next: <span className="font-mono font-semibold text-primary-link">{next.id}</span> {next.title}</> : ""}</span>
+                  <span className="line-clamp-2 block min-h-8 text-xs text-ink-muted">{s.complete ? "Path complete" : next ? <>Next: <span className={ui.id}>{next.id}</span> {next.title}</> : ""}</span>
                 </span>
               </span>
             </a>
