@@ -802,9 +802,11 @@ export interface MemoryEntry {
   updatedAt: string;
   lastReviewedAt: string | null;
   archived: boolean;
+  /** How many times it was learned: a lesson learned again is counted here, not written twice. Absent from older servers. */
+  times?: number;
 }
 
-export type MemoryAction = "added" | "corrected" | "merged" | "removed" | "archived" | "restored" | "reviewed";
+export type MemoryAction = "added" | "corrected" | "merged" | "removed" | "archived" | "restored" | "reviewed" | "repeated";
 
 export interface MemoryChange {
   id: string;

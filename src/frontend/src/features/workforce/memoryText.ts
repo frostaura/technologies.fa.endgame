@@ -99,3 +99,95 @@ function unclosedBracket(text: string): number {
   }
   return open.length ? (open[open.length - 1] ?? -1) : -1;
 }
+
+/** The most characters a title keeps, and a body: a few words naming it, and one or two sentences (as `MemoryText.Distil`). */
+const TITLE_ROOM = 90;
+const BODY_ROOM = 320;
+
+/**
+ * The words of a memory with its machine text taken out, as the control plane now writes them (`MemoryText.Distil`,
+ * real-stack review 5, #1): only the whole words before a harness cut (the word the cut broke goes too, so never "a
+ * line ab … e loaded"); an aside in brackets that holds code dropped; a span in code ticks kept only when it is words;
+ * placeholders, ids, the calls an app made and paths taken out; a file named in words ("PROGRESS.md" → "the progress
+ * notes"); an identifier's underscores as spaces. An entry kept from before that rule reads the same.
+ */
+export function plainWords(text: string): string {
+  let s = text.replace(/```[\s\S]*?(?:```|$)/g, " ");
+  // The cut as the platform marked it, or as an older read joined it (" … " between two broken words).
+  const cut = s.search(/\s*(?:\.{3}|…)?\s*\[\s*(?:\d[\d,]*|N)\s+characters?\s+cut\s*\]/i);
+  const joined = s.search(/\S … \S/);
+  const at = cut >= 0 ? cut : joined >= 0 ? joined + 1 : -1;
+  if (at >= 0) {
+    const head = s.slice(0, at).trimEnd();
+    const space = head.lastIndexOf(" ");
+    s = `${(space > 0 ? head.slice(0, space) : "").replace(/[,;:\s]+$/, "")}…`;
+  }
+  s = s
+    .replace(/\s*\([^()]*?(?:[/_<>=`{}$\\]|\s-{1,2}[a-z]|\b(?:GET|POST|PUT|PATCH|DELETE)\b)[^()]*\)/g, "")
+    .replace(/`([^`]*)`/g, (_, inner: string) => (/[/_<>=(){}$\\]|^\s*[a-z]+\s+-{1,2}[a-z]|\b(?:GET|POST|PUT|PATCH|DELETE)\s/.test(inner) ? "" : inner))
+    .replace(/<[^<>\s][^<>]{0,40}>/g, "")
+    .replace(new RegExp(GUID.source, "gi"), "")
+    .replace(/\b(?:GET|POST|PUT|PATCH|DELETE)\s+\/?[\w.{}-]+(?:\/[\w.{}-]*)*/g, "a call")
+    .replace(/(?<![\w/])(?:[\w.-]+\/)*([A-Za-z][\w-]*)\.(md|txt|cs|csproj|ts|tsx|js|jsx|mjs|json|ya?ml|py|sh|html|css|sql|toml|env|lock)\b/g, (_, stem: string, ext: string) => {
+      const words = stem.replace(/[_-]/g, " ").toLowerCase();
+      return /^(md|txt)$/i.test(ext) ? `the ${words} notes` : `the ${words} file`;
+    })
+    .replace(/(?<![\w/])\/?[\w.-]+(?:\/[\w.{}-]+){2,}\/?|(?<![\w/<])\/[\w.-]+\/[\w.{}-]+/g, "")
+    .replace(/\b[a-z]+(?:_[a-z0-9]+)+\b/g, (m) => m.replace(/_/g, " "));
+  s = readable(s)
+    .replace(/\s+([,.;:!?)])/g, "$1")
+    .replace(/\(\s*[,;:]?\s*\)/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[,;:\s]+/, "");
+  return s.length > 0 ? s[0]!.toUpperCase() + s.slice(1) : s;
+}
+
+/** At most `sentences` whole sentences in `room` characters; past that, cut between words with "…". */
+function sentences(text: string, room: number, count: number): string {
+  if (!text) return "";
+  const ends = [...text.matchAll(/[.!?](?=\s|$)/g)].map((m) => (m.index ?? 0) + 1).filter((i) => i <= room);
+  if (ends.length >= count) return text.slice(0, ends[count - 1]).trim();
+  if (text.length <= room) return text;
+  const last = ends[ends.length - 1];
+  if (last !== undefined && last > room / 2) return text.slice(0, last).trim();
+  const space = text.lastIndexOf(" ", room - 1);
+  return `${(space > room / 3 ? text.slice(0, space) : text.slice(0, room - 1)).replace(/[,;:\s.…–—-]+$/, "")}…`;
+}
+
+/** A memory's title as a person reads it: one short sentence, no machine text, cut only between words. */
+export function memoryTitle(title: string): string {
+  return sentences(plainWords(title), TITLE_ROOM, 1);
+}
+
+/** A memory's words as a person reads them: at most two sentences, no machine text, cut only between words. */
+export function memoryBody(body: string): string {
+  return sentences(plainWords(body), BODY_ROOM, 2);
+}
+
+/** Whether two memories say the same thing: their words overlap by at least 80% of their union (as `MemoryText.Same`). */
+export function sameMemory(a: string, b: string): boolean {
+  const words = (t: string) => new Set(t.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  const x = words(a);
+  const y = words(b);
+  if (!x.size || !y.size) return false;
+  let shared = 0;
+  for (const w of x) if (y.has(w)) shared += 1;
+  return shared / (x.size + y.size - shared) >= 0.8;
+}
+
+/**
+ * Entries that repeat one another shown once, counted (real-stack review 5, #1: four "Sent back" lessons in a row).
+ * The control plane counts a lesson learned again on the entry it repeats (`times`); entries written before that rule
+ * are folded here: of one kind, about one place, saying the same thing. The newest stands for them all.
+ */
+export function foldRepeats<T extends { kind: string; scope: string; title: string; body: string; times?: number }>(entries: T[]): (T & { times: number })[] {
+  const out: (T & { times: number })[] = [];
+  for (const entry of entries) {
+    const text = `${memoryTitle(entry.title)} ${memoryBody(entry.body)}`;
+    const same = out.find((o) => o.kind === entry.kind && o.scope === entry.scope && sameMemory(`${memoryTitle(o.title)} ${memoryBody(o.body)}`, text));
+    if (same) same.times += Math.max(1, entry.times ?? 1);
+    else out.push({ ...entry, times: Math.max(1, entry.times ?? 1) });
+  }
+  return out;
+}

@@ -218,6 +218,7 @@ internal sealed class EmployeeMemoryConfiguration : IEntityTypeConfiguration<Emp
         builder.Property(m => m.UpdatedAt).HasColumnName("updated_at");
         builder.Property(m => m.LastReviewedAt).HasColumnName("last_reviewed_at");
         builder.Property(m => m.ArchivedAt).HasColumnName("archived_at");
+        builder.Property(m => m.Times).HasColumnName("times").HasDefaultValue(1);
         builder.Status("employee_memories", "kind", MemoryKinds.All);
         builder.ToTable(t => t.HasCheckConstraint("ck_employee_memories_body", $"length(body) BETWEEN 1 AND {WorkforceLimits.MaxMemoryBody} AND length(title) >= 1"));
         builder.HasOne<EmployeeRecord>().WithMany()

@@ -146,6 +146,25 @@ describe("EmployeeView", () => {
     expect(screen.getByText("Standard, for reading and judging (research)")).toBeTruthy();
   });
 
+  it("reads a memory written as machine text as a person would, with repeats shown once and counted (real-stack review 5, #1)", async () => {
+    const title = "Sent back: The home page shows a line ab … e loaded. Update `docs/app.md` list-every-book feature row to mention the count.";
+    const lesson = (id: string, order: string) => ({ ...MEMORY[0], id, kind: "lesson", title, body: `Requirement r2 is marked met, but its evidence names no call_app call that was made (calls made: ${order}).` });
+    const memory = [lesson("t1", "GET api/books, POST api/books"), lesson("t2", "POST api/books, GET api/books"), lesson("t3", "GET api/books, POST api/books"), lesson("t4", "POST api/books, GET api/books")];
+    stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory": json(memory) });
+    const { store } = renderWithStore(<EmployeeView employeeId="e1" />);
+    store.dispatch(modeSet("normal"));
+    const entries = await screen.findByRole("list", { name: "Memory entries" });
+    const rows = within(entries).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    const row = rows[0] as HTMLElement;
+    expect(row.textContent).toContain("Sent back: The home page shows a line…");
+    expect(row.textContent).toContain("Requirement r2 is marked met, but its evidence names no call app call that was made.");
+    expect(row.textContent).toContain("Learned 4 times");
+    expect(row.textContent).not.toMatch(/`|ab … e|api\/books|call_app|docs\/app\.md/);
+    // The code behind it is technical mode's alone.
+    expect(within(row).queryByRole("button", { name: "Show the evidence" })).toBeNull();
+  });
+
   it("shows an empty memory and a memory that failed to load, distinctly", async () => {
     stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory": json([]) });
     const first = renderWithStore(<EmployeeView employeeId="e1" />);

@@ -66,7 +66,10 @@ public static class MemoryActions
     public const string Restored = "restored";
     public const string Reviewed = "reviewed";
 
-    public static readonly IReadOnlyList<string> All = [Added, Corrected, Merged, Removed, Archived, Restored, Reviewed];
+    /// <summary>A lesson learned again: the entry it repeats is counted, not written twice.</summary>
+    public const string Repeated = "repeated";
+
+    public static readonly IReadOnlyList<string> All = [Added, Corrected, Merged, Removed, Archived, Restored, Reviewed, Repeated];
 }
 
 /// <summary>Who changed a memory: the employee after a task, a person in the console, a review run, or the platform (release and rehire).</summary>

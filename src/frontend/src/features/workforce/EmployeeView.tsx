@@ -51,7 +51,7 @@ import { namesFor } from "../home/treeModel";
 import { useAppDispatch } from "@/store";
 import { JobFields } from "./JobFields";
 import { GROWING } from "./layout";
-import { readable, splitMemory } from "./memoryText";
+import { foldRepeats, memoryBody, memoryTitle, splitMemory } from "./memoryText";
 import {
   MEMORY_KIND,
   MEMORY_KINDS,
@@ -979,7 +979,8 @@ function MemoryPanel({ employee, tree }: { employee: Employee; tree: Tree | unde
   const can = useCan(tree, employee.scope);
   const editable = can.build && !includeArchived && employee.kind === "employee";
   const changeList = changeView.kind === "loaded" ? changeView.data : [];
-  const all = useMemo(() => (view.kind === "loaded" ? view.data : []), [view]);
+  // A lesson learned again shows once, counted, whether the server counted it or it was written before it did.
+  const all = useMemo(() => (view.kind === "loaded" ? foldRepeats(view.data) : []), [view]);
   const words = search.trim().toLowerCase();
   const found = all.filter((e) => (!kind || e.kind === kind) && (!words || `${e.title} ${e.body}`.toLowerCase().includes(words)));
   // A long memory shows its newest entries and "Show all", so the page never runs to a wall of cards.
@@ -1094,7 +1095,7 @@ function MemoryUpkeep({ employee, tree }: { employee: Employee; tree: Tree | und
   );
 }
 
-function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }: { entry: MemoryEntry; employee: Employee; tree: Tree | undefined; changes: MemoryChange[]; editable: boolean; includeArchived: boolean }) {
+function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }: { entry: MemoryEntry & { times: number }; employee: Employee; tree: Tree | undefined; changes: MemoryChange[]; editable: boolean; includeArchived: boolean }) {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [why, setWhy] = useState("");
@@ -1128,10 +1129,13 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           from the row's own edge, never a box offset under the button that opened it. */}
       <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-1", editing && "hidden")}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
-          <span className="font-semibold">{readable(entry.title)}</span>
+          <span className="font-semibold" title={memoryTitle(entry.title) !== entry.title ? entry.title : undefined}>
+            {memoryTitle(entry.title)}
+          </span>
           <MemoryWords body={entry.body} />
           <span className="text-xs text-ink-muted">
             {MEMORY_KIND[entry.kind]} · About {scopeName(tree, entry.scope || employee.scope)} · {pending ? "Saving…" : entryOrigin(entry, changes)}
+            {entry.times > 1 && <span data-memory-times={entry.times}>{` · Learned ${formatNumber(entry.times)} times`}</span>}
             {entry.sourceRunId && (
               <>
                 {" · "}
@@ -1186,7 +1190,9 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
  * before it, and the evidence itself kept whole in a monospace block that opens on request.
  */
 function MemoryWords({ body }: { body: string }) {
-  const { words, evidence } = useMemo(() => splitMemory(body), [body]);
+  // Normal mode reads sentences only (real-stack review 5, #1); the code, paths and calls behind them are technical mode's.
+  const technical = useAppSelector((s) => s.ui.mode) === "technical";
+  const { words, evidence } = useMemo(() => (technical ? splitMemory(body) : { words: memoryBody(body), evidence: null }), [body, technical]);
   const [whole, setWhole] = useState(false);
   const [proof, setProof] = useState(false);
   const [cut, setCut] = useState(false);

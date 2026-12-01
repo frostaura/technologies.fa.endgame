@@ -1377,7 +1377,7 @@ namespace Endgame.Infrastructure.Persistence.Migrations
 
                     b.ToTable("employee_memory_changes", null, t =>
                         {
-                            t.HasCheckConstraint("ck_employee_memory_changes_action", "action IN ('added', 'corrected', 'merged', 'removed', 'archived', 'restored', 'reviewed')");
+                            t.HasCheckConstraint("ck_employee_memory_changes_action", "action IN ('added', 'corrected', 'merged', 'removed', 'archived', 'restored', 'reviewed', 'repeated')");
 
                             t.HasCheckConstraint("ck_employee_memory_changes_by", "by IN ('employee', 'person', 'review', 'platform')");
                         });
@@ -1435,6 +1435,12 @@ namespace Endgame.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("SourceRunId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_run_id");
+
+                    b.Property<int>("Times")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("times");
 
                     b.Property<string>("Title")
                         .IsRequired()

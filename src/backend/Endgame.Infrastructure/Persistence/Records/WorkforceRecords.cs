@@ -99,6 +99,9 @@ public sealed class EmployeeMemoryRecord : IScopedRecord
     public DateTimeOffset? LastReviewedAt { get; set; }
 
     public DateTimeOffset? ArchivedAt { get; set; }
+
+    /// <summary>How many times it was learned: a lesson learned again counts here rather than standing twice.</summary>
+    public int Times { get; set; } = 1;
 }
 
 /// <summary>One change to an employee's memory, append-only: what was added, corrected, merged, removed, archived or restored, by whom.</summary>

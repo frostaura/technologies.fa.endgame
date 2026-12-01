@@ -322,6 +322,38 @@ public sealed class WorkforceTests(PostgresServer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_lesson_written_by_the_employee_is_distilled_and_a_repeat_is_counted_not_stored_twice()
+    {
+        var ada = await HireAsync("Ada");
+        object Lesson(string order) => new
+        {
+            entries = new[]
+            {
+                new
+                {
+                    title = "Sent back: The home page shows a line ab ... [862 characters cut] ... e loaded. Update `docs/app.md`.",
+                    body = $"Requirement r2 is marked met, but its evidence names no call_app call that was made (calls made: {order}).",
+                    kind = "lesson",
+                },
+            },
+        };
+
+        await ControlPlaneApp.Created(service.PostAsJsonAsync($"/internal/employees/{ada}/memory", Lesson("GET api/books, POST api/books")));
+        await ControlPlaneApp.Created(service.PostAsJsonAsync($"/internal/employees/{ada}/memory", Lesson("POST api/books, GET api/books")));
+
+        var entry = Assert.Single((await ControlPlaneApp.Ok(owner.GetAsync($"/api/employees/{ada}/memory"))).AsArray())!;
+        Assert.Equal("Sent back: The home page shows a line…", entry["title"]!.GetValue<string>());
+        Assert.Equal("Requirement r2 is marked met, but its evidence names no call app call that was made.", entry["body"]!.GetValue<string>());
+        Assert.Equal(2, entry["times"]!.GetValue<int>());
+        var actions = (await ControlPlaneApp.Ok(owner.GetAsync($"/api/employees/{ada}/memory/changes"))).AsArray().Select(c => c!["action"]!.GetValue<string>()).ToList();
+        Assert.Equal(["repeated", "added"], actions);
+
+        // A person's own words are theirs: kept as written (only made readable), never merged into a lesson.
+        var mine = await ControlPlaneApp.Created(owner.PostAsJsonAsync($"/api/employees/{ada}/memory", new { title = "See docs/app.md", body = "Run `npm test` (head -n 5).", kind = "lesson" }));
+        Assert.Equal("Run npm test (head -n 5).", mine["body"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Reassignment_carries_memory_release_archives_it_and_a_rehire_restores_it()
     {
         var lead = await HireAsync("Lin", "frostaura/technologies");
