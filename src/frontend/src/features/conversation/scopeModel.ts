@@ -117,7 +117,8 @@ export function targetsOf(contents: ScopeContents, selection: { scope: string; e
   const employees: Target[] = contents.employees
     .filter((e) => e.worker.id !== selection.employeeId && !seen.has(e.worker.id) && !!seen.add(e.worker.id))
     .map((e) => {
-      const place = e.trail[e.trail.length - 1] ?? null;
+      // Where they work: the last of their trail that is not their own name ("Market researcher · Northwind", never "· Wren", conversation 34).
+      const place = [...e.trail].reverse().find((t) => t.toLowerCase() !== e.worker.name.toLowerCase()) ?? null;
       const role = e.worker.role && e.worker.role.toLowerCase() !== e.worker.name.toLowerCase() ? e.worker.role : null;
       return { key: `e:${e.worker.id}`, label: e.worker.name, detail: [role, place].filter(Boolean).join(" · ") || "Employee", kind: "employee" as const, scope: e.scope, trail: e.trail, employeeId: e.worker.id };
     });

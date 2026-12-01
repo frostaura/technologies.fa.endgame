@@ -211,7 +211,7 @@ export function Composer(p: ComposerProps) {
   });
 
   const imagesRefused = !!(p.files.images && caps && !caps.attachments.images);
-  const blocked = p.files.uploading ? "Wait for the files to be added." : imagesRefused ? imageRefusal(caps, p.name) : null;
+  const blocked = p.files.uploading ? "It sends as soon as the files are added…" : imagesRefused ? imageRefusal(caps, p.name) : null;
   // A "/" or "@" a tool put in the box while its menu is open is not a message: Send stays off (conversation 18).
   const typed = !open || !menu ? p.draft : menu.kind === "slash" ? (menu.tool ? p.draft : "") : `${p.draft.slice(0, menu.start)}${p.draft.slice(menu.start + 1 + menu.filter.length)}`;
   const empty = typed.trim().length === 0 && p.files.ready.length === 0;
@@ -221,12 +221,28 @@ export function Composer(p: ComposerProps) {
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (p.files.uploading && !empty) setTriedEarly(true);
+    // Sent while the files are still being added: held, said so, and sent the moment they are — Enter is never
+    // swallowed in silence (conversation 35).
+    if (p.files.uploading && !empty && !imagesRefused) {
+      setTriedEarly(true);
+      return;
+    }
     if (!canSend) return;
+    setTriedEarly(false);
     setMenu(null);
     setPanel(false);
     p.onSend();
   };
+
+  // A send held for the files goes as soon as they are added (conversation 35).
+  const submitRef = useRef(submit);
+  useEffect(() => {
+    submitRef.current = submit;
+  });
+  const held = triedEarly && !p.files.uploading && canSend;
+  useEffect(() => {
+    if (held) submitRef.current();
+  }, [held]);
 
   /** Escape closes the topmost layer only: a menu, else the panel; never the sheet the conversation is in. */
   const onFormKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
@@ -394,7 +410,7 @@ export function Composer(p: ComposerProps) {
               e.target.value = "";
             }}
           />
-          <ToolButton label="Attach files" text="Attach" showText={labelled} onClick={() => fileInput.current?.click()} disabled={!limits}>
+          <ToolButton label="Attach files" text="Attach" showText={labelled} onClick={() => fileInput.current?.click()} disabled={!caps || !limits}>
             <Paperclip aria-hidden className="size-5 shrink-0" />
           </ToolButton>
           <ToolButton
@@ -425,7 +441,7 @@ export function Composer(p: ComposerProps) {
               setMenu({ kind: "slash", filter: "", tool: true });
               setActive(0);
               box.current?.focus();
-            }} pressed={open && menu?.kind === "slash"} disabled={actions.length === 0}>
+            }} pressed={open && menu?.kind === "slash"} disabled={!caps || actions.length === 0}>
             <SquareSlash aria-hidden className="size-5 shrink-0" />
           </ToolButton>
           {/* In every composer, so the toolbar never changes between pages: off where there is nobody beneath to send it to (real-stack 17). */}
@@ -442,7 +458,8 @@ export function Composer(p: ComposerProps) {
                 openWith(p.draft && !/\s$/.test(p.draft) ? `${p.draft} @` : `${p.draft}@`);
               }}
               pressed={open && menu?.kind === "mention"}
-              disabled={!p.onRetarget || p.targets.length === 0}
+              // The four tools are on or off together while what can be used here is read (conversation 25).
+              disabled={!caps || !p.onRetarget || p.targets.length === 0}
             >
               <AtSign aria-hidden className="size-5 shrink-0" />
             </ToolButton>
@@ -500,8 +517,9 @@ export function Composer(p: ComposerProps) {
         aria-live="polite"
       >
         {p.estimate.kind === "failed" && <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-attention-text" />}
-        {/* The composer's whole width, never balanced into two short lines, and never cut (conversation 37, real-stack 32). */}
-        <span className="min-w-0">
+        {/* The composer's whole width, never balanced into two short lines, and never cut (conversation 37, real-stack 32);
+            where it must wrap, no "0.5." is left alone on the last line (`pretty`, conversation 37 of round six). */}
+        <span className="min-w-0 [text-wrap:pretty]">
           {p.estimate.kind === "loading" && "Working out what a message costs…"}
           {costShort}
           {filesCounted && " Files counted."}
