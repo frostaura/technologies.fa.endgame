@@ -541,7 +541,7 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
     selection.kind === "organisation"
       ? "Select a division, project or employee to narrow this."
       : selection.kind === "app"
-        ? `Ask about ${name}, or for a change to it.`
+        ? `About ${name} only: ask about it, or ask for a change to it.`
         : selection.kind === "employee"
           ? `Only ${name} hears and answers this.`
           : `About ${name} and everything in it.`;
