@@ -10,6 +10,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
 });
 
 function Collapse() {
@@ -70,6 +71,7 @@ describe("the page column over its side cards", () => {
 /** The header stays put on every page from a tablet up, with a docked pane or without one (real-stack 1, round five). */
 describe("the sticky header", () => {
   it("sticks on a page with no conversation, and gives the page its height as scroll padding", async () => {
+    window.history.replaceState(null, "", "/people");
     renderWithStore(
       <AppShell crumbs={[{ label: "People" }]}>
         <p>No pane here</p>
@@ -82,5 +84,20 @@ describe("the sticky header", () => {
     expect(header.parentElement?.className).toContain("top-0");
     expect(document.documentElement.style.getPropertyValue("--shell-chrome")).not.toBe("");
     expect(document.documentElement.style.scrollPaddingTop).not.toBe("");
+  });
+});
+
+describe("a page that holds a conversation (conversation 5 #10)", () => {
+  it("has its pane's column from the first paint, a skeleton in it until the conversation arrives", async () => {
+    window.history.replaceState(null, "", "/runs/r1");
+    renderWithStore(
+      <AppShell crumbs={[{ label: "A run" }]}>
+        <p>Loading the run</p>
+      </AppShell>,
+    );
+    await screen.findByText("Loading the run");
+    const pane = await screen.findByRole("complementary", { name: "Conversation pane" });
+    expect(pane.getAttribute("data-dock")).toBe("reserved");
+    expect(pane.getAttribute("aria-busy")).toBe("true");
   });
 });

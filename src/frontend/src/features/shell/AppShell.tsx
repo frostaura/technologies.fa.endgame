@@ -5,7 +5,8 @@ import { useMinWidth, useViewport, useWideHeader } from "@/lib/useViewport";
 import { breakpoints } from "@/lib/tokens";
 import { Link } from "@/components/Link";
 import { Icon } from "@/components/Icon";
-import { navigate, paths } from "@/lib/router";
+import { navigate, paths, useLocation } from "@/lib/router";
+import { Loading, Skeleton } from "@/components/states";
 import { cn } from "@/lib/utils";
 import { useFitsScreen } from "@/components/ui/page";
 import { crumbShort, normaliseCrumbs } from "./crumbs";
@@ -51,6 +52,29 @@ export interface ShellConversation {
  *   Alerts, Credits, More), and the conversation in a full-screen sheet. The mode, the organisation
  *   and signing out are under More.
  */
+/** Whether the page column has drawn its title (its h1) yet, for the address it is on. */
+function usePageTitled(pathname: string): boolean {
+  const [titled, setTitled] = useState(false);
+  useEffect(() => {
+    // Watched only until the title is there: a page streaming a conversation is not read on every change.
+    let watch: MutationObserver | null = null;
+    const check = () => {
+      const found = !!document.querySelector("main h1");
+      setTitled(found);
+      if (found) watch?.disconnect();
+    };
+    check();
+    if (typeof MutationObserver === "undefined" || document.querySelector("main h1")) return;
+    watch = new MutationObserver(check);
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => watch?.disconnect();
+  }, [pathname]);
+  return titled;
+}
+
+/** The pages that hold a conversation beside them (ARCH-012): the org chart, a run, an app, an idea, an employee. */
+const TALK_PAGES = /^\/(?:$|runs\/|apps\/|ideas\/|employees\/)/;
+
 export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; aside?: ReactNode; talk?: ShellConversation; children: ReactNode }) {
   const { data: me } = useGetMeQuery(undefined);
   // The balance and the bell are the organisation's being shown: in God mode, the one entered.
@@ -89,7 +113,15 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
 
   // A desktop docks the conversation at the window's right edge, full height under a header that stays put (ARCH-012).
   // A page that also has side cards keeps them in the page column: beside the page from 3xl, under it below that.
-  const docked = viewport === "desktop" && !!talk;
+  // A page that holds a conversation (the org chart, a run, an app, an idea, an employee) has its pane's column from the
+  // first paint, with a skeleton in it while the page reads what it needs, so nothing reflows 416 px narrower once the
+  // conversation arrives (conversation 5 #10).
+  // The reservation lasts while the page is still reading (no title yet): a page that turns out to hold no conversation
+  // (a contractor, a run that is not there) gives the column back once its title is drawn, never a skeleton for good.
+  const { pathname } = useLocation();
+  const titled = usePageTitled(pathname);
+  const awaitsTalk = viewport === "desktop" && !talk && !!me && !titled && TALK_PAGES.test(pathname);
+  const docked = viewport === "desktop" && (!!talk || awaitsTalk);
   const dock = useDockState(me?.user.id ?? null);
   // The header stays put on a tablet and a desktop on EVERY page, not only beside the docked pane (real-stack 1): the
   // balance, the bell and the way out are always in reach, and a page never scrolls them away while a pane stays. Its
@@ -216,6 +248,22 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
               )}
             </div>
           </div>
+          {awaitsTalk && (
+            <aside
+              aria-label="Conversation pane"
+              aria-busy="true"
+              data-dock="reserved"
+              className={cn("sticky top-chrome z-20 flex h-dock shrink-0 flex-col self-start border-l bg-surface", dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide" : "w-dock")}
+            >
+              {!dock.collapsed && (
+                <Loading label="Loading the conversation" className="flex flex-col gap-3 p-5">
+                  <Skeleton className="h-10 rounded-xs" />
+                  <Skeleton className="h-24 rounded-md" />
+                  <Skeleton className="h-16 rounded-md" />
+                </Loading>
+              )}
+            </aside>
+          )}
           {docked && talk && (
             <DockLayoutContext.Provider value={dock}>
               <aside

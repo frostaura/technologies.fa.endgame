@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MEMBERS } from "@/test/breadth";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { PeopleView } from "./PeopleView";
@@ -13,6 +13,7 @@ const TREE = {
   needsYou: [],
 };
 
+beforeEach(() => window.history.replaceState(null, "", "/people"));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
