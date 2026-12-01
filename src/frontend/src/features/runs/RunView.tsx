@@ -572,7 +572,7 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
   return (
     // Two by two wherever the page column is narrow (a phone, a 1024 laptop beside the conversation: small 1) and in the side
     // column of a split page; four across only where the page column itself has the room — never the window's width.
-    <StatRow cols={2} meters={spentFigure.meter !== null} label="Cost" className="page-wide:grid-cols-4 page-split:grid-cols-2">
+    <StatRow cols={2} label="Cost" className="page-wide:grid-cols-4 page-split:grid-cols-2">
       {estimateTile}
       <Stat label={spentFigure.label} value={formatCredits(spent)} caption={spentCaption} meter={spentFigure.meter} />
       {unbuilt ? (

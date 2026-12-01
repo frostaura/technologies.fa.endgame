@@ -9,7 +9,7 @@ public sealed record SpendView(decimal MonthCredits);
 
 /// <summary>Someone working at a node: an employee, or a contractor while it works.</summary>
 /// <param name="Kind"><c>employee</c> or <c>contractor</c>.</param>
-/// <param name="Activity">What it is doing now: its run's title (or a contractor's brief); "Paused"; null when idle.</param>
+/// <param name="Activity">What it is doing now: its run's title (or a contractor's brief); "Paused"; "Waiting for you" (status paused) while its run waits on a person's approval; null when idle.</param>
 /// <param name="Status"><c>idle</c>, <c>working</c> or <c>paused</c>.</param>
 /// <param name="Idle">True when it has had no work for longer than <c>workforce.idle_days</c>.</param>
 /// <param name="BriefedBy">A contractor's briefing employee.</param>

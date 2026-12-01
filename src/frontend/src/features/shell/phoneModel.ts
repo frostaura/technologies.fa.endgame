@@ -28,3 +28,12 @@ export function phoneTab(pathname: string): "home" | "alerts" | "credits" | "mor
   return "home";
 }
 
+
+/**
+ * A page that ends in an action bar of its own and is worked to its end before anything else (a new idea): on a phone the
+ * bottom bar steps aside for it, as it does for the keyboard, so the page's bar is never stacked on the tab bar and the
+ * form keeps the height (console-small #40). The header's way back up stays; a phone on its side keeps its rail.
+ */
+export function barless(pathname: string): boolean {
+  return pathname === paths.start();
+}

@@ -23,14 +23,11 @@ export const SHORT_QUERY = "(max-height: 600px)";
 export const LAPTOP_QUERY = "(min-width: 1100px)";
 
 /**
- * Where the frame beside the steps column still gives the laptop's console 0.8: the console's
- * 1024 × 678 frame at 0.8, the 22 rem column, the page's gutters and gaps across (1,490 px); the
- * header, the title band, the frame, the caption-and-controls bar and the page's foot down (930 px).
- * Measured by `stage/geometry.ts` `sideScale`, which a unit test holds to these numbers.
+ * A laptop window that cannot give the side-by-side player 0.8: the page changes shape (`stack`), the console does not.
+ * The side-by-side player needs the console's 1024 × 678 frame at 0.8, the 22 rem steps column, the page's gutters and
+ * gaps across (1,490 px), and the header, the title band, the frame, the caption-and-controls bar and the page's foot
+ * down (930 px).
  */
-export const SIDE_QUERY = "(min-width: 1490px) and (min-height: 930px)";
-
-/** A laptop window that cannot give the side-by-side player 0.8: the page changes shape (`stack`), the console does not. */
 export const STACK_QUERY = "(min-width: 1100px) and (max-width: 1489px), (min-width: 1490px) and (max-height: 929px)";
 
 /** A device with a precise pointer that hovers: keyboard hints and the scan-to-follow QR are for it, not for a touch screen. */

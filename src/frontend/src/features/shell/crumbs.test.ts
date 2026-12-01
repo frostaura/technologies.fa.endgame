@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
+import { describe, expect, it, vi } from "vitest";
+import { conversationTrail, normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
 
 describe("normaliseCrumbs", () => {
   const org = { label: "Northwind", href: "/" };
@@ -44,5 +44,18 @@ describe("the trail from a scope (console-desktop 6 #9, #19, #28)", () => {
     const places = scopeTrail(tree, "northwind/operations/gift-cards", href);
     const trail = trailFromScope(org, places, [{ label: "Northwind", href: "/" }, { label: "Build: a gift card page" }]);
     expect(trail.map((c) => c.label)).toEqual(["Northwind", "Operations", "Gift Cards", "Build: a gift card page"]);
+  });
+});
+
+describe("the trail while the conversation fills the page (console-desktop #36)", () => {
+  it("names the conversation after the place it is about, which leads back to the page", () => {
+    const back = vi.fn();
+    const trail = conversationTrail([{ label: "Acme", href: "/" }, { label: "Whole organisation" }], back);
+    expect(trail.map((c) => c.label)).toEqual(["Acme", "Whole organisation", "Conversation"]);
+    trail[1]?.onSelect?.();
+    expect(back).toHaveBeenCalledOnce();
+    // A place that already links somewhere keeps its link; an empty trail stays empty.
+    expect(conversationTrail([{ label: "Acme", href: "/" }, { label: "Bookings", href: "/runs/r1" }], back)[1]?.href).toBe("/runs/r1");
+    expect(conversationTrail([], back)).toEqual([]);
   });
 });

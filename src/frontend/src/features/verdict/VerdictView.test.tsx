@@ -183,7 +183,8 @@ describe("VerdictView", () => {
   it("shows a skeleton while loading", () => {
     stub("pending");
     renderWithStore(<VerdictView ideaId="i1" />);
-    expect(screen.getByRole("status").dataset.state).toBe("loading");
+    // The page's own skeleton: the shell holds the pane's column beside it with a skeleton of its own (conversation #42).
+    expect(within(screen.getByRole("main")).getByRole("status").dataset.state).toBe("loading");
   });
 
   it("records a failed read", async () => {

@@ -230,7 +230,9 @@ describe("the plan's track and a card cancelled part-way (conversation 30, 31, 3
  * React commit, timed by React's own profiler. A batch arrives at most every 50 ms; a commit must stay well inside a frame.
  */
 describe("a long build stays smooth", () => {
-  it("commits each batch of a 2,000-event build well inside a frame", async () => {
+  /** One 2,000-event build streamed into a fresh card: each batch's commit time, its first and last quarters' medians. */
+  async function oneBuild() {
+    FakeEventSource.instances = [];
     const durations: number[] = [];
     renderWithStore(
       <Profiler id="card" onRender={(_id, phase, actual) => phase === "update" && durations.push(actual)}>
@@ -263,12 +265,23 @@ describe("a long build stays smooth", () => {
         flushRunStreams();
       });
     }
-    const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
     const quarter = Math.floor(durations.length / 4);
-    const early = median(durations.slice(0, quarter));
-    const late = median(durations.slice(-quarter));
-    const p50 = median(durations);
-    console.info(`WorkCard commits over ${n} events (${durations.length} batches): p50 ${p50.toFixed(2)} ms, first quarter ${early.toFixed(2)} ms, last quarter ${late.toFixed(2)} ms`);
+    const result = { n, batches: durations.length, early: median(durations.slice(0, quarter)), late: median(durations.slice(-quarter)), p50: median(durations), plan: screen.getByRole("region", { name: "The plan" }).dataset.plan };
+    cleanup();
+    return result;
+  }
+  const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+
+  // Three builds after one to warm up (React's and the JIT's first paths are slow once, and that is not the card): each
+  // figure is the median of the three, so one build that a loaded machine paused in its last quarter does not decide it.
+  // The time limit is the work's own (four builds of 2,000 events under a full suite's load), not the 5 s default.
+  it("commits each batch of a 2,000-event build well inside a frame", { timeout: 60_000 }, async () => {
+    await oneBuild();
+    const runs = [await oneBuild(), await oneBuild(), await oneBuild()];
+    const early = median(runs.map((r) => r.early));
+    const late = median(runs.map((r) => r.late));
+    const p50 = median(runs.map((r) => r.p50));
+    console.info(`WorkCard commits over ${runs[0]?.n} events (${runs[0]?.batches} batches, median of 3 builds): p50 ${p50.toFixed(2)} ms, first quarter ${early.toFixed(2)} ms, last quarter ${late.toFixed(2)} ms`);
     // What must hold is that a commit costs the same at event 2,000 as at event 20 — the card never redraws its whole
     // history. That is a ratio of two measurements taken on the same machine at the same moment, so a loaded machine
     // slows both alike. A wall-clock bar is not: a frame's 16 ms failed at 16.77 ms under a load average of ~42 in three
@@ -276,6 +289,6 @@ describe("a long build stays smooth", () => {
     // frames), which catches a commit that redraws everything (hundreds of ms at 2,000 events) and no machine's load.
     expect(late).toBeLessThan(early * 3 + 2);
     expect(p50).toBeLessThan(50);
-    expect(screen.getByRole("region", { name: "The plan" }).dataset.plan).toBe("stepper");
+    for (const r of runs) expect(r.plan).toBe("stepper");
   });
 });

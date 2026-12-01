@@ -61,7 +61,8 @@ describe("HomeView", () => {
   it("shows skeletons while the tree loads", () => {
     stub("pending");
     renderWithStore(<HomeView />);
-    const loading = screen.getByRole("status", { name: "" });
+    // The page's own skeleton: the shell holds the pane's column beside it with a skeleton of its own (conversation #42).
+    const loading = within(screen.getByRole("main")).getByRole("status", { name: "" });
     expect(loading.dataset.state).toBe("loading");
     expect(screen.queryByRole("region", { name: "Organisation chart" })).toBeNull();
   });

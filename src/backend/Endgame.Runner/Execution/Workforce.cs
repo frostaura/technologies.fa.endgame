@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Endgame.Harness.Events;
 using Endgame.Harness.Kernel;
 using Endgame.Harness.Model;
@@ -119,7 +120,7 @@ public static class Workforce
             {
                 // A hire that cannot be raised never stops the work; it is said plainly instead.
                 recorded = await run.Journal.RecordAsync(step, new JsonObject { ["status"] = "failed", ["detail"] = e.Detail }, cancellationToken);
-                await SayAsync(run, "runner", "A hire could not be raised", $"The factory tried to hire a {Lower(need.Role)} and could not: {OutputText.Truncate(e.Detail, 200)} The work goes ahead without one.", cancellationToken);
+                await SayAsync(run, "runner", "A hire could not be raised", $"The factory tried to hire {RoleWithArticle(need.Role)} and could not: {OutputText.Truncate(e.Detail, 200)} The work goes ahead without one.", cancellationToken);
                 return null;
             }
 
@@ -129,8 +130,8 @@ public static class Workforce
             {
                 var credits = need.MonthlyCredits.ToString("0.##", CultureInfo.InvariantCulture);
                 await (hire.EmployeeId is not null
-                    ? SayAsync(run, "runner", $"Hired {need.Name}", $"{need.Name} joins as {Article(need.Role)} {Lower(need.Role)}, at up to {credits} credits a month: {need.Reason}", cancellationToken)
-                    : SayAsync(run, "runner", $"{need.Name} is proposed", $"The factory proposes hiring {need.Name} as {Article(need.Role)} {Lower(need.Role)}, at up to {credits} credits a month. It waits for you; the work goes ahead meanwhile.", cancellationToken));
+                    ? SayAsync(run, "runner", $"Hired {need.Name}", $"{need.Name} joins as {RoleWithArticle(need.Role)}, at up to {credits} credits a month: {need.Reason}", cancellationToken)
+                    : SayAsync(run, "runner", $"{need.Name} is proposed", $"The factory proposes hiring {need.Name} as {RoleWithArticle(need.Role)}, at up to {credits} credits a month. It waits for you; the work goes ahead meanwhile.", cancellationToken));
             }
 
             recorded = await run.Journal.RecordAsync(step, new JsonObject
@@ -248,10 +249,24 @@ public static class Workforce
         await run.AppendAsync(HarnessEvents.Message, payload, cancellationToken);
     }
 
-    /// <summary>"Software engineer" → "software engineer", but "QA engineer" stays.</summary>
-    private static string Lower(string role) => role.Length > 1 && char.IsLower(role[1]) ? char.ToLowerInvariant(role[0]) + role[1..] : role;
+    /// <summary>Initialisms a role may be written with in lower case ("qa engineer"), said in capitals wherever a role is named.</summary>
+    private static readonly Regex Initialisms = new(@"\b(?:qa|ux|ui|ai|seo)\b(?=\s)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private static string Article(string role) => role.Length > 0 && "aeiouAEIOU".Contains(role[0], StringComparison.Ordinal) ? "an" : "a";
+    /// <summary>
+    /// A role as it reads inside a sentence, with its article: "a software engineer", "a QA engineer", "an AI researcher".
+    /// An initialism keeps its capitals however the role was written, and is said by its letters (console-small #36); the
+    /// console's run timeline words it the same way (<c>timeline.ts</c> <c>article</c>).
+    /// </summary>
+    internal static string RoleWithArticle(string role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        var said = role.Trim();
+        said = said.Length > 1 && char.IsUpper(said[0]) && char.IsUpper(said[1]) ? said : said.Length > 0 ? char.ToLowerInvariant(said[0]) + said[1..] : said;
+        said = Initialisms.Replace(said, m => m.Value.ToUpperInvariant());
+        var an = said.Length > 0 && ("aeiou".Contains(said[0], StringComparison.Ordinal)
+            || (said.Length > 1 && "AEFHILMNORSX".Contains(said[0], StringComparison.Ordinal) && char.IsUpper(said[1])));
+        return $"{(an ? "an" : "a")} {said}";
+    }
 }
 
 /// <summary>Sentences for people: joined with their full stops, flattened, never cut mid-word.</summary>

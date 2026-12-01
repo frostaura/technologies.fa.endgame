@@ -227,6 +227,23 @@ public sealed class RunsAndTasksTests(PostgresServer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_worker_whose_run_waits_on_an_approval_reads_waiting_on_the_tree_until_it_is_answered()
+    {
+        // Conversation #28: the at-work strip said "Ada is building" while Ada's run waited on the owner's yes.
+        var hired = await ControlPlaneApp.Created(service.PostAsJsonAsync("/internal/employees", new { scope = "frostaura/technologies", name = "Ada", role = "Builder", monthlyCreditLimit = 50 }));
+        var run = await RunAsync(hired["id"]!.GetValue<string>());
+        await ControlPlaneApp.Ok(service.PostAsJsonAsync($"/internal/runs/{run}/lease", new { holder = "runner", seconds = 60 }));
+        var approval = await ControlPlaneApp.Created(service.PostAsJsonAsync("/internal/approvals", new { runId = run, title = "Publish privately?", detail = "The app passed its checks." }));
+
+        var waiting = (await ControlPlaneApp.Ok(owner.GetAsync("/api/tree")))["divisions"]![0]!["workers"]![0]!;
+        Assert.Equal(("Waiting for you", "paused"), (waiting["activity"]!.GetValue<string>(), waiting["status"]!.GetValue<string>()));
+
+        await ControlPlaneApp.Expect(await owner.PostAsJsonAsync($"/api/runs/{run}/approvals/{approval["id"]!.GetValue<string>()}", new { decision = "approve" }), HttpStatusCode.NoContent);
+        var back = (await ControlPlaneApp.Ok(owner.GetAsync("/api/tree")))["divisions"]![0]!["workers"]![0]!;
+        Assert.Equal(("Build it", "working"), (back["activity"]!.GetValue<string>(), back["status"]!.GetValue<string>()));
+    }
+
+    [Fact]
     public async Task Two_concurrent_claimers_of_one_task_exactly_one_wins()
     {
         var a = await RunAsync();

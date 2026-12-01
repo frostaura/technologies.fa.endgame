@@ -104,3 +104,29 @@ describe("a page that holds a conversation (conversation 5 #10)", () => {
     expect(pane.getAttribute("aria-busy")).toBe("true");
   });
 });
+
+/** Before the person is known the pane's column is already held, so the page never reflows narrower on load (conversation #42). */
+describe("the pane's column while the person is still being read", () => {
+  it("holds the reserved pane on a page that will hold a conversation, before /api/me answers", () => {
+    stubApi({ "GET /api/me": "pending", "GET /api/tree": json({ generatedAt: "t", viewerRole: "owner", organisation: null, divisions: [], needsYou: [] }) });
+    window.history.replaceState(null, "", "/runs/r1");
+    renderWithStore(
+      <AppShell crumbs={[{ label: "A run" }]}>
+        <p>Loading the run</p>
+      </AppShell>,
+    );
+    const pane = screen.getByRole("complementary", { name: "Conversation pane" });
+    expect(pane.getAttribute("data-dock")).toBe("reserved");
+  });
+
+  it("holds the collapsed rail on a page with no conversation, before /api/me answers", () => {
+    stubApi({ "GET /api/me": "pending" });
+    window.history.replaceState(null, "", "/people");
+    renderWithStore(
+      <AppShell crumbs={[{ label: "People" }]}>
+        <p>No pane here</p>
+      </AppShell>,
+    );
+    expect(screen.getByRole("complementary", { name: "Conversation pane" }).dataset.dock).toBe("rail-only");
+  });
+});

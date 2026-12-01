@@ -72,7 +72,8 @@ describe("RunView", () => {
   it("shows a skeleton while the run loads", () => {
     base({ "GET /api/runs/r1": "pending" });
     renderWithStore(<RunView runId="r1" />);
-    expect(screen.getByRole("status").dataset.state).toBe("loading");
+    // The page's own skeleton: the shell holds the pane's column beside it with a skeleton of its own (conversation #42).
+    expect(within(screen.getByRole("main")).getByRole("status").dataset.state).toBe("loading");
   });
 
   it("records a failed read, naming a missing run as missing", async () => {

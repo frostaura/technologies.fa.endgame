@@ -16,6 +16,22 @@ public sealed partial class WorkflowTests
         Assert.Equal(["Theo 2", "Nadia 2"], Workforce.FreshNames(Workforce.NamePool, 2));
     }
 
+    [Theory]
+    [InlineData("QA engineer", "a QA engineer")]
+    [InlineData("qa engineer", "a QA engineer")]
+    [InlineData("Qa engineer", "a QA engineer")]
+    [InlineData("Software engineer", "a software engineer")]
+    [InlineData("Engineer", "an engineer")]
+    [InlineData("AI researcher", "an AI researcher")]
+    [InlineData("seo specialist", "an SEO specialist")]
+    [InlineData("UX designer", "a UX designer")]
+    [InlineData("Market researcher", "a market researcher")]
+    public void A_role_in_a_sentence_keeps_an_initialisms_capitals_and_is_said_by_its_letters(string role, string said)
+    {
+        // Console-small #36: "joins as a qa engineer" where everywhere else reads "QA engineer".
+        Assert.Equal(said, Workforce.RoleWithArticle(role));
+    }
+
     [Fact]
     public async Task A_second_project_does_not_get_another_Theo_and_Nadia()
     {

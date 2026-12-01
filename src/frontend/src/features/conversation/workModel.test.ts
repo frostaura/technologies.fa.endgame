@@ -136,7 +136,8 @@ describe("research and a simple answer", () => {
  * reads the whole log once per batch; this measures that reading, the part of a redraw that grows with the log.
  */
 describe("a long build stays cheap to read", () => {
-  it("reads a 2,000-event log in well under a frame per batch", () => {
+  // The time limit is the work's own (each batch read five times, under a full suite's load), not the 5 s default.
+  it("reads a 2,000-event log in well under a frame per batch", { timeout: 60_000 }, () => {
     seq = 0;
     const items = Array.from({ length: 12 }, (_, i) => ({ id: `r${i + 1}`, text: `Part ${i + 1} of the app`, detail: "x" }));
     const log: RunEvent[] = [e("run.started", {}), e("estimate.made", { credits: 120 }), e("plan.proposed", { items }), e("plan.accepted", {})];
@@ -146,17 +147,26 @@ describe("a long build stays cheap to read", () => {
       log.push(e("tool.requested", { name: log.length % 3 ? "read_file" : "edit_file", agent: `builder-r${i + 1}-0`, arguments: JSON.stringify({ path: `src/f${log.length}.ts` }) }));
       log.push(e("model.replied", { settledCredits: 0.01 }));
     }
+    // Warmed up first (the JIT's first passes are slow once, and that is not the reading), then each batch read five times
+    // and its median kept: a garbage collection or another lane's burst lands on one reading, not on a batch's figure. The
+    // claim is unchanged — 95 % of batches are read inside a frame.
+    for (let i = 0; i < 5; i++) deriveWork(log);
     const times: number[] = [];
     for (let n = 20; n <= log.length; n += 20) {
       const slice = log.slice(0, n);
-      const t0 = performance.now();
-      deriveWork(slice);
-      times.push(performance.now() - t0);
+      const reads: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        const t0 = performance.now();
+        deriveWork(slice);
+        reads.push(performance.now() - t0);
+      }
+      reads.sort((a, b) => a - b);
+      times.push(reads[2] ?? 0);
     }
     times.sort((a, b) => a - b);
     const p50 = times[Math.floor(times.length * 0.5)] ?? 0;
     const p95 = times[Math.floor(times.length * 0.95)] ?? 0;
-    console.info(`deriveWork over ${log.length} events, per batch: p50 ${p50.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms`);
+    console.info(`deriveWork over ${log.length} events, per batch (median of 5 reads): p50 ${p50.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms`);
     expect(p95).toBeLessThan(16);
     const w = deriveWork(log);
     expect(w.parts).toHaveLength(12);

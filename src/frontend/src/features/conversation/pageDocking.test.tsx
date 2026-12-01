@@ -71,8 +71,11 @@ describe("an app's page", () => {
       "POST /api/conversations/estimate": json({ credits: 0.1, ceiling: 1, basis: "" }),
     });
     renderWithStore(<AppView appId="a1" />);
-    const pane = await screen.findByRole("complementary", { name: "Conversation pane" });
-    expect(await within(pane).findByRole("heading", { name: "Talking to Ledger web" })).toBeTruthy();
+    // The shell holds the pane's column (a skeleton, or its rail) until the person and the app are read (conversation #42):
+    // the pane meant here is the one that arrives with the conversation.
+    await screen.findByRole("heading", { name: "Talking to Ledger web" });
+    const pane = screen.getByRole("complementary", { name: "Conversation pane" });
+    expect(within(pane).getByRole("heading", { name: "Talking to Ledger web" })).toBeTruthy();
     const column = document.querySelector("[data-page-column]") as HTMLElement;
     expect(column.contains(pane)).toBe(false);
     expect(within(column).queryByRole("region", { name: "Conversation" })).toBeNull();

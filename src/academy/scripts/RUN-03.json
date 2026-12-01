@@ -28,6 +28,18 @@
     {
       "step": 2,
       "kind": "demo",
+      "act": [
+        {
+          "wait": {
+            "text": "Model call:"
+          }
+        },
+        {
+          "clock": {
+            "pause": true
+          }
+        }
+      ],
       "highlight": {
         "text": "Model call:",
         "note": "Every model call, tool call and permission decision, with its raw event."

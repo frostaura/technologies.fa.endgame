@@ -63,11 +63,12 @@ const config: Config = {
   plugins: [
     tokenVariables,
     // A link among a sentence's words (`Link` marks it `data-in-text`): inline whatever look it was given, its tap area grown
-    // by an invisible `::after` (12 px above and below) so the sentence's line spacing is never torn apart.
+    // by an invisible `::after` (14 px above and below, 10 px either side) so a thumb finds a 44 px target and the sentence's
+    // line spacing is never torn apart.
     plugin(({ addBase }) => {
       addBase({
         "a[data-in-text]": { display: "inline", minHeight: "0", position: "relative" },
-        "a[data-in-text]::after": { content: '""', position: "absolute", inset: "-0.75rem -0.125rem" },
+        "a[data-in-text]::after": { content: '""', position: "absolute", inset: "-0.875rem -0.625rem" },
       });
     }),
     // `low:` — a window with little height: the conversation pane folds its header, strip and cost line to one line each.

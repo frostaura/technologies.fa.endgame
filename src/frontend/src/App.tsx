@@ -54,35 +54,41 @@ export function App() {
       </main>
     );
   }
-  if (!me.data) {
-    return (
-      <Loading label="Opening Endgame" className="flex min-h-screen flex-col">
-        <div className="flex h-16 items-center gap-3 border-b bg-surface px-4 sm:px-8">
-          <img src="/brand/endgame-mark.svg" alt="" width={30} height={30} className="size-8" />
-          <Skeleton className="h-5 w-40" />
-        </div>
-        <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-          <Skeleton className="h-40 rounded-lg" />
-          <Skeleton className="h-64 rounded-md" />
-        </div>
+  // At the sign-in address the visitor is most likely signed out: no console frame to flash before the sign-in screen.
+  if (!me.data)
+    return route.name === "sign-in" ? (
+      <Loading label="Opening Endgame" className="flex min-h-screen flex-col gap-6 px-4 py-8 sm:px-8">
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-64 rounded-md" />
       </Loading>
+    ) : (
+      <Opening label="Opening Endgame" />
     );
-  }
 
   // A crash anywhere inside a screen is caught here at worst, never a blank page.
   return (
     <ErrorBoundary name="This screen" variant="route" resetKey={pathname}>
-      <Suspense
-        fallback={
-          <Loading label="Opening the screen" className="flex min-h-screen flex-col gap-6 px-4 py-8 sm:px-8">
-            <Skeleton className="h-10 w-2/3" />
-            <Skeleton className="h-64 rounded-md" />
-          </Loading>
-        }
-      >
+      <Suspense fallback={<Opening label="Opening the screen" />}>
         <Screen route={route} />
       </Suspense>
     </ErrorBoundary>
+  );
+}
+
+/**
+ * The console opening, or a screen's code arriving: the page's skeleton inside the shell itself, so the header, and on a
+ * desktop the conversation pane's column (or its rail), are where they will be from the first paint — never a full-width
+ * skeleton that the pane then pushes 416 px narrower (conversation #42, at 1,280 and 1,512).
+ */
+function Opening({ label }: { label: string }) {
+  return (
+    <AppShell crumbs={[]}>
+      <Loading label={label} className="flex flex-col gap-6">
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-40 rounded-lg" />
+        <Skeleton className="h-64 rounded-md" />
+      </Loading>
+    </AppShell>
   );
 }
 
