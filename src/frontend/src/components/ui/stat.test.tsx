@@ -16,7 +16,7 @@ describe("a figure's caption", () => {
     expect(classes).not.toContain("truncate");
   });
 
-  it("is the tile's last slot, so a caption that wraps moves nothing above it", () => {
+  it("sits directly under its figure, the meter last at the tile's foot, so a caption that wraps moves nothing above it", () => {
     render(
       <StatRow cols={2} meters>
         <Stat label="Spent" value="188" caption="188 of 1,500 this month, a long line" meter={{ value: 12.5, label: "12.5% of the budget" }} />
@@ -25,9 +25,14 @@ describe("a figure's caption", () => {
     );
     for (const tile of screen.getAllByText(/^(Spent|Left)$/).map((l) => l.parentElement as HTMLElement)) {
       const slots = [...tile.children];
-      expect(slots.at(-1)?.hasAttribute("data-stat-caption")).toBe(true);
-      // Label, value, the meter's reserved place, caption: the same slots in the same order in every tile.
+      // Label, value, caption, the meter's reserved place: the same slots in the same order in every tile, and no hole
+      // between a figure and its caption (console-small #33).
       expect(slots).toHaveLength(4);
+      expect(slots[1]?.hasAttribute("data-stat-value")).toBe(true);
+      expect(slots[2]?.hasAttribute("data-stat-caption")).toBe(true);
+      expect(slots[3]?.hasAttribute("data-stat-meter")).toBe(true);
+      // Held to the tile's foot, so meters side by side stand on one line whatever their captions wrap to.
+      expect(slots[3]?.className).toContain("mt-auto");
     }
   });
 });

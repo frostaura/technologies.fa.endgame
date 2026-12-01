@@ -9,15 +9,16 @@ import { cn } from "@/lib/utils";
  * and the value is "—" or the bare figure. Values are set in the body face with tabular lining
  * figures, so columns of numbers line up and the display face's hooked "1" never reaches a figure.
  *
- * In a {@link StatRow} every tile has the same slots in the same places: label, value, meter (reserved
- * in every tile when any tile in the row has one), caption. Captions therefore start on one line.
+ * In a {@link StatRow} every tile has the same slots in the same places: label, value, caption, meter (reserved
+ * in every tile when any tile in the row has one). Captions therefore start on one line, directly under their figures.
  *
  * Two looks only: boxed (a tile of its own) and `plain` (in a hero or a card already drawn). A value is
  * NEVER cut with an ellipsis: when its slot is too narrow its type steps down until it fits. A label wraps
  * rather than being cut, and only between words: a word too long for its slot steps the label's type down instead. A caption is one line from `sm` up (cut with its whole text in the tooltip, the
  * explanation belonging in the alert or text beside it); on a phone, where there is no tooltip to read, it
- * wraps instead and is never cut. It is the tile's last slot, so a caption that wraps moves nothing above it:
- * sibling tiles keep their tops, their values and their meters on the same lines.
+ * wraps instead and is never cut. It sits directly under the figure, never parked at the foot of its tile to line up
+ * with a neighbour's meter (console-small #33); the meter is the tile's last slot, held to the tile's foot, so a
+ * caption that wraps moves nothing above it and sibling tiles keep their tops, values and meters on the same lines.
  * Numbers come from `formatNumber` (one precision rule, a true minus sign).
  */
 
@@ -91,14 +92,14 @@ export function Stat({
       >
         {value}
       </Value>
-      {reserve && (
-        <span aria-hidden={meter == null} className="flex h-4 items-center">
-          {meter != null && <Meter {...meter} />}
-        </span>
-      )}
       {caption && (
         <span data-stat-caption="" title={typeof caption === "string" ? caption : undefined} className={STAT_CAPTION}>
           {caption}
+        </span>
+      )}
+      {reserve && (
+        <span data-stat-meter="" aria-hidden={meter == null} className="mt-auto flex h-4 items-center">
+          {meter != null && <Meter {...meter} />}
         </span>
       )}
     </div>

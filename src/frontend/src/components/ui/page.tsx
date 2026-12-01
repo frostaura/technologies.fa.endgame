@@ -56,19 +56,13 @@ export function PageHeader({
 }
 
 /**
- * Independent sections: one column, then two across at 1600 and wider. `masonry`: sections of very
- * different heights flow down two columns, each under the one before it, instead of sitting in rows
- * where a short section beside a long one leaves a hole — read in order, top to bottom, left then right.
- * `equal`: sibling cards in one row are the same height (each card fills its cell; pin what ends a card to its foot
- * with `mt-auto`), for a grid of like things — never ragged bottoms along a row.
+ * Independent sections: one column, then two across at 1600 and wider. `equal`: sibling cards in one row are the same
+ * height (each card fills its cell; pin what ends a card to its foot with `mt-auto`), for a grid of like things — never
+ * ragged bottoms along a row. Sections of very different heights that must flow down two columns without holes are a
+ * measured masonry (`useMasonry` with `stack`, and `evenTwoColumns` for two that end together — `features/home/masonry`),
+ * as the verdict's evidence and an app's sections are: CSS column balancing leaves holes, so this grid offers none.
  */
-export function ContentGrid({ className, masonry = false, equal = false, label, children }: { className?: string; masonry?: boolean; equal?: boolean; label?: string; children: ReactNode }) {
-  if (masonry)
-    return (
-      <div aria-label={label} role={label ? "group" : undefined} className={cn("flex flex-col gap-6 3xl:block 3xl:columns-2 3xl:gap-6 3xl:[&>*]:mb-6 3xl:[&>*]:break-inside-avoid 3xl:[&>*:last-child]:mb-0", className)}>
-        {children}
-      </div>
-    );
+export function ContentGrid({ className, equal = false, label, children }: { className?: string; equal?: boolean; label?: string; children: ReactNode }) {
   return (
     <div aria-label={label} role={label ? "group" : undefined} className={cn("grid grid-cols-1 gap-6 3xl:grid-cols-2", equal ? "items-stretch [&>*]:h-full" : "items-start", className)}>
       {children}
