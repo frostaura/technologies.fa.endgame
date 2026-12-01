@@ -81,7 +81,10 @@ const TALK_PAGES = /^\/(?:$|runs\/|apps\/|ideas\/|employees\/)/;
  * page's `crumbs` are only what it adds below (console-desktop 6 #9, #19, #28). Without it, the page's crumbs as given.
  */
 export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Crumb[]; scope?: string | null; aside?: ReactNode; talk?: ShellConversation; children: ReactNode }) {
-  const { data: me } = useGetMeQuery(undefined);
+  const { data: me, isLoading: meLoading } = useGetMeQuery(undefined);
+  // Signed in, or still finding out: the pane's column is held from the first paint either way, so a desktop page never
+  // reflows narrower the moment the person is known (conversation #42, at 1,280 and 1,512).
+  const maybeSignedIn = !!me || meLoading;
   // The balance and the bell are the organisation's being shown: in God mode, the one entered.
   const active = useActiveOrganisation();
   const org = active.organisation;
@@ -127,7 +130,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   // (a contractor, a run that is not there) gives the column back once its title is drawn, never a skeleton for good.
   const { pathname } = useLocation();
   const titled = usePageTitled(pathname);
-  const awaitsTalk = viewport === "desktop" && !talk && !!me && !titled && TALK_PAGES.test(pathname);
+  const awaitsTalk = viewport === "desktop" && !talk && maybeSignedIn && !titled && TALK_PAGES.test(pathname);
   const docked = viewport === "desktop" && (!!talk || awaitsTalk);
   const dock = useDockState(me?.user.id ?? null);
   // The header stays put on a tablet and a desktop on EVERY page, not only beside the docked pane (real-stack 1): the
@@ -300,7 +303,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
             the same width as beside a collapsed pane, so moving between pages never jumps sideways, and the conversation is
             one press away — the organisation's, opened on the org chart.
           */}
-          {viewport === "desktop" && !docked && !!me && (
+          {viewport === "desktop" && !docked && maybeSignedIn && (
             <aside aria-label="Conversation pane" data-dock="rail-only" className="sticky top-chrome z-20 flex h-dock w-dock-rail shrink-0 flex-col self-start border-l bg-surface">
               <button
                 type="button"
