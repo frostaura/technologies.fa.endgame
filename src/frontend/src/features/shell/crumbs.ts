@@ -62,3 +62,16 @@ export function trailFromScope(org: Crumb | null, places: Crumb[], tail: Crumb[]
   while (i < tail.length - 1 && known.has(tail[i]?.label)) i += 1;
   return [...(org ? [org] : []), ...places, ...tail.slice(i)];
 }
+
+/**
+ * The trail while the conversation fills the page (the docked pane at full width): the page is out of sight, so the trail
+ * names what is: the conversation's own place — the page's trail, which is the scope the conversation is about — then
+ * "Conversation". The place it is about becomes the way back to its page (console-desktop #36: the trail still read
+ * "Whole organisation" as though the org chart were on screen).
+ */
+export function conversationTrail(trail: Crumb[], back: () => void): Crumb[] {
+  if (trail.length === 0) return trail;
+  const last = trail[trail.length - 1] as Crumb;
+  const place = last.href || last.onSelect ? last : { ...last, onSelect: back };
+  return [...trail.slice(0, -1), place, { label: "Conversation" }];
+}
