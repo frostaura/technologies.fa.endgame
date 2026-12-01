@@ -79,7 +79,7 @@ describe("CreditsView", () => {
     stubApi({ "GET /api/me": json(ME), "GET /api/credits": json(CREDITS) });
     renderWithStore(<CreditsView />);
     expect(await screen.findByRole("heading", { name: "4,321" })).toBeTruthy();
-    expect(screen.getByText("At this month’s pace, about 14 months.")).toBeTruthy();
+    expect(screen.getByText("At the last 30 days’ pace, about 14 months.")).toBeTruthy();
     // A phone says each label shorter, so three figures share a line (console-small 4); the desktop's words are there too.
     const month = screen.getByRole("region", { name: "This month" });
     expect(month.textContent).toContain("On AI work");
@@ -124,6 +124,6 @@ describe("CreditsView", () => {
     expect(await screen.findByText(/no estimate has been scored yet/)).toBeTruthy();
     expect(screen.getByText("No spending or caps anywhere in the tree yet.").dataset.state).toBe("empty");
     expect(screen.getByText(/No top-ups yet/)).toBeTruthy();
-    expect(screen.getByText(/no pace to project/)).toBeTruthy();
+    expect(screen.getByText("Not enough spending yet to say how long it lasts.")).toBeTruthy();
   });
 });

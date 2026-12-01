@@ -250,6 +250,12 @@ public sealed record OverdraftView(decimal FrostauraLimit, decimal? OwnLimit, IR
 public sealed record TopUpView(DateTimeOffset At, decimal Credits, string Note);
 
 /// <summary><c>GET /api/credits?scope=</c>.</summary>
+/// <param name="MonthsLeftAtPace">The balance ÷ the average daily spend over the last <paramref name="PaceDays"/> days, in 30-day
+/// months (CreditWindows); null when there is no pace to read yet.</param>
+/// <param name="MonthFrom">Where "this month" starts: the calendar month in UTC. Spent, the budgets, the repairs and the
+/// estimates are all read from here.</param>
+/// <param name="PaceDays">The days the pace averages over.</param>
+/// <param name="DailyAtPace">The average daily spend over those days.</param>
 /// <param name="NeverToppedUp">True while the organisation has never been topped up: it has no credits until FrostAura tops it up, so its first piece of work waits for budget (D63).</param>
 public sealed record CreditsView(
     string Scope,
@@ -263,7 +269,10 @@ public sealed record CreditsView(
     IReadOnlyList<TopUpView> TopUps,
     decimal HeldCredits,
     decimal Available,
-    bool NeverToppedUp = false);
+    bool NeverToppedUp = false,
+    DateTimeOffset? MonthFrom = null,
+    int PaceDays = Endgame.Domain.Credits.CreditWindows.PaceDays,
+    decimal? DailyAtPace = null);
 
 /// <param name="By">Who said it, by name: the person who sent it, or the employee who answered; null for Endgame's own assistant.</param>
 /// <param name="Code">A machine-readable reason on Endgame's own notices, such as <c>budget_exhausted</c>.</param>

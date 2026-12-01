@@ -253,7 +253,7 @@ public sealed class CreditLedger(EndgameDbContext db, TenantSession session, Sco
         return balances;
     }
 
-    public static DateTimeOffset MonthStart(DateTimeOffset now) => new(now.UtcDateTime.Year, now.UtcDateTime.Month, 1, 0, 0, 0, TimeSpan.Zero);
+    public static DateTimeOffset MonthStart(DateTimeOffset now) => Endgame.Domain.Credits.CreditWindows.MonthStart(now);
 
     private async Task CloseAsync(Guid organisationId, Guid reservationId, string kind, decimal credits, decimal? costUsd, string? model, string? generationId, string? note, CancellationToken cancellationToken)
     {

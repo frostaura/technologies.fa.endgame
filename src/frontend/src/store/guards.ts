@@ -189,6 +189,9 @@ export const creditsGuard: Guard<Credits> = obj<Credits>({
   balance: num,
   month: obj<Credits["month"]>({ spent: num, ai: num, hosting: num }),
   monthsLeftAtPace: nn,
+  monthFrom: withDefault(ns, null),
+  paceDays: withDefault(num, 30),
+  dailyAtPace: withDefault(nn, null),
   budgets: arr(
     obj<Credits["budgets"][number]>({
       scope: s,

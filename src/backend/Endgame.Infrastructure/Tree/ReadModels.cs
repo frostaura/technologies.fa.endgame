@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Endgame.Application.Common;
 using Endgame.Domain.Access;
 using Endgame.Domain.Cascade;
+using Endgame.Domain.Credits;
 using Endgame.Domain.Runs;
 using Endgame.Domain.Tree;
 using Endgame.Infrastructure.Cascade;
@@ -709,13 +710,27 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             repairs = reader.GetInt64(3);
         }
 
-        // Pace: this month's organisation-wide spend so far, stretched to a month.
-        var orgMonth = (await ledger.SpendThisMonthByNodeAsync(org, cancellationToken)).Sum(s => s.Credits);
-        var elapsedDays = Math.Max((decimal)(now - month).TotalDays, 1m / 24m);
-        decimal? monthsLeft = orgMonth <= 0 ? null : position.Balance <= 0 ? 0m : decimal.Round(position.Balance / (orgMonth / elapsedDays * 30m), 1);
+        // The pace: the organisation's average daily spend over the last 30 days, whatever month they fall in — never a few
+        // hours of a new month stretched to a whole one (CreditWindows). The projection is the balance ÷ that average.
+        decimal paceSpent;
+        DateTimeOffset? firstSpend;
+        await using (var command = await db.CommandAsync("""
+            SELECT COALESCE(SUM(amount) FILTER (WHERE created_at >= @from), 0), MIN(created_at)
+            FROM credit_entries
+            WHERE organisation_id = @org AND kind IN ('settlement', 'hosting') AND billable AND created_at <= @now
+            """, cancellationToken, P("org", org), P("from", CreditWindows.PaceStart(now)), P("now", now)))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            await reader.ReadAsync(cancellationToken);
+            paceSpent = reader.GetDecimal(0);
+            firstSpend = reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1);
+        }
+
+        var pace = CreditWindows.Project(position.Balance, paceSpent, firstSpend, now);
 
         var budgets = await BudgetLinesAsync(scope, month, cancellationToken);
-        var estimates = await EstimatesAsync(scope, cancellationToken, null);
+        // Scored over the same calendar month as the spend beside it: "this month" is one window on the page.
+        var estimates = await EstimatesAsync(scope, cancellationToken, null, month);
         var settings = await cascade.ChainEntriesAsync(scope, CascadeKind.Setting, cancellationToken);
         var frostaura = CascadeService.OperatorOverdraft(settings);
         var own = settings.Where(e => (e.Key == CascadeKeys.OverdraftOwnLimit && e.Level == NodeLevel.Organisation) || (e.Key == CascadeKeys.OverdraftLimit && e.Level > NodeLevel.Organisation))
@@ -724,9 +739,10 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         var topUps = await db.CreditEntries.AsNoTracking().Where(e => e.OrganisationId == org && e.Kind == "top_up")
             .OrderByDescending(e => e.CreatedAt).Take(50)
             .Select(e => new TopUpView(e.CreatedAt, e.Amount, e.Note ?? "")).ToListAsync(cancellationToken);
-        return new CreditsView(scope.Path.ToString(), position.Balance, new MonthView(spent, ai, spent - ai), monthsLeft, budgets, estimates,
+        return new CreditsView(scope.Path.ToString(), position.Balance, new MonthView(spent, ai, spent - ai), pace.MonthsLeft, budgets, estimates,
             new NotChargedView(notCharged, repairs), new OverdraftView(frostaura, own < 0 ? null : own, limits), topUps,
-            position.HeldOrganisation, position.Balance + position.OverdraftLimit, topUps.Count == 0);
+            position.HeldOrganisation, position.Balance + position.OverdraftLimit, topUps.Count == 0,
+            month, pace.Days, pace.DailyCredits);
     }
 
     /// <summary>The narrower overdraft limits (division, project, app) on the scope's chain above it and beneath it, in tree order.</summary>
@@ -821,7 +837,8 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
     /// Runner's <c>estimate.scored { expectedCredits, actualCredits }</c>, and the older
     /// <c>{ estimated, actual }</c>. Null before any was scored.
     /// </summary>
-    public async Task<EstimatesView?> EstimatesAsync(ResolvedScope scope, CancellationToken cancellationToken, Guid? employeeId = null)
+    /// <param name="since">Only pieces scored from this instant (the credits page's calendar month); null for every piece.</param>
+    public async Task<EstimatesView?> EstimatesAsync(ResolvedScope scope, CancellationToken cancellationToken, Guid? employeeId = null, DateTimeOffset? since = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
         await using var command = await db.CommandAsync("""
@@ -832,7 +849,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
                             WHEN jsonb_typeof(e.payload -> 'actual') = 'number' THEN (e.payload ->> 'actual')::numeric END AS actual
                 FROM run_events e
                 JOIN runs r ON r.organisation_id = e.organisation_id AND r.id = e.run_id
-                WHERE e.organisation_id = @org AND e.type = 'estimate.scored'
+                WHERE e.organisation_id = @org AND e.type = 'estimate.scored' AND (@since::timestamptz IS NULL OR e.at >= @since::timestamptz)
                   AND (@division IS NULL OR r.division_id = @division) AND (@project IS NULL OR r.project_id = @project) AND (@app IS NULL OR r.app_id = @app)
                   AND (@employee IS NULL OR COALESCE(r.employee_id, (
                         SELECT COALESCE(w.briefed_by, c.employee_id) FROM credit_entries c
@@ -840,7 +857,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
                         WHERE c.organisation_id = r.organisation_id AND c.run_id = r.id AND c.kind = 'settlement' AND c.billable AND c.employee_id IS NOT NULL
                         GROUP BY COALESCE(w.briefed_by, c.employee_id) ORDER BY SUM(c.amount) DESC, COALESCE(w.briefed_by, c.employee_id) LIMIT 1)) = @employee)) x
             WHERE x.estimated IS NOT NULL AND x.actual IS NOT NULL
-            """, cancellationToken, P("org", scope.OrganisationId), P("division", scope.DivisionId), P("project", scope.ProjectId), P("app", scope.AppId), P("employee", employeeId));
+            """, cancellationToken, P("org", scope.OrganisationId), P("division", scope.DivisionId), P("project", scope.ProjectId), P("app", scope.AppId), P("employee", employeeId), P("since", since));
         var pieces = new List<(decimal Estimated, decimal Actual)>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {

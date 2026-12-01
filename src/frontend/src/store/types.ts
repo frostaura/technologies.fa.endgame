@@ -658,6 +658,12 @@ export interface Credits {
   available: number;
   /** True while the organisation has never been topped up: it has no credits until FrostAura adds them (D63). */
   neverToppedUp?: boolean;
+  /** Where "this month" starts (the calendar month, UTC): spent, the budgets, the repairs and the estimates are read from it. */
+  monthFrom?: string | null;
+  /** The days the pace averages over: `monthsLeftAtPace` is the balance ÷ the daily average over them. */
+  paceDays?: number;
+  /** The average daily spend over those days; null when there is no pace to read yet. */
+  dailyAtPace?: number | null;
 }
 
 // ---------------------------------------------------------------------------------------------
