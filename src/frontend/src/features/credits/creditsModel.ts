@@ -28,12 +28,14 @@ export function paceLine(credits: Pick<Credits, "balance" | "monthsLeftAtPace" |
   return `${window}, about ${plural(Math.round(months), "month")}.`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 /** The days "this month" covers so far, named: "1 Dec so far" on the 1st, "1–15 Dec" on the 15th. */
 export function monthSoFar(monthFrom: string | null | undefined, now: Date = new Date()): string | null {
   if (!monthFrom) return null;
   const from = new Date(monthFrom);
   if (Number.isNaN(from.getTime())) return null;
-  const month = from.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
+  const month = MONTHS[from.getUTCMonth()];
   const today = now.getUTCFullYear() === from.getUTCFullYear() && now.getUTCMonth() === from.getUTCMonth() ? now.getUTCDate() : null;
   return today === null || today === 1 ? `1 ${month} so far` : `1–${today} ${month}`;
 }
