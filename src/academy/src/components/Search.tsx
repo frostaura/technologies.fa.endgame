@@ -6,6 +6,7 @@ import { useProgress, stateOf } from "../lib/progress.ts";
 import { LevelBadge, ProgressWord } from "./Chips.tsx";
 import { highlight } from "./highlight.tsx";
 import { Inline } from "./Inline.tsx";
+import { ui } from "./ui.ts";
 
 /**
  * Instant search over titles, steps, on-screen labels, refusal messages and flow ids. `/` focuses
@@ -36,12 +37,27 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
       if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         input.current?.focus();
+        // Whatever the box still holds is selected, so typing replaces it rather than running on from it.
+        input.current?.select();
         setOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [inline]);
+
+  useEffect(() => {
+    // The header's box starts empty on every page: a query belongs to the results page that shows it,
+    // never left behind in the header once the learner has moved on.
+    if (inline || initial) return;
+    const clear = () => {
+      setQ("");
+      setActive(0);
+      setOpen(false);
+    };
+    window.addEventListener("hashchange", clear);
+    return () => window.removeEventListener("hashchange", clear);
+  }, [inline, initial]);
 
   const choose = (i: number) => {
     const h = hits[i];
@@ -138,13 +154,48 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
               </li>
             </ul>
           ) : (
-            <div className="px-5 py-5">
-              <p className="font-medium text-ink">No flow mentions “{q.trim()}”</p>
-              <p className="mt-1 text-sm text-ink-muted">Try a word from the screen, a message you saw, or a flow id such as ID-02.</p>
-            </div>
+            <NoMatch query={q.trim()} scope={scope} onChoose={() => {
+              setOpen(false);
+              onChoose?.();
+            }} />
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Searches that find something, offered when a query finds nothing: one tap shows how the box is used. */
+const TRY: Record<"client" | "operator", string[]> = {
+  client: ["passkey", "invite someone", "Research this idea", "ID-02"],
+  operator: ["God mode", "suspend", "backup", "top up"],
+};
+
+/**
+ * What a search that finds nothing says, wherever it is shown — the panel under the header's box,
+ * the phone's search sheet and the results page — so all three read alike: what was not found,
+ * what to try, a few searches that do find something, and the way to browse instead.
+ */
+export function NoMatch({ query, scope = "client", onChoose, className = "px-5 py-5" }: { query: string; scope?: "client" | "operator"; onChoose?: () => void; className?: string }) {
+  const browse = scope === "operator" ? "/operator/browse" : "/browse";
+  const tail = scope === "operator" ? "&scope=operator" : "";
+  return (
+    <div className={className} data-testid="no-match">
+      <p className="font-medium text-ink">No flow mentions “{query}”</p>
+      <p className="mt-1 text-sm text-ink-muted">Try a word from the screen, a message you saw, or a flow id.</p>
+      <p className="mt-4 text-xs font-medium text-ink-muted">For example</p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {TRY[scope].map((t) => (
+          <li key={t}>
+            <a href={href(`/search?q=${encodeURIComponent(t)}${tail}`)} onMouseDown={(e) => e.preventDefault()} onClick={() => onChoose?.()} className="inline-flex min-h-touch items-center whitespace-nowrap rounded-full border bg-surface px-3.5 text-sm font-medium text-ink-body hover:border-primary-line hover:bg-primary-tint hover:text-primary-link sm:min-h-9 touch:min-h-touch">
+              {t}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a href={href(browse)} onMouseDown={(e) => e.preventDefault()} onClick={() => onChoose?.()} className={`mt-4 inline-flex min-h-touch items-center text-sm ${ui.textLink}`}>
+        {scope === "operator" ? "Browse the handbook instead" : "Browse every flow instead"}
+      </a>
     </div>
   );
 }

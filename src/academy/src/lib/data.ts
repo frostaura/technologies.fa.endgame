@@ -7,7 +7,7 @@ import printsJson from "../generated/prints.json";
 import { CLIENT_LEVELS, type Content, type Flow, type Level, type Reach, type Role } from "../content/types.ts";
 import type { StepScript } from "../content/scripts.ts";
 import { curly } from "../content/text.ts";
-import { loadIndex, search as runSearch, type Hit } from "../content/search.ts";
+import { documentOf, loadIndex, search as runSearch, type Hit } from "../content/search.ts";
 
 /**
  * Everything the site knows, built from docs/flows by `tools/build-content.ts` and bundled, so the
@@ -111,6 +111,19 @@ export function nextInPath(f: Flow): Flow | undefined {
 }
 
 let index: ReturnType<typeof loadIndex> | null = null;
+const texts = new Map<string, { title: string; body: string }>();
+/** A flow's title and the rest of its searchable text, for ranking the flows that have a query as one phrase. */
+function textOf(id: string): { title: string; body: string } | undefined {
+  const f = byId.get(id);
+  if (!f) return undefined;
+  let t = texts.get(f.id);
+  if (!t) {
+    const d = documentOf(f);
+    t = { title: d.title, body: [d.code, d.labels, d.steps, d.refusals, d.about].join(" ") };
+    texts.set(f.id, t);
+  }
+  return t;
+}
 
 export function searchFlows(query: string, scope: "client" | "operator" | "all" = "client", limit = 12): (Hit & { flow: Flow })[] {
   index ??= loadIndex(indexJson as unknown as Parameters<typeof loadIndex>[0]);
@@ -119,7 +132,7 @@ export function searchFlows(query: string, scope: "client" | "operator" | "all" 
     if (!f) return false;
     return scope === "all" || (scope === "operator" ? isOperator(f) : !isOperator(f));
   };
-  return runSearch(index, query, allow, limit).flatMap((h) => {
+  return runSearch(index, query, allow, limit, textOf).flatMap((h) => {
     const f = byId.get(h.id);
     return f ? [{ ...h, flow: f }] : [];
   });
