@@ -231,8 +231,8 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
   6. The group "Weighed the evidence and wrote the verdict" follows.
   7. "Research · Verdict: build", "Verdict: build it, changed" or "Verdict: do not build" appears.
   8. In auto-mode, "Endgame · Building has started" follows (VERD-11). Otherwise "Endgame · Waiting for your decision".
-  9. The run finishes, and the card that says how it ended closes with the line **"The verdict is ready"** and **"Read it"**.
-- **You know it worked when:** the badge reads "Finished" and "The verdict is ready / Read it" shows.
+  9. The run finishes, and the card that says how it ended closes with the line **"The verdict is ready"** and **"Read it"** — or, once the verdict is answered (here auto-mode chose to build it), "Research finished. Auto-mode chose to build it on {date}." with **"The work that followed"** and **"Watch it"**.
+- **You know it worked when:** the badge reads "Finished" and the card's last line leads to the verdict, or to the work that followed it.
 - **Variations and refusals:**
   - If the judge's document is refused once, it is sent back to the judge to fix, in a group named "Asked for the verdict again". If it fails again, the run fails with "The research could not reach a verdict it could record, so none was recorded and nothing will be built. Try again to research it afresh." (VERD-12); what was wrong is in technical mode only.
   - A contractor that returns no usable report is counted as "It did not report back in the agreed form, so its work is not counted."; one whose report was cut off at its length limit (twice: it is asked once more with twice the room, not charged) as "Its report was too long to finish, so its work is not counted."

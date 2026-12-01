@@ -23,6 +23,7 @@ export function useMasonry<T>(
     shape = () => "",
     choose,
     place = placeInColumns,
+    hold = false,
   }: {
     min: number;
     gap: number;
@@ -30,6 +31,12 @@ export function useMasonry<T>(
     shape?: (item: T) => string;
     /** How many of the columns that fit to use, from the width alone and the items' shape: never a measured height. */
     choose?: (most: number, width: number) => number;
+    /**
+     * While true the columns hold whatever the heights do (only a change in the items themselves lays them out again): set it
+     * while someone is acting inside, so a section that grows because they opened a confirmation in it never jumps to the
+     * other column under their pointer.
+     */
+    hold?: boolean;
     /** How items are put into columns; by default each under the shortest column so far. */
     place?: <U>(items: readonly U[], count: number, height: (item: U) => number, gap: number) => U[][];
   },
@@ -90,13 +97,14 @@ export function useMasonry<T>(
   // What the layout is decided for: how many columns fit, and the items and their shape.
   const signature = `${most}|${items.map((item) => `${key(item)}:${shape(item)}`).join(",")}`;
   const same = layout !== null && layout.signature === signature;
+
   let columns: T[][];
   let heightOf = height;
   if (items.every((item) => heights[key(item)] !== undefined)) {
     // Every item measured. The layout is decided again only when what it was decided for changed, or an item's height
     // moved by more than a line (a project came or went) — never for a drift, so a division does not jump column under the
     // reader's pointer.
-    const moved = !same || items.some((item) => Math.abs((layout.used[key(item)] ?? -1e6) - height(item)) > MATERIAL);
+    const moved = !same || (!hold && items.some((item) => Math.abs((layout.used[key(item)] ?? -1e6) - height(item)) > MATERIAL));
     // The count is the width's and the order the organisation's (console-desktop 3, 5): never fewer columns, or the tallest
     // first, because the data happens to balance better that way.
     const decided = moved ? { count: most, used: { ...heights } } : layout;
@@ -200,4 +208,20 @@ export function evenTwoColumns<T>(items: readonly T[], count: number, height: (i
     columns[right ? 1 : 0]?.push(item);
   });
   return columns;
+}
+
+/**
+ * Whether someone is acting inside an element (the focus is in it): the handlers to put on it, and the flag for `hold`.
+ */
+export function useActingInside(): { acting: boolean; onFocus: () => void; onPointerDown: () => void; onBlur: (e: { currentTarget: Element; relatedTarget: EventTarget | null }) => void } {
+  const [acting, setActing] = useState(false);
+  return {
+    acting,
+    onFocus: () => setActing(true),
+    // A press counts too: a browser that does not focus a pressed button (Safari) is still someone acting here.
+    onPointerDown: () => setActing(true),
+    onBlur: (e) => {
+      if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setActing(false);
+    },
+  };
 }

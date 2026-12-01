@@ -10,7 +10,7 @@ import { Alert, StatusTag } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { filled, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { stack, useMasonry } from "@/features/home/masonry";
+import { stack, useActingInside, useMasonry } from "@/features/home/masonry";
 import { SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -375,10 +375,11 @@ function flatten(children: ReactNode, prefix = ""): ReactElement[] {
  */
 function Columns({ children }: { children: ReactNode }) {
   const items = flatten(children);
-  const { container, columns, measure, heightOf } = useMasonry(items, (x) => String(x.key), () => 320, EVIDENCE_COLUMN);
+  const acting = useActingInside();
+  const { container, columns, measure, heightOf } = useMasonry(items, (x) => String(x.key), () => 320, { ...EVIDENCE_COLUMN, hold: acting.acting });
   const placed = new Map(stack(columns, heightOf, EVIDENCE_COLUMN.gap).map((p) => [String(p.item.key), p] as const));
   return (
-    <div ref={container} data-columns={columns.length} className="grid items-start gap-x-6" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" }}>
+    <div ref={container} onFocus={acting.onFocus} onPointerDown={acting.onPointerDown} onBlur={acting.onBlur} data-columns={columns.length} className="grid items-start gap-x-6" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" }}>
       {items.map((item) => {
         const at = placed.get(String(item.key));
         return (

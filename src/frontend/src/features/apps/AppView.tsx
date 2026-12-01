@@ -1,5 +1,5 @@
 import { Children, Fragment, isValidElement, useId, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
-import { evenTwoColumns, stack, useMasonry } from "@/features/home/masonry";
+import { evenTwoColumns, stack, useActingInside, useMasonry } from "@/features/home/masonry";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import { CheckRow, Radio } from "@/components/ui/check";
 import { ConfirmCard } from "@/components/ui/confirm";
@@ -157,12 +157,16 @@ const SECTION_COLUMNS = { min: 468, gap: 24, max: 2 } as const;
 function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
   const items = sectionsOf(left, right);
   const key = (el: ReactElement) => String(el.key ?? orderOf(el));
-  const { container, columns, measure, heightOf } = useMasonry(items, key, () => 240, { ...SECTION_COLUMNS, place: evenTwoColumns });
+  const acting = useActingInside();
+  const { container, columns, measure, heightOf } = useMasonry(items, key, () => 240, { ...SECTION_COLUMNS, place: evenTwoColumns, hold: acting.acting });
   const placed = new Map(stack(columns, heightOf, SECTION_COLUMNS.gap).map((p) => [key(p.item), p] as const));
   const two = columns.length > 1;
   return (
     <div
       ref={container}
+      onFocus={acting.onFocus}
+      onPointerDown={acting.onPointerDown}
+      onBlur={acting.onBlur}
       data-testid="app-sections"
       data-columns={columns.length}
       className={two ? "grid items-start gap-x-6" : "flex flex-col gap-6 max-sm:gap-5"}

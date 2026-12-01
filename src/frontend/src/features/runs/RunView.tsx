@@ -1003,13 +1003,11 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
           {summary}
         </button>
       )}
-      <div ref={body} data-fold-body="" hidden={!open}>
-        {/* Its lines sit indented under it, as a piece of work's steps do under the piece: their figures are counted in its own. */}
-        <div className="ml-8 border-l-2 border-border sm:ml-10">
-          <InGroup.Provider value={section.includes}>
-            <PartWords.Provider value={section.label}>{!empty && (open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
-          </InGroup.Provider>
-        </div>
+      {/* Its lines sit indented under it, as a piece of work's steps do under the piece: their figures are counted in its own. */}
+      <div ref={body} data-fold-body="" hidden={!open} className={cn(!technical && "ml-8 border-l-2 border-border sm:ml-10")}>
+        <InGroup.Provider value={section.includes}>
+          <PartWords.Provider value={section.label}>{!empty && (open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
+        </InGroup.Provider>
       </div>
     </li>
   );
