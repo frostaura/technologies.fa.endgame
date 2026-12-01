@@ -105,7 +105,7 @@ the way out, and a chevron that expands what it means.
 | `neutral` | grey | A fact, no judgement | Private, Asleep, Archived, To do, Waiting to start, Cancelled, Withdrawn, Declined, Revoked, Expired, Not built (yet), Health unknown, Nothing to do, Available, Let go, Taken / Set aside, No longer waiting, Not published (as "—"), roles (Owner, Admin, Builder, Viewer), "You declined to start this" |
 | `info` | blue tint (the accent) | Under way, or a plain setting | Working, In progress, Building, Planning, Researching, Awake, Always on, Waking, Public, Shared with N, Proposed, Hire proposed, Set here, Said here, Working in it now, Waiting for FrostAura |
 | `good` | green | Finished well | Healthy, Done, Finished, Live now, Passed its check, Agreed, Hired, Added, Active, Registered, In credit, Fits the budget |
-| `warn` | amber | Waits on a person, or is held | Waiting for you, Needs you, Over budget (a hire waiting for an answer), Verdict waiting, Approval needed, Paused, Struggling, Sent back, Below zero, Nothing to do for N days |
+| `warn` | amber | Waits on a person, or is held | Waiting for you, Needs you, At zero (an organisation's standing), Over budget (a hire waiting for an answer), Verdict waiting, Approval needed, Paused, Struggling, Sent back, Below zero, Nothing to do for N days |
 | `bad` | red | Failed or refused | Did not succeed, Down, Stopped, Refused, At its limit, More than the budget has room for, Research did not finish |
 
 In code, `STATES` (`components/ui/alert.tsx`) fixes the ones pages got wrong, so a page names the state and

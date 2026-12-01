@@ -1235,7 +1235,7 @@ export interface OperatorOrganisation {
   status: string;
   createdAt: string;
   balance: number;
-  standing: "in-credit" | "overdrawn" | "at-limit";
+  standing: "in-credit" | "at-zero" | "overdrawn" | "at-limit";
   overdraft: { frostauraLimit: number; ownLimit: number | null; effective: number };
   apps: number;
   lastActivityAt: string | null;

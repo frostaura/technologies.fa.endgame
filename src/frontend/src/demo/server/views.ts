@@ -416,7 +416,8 @@ export function operatorOrganisationView(world: World, slug: string): OperatorOr
   const o = organisation(world, slug);
   if (!o) throw new Error(`no organisation ${slug}`);
   const effective = o.ownLimit !== null ? Math.min(o.ownLimit, o.frostauraLimit) : o.frostauraLimit;
-  const standing = o.balance >= 0 ? "in-credit" : -o.balance >= effective ? "at-limit" : "overdrawn";
+  // `OperatorOverview.Standing`: in credit only above zero, at its limit with nothing left to spend.
+  const standing = o.balance > 0 ? "in-credit" : o.balance + effective <= 0 ? "at-limit" : o.balance < 0 ? "overdrawn" : "at-zero";
   return {
     id: o.id,
     slug: o.slug,

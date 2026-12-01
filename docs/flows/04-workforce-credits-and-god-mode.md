@@ -781,7 +781,7 @@ Shared vocabulary used below:
 - **Starts at:** `/operator`, section "Every organisation" (refreshes every 30 seconds).
 - **Needs:** operator.
 - **Steps:**
-  1. Under the section's line "Entering one is logged where its Owner can read it.", one card per organisation, one under another, every card on the same grid: the name with a badge "In credit", "Below zero" or "At its limit", and "<slug> · since <date>" (plus the status when not active).
+  1. Under the section's line "Entering one is logged where its Owner can read it.", one card per organisation, one under another, every card on the same grid: the name with a badge "In credit" (only above zero), "At zero", "Below zero" or "At its limit" (nothing left to spend, the overdraft included), and "<slug> · since <date>" (plus the status when not active).
   2. Beside it, in the same four places on every card, "Balance" (red below zero), "Overdraft allowed" ("<n> below zero", the limit that holds, with whose it is: "Set by you", "Their own limit" when theirs is tighter, or "Yours · theirs <n>"), "Apps" and "Last active" ("Never"). The actions ("Enter <Org>", "Top up", "Overdraft limit") run along the card's foot (where the page is wide, under the name, beside the figures) (on a phone, "Enter <Org>" across the top and the other two side by side under it), and a form they open spans the card.
   3. Waiting requests show "One top-up request is waiting." or "<n> top-up requests are waiting." under the name.
 - **You know it worked when:** a card is listed for each organisation.
@@ -884,7 +884,7 @@ Shared vocabulary used below:
 - **Variations and refusals:**
   - Empty: "No request is waiting" with "When an Owner asks for credits, it appears here to answer."
   - Decline failure: "The request is still open: <reason>". Already closed: 409 "This request is already <status>."
-  - A decline is logged as "Declined a top-up request for <n> credits: <why>". A fulfilment through a top-up closes the request with the top-up's note and is logged as "Answered a top-up request with <n> credits", beside "Added <n> credits".
+  - A decline is logged as "Declined a top-up request for <n> credits: <why>". A fulfilment through a top-up closes the request with the top-up's note and is logged as "Answered a top-up request with <n> credits", beside "Added <n> credits"; the operator access page shows the two as one row, "Answered a top-up request with <n> credits", so one top-up never reads as two.
   - Operators are also told of a new request in their notification feed: "<Org> asks for <n> credits", labelled "Top-up request", leading here (NOTE).
 - **Where:** `OperatorView.tsx` (Requests, RequestRow). `GET /api/operator/top-up-requests`, `POST /api/operator/top-up-requests/{id}/close`, `POST /api/credits/top-ups { requestId }`.
 - **Reachable from:** UI.

@@ -11,7 +11,7 @@ import type { OperatorAction } from "@/store/types";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
-import { adminLine } from "./operatorLogModel";
+import { adminLine, mergeTopUps } from "./operatorLogModel";
 
 /**
  * The log's columns, what was done first: on a phone each row is a card titled by its first cell, so the action leads
@@ -108,7 +108,7 @@ export function OperatorAccessView() {
                   If anyone does, it is written here first.
                 </Empty>
               ) : (
-                <OperatorLog entries={view.data} technical={technical} />
+                <OperatorLog entries={mergeTopUps(view.data)} technical={technical} />
               )}
             </>
           )}

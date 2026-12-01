@@ -374,7 +374,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
   2. Home shows the panel "God mode", "You run Endgame for FrostAura. Every organisation is one step away.", and "List them, set one up for an invited Owner, top one up or enter it. Each entry is written where that organisation’s Owner can read it."
   3. The button "Every organisation" goes to `/operator` (OP-01).
   4. Beside it, every organisation at a glance: "Organisations", "Top-ups asked for" (with "Waiting for your answer" when any are) and "Below zero" ("—" until they are read).
-  5. Under the panel, "The organisations": one table with "Organisation", "Standing" ("In credit", "Below zero", "At its limit"), "Balance" and "Last active"; beside it (under it on narrower screens), "Waiting for your answer": each open top-up request ("{organisation} asks for {n} credits", its note and how long ago) and the link "Answer them in God mode" — or "No request is waiting".
+  5. Under the panel, "The organisations": one table with "Organisation", "Standing" ("In credit" above zero, "At zero", "Below zero", "At its limit" with nothing left to spend, the overdraft included), "Balance" and "Last active"; beside it (under it on narrower screens), "Waiting for your answer": each open top-up request ("{organisation} asks for {n} credits", its note and how long ago) and the link "Answer them in God mode" — or "No request is waiting".
 - **You know it worked when:** the coral "God mode" band is visible.
 - **Variations and refusals:** an operator who holds a role in an organisation (FrostAura's own, where top-up requests reach them) lands on that organisation's home instead, under the same band.
 - **Where:** `HomeView.tsx`, `operator/OperatorHome.tsx`, `shell/GodModeBand.tsx`.

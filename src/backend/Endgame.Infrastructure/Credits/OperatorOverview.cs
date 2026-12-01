@@ -70,9 +70,17 @@ public sealed class OperatorOverview(EndgameDbContext db, TenantSession session)
             decimal? own = mine.Where(l => l.Key == CascadeKeys.OverdraftOwnLimit).Select(l => CascadeService.NumberOf(JsonNode.Parse(l.ValueJson))).FirstOrDefault(v => v is not null);
             var effective = own is { } ownLimit ? Math.Min(frostaura, ownLimit) : frostaura;
             var balance = balances.GetValueOrDefault(o.Id);
-            var standing = balance >= 0 ? "in-credit" : -balance >= effective ? "at-limit" : "overdrawn";
+            var standing = Standing(balance, effective);
             return new OrganisationSummary(o.Id, o.Slug, o.Name, o.Status, o.CreatedAt, balance, standing, new OperatorOverdraftView(frostaura, own, effective),
                 apps.GetValueOrDefault(o.Id), lastActivity.TryGetValue(o.Id, out var last) ? last : null, requests.GetValueOrDefault(o.Id));
         }).ToList();
     }
+
+    /// <summary>
+    /// An organisation's standing (console-desktop 6 #33 — FrostAura at 0 with no overdraft read "In credit"): in credit only
+    /// above zero; at its limit when nothing is left to spend, the overdraft included; below zero while the overdraft has
+    /// room; at zero (with room in the overdraft) between.
+    /// </summary>
+    public static string Standing(decimal balance, decimal overdraftLimit) =>
+        balance > 0 ? "in-credit" : balance + overdraftLimit <= 0 ? "at-limit" : balance < 0 ? "overdrawn" : "at-zero";
 }

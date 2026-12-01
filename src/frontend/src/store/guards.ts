@@ -783,7 +783,7 @@ export const operatorOrganisationGuard: Guard<OperatorOrganisation> = obj<Operat
   status: s,
   createdAt: s,
   balance: num,
-  standing: oneOf(["in-credit", "overdrawn", "at-limit"] as const),
+  standing: oneOf(["in-credit", "at-zero", "overdrawn", "at-limit"] as const),
   overdraft: obj<OperatorOrganisation["overdraft"]>({ frostauraLimit: num, ownLimit: nn, effective: num }),
   apps: num,
   lastActivityAt: ns,

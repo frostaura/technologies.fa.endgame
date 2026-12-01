@@ -10,7 +10,7 @@
       "kind": "demo",
       "highlight": {
         "selector": "ul[aria-label='Organisations']",
-        "note": "One card per organisation: its name, address name and since when, and its standing — In credit, Below zero or At its limit."
+        "note": "One card per organisation: its name, address name and since when, and its standing — In credit, At zero, Below zero or At its limit."
       }
     },
     {

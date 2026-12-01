@@ -32,3 +32,16 @@ public sealed class RecurringRoleTextTests
         Assert.Equal("Hire Theo as Software engineer?", HireText.Question("Theo", "Software engineer"));
     }
 }
+
+/// <summary>console-desktop 6 #33: FrostAura at a balance of 0 with no overdraft was tagged "In credit".</summary>
+public sealed class OrganisationStandingTests
+{
+    [Theory]
+    [InlineData(1840, 800, "in-credit")]
+    [InlineData(0, 0, "at-limit")]
+    [InlineData(0, 200, "at-zero")]
+    [InlineData(-212, 500, "overdrawn")]
+    [InlineData(-300, 300, "at-limit")]
+    public void Is_in_credit_only_above_zero(decimal balance, decimal overdraft, string standing) =>
+        Assert.Equal(standing, Endgame.Infrastructure.Credits.OperatorOverview.Standing(balance, overdraft));
+}

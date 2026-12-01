@@ -17,3 +17,16 @@ describe("an Admin action in the operator log (real-stack 56)", () => {
     expect(adminLine("organisation.other", "x")).toBe("Acted on the organisation");
   });
 });
+
+describe("one act, one row (real-stack review 6, #8)", () => {
+  it("folds the top-up a fulfilled request made into the request's row, and keeps a top-up of its own", async () => {
+    const { mergeTopUps } = await import("./operatorLogModel");
+    const op = { id: "u1", email: null, displayName: "Operator" };
+    const entries = [
+      { id: "a", at: "2026-11-27T20:10:00Z", action: "topup_request.fulfilled", operator: op, detail: { credits: 250 } },
+      { id: "b", at: "2026-11-27T20:10:00Z", action: "credits.top_up", operator: op, detail: { credits: 250 } },
+      { id: "c", at: "2026-11-27T21:00:00Z", action: "credits.top_up", operator: op, detail: { credits: 250 } },
+    ];
+    expect(mergeTopUps(entries).map((e) => e.id)).toEqual(["a", "c"]);
+  });
+});

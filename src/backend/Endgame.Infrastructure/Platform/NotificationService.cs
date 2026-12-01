@@ -420,6 +420,8 @@ public sealed class NotificationSweep(IServiceScopeFactory scopeFactory, IOption
 
         // Budgets: every monthly cap on a node, against this month's spend at it.
         var month = now.UtcDateTime.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        // The month named, never "this month": a notice read in the next month still says which (real-stack review 6, #44).
+        var monthName = MonthName(now);
         var spend = await ledger.SpendThisMonthByNodeAsync(organisationId, cancellationToken);
         session.UseOrganisation(organisationId);
         var caps = await db.CascadeEntries.AsNoTracking().Where(e => e.OrganisationId == organisationId && e.Kind == "budget" && e.Key == Domain.Cascade.CascadeKeys.MonthlyCredits).ToListAsync(cancellationToken);
@@ -435,7 +437,7 @@ public sealed class NotificationSweep(IServiceScopeFactory scopeFactory, IOption
             var at = await scopes.ForRowAsync(organisationId, cap.DivisionId, cap.ProjectId, cap.AppId, cancellationToken);
             session.UseOrganisation(organisationId);
             // The title names the level; the figures need no path (people read both, in the console and by e-mail).
-            var figures = $"{Credits(spent)} of {Credits(limit)} credits spent this month.";
+            var figures = $"{Credits(spent)} of {Credits(limit)} credits spent in {monthName}.";
             if (spent >= limit)
             {
                 await Raise(cap.DivisionId, cap.ProjectId, cap.AppId, NotificationKinds.BudgetCap, $"{at.Node.Name} reached its monthly budget",
@@ -451,7 +453,7 @@ public sealed class NotificationSweep(IServiceScopeFactory scopeFactory, IOption
         {
             var spent = spend.Where(s => s.EmployeeId == e.Id).Sum(s => s.Credits);
             var limit = e.MonthlyCreditLimit!.Value;
-            var figures = $"{Credits(spent)} of {Credits(limit)} credits spent this month.";
+            var figures = $"{Credits(spent)} of {Credits(limit)} credits spent in {monthName}.";
             if (spent >= limit)
             {
                 await Raise(e.DivisionId, e.ProjectId, e.AppId, NotificationKinds.BudgetCap, $"{e.Name} reached their monthly budget", figures + " They stop until it is raised or the month turns.",
@@ -521,4 +523,7 @@ public sealed class NotificationSweep(IServiceScopeFactory scopeFactory, IOption
     }
 
     private static string Credits(decimal value) => CreditText.Format(value);
+
+    /// <summary>"November 2026": the month a budget notice's figures are for, so it stays true once the month has turned.</summary>
+    public static string MonthName(DateTimeOffset at) => at.UtcDateTime.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 }
