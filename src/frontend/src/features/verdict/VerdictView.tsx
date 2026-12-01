@@ -243,7 +243,9 @@ function VerdictBody({ idea, verdict, desktop }: { idea: Idea; verdict: Verdict;
             <Icon name="verdict" className="mt-0.5 size-5 shrink-0" />
             <span className="min-w-0">This idea crosses a red line: {redLine}</span>
           </h2>
-          <p className="max-w-prose text-ink max-sm:text-sm">FrostAura never builds it, and no one can overrule that — not research, not auto-mode, not you. You can change the idea and have it researched again, or drop it.</p>
+          {/* Two sentences across the card's width, under the heading's words (not its mark): a reading measure left the card's
+              right third empty twice over (desktop 11, r4 11). */}
+          <p className="text-ink max-sm:text-sm sm:pl-7">FrostAura never builds it, and no one can overrule that — not research, not auto-mode, not you. You can change the idea and have it researched again, or drop it.</p>
           {redLineReason && <p className="max-w-prose text-ink-body">{redLineReason}</p>}
         </section>
       )}

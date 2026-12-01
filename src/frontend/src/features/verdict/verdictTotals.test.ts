@@ -28,3 +28,14 @@ describe("a verdict's research totals (desktop 26)", () => {
     expect(shownStrands(v).map((x) => x.id)).toEqual(["red-lines"]);
   });
 });
+
+describe("the demand figure agrees with the demand words (real-stack 10)", () => {
+  it("calls listed mentions weak, never strong demand, when research says nobody wants it", async () => {
+    const { heroFacts } = await import("./verdictModel");
+    const signals = Array.from({ length: 18 }, (_, i) => ({ text: `A forum post ${i} that names the problem`, source: null }));
+    const none = normaliseVerdict({ outcome: "do-not-build", method: { sources: ["https://a.example"], strands: [strand("demand", 3)] }, demand: { evidence: "Across 18 mentions, no evidence was found that anyone wants to pay for this.", signals } }, "v");
+    expect(heroFacts(none).find((f) => f.label === "Demand")).toEqual({ label: "Demand", value: "Weak", caption: "18 mentions, no demand" });
+    const some = normaliseVerdict({ outcome: "build", method: { sources: ["https://a.example"], strands: [strand("demand", 3)] }, demand: { evidence: "Clubs ask for this every season.", signals } }, "v");
+    expect(heroFacts(some).find((f) => f.label === "Demand")?.value).toBe("18");
+  });
+});

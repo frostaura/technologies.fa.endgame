@@ -218,6 +218,21 @@ describe("RunView", () => {
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
   });
 
+  it("asks twice before a decline that stops the work, as Cancel does, and sends nothing until confirmed (desktop 2)", async () => {
+    const api = base({ "POST /api/runs/r1/approvals/a1": json({}) });
+    renderWithStore(<RunView runId="r1" />);
+    await screen.findByRole("heading", { name: "Researching Pager" });
+    feed(SCRIPT.map(([type, p]) => (type === "approval.requested" ? [type, { ...p, onDecline: "stops" }] : [type, p])));
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(await screen.findByText("Decline and stop this work?")).toBeTruthy();
+    expect(api.calls.some((c) => c.path === "/api/runs/r1/approvals/a1")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(screen.queryByText("Decline and stop this work?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, decline" }));
+    await waitFor(() => expect(api.calls.some((c) => c.path === "/api/runs/r1/approvals/a1")).toBe(true));
+  });
+
   it("pauses optimistically and rolls back if the control plane refuses", async () => {
     let release: (r: Response) => void = () => {};
     base({});

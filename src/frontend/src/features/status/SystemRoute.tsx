@@ -12,7 +12,7 @@ import { useGetSystemStatusQuery, type SystemStatus } from "@/store/api";
 import { modeSet } from "@/store/uiSlice";
 import { AppShell } from "../shell/AppShell";
 import { SystemStatusView } from "./SystemStatusView";
-import { POLL_INTERVAL_MS, toViewState } from "./statusModel";
+import { plainPart, POLL_INTERVAL_MS, toViewState, unhealthyFirst } from "./statusModel";
 
 /**
  * The System page. Technical mode lists every service by name; normal mode never names infrastructure (CLAUDE.md
@@ -74,6 +74,25 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
           <Stat plain label="Last checked" value={formatTime(status.checkedAt)} />
         </StatRow>
       </section>
+      {total > 0 && (
+        // Each part by what it does for you, so the page answers "what is affected" and uses its width rather than ending on
+        // one card (desktop 29, r4 40); what is not answering first.
+        <section aria-labelledby="parts-title" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card sm:p-6", RISE, stagger(2))}>
+          <h2 id="parts-title" className={SECTION}>
+            What each part does for you
+          </h2>
+          <ul aria-label="Parts" className="grid grid-cols-1 gap-x-8 page-medium:grid-cols-2 page-wide:grid-cols-4">
+            {unhealthyFirst(status.services).map((s) => (
+              <li key={s.key} data-part={s.key} className="flex min-w-0 items-center justify-between gap-3 border-t py-3">
+                <span className="min-w-0 text-ink-body">{plainPart(s.key)}</span>
+                <Badge tone={s.state === "healthy" ? "good" : "bad"} className="shrink-0">
+                  {s.state === "healthy" ? "Working" : "Not answering"}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!working && total > 0 && (
         // A card of its own, as every block of the page is, never a list loose on the ground (desktop 40).
         <section aria-labelledby="while-down-title" className={cn("flex flex-col gap-2.5 rounded-md border bg-surface p-5 shadow-card sm:p-6", RISE, stagger(2))}>

@@ -16,6 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { RISE, stagger } from "@/lib/motion";
 import { viewOf } from "@/lib/queryState";
 import { covers, roleInTree } from "@/lib/roles";
+import { canStartIdeas } from "./startRole";
 import { paths } from "@/lib/router";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { cn } from "@/lib/utils";
@@ -166,6 +167,8 @@ function Organisation({
   const summary = scopeSummary(tree, isRootSelected ? root : at) ?? { kind: "Organisation", name: org.name, figures: [], line: null };
   const atOrganisation = isRootSelected && root.kind === "organisation";
   const shared = sharedNames(tree);
+  // A Viewer everywhere cannot start an idea: "New idea" is not offered to lead to a refusal (console-small 11).
+  const starts = canStartIdeas(tree);
   return (
     <>
       {/* The banner: white, the level's name as the title, its figures beside it where the page has the room, its people as chips. */}
@@ -195,20 +198,22 @@ function Organisation({
           </div>
           {/* Its figures, grouped beside the name (console-desktop 6): under it where the page is narrower. An empty organisation shows no row of zeros. */}
           {!empty && summary.figures.length > 0 && (
-            <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:basis-auto page-wide:self-end">
+            // Where the row has the room, the figures share it in equal columns between the name and "New idea", so a wide banner
+            // never holds its figures at the left with a screen of white before its button (console-desktop 7, real-stack r4 11).
+            <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:min-w-0 page-wide:flex-1 page-wide:basis-auto page-wide:self-end">
               <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className={cn(
                   // On a phone one grid of thirds, so a second row of two starts under the first row's columns, not on halves of
                   // its own (console-small 8).
                   summary.figures.length >= 3 && summary.figures.length !== 4 && "grid-cols-3",
-                  "sm:flex sm:flex-wrap sm:gap-x-10",
+                  "sm:flex sm:flex-wrap sm:gap-x-10 page-wide:grid page-wide:auto-cols-fr page-wide:grid-flow-col page-wide:gap-x-6",
                 )}>
                 {summary.figures.map((f) => (
-                  <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} className="sm:min-w-16" />
+                  <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} caption={f.caption && capitalise(f.caption)} className="sm:min-w-16" />
                 ))}
               </StatRow>
             </div>
           )}
-          {!empty && (
+          {!empty && starts && (
             <Link href={paths.start()} className={cn(buttonVariants(), "ml-auto shrink-0")}>
               New idea
             </Link>
@@ -242,7 +247,7 @@ function Organisation({
         )}
       </section>
 
-      <NeedsYouStrip items={tree.needsYou} />
+      <NeedsYouStrip items={tree.needsYou} canAct={starts} />
 
       <ManageLinks tree={tree} selection={at} home={root} />
 
@@ -321,7 +326,7 @@ function needHref(item: NeedsYou): string {
   }
 }
 
-function NeedsYouStrip({ items }: { items: NeedsYou[] }) {
+function NeedsYouStrip({ items, canAct = true }: { items: NeedsYou[]; canAct?: boolean }) {
   const technical = useAppSelector((st) => st.ui.mode) === "technical";
   const phone = useViewport() === "phone";
   if (items.length === 0) {
@@ -336,7 +341,7 @@ function NeedsYouStrip({ items }: { items: NeedsYou[] }) {
     item.kind === "verdict" && item.verdict === "do-not-build" ? <RefusableVerdictCard key={item.id} item={item} technical={technical} /> : <NeedCard key={item.id} item={item} technical={technical} redLine={null} />,
   );
   // A phone says how many wait and what the first is, in one row; the list opens from it.
-  if (phone) return <NeedsYouSummary items={items}>{cards}</NeedsYouSummary>;
+  if (phone) return <NeedsYouSummary items={items} canAct={canAct}>{cards}</NeedsYouSummary>;
   return <NeedsYouGrid cards={cards} />;
 }
 
@@ -374,7 +379,7 @@ function waitingKinds(items: NeedsYou[]): string {
   return [...counts].map(([kind, n]) => `${n} ${words[kind][n === 1 ? 0 : 1]}`).join(", ");
 }
 
-function NeedsYouSummary({ items, children }: { items: NeedsYou[]; children: ReactNode }) {
+function NeedsYouSummary({ items, canAct, children }: { items: NeedsYou[]; canAct: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const first = items[0];
   return (
@@ -388,7 +393,8 @@ function NeedsYouSummary({ items, children }: { items: NeedsYou[]; children: Rea
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-attention-text font-display text-base font-bold text-primary-ink">{items.length}</span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold">{items.length === 1 ? "1 thing needs you" : `${items.length} things need you`}</span>
+          {/* Someone who cannot answer them is told what is waiting, not that it needs them (console-small 11). */}
+          <span className="font-semibold">{canAct ? (items.length === 1 ? "1 thing needs you" : `${items.length} things need you`) : items.length === 1 ? "1 thing is waiting" : `${items.length} things are waiting`}</span>
           <span className="line-clamp-2 text-sm text-attention-deep">{first && items.length === 1 ? needLines(first).headline : capitalise(waitingKinds(items))}</span>
         </span>
         <ChevronRight aria-hidden className="size-5 shrink-0 text-attention-text" />

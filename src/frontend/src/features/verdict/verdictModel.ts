@@ -109,10 +109,16 @@ function signal(v: unknown): Signal | null {
 /** The demand section's first words say whether any was found ("No evidence of demand was found."). */
 function demandFound(evidence: string[], signals: Signal[], explicit: unknown): boolean {
   if (typeof explicit === "boolean") return explicit;
-  if (signals.length > 0) return true;
   const first = (evidence[0] ?? "").toLowerCase();
+  // Research that listed what it looked at and still says nobody wants it found none: its signals are mentions, not demand,
+  // and a large "18 signals found" beside "no evidence was found that anyone wants…" contradicted it (real-stack 10).
+  if (NO_DEMAND.test(first)) return false;
+  if (signals.length > 0) return true;
   return evidence.length > 0 && !/^no (evidence|demand|sign)/.test(first);
 }
+
+/** The demand section saying, in its first paragraph, that no demand was found. */
+const NO_DEMAND = /^no (evidence|demand|sign)|\bno (evidence|demand|signs?)\b[^.]*\b(found|wants?|asked|paying|pays)\b|\bnobody (wants|asked|pays)\b/;
 
 export const normaliseVerdict: Guard<Verdict> = (value, path) => {
   if (!isObj(value)) throw new ShapeError(path, "a verdict document", value);
@@ -335,8 +341,8 @@ export function heroFacts(verdict: Verdict): { label: string; value: string; cap
     { label: "Already sold", value: formatNumber(products), caption: products === 1 ? "product like it" : "products like it" },
     {
       label: "Demand",
-      value: !verdict.demand.evidenceFound ? "None" : signals > 0 ? formatNumber(signals) : "Some",
-      caption: !verdict.demand.evidenceFound ? "counts against it" : signals > 0 ? (signals === 1 ? "signal found" : "signals found") : "no signals listed",
+      value: !verdict.demand.evidenceFound ? (signals > 0 ? "Weak" : "None") : signals > 0 ? formatNumber(signals) : "Some",
+      caption: !verdict.demand.evidenceFound ? (signals > 0 ? `${plural(signals, "mention")}, no demand` : "counts against it") : signals > 0 ? (signals === 1 ? "signal found" : "signals found") : "no signals listed",
     },
     { label: "Confidence", value: confidence ? `${confidence.charAt(0).toUpperCase()}${confidence.slice(1)}` : NO_VALUE, caption: sources > 0 ? `from ${plural(sources, "source")}` : "no sources recorded" },
   ];

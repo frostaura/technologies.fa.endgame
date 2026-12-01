@@ -138,7 +138,9 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
       data-notification={item.id}
       data-read={item.read || item.resolved}
       data-resolved={item.resolved}
-      className={cn("grid min-w-0 grid-cols-dot-grow gap-x-3 py-3 touch:py-2", compact ? "px-3" : "px-4 sm:px-5")}
+      // The whole row is the title's link (its press area stretched over the row), so a notice is opened by tapping anywhere on
+      // it, not only on its words (console-small 20); "Mark read" sits above that area.
+      className={cn("relative grid min-w-0 grid-cols-dot-grow gap-x-3 py-3 hover:bg-ground touch:py-2", compact ? "px-3" : "px-4 sm:px-5")}
     >
       {/* The dot sits on the title's first line: a line box of the title's height, the dot centred in it (real-stack 18). */}
       <span className="flex h-6 items-center touch:mt-2.5">
@@ -155,7 +157,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             onNavigate?.();
           }}
           // Worked by touch the title is a thumb's height: its words at the top with even room above and below one line.
-          className={cn("col-start-1 row-start-1 min-w-0 max-w-prose break-words hover:text-primary-hover", compact && "col-span-2", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
+          className={cn("col-start-1 row-start-1 min-w-0 break-words after:absolute after:inset-0 after:content-[''] hover:text-primary-hover", compact ? "col-span-2" : "col-span-2 page-wide:col-span-1", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
         >
           {lines.title}
         </Link>
@@ -167,17 +169,24 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
           </span>
         )}
         <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3"}>
-          <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:flex-nowrap page-wide:self-start")}>
+          <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:w-64 page-wide:shrink-0 page-wide:flex-nowrap page-wide:self-start")}>
             {/* What kind of notice it is, in one tone on every row (desktop 45); an urgent one still open says so in a tag of its own. */}
             <Badge tone="neutral">{lines.kind}</Badge>
             {!item.resolved && item.severity === "urgent" && <Badge tone="warn">Needs you</Badge>}
             {item.resolved && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
+            {/* Narrower than a wide row, the time is on this line, after the tags: a column of its own beside the title squeezed
+                the title to five lines at 320 (console-small 36). */}
+            {!compact && (
+              <time dateTime={item.createdAt} title={item.createdAt} className="whitespace-nowrap text-xs tabular-nums text-ink-muted page-wide:hidden">
+                {time}
+              </time>
+            )}
             {item.emailedAt && <span className="whitespace-nowrap text-xs text-ink-muted">Also e-mailed</span>}
           </span>
           <time
             dateTime={item.createdAt}
             title={item.createdAt}
-            className={cn("col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-ink-muted", compact ? "" : "pt-1 touch:pt-3 page-wide:w-20 page-wide:shrink-0 page-wide:pt-1.5 page-wide:touch:pt-3")}
+            className={cn("col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-ink-muted", compact ? "" : "hidden page-wide:block page-wide:w-20 page-wide:shrink-0 page-wide:pt-1.5 page-wide:touch:pt-3")}
           >
             {time}
           </time>
@@ -201,7 +210,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
 function MarkRead({ onClick }: { onClick: () => void }) {
   return (
     // Its words end on the row's edge: the quiet button's own padding is pulled outside it.
-    <Button size="sm" variant="quiet" className="-mr-2" onClick={onClick}>
+    <Button size="sm" variant="quiet" className="relative z-10 -mr-2" onClick={onClick}>
       Mark read
     </Button>
   );
@@ -212,7 +221,9 @@ export function BellIcon({ unread }: { unread: number | null }) {
     <span className="relative flex">
       <Icon name="notifications" className="size-5" />
       {unread !== null && unread > 0 && (
-        <span aria-hidden className="absolute -right-2 -top-2 flex min-w-5 items-center justify-center rounded-full bg-attention-text px-1 text-xs font-semibold leading-5 text-primary-ink">
+        // A small count on the bell's top-right corner, cut from the bell by a ring of the bar's own white: it marks the bell
+        // without covering half of it or floating above it (real-stack r4 2, console-small 6).
+        <span aria-hidden data-bell-count="" className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-attention-text px-1 text-xs font-semibold leading-none text-primary-ink ring-2 ring-surface">
           {unread > 99 ? "99+" : unread}
         </span>
       )}

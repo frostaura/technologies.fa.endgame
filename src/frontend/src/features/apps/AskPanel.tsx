@@ -272,7 +272,7 @@ export function Dashboard({ appId, canChange }: { appId: string; canChange: bool
             </Empty>
           ) : (
             <>
-              <ul aria-label="Kept questions" className={TILES}>
+              <ul aria-label="Kept questions" className={tilesFor(shown.length)}>
                 {shown.map((q) => (
                   <SavedCard key={q.id} appId={appId} question={q} canChange={canChange} onRefused={setProblem} />
                 ))}
@@ -297,6 +297,12 @@ const GRID = "grid grid-cols-1 gap-4 page-medium:grid-cols-2 page-wide:grid-cols
  * balanced columns, so no column is left with a hole under a short tile. The first row's tops align.
  */
 const TILES = "gap-4 page-medium:columns-2 page-wide:columns-3";
+/**
+ * Two or four tiles are two columns even where three fit: three columns of four left one column holding two tiles and holes
+ * under the other two (desktop 16).
+ */
+const TILES_EVEN = "gap-4 page-medium:columns-2";
+const tilesFor = (n: number): string => (n === 2 || n === 4 ? TILES_EVEN : TILES);
 
 function SavedCard({ appId, question, canChange, onRefused }: { appId: string; question: SavedQuestion; canChange: boolean; onRefused: (text: string | null) => void }) {
   const technical = useAppSelector((s) => s.ui.mode) === "technical";

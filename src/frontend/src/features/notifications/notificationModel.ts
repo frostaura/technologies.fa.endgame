@@ -66,11 +66,15 @@ export function plainFigures(text: string): string {
 /** An expired approval's title (R3-2): the question is what is cut when it is long, never why it stopped waiting. */
 const EXPIRED_TITLE = /^(No longer waiting: “)(.*)(” — the work ended before it was answered)$/;
 
+/** The most of a notice's title shown: a wide row holds this on one line; the server's own long titles are cut at a word. */
+export const TITLE_MAX = 160;
+
 export function noticeTitle(raw: string): string {
   const title = curlyQuotes(raw);
   const expired = EXPIRED_TITLE.exec(title);
   if (expired) return `${expired[1]}${excerpt(withoutRunKind(expired[2] ?? ""), 60, false)}${expired[3]}`;
-  return closeQuotes(excerpt(withoutRunKind(title), 90));
+  // Long enough to fill a wide row's title (desktop 22); a narrow one wraps it to two lines rather than cutting it sooner.
+  return closeQuotes(excerpt(withoutRunKind(title), TITLE_MAX));
 }
 
 /**

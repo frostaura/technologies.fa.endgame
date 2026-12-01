@@ -32,6 +32,7 @@ import { accuracy, deriveRun, EXPIRED, isStartDeclined, isTerminal, lastSeq, pla
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
+import { conversationDeclined, planState, stoppedAfterParts } from "./runEnd";
 import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
@@ -179,7 +180,10 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const said = reply ?? plainOrNull(derived.finishedSummary) ?? (derived.finishedSummary ? lastPlain : null);
   const outcome = mode === "technical" ? [derived.finishedSummary, derived.finishedDetail ?? run.detail].filter(Boolean).join("\n\n") || null : said && curlyQuotes(said);
   const budgetStopped = terminal && status !== "finished" && !!run.budgetExhausted;
-  const badge = declined ? DECLINED : planDeclined ? PLAN_DECLINED : budgetStopped ? BUDGET_STOPPED : STATUS[status];
+  // A conversation whose every ask was declined did not do what it was asked: its reply says so, and a green "Finished"
+  // beside "…was not done" contradicted it (real-stack 4). It reads as the owner's own decision, never as a failure.
+  const askDeclined = run.kind === "conversation" && status === "finished" && conversationDeclined(derived.approvals);
+  const badge = declined ? DECLINED : planDeclined || askDeclined ? PLAN_DECLINED : budgetStopped ? BUDGET_STOPPED : STATUS[status];
   const kind = kindWord(run);
   const live = log.stream === "open" && (status === "running" || status === "queued");
   // The figure shown before the work began, and the plan's re-estimate beside it (R2-8); a log with no estimate yet
@@ -268,16 +272,19 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
     ) : null;
   const cost = (
     <div className="flex flex-col gap-2">
-      <CostPanel estimate={estimate} planned={planned} spent={spent} reserved={terminal ? 0 : derived.reservedCredits} scored={derived.scored} notCharged={derived.notCharged} declined={declined} unbuilt={planDeclined} finished={terminal} />
+      <CostPanel estimate={estimate} planned={planned} spent={spent} reserved={terminal ? 0 : derived.reservedCredits} scored={derived.scored} notCharged={derived.notCharged} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
       <CreditsNote />
     </div>
   );
+  const { timeline, sections } = useSections(log.events, mode, derived, status, declined || planDeclined);
+  // Work that failed after every part passed its check failed in what came after the parts (its review): the plan says where,
+  // so a failed build's plan never reads as all green under the red banner (real-stack 3).
+  const stoppedAfter = status === "failed" && !declined && !planDeclined && !budgetStopped && derived.plan ? stoppedAfterParts(derived.plan, sections) : null;
   const plan = derived.plan ? (
-    <Fold title="The plan" summary={planSummary(derived.plan)} icon={<Icon name="plan" />}>
-      <PlanPanel plan={derived.plan} mode={mode} publicOnlyNote={derived.publicOnlyNote} terminal={terminal} tasks={derived.tasks} />
+    <Fold title="The plan" summary={planSummary(derived.plan, stoppedAfter, terminal)} icon={<Icon name="plan" />}>
+      <PlanPanel plan={derived.plan} mode={mode} publicOnlyNote={derived.publicOnlyNote} terminal={terminal} tasks={derived.tasks} stoppedAfter={stoppedAfter} />
     </Fold>
   ) : null;
-  const { timeline, sections } = useSections(log.events, mode, derived, status, declined || planDeclined);
   const trace = <Trace timeline={timeline} sections={sections} mode={mode} stream={log.stream} status={status} replaying={!caughtUp} />;
   // Beside a long page, the parts as an index: where the work is, or where it stopped, a press away from anywhere on the page.
   const index = caughtUp && sections && derived.plan && sections.length > 1 ? <PartsIndex sections={withPartsAhead(sections, derived.plan, mode, terminal)} /> : null;
@@ -285,14 +292,14 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
 
   return (
     <>
-      {/* The status and the title, with the controls on the title's row; the request and the times under them. A phone puts
-          the heading first, what waits for an answer straight under it, then the controls (the order classes: the header lets
-          go of its box there, so its parts take their own places in the page). */}
+      {/* The status and the title, with the controls on the title's row from a page column of 48 rem (narrower they come under
+          the title rather than squeeze it, small 33). Cancel's confirmation is the one ConfirmCard, in the flow directly under
+          that row (ARCH-011): nothing above it moves; the request and what follows make room. A phone puts the heading first,
+          what waits for an answer straight under it, then the controls (the order classes: the header lets go of its box there,
+          so its parts take their own places in the page). */}
       <header className={cn("flex flex-col gap-2 max-sm:contents", RISE)}>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-sm:contents">
-          {/* The title takes the row's room (balanced over at most two lines), never a column narrower than its words need;
-              the controls wrap under it only when the row cannot hold both. */}
-          <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 sm:grow sm:basis-96">
+        <div data-run-heading="" className="flex flex-col gap-x-6 gap-y-3 max-sm:contents page-medium:flex-row page-medium:items-end page-medium:justify-between">
+          <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 page-medium:flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {/* Followed live: the breathing dot sits inside the status it belongs to, never loose beside it (desktop 6, small 17). */}
               {live ? (
@@ -307,14 +314,14 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
               {kind && <span className="text-sm text-ink-muted">{kind}</span>}
               <StreamBadge stream={log.stream} status={status} />
             </div>
-            <h1 className={cn(TITLE, "break-words [text-wrap:balance]")} title={run.title}>
+            <h1 className={cn(TITLE, "break-words [text-wrap:balance] max-sm:[text-wrap:pretty]")} title={run.title}>
               {curlyQuotes(shortRunName(run.title))}
             </h1>
           </div>
-          {actions && <div className="shrink-0 max-sm:-order-1">{actions}</div>}
+          {actions && <div data-run-controls="" className="shrink-0 max-sm:-order-1">{actions}</div>}
         </div>
         {cancelCard}
-        <div className="flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
+        <div data-run-request="" className="flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
           {request && <Request text={curlyQuotes(request)} />}
           <p className="text-sm text-ink-muted">
             Started {formatDate(run.startedAt)}, {formatTime(run.startedAt)}
@@ -499,7 +506,7 @@ function StoppedPanel({ run, derived, declined }: { run: Run; derived: DerivedRu
   );
 }
 
-function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, declined, unbuilt = false, finished }: { estimate: number | null; planned: number | null; spent: number; reserved: number; scored: { estimated: number; actual: number } | null; notCharged: number; declined: boolean; unbuilt?: boolean; finished: boolean }) {
+function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, declined, unbuilt = false, finished, stopped = false }: { estimate: number | null; planned: number | null; spent: number; reserved: number; scored: { estimated: number; actual: number } | null; notCharged: number; declined: boolean; unbuilt?: boolean; finished: boolean; stopped?: boolean }) {
   const replanned = planned !== null && estimate !== null && Math.abs(planned - estimate) >= 0.005 ? planned : null;
   // Spending is held against the latest figure: the plan's, once there is one.
   const against = replanned ?? estimate;
@@ -537,6 +544,9 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
         // A plan declined before building was never built: its estimate is not beaten, and saying "100% under" read as a
         // saving (console-small 19).
         <Stat label="Against estimate" value={NO_VALUE} tone="muted" caption="Not built, so not scored" />
+      ) : stopped && scored ? (
+        // Work that stopped part-way did not do what was estimated: "99% under" read as a saving (console-small 32, r4 19).
+        <Stat label="Against estimate" value={NO_VALUE} tone="muted" caption={`Stopped at ${formatNumber(scored.actual)} of ${formatNumber(scored.estimated)}`} />
       ) : scored && scoredWord ? (
         // The figure slot holds a figure ("79% under"); a cost exactly on the estimate says so in a word; an estimate too small
         // to measure against holds none.
@@ -607,10 +617,11 @@ function Approvals({ runId, approvals }: { runId: string; approvals: DerivedAppr
   );
 }
 
-/** What the folded plan says on a phone: how far it has got. */
-function planSummary(plan: DerivedPlan): string {
+/** What the folded plan says on a phone: how far it has got, and where failed work stopped after its parts. */
+function planSummary(plan: DerivedPlan, stoppedAfter: string | null = null, terminal = false): string {
   const passed = plan.items.filter((i) => i.result === "passed").length;
-  const state = plan.accepted ? "Agreed" : "Proposed";
+  const state = planState(plan, terminal).label;
+  if (stoppedAfter) return `${formatNumber(passed)} of ${plural(plan.items.length, "part")} built · stopped at ${stoppedAfter.toLowerCase()}`;
   return plan.items.length > 0 ? `${state} · ${formatNumber(passed)} of ${plural(plan.items.length, "part")} done` : state;
 }
 
@@ -626,7 +637,7 @@ function itemState(item: PlanItem, terminal: boolean): { label: string; tone: Ba
  * The plan as a contract: each item in the owner's words, with whether it passed its check, the tag in one place on every
  * item. The files, endpoints and test commands behind each item are technical detail, shown in technical mode.
  */
-function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks }: { plan: DerivedPlan; mode: Mode; publicOnlyNote: string | null; terminal: boolean; tasks: readonly DerivedTask[] }) {
+function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter = null }: { plan: DerivedPlan; mode: Mode; publicOnlyNote: string | null; terminal: boolean; tasks: readonly DerivedTask[]; stoppedAfter?: string | null }) {
   const technical = mode === "technical";
   const passed = plan.items.filter((i) => i.result === "passed").length;
   // A change's last part re-checks what the app already did: those are not things the owner just asked for.
@@ -641,8 +652,10 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks }: { plan: Deri
           The plan
         </h2>
         <span className="flex flex-wrap items-center gap-2">
-          {plan.items.length > 0 && <span className="text-sm text-ink-muted">{`${formatNumber(passed)} of ${plural(plan.items.length, "part")} done`}</span>}
-          <Badge tone={plan.accepted ? "good" : "info"}>{plan.accepted ? "Agreed" : "Proposed"}</Badge>
+          {plan.items.length > 0 && (
+            <span className="text-sm text-ink-muted">{stoppedAfter ? `${formatNumber(passed)} of ${plural(plan.items.length, "part")} built · stopped at ${stoppedAfter.toLowerCase()}` : `${formatNumber(passed)} of ${plural(plan.items.length, "part")} done`}</span>
+          )}
+          <Badge tone={planState(plan, terminal).tone}>{planState(plan, terminal).label}</Badge>
         </span>
       </div>
       {(technical ? plan.summary : plainOrNull(plan.summary)) && <p className="max-w-prose text-ink-body">{plan.summary}</p>}
@@ -680,6 +693,18 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks }: { plan: Deri
               </li>
             );
           })}
+          {stoppedAfter && (
+            <li data-item="stopped-after" className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 py-3 sm:grid-cols-numbered-tagged">
+              <span aria-hidden className="pt-0.5 text-sm text-ink-muted">
+                <CircleAlert className="size-4 text-attention-text" />
+              </span>
+              <span className="min-w-0 break-words font-medium">{stoppedAfter}</span>
+              <span className="col-start-2 flex items-start sm:col-start-3 sm:row-start-1 sm:justify-end">
+                <Badge tone="bad">Did not pass</Badge>
+              </span>
+              <span className="col-start-2 break-words text-sm text-ink-body">Every part passed its check; the work stopped after them. How it ended says why.</span>
+            </li>
+          )}
         </ol>
       )}
       {plan.leftOut.length > 0 && (
@@ -972,7 +997,8 @@ function IndexLine({ section }: { section: Section }) {
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm font-semibold text-ink">{section.heading}</span>
         {section.label && (
-          <span title={section.label} className="line-clamp-1 break-words text-sm text-ink-body">
+          // Two lines: one cut a part's words short with room still beside them (desktop 18).
+          <span title={section.label} className="line-clamp-2 break-words text-sm text-ink-body">
             {section.label}
           </span>
         )}
@@ -997,10 +1023,16 @@ function MetaLine({ credits, free, at, until }: { credits: string | null; free?:
 
 /** The two right-hand columns: what it cost, and when. Not drawn on a phone, where `MetaLine` says both under the words. */
 function Meta({ credits, free, at, until }: { credits: string | null; free?: string | null; at: string | null; until?: string }) {
+  // A step inside a piece of work: its cost is part of the piece's, said once there; here it is muted and says so, so the
+  // column is never read as adding up twice (real-stack 14).
+  const within = useContext(InGroup);
   return (
     <span className="text-sm tabular-nums text-ink-muted max-sm:hidden sm:contents">
       <span className="flex flex-col items-end gap-0.5 pt-0.5 text-right">
-        <span className="whitespace-nowrap text-ink-body">{credits}</span>
+        <span className={cn("whitespace-nowrap", within ? "text-ink-muted" : "text-ink-body")} title={within && credits ? "Counted in the line above" : undefined}>
+          {within && credits ? <span className="sr-only">of which </span> : null}
+          {credits}
+        </span>
         {free && <span className="whitespace-nowrap">{free}</span>}
       </span>
       <span className="pt-0.5 text-right">
@@ -1058,6 +1090,8 @@ const LONG_DETAIL = 320;
 const PartWords = createContext<string | null>(null);
 /** Whether the timeline is drawn on a phone, where a long line is cut sooner. */
 const OnPhone = createContext(false);
+/** Inside a piece of work's steps: their cost is already counted in the piece's own line, so it is drawn as part of it, muted. */
+const InGroup = createContext(false);
 
 /** A line under a part, with the part's own words (said in its heading) as "this part". */
 function inPart(text: string, label: string | null): string {
@@ -1101,9 +1135,11 @@ function StepRow({ item }: { item: TimelineStep }) {
         </span>
         {detail &&
           (hasMarkdown(detail) && (whole || !long) && !item.raw ? (
-            <Markdown text={detail} className="max-w-prose text-ink-body" />
+            // A step's words take the row's width up to its cost column: a step is a line or three, clamped when longer, so a
+            // reading measure only left a gap on every row of a wide card (desktop 17).
+            <Markdown text={detail} className="text-ink-body" />
           ) : (
-            <p className={cn("max-w-prose whitespace-pre-line break-words text-ink-body", !whole && long && "line-clamp-3")}>{item.raw ? detail : plainMarkdown(detail)}</p>
+            <p className={cn("whitespace-pre-line break-words text-ink-body", !whole && long && "line-clamp-3")}>{item.raw ? detail : plainMarkdown(detail)}</p>
           ))}
         {long && (
           <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className="self-start rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch">
@@ -1168,7 +1204,7 @@ function GroupRow({ group }: { group: TimelineGroup }) {
           {steps > 0 ? (
             <span className="text-primary-link">{open ? "Hide its steps" : `Show its ${plural(steps, "step")}`}</span>
           ) : (
-            group.status === "working" && <span className="text-ink-muted">Its first step shows here</span>
+            group.status === "working" && <span className="text-ink-muted">Starting…</span>
           )}
         </span>
         <MetaLine credits={credits} free={free} at={group.at || null} />
@@ -1188,9 +1224,11 @@ function GroupRow({ group }: { group: TimelineGroup }) {
       )}
       {open && (
         <ol aria-label={`Steps: ${group.title}`} className="ml-8 flex flex-col border-l-2 border-border sm:ml-10">
-          {group.items.map((item) => (
-            <TimelineRow key={item.key} item={item} />
-          ))}
+          <InGroup.Provider value>
+            {group.items.map((item) => (
+              <TimelineRow key={item.key} item={item} />
+            ))}
+          </InGroup.Provider>
         </ol>
       )}
     </li>

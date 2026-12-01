@@ -242,7 +242,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
       {/* What the figures cannot say in a line: the health summary in full, and why there are no visits or responses to measure yet. */}
       {/* When the stopped panel shows, it says the summary itself, once. */}
       {!waiting && longHealth(app, technical) && !(stopped && builder) && (
-        <p className="max-w-prose text-ink-body" data-testid="health-summary">
+        <p className={cn("max-w-prose text-ink-body", technical && "break-words font-mono text-sm")} data-testid="health-summary">
           {longHealth(app, technical)}
         </p>
       )}
@@ -475,7 +475,9 @@ function pausedNote(app: AppDetail): string {
 
 /** The health line: one line, in normal mode a version is "the latest version", never its id. */
 function healthNote(app: AppDetail, technical: boolean): string {
-  if (technical) return app.health.summary;
+  // Technical mode says the probe's own words on the tile when they fit its one line; longer, they are said in full under the
+  // tiles (`longHealth`) and the tile keeps a short caption, never "Healthy: 412 reques…" (desktop 15).
+  if (technical && app.health.summary.length <= CAPTION_ROOM) return app.health.summary;
   if (app.notBuilt) return app.notBuilt.note;
   // Paused: the panel under the figures says why and what restores it; the tile, under "Paused", says by what.
   if (heldByBudget(app)) return app.paused?.reason === "overdraft_limit" ? "At overdraft limit" : "By its budget";
@@ -494,7 +496,8 @@ const CAPTION_ROOM = 18;
 
 /** The health summary in full, when it is too long for the tile's one line (normal mode); otherwise null. */
 function longHealth(app: AppDetail, technical: boolean): string | null {
-  if (technical || app.notBuilt || heldByBudget(app)) return null;
+  if (app.notBuilt || heldByBudget(app)) return null;
+  if (technical) return app.health.summary.length > CAPTION_ROOM ? app.health.summary : null;
   if (app.health.state === "healthy" && app.telemetry) return null;
   const summary = plainOrNull(app.health.summary);
   return summary && summary.length > CAPTION_ROOM ? summary : null;
