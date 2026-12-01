@@ -12,7 +12,9 @@ export function Facts({ flow }: { flow: Flow }) {
     ["Where in the code", flow.where],
   ];
   return (
-    <aside className="absolute inset-0 flex flex-col gap-5 overflow-auto bg-ground p-6" aria-label="About this flow" data-testid="facts">
+    // A card as tall as what it says, on the frame's ground: never a few lines alone in a field of white (academy #7).
+    <aside className="absolute inset-0 overflow-auto bg-ground p-4 sm:p-6" aria-label="About this flow" data-testid="facts">
+      <div className="mx-auto flex max-w-read flex-col gap-5 rounded-md border bg-surface p-5 shadow-card sm:p-6">
       <div className="flex items-center gap-3">
         <ReachChip reach={flow.reach} />
         {flow.roles.length > 0 && <span className="text-xs text-ink-muted">{flow.roles.map((r) => ROLE_LABEL[r]).join(" · ")}</span>}
@@ -37,6 +39,7 @@ export function Facts({ flow }: { flow: Flow }) {
           </div>
         )}
       </dl>
+      </div>
     </aside>
   );
 }

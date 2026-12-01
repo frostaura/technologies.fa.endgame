@@ -25,18 +25,21 @@
     {
       "step": 3,
       "kind": "demo",
-      "goto": "/__app/16c54191-b459-4235-a608-a265aae2e485/path/_platform/health",
+      "goto": "/__app/{app}/path/",
+      "scenario": "app-unreachable",
       "highlight": {
-        "testId": "hosted-not-found",
-        "note": "Under a published app, Court booking: _platform is never served from the public side. 404."
+        "text": "This app is temporarily unavailable",
+        "note": "Edge could not check access, or has not loaded the app yet: its own page, plainly, with Try again."
       }
     },
     {
       "step": 4,
       "kind": "demo",
+      "goto": "/__app/16c54191-b459-4235-a608-a265aae2e485/path/_platform/health",
+      "scenario": "s1-app-not-published",
       "highlight": {
-        "testId": "hosted-address",
-        "note": "A path under _platform, asked for from the public side: 404."
+        "testId": "hosted-not-found",
+        "note": "Under a published app, Court booking: a path under _platform is never served from the public side. 404."
       }
     },
     {

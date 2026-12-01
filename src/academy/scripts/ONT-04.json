@@ -4,6 +4,7 @@
   "persona": "owner",
   "scenario": "quiet",
   "start": "/",
+  "device": "phone",
   "steps": [
     {
       "step": 1,

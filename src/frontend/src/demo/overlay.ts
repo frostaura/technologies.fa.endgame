@@ -646,7 +646,8 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   squeezes = 0;
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
-  ring = layer("pointer-events-none fixed z-50 rounded-md border-2 border-primary outline outline-1 outline-surface motion-safe:transition-[left,top,width,height] motion-safe:duration-200");
+  // A faint wash of the accent inside the line: a ring never reads as one of the console's own selected options, which are the same blue edge on white (frame #33).
+  ring = layer("pointer-events-none fixed z-50 rounded-md border-2 border-primary bg-primary/5 outline outline-1 outline-surface motion-safe:transition-[left,top,width,height] motion-safe:duration-200");
   ring.setAttribute("data-demo-spotlight", "");
   setShown(ring, false);
   if (number !== null) {

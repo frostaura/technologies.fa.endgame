@@ -538,6 +538,15 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       <div className={beside ? `flex min-h-0 gap-6 ${fill ? "flex-1" : ""}` : "contents"}>
         <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside ? "min-h-0 flex-1" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
           {frame}
+          {elsewhere && fit && (
+            // A laptop's control the phone's console does not have: the frame says so over the console,
+            // rather than show an unrelated screen with nothing ringed (frame #16).
+            <div className="absolute inset-0 mx-auto flex flex-col items-center justify-center gap-3 rounded-xl border-4 border-ink bg-surface/95 p-5 text-center" style={{ width: `${fit.width}px` }} data-testid="laptop-only-screen">
+              <svg viewBox="0 0 24 24" className="size-8 text-primary" aria-hidden="true"><path d="M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v9H4zM2 18h20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <p className="text-sm font-semibold text-ink">On a laptop's screen</p>
+              <p className="text-sm leading-snug text-ink-body">This step shows a part of the console only a laptop's screen has. Open this flow on a laptop to watch it.</p>
+            </div>
+          )}
           {turnUpright && fit && (
             // Over the small console, in the phone's own frame: hold the phone upright, or see it here anyway.
             <div className="absolute inset-0 mx-auto flex flex-col items-center justify-center gap-3 rounded-xl border-4 border-ink bg-surface p-4 text-center" style={{ width: `${fit.width}px` }} data-testid="turn-upright">
