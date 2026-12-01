@@ -56,26 +56,11 @@
               "wait": {
                 "text": "Its address: northwind/operations/shift-rota"
               }
-            },
-            {
-              "click": {
-                "text": "Delete Shift Rota"
-              }
-            },
-            {
-              "wait": {
-                "text": "Delete Shift Rota?"
-              }
-            },
-            {
-              "click": {
-                "text": "Yes, delete Shift Rota"
-              }
             }
           ],
           "highlight": {
-            "text": "Archive it instead",
-            "note": "Shift Rota has an app and history: the server refuses (409), and offers archiving instead."
+            "text": "Only an empty project can be deleted",
+            "note": "Shift Rota still holds an app: Delete is off, and says why beside it. Archiving keeps it and stops it being served."
           }
         },
         {

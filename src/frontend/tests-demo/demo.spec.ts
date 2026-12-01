@@ -175,10 +175,9 @@ test("managing the tree, your account, choosing where an idea goes, and switchin
   // Manage: what has history is archived, not deleted; a new project joins the tree.
   await page.goto(`${SUB}?persona=owner&scenario=manage-tree`);
   await page.getByRole("button", { name: /^Events/ }).first().click();
-  await page.getByRole("button", { name: /^Delete Events/ }).click();
-  const confirm = page.getByRole("button", { name: /^(Yes, delete|Delete it)/ });
-  if (await confirm.count()) await confirm.first().click();
-  await expect(page.getByText(/It still has things beneath it, work or credit history/).first()).toBeVisible();
+  // A part that still holds something is not offered for deletion: Delete is off and says why (console-desktop 6 #11).
+  await expect(page.getByRole("button", { name: /^Delete Events/ })).toBeDisabled();
+  await expect(page.getByText(/^Only an empty division can be deleted, and Events holds/).first()).toBeVisible();
   await page.getByRole("button", { name: /^Operations/ }).first().click();
   await page.getByRole("button", { name: "Add a project" }).click();
   await page.getByLabel(/^Name/).last().fill("Lost Property");

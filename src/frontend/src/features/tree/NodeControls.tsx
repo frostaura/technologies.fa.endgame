@@ -99,12 +99,14 @@ export function ArchiveNode({ level, id, name, archived, published, tree, onArch
         <Button size="sm" variant="secondary" className="self-start" disabled={state.isLoading} onClick={() => void change(reactivatedStatus(level, published))}>
           Reactivate {name}
         </Button>
-      ) : confirming ? (
-        <Confirm title={`Archive ${name}?`} text={effect} yes={`Yes, archive ${name}`} no="Keep it active" onYes={() => void change("archived")} onNo={() => setConfirming(false)} />
       ) : (
-        <Button size="sm" variant="secondary" className="self-start" disabled={state.isLoading} onClick={() => setConfirming(true)}>
-          Archive {name}
-        </Button>
+        // The control stays where it was while its confirmation asks, so the card's pointer has it to point at (console-desktop 6 #10).
+        <>
+          <Button size="sm" variant="secondary" className="self-start" aria-expanded={confirming} disabled={state.isLoading} onClick={() => setConfirming((x) => !x)}>
+            Archive {name}
+          </Button>
+          {confirming && <Confirm title={`Archive ${name}?`} text={effect} yes={`Yes, archive ${name}`} no="Keep it active" onYes={() => void change("archived")} onNo={() => setConfirming(false)} />}
+        </>
       )}
       {result && <Outcome ok={result.ok}>{result.text}</Outcome>}
     </div>
@@ -115,7 +117,7 @@ export function ArchiveNode({ level, id, name, archived, published, tree, onArch
  * Deletes a node with nothing attached. The control plane refuses one with children, work or credit
  * history (409) and says so, in plain words in normal mode, with archiving offered instead.
  */
-export function DeleteNode({ level, id, name, tree, onDeleted }: { level: ManagedLevel; id: string; name: string; tree: TreeArg; onDeleted: () => void }) {
+export function DeleteNode({ level, id, name, tree, onDeleted, holds = null }: { level: ManagedLevel; id: string; name: string; tree: TreeArg; onDeleted: () => void; holds?: string | null }) {
   const [remove, state] = useDeleteNodeMutation();
   const [update, archiving] = useUpdateNodeMutation();
   const [confirming, setConfirming] = useState(false);
@@ -144,7 +146,19 @@ export function DeleteNode({ level, id, name, tree, onDeleted }: { level: Manage
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-2">
-      {confirming ? (
+      {/*
+        Offered only where it can apply (console-desktop 6 #11): a part that still holds something cannot be deleted, so the
+        control is off and says why beside it. The control stays in place while its confirmation asks (#10).
+      */}
+      <Button size="sm" variant="danger-outline" className="self-start" aria-expanded={confirming} aria-describedby={holds ? `${id}-why-not` : undefined} disabled={state.isLoading || holds !== null} onClick={() => setConfirming((x) => !x)}>
+        Delete {name}
+      </Button>
+      {holds && (
+        <p id={`${id}-why-not`} className="max-w-prose text-sm text-ink-muted">
+          Only an empty {word(level)} can be deleted, and {name} holds {holds}. Archive it instead to stop it being served.
+        </p>
+      )}
+      {confirming && (
         <Confirm
           title={`Delete ${name}?`}
           text={`This cannot be undone. Only ${level === "app" ? "an" : "a"} ${word(level)} with nothing in it, no work and no spending can be deleted; the settings and roles set on it go with it.`}
@@ -153,10 +167,6 @@ export function DeleteNode({ level, id, name, tree, onDeleted }: { level: Manage
           onYes={() => void confirm()}
           onNo={() => setConfirming(false)}
         />
-      ) : (
-        <Button size="sm" variant="danger-outline" className="self-start" disabled={state.isLoading} onClick={() => setConfirming(true)}>
-          Delete {name}
-        </Button>
       )}
       {note && !note.ok && (
         <Alert
