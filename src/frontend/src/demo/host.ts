@@ -115,6 +115,10 @@ export function holdAnswers(on: boolean) {
 export function holdingAnswers(): boolean {
   return held !== null;
 }
+/** Settles when held answers are let go (at once when none are held). */
+export function answersReleased(): Promise<void> {
+  return held?.promise ?? Promise.resolve();
+}
 
 let pending = new Set<string>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;

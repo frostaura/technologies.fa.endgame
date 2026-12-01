@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, type JSX } from "react";
 import { ArrowLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { answersReleased } from "../host";
 import { deviceFor } from "./device";
 import { EdgeDocument } from "./EdgeDocument";
 import {
@@ -102,11 +103,20 @@ export function HostedAppView({ ctx }: { ctx: HostedContext }): JSX.Element {
   const woke = useEffectEvent(() => ctx.onWake?.());
   useEffect(() => {
     if (!waking) return;
-    const timer = setTimeout(() => {
-      setWokenApp(app.id);
-      woke();
-    }, wakeMs);
-    return () => clearTimeout(timer);
+    // A step that holds answers (HOST-01's "waking") holds the wake too; the timer starts once they are let go.
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void answersReleased().then(() => {
+      if (cancelled) return;
+      timer = setTimeout(() => {
+        setWokenApp(app.id);
+        woke();
+      }, wakeMs);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [waking, app.id, wakeMs]);
 
   // `_endgame/auth/sign-out`: the session ends, and the Edge sends the visitor straight back.
