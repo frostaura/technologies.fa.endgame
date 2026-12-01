@@ -828,7 +828,7 @@ The identity pages sit at `{app address}_endgame/auth/sign-in`, `sign-up`, `sign
 - **Reachable from:** UI
 - **Covered by tests:** `AppAccessTests` private-app test; `UnavailablePageTests.Every_page_is_plain_language_in_the_consoles_faces_and_offers_a_way_onward`.
 
-### ACC-11 Sign out of an app
+### ACC-11 Sign out of an app as its user
 - **Who:** app end user; member
 - **Starts at:** the app's own **"Sign out"** link (the template's user menu: in the header on a tablet or desktop; on a phone behind the avatar button "Your account", whose menu shows the person's name and e-mail above it), which goes to `{app}_endgame/auth/sign-out`
 - **Needs:** signed in

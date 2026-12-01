@@ -18,7 +18,7 @@ describe("placeholders read as what they stand for", () => {
   it("sets each one in a step as a variable token, never as its braces; code keeps its own", () => {
     const { container } = render(createElement(Inline, { text: "The breadcrumb shows \"{Org} › New idea\" and `GET /apps/{app}`." }));
     const tokens = [...container.querySelectorAll("var")];
-    expect(tokens.map((t) => t.textContent)).toEqual(["your organisation’s name"]);
+    expect(tokens.map((t) => t.textContent)).toEqual(["‹your organisation’s name›"]);
     expect(container.textContent).not.toContain("{Org}");
     expect(container.querySelector("code")?.textContent).toBe("GET /apps/{app}");
   });
@@ -29,7 +29,7 @@ describe("angle-bracket placeholders", () => {
     expect(placeholderWords("<App>")).toBe("app name");
     expect(placeholderWords("<n>")).toBe("number");
     const { container } = render(createElement(Inline, { text: "Open <App> and run `GET /apps/<id>`" }));
-    expect(container.querySelector("var")?.textContent).toBe("app name");
+    expect(container.querySelector("var")?.textContent).toBe("‹app name›");
     expect(container.querySelector("code")?.textContent).toBe("GET /apps/<id>");
     expect(container.textContent).not.toContain("<App>");
   });

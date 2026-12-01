@@ -46,3 +46,9 @@ export function stateOf(p: Progress, id: string): State | undefined {
 export function streakNow(days: string[]): number {
   return streak(days, Date.now());
 }
+
+/** Whether "Pick up where you left off" has a flow to show: a page that carries that card gives it the one primary action. */
+export function useResumeShown(): boolean {
+  const { last } = useProgress();
+  return !!(last && flow(last.flow));
+}

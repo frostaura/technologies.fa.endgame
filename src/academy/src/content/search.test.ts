@@ -2,12 +2,21 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFlows } from "../../tools/parse-flows.ts";
-import { buildIndex, loadIndex, queryUnits, required, search, tokenize } from "./search.ts";
+import { buildIndex, documentOf, forms, loadIndex, queryUnits, required, search, tokenize } from "./search.ts";
 
 const content = parseFlows(path.resolve(import.meta.dirname, "../../../../docs/flows"));
 // The index the site loads: serialised at build, read back with the same options.
 const index = loadIndex(JSON.parse(JSON.stringify(buildIndex(content.flows))));
 const all = () => true;
+const byId = new Map(content.flows.map((f) => [f.id, f]));
+/** Each flow's whole searchable text, as the site gives it to the phrase ranking. */
+const text = (id: string) => {
+  const f = byId.get(id);
+  if (!f) return undefined;
+  const d = documentOf(f);
+  return { title: d.title, body: [d.code, d.labels, d.steps, d.refusals, d.about].join(" ") };
+};
+const words = (id: string) => new Set(tokenize(`${text(id)?.title} ${text(id)?.body}`).map((w) => w.toLowerCase()));
 
 describe("search", () => {
   it("keeps flow ids and hyphenated words whole as well as split", () => {
@@ -70,5 +79,39 @@ describe("search", () => {
   it("searches a query of stopwords alone as typed rather than returning nothing for a real word", () => {
     expect(queryUnits("the and of")).toEqual([]);
     expect(search(index, "it", all, 5).length).toBeGreaterThan(0);
+  });
+
+  // Round five: "god mode" returned flows that only said "model", and "approve build" every flow for a Builder.
+  it("matches a word whole or in its own forms, never as the start of another word", () => {
+    expect(forms("approve")).toEqual(expect.arrayContaining(["approve", "approves", "approved", "approving"]));
+    expect(forms("mode")).not.toContain("model");
+    for (const h of search(index, "god mode", all, 400)) expect([...words(h.id)].some((w) => w === "mode" || w === "modes")).toBe(true);
+    const builds = new Set(forms("build"));
+    for (const h of search(index, "approve build", all, 400)) expect([...words(h.id)].some((w) => builds.has(w))).toBe(true);
+  });
+
+  it("puts the flows that have the words as one phrase first", () => {
+    const hits = search(index, "god mode", all, 400, text);
+    const phrase = (id: string) => /god[\s-]+mode/i.test(`${text(id)?.title} ${text(id)?.body}`);
+    const flags = hits.map((h) => phrase(h.id));
+    expect(flags[0]).toBe(true);
+    // Once a result without the phrase appears, none with it follows.
+    expect(flags.slice(flags.indexOf(false) < 0 ? flags.length : flags.indexOf(false))).not.toContain(true);
+  });
+
+  it("answers an id with that flow and the flows that name it, never every flow with the same number", () => {
+    const hits = search(index, "ID-02", all, 400);
+    expect(hits[0]?.id).toBe("ID-02");
+    for (const h of hits.slice(1)) expect(words(h.id).has("id-02")).toBe(true);
+    expect(hits.length).toBeLessThan(10);
+  });
+
+  it("still finds a word being typed, by its start, when nothing matches it whole", () => {
+    expect(search(index, "passke", all).map((h) => h.id)).toContain("ID-02");
+  });
+
+  it("marks the same words in every result, so two identical lines are highlighted alike", () => {
+    const hits = search(index, "approve build", all, 400);
+    expect(new Set(hits.map((h) => h.terms.join(" "))).size).toBe(1);
   });
 });

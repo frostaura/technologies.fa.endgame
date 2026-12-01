@@ -336,7 +336,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Reachable from:** UI; API.
 - **Covered by tests:** `ManageView.test.tsx` ("tells a Viewer who may change each thing…"); `AuthorizationMatrixTests`.
 
-### ORG-15 Suspend or reinstate an organisation
+### ORG-15 Suspend or reinstate an organisation by API
 - **Who:** FrostAura operator.
 - **Starts at:** API only: `PATCH /api/organisations/{id} {status: "suspended" | "active"}`.
 - **Needs:** operator; Owner-level access to the organisation's scope (operator entry).
@@ -1353,7 +1353,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 
 ## SYS: system status, mode, unknown addresses and failures
 
-### SYS-01 Switch between normal and technical mode
+### SYS-01 Keep technical detail at hand with technical mode
 - **Who:** anyone signed in.
 - **Starts at:** the mode switch, "Normal" / "Technical": in the header bar from 1,100 px wide, in the account menu ("Your account, the mode and signing out") below that, under **More** on a phone.
 - **Needs:** —

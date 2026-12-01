@@ -53,8 +53,9 @@ export function OperatorHome() {
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 className="font-display text-2xl font-semibold text-ink">In order</h2>
         {/* Real filters: they narrow the list below, in place, and say which one is on. */}
-        <div role="group" aria-label="Show only the flows reached by" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <div className="inline-flex gap-1 rounded-full border bg-ground p-1">
+        {/* On a phone the choices wrap onto a second line rather than run off the screen's edge. */}
+        <div role="group" aria-label="Show only the flows reached by">
+          <div className="flex flex-wrap gap-1 rounded-lg border bg-ground p-1 sm:inline-flex sm:flex-nowrap sm:rounded-full">
             {choices.map(([r, label, n]) => (
               <button
                 key={label}

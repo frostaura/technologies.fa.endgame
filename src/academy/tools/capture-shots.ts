@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import path from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { serve } from "./serve.ts";
-import { cropFor, printedPoints, type Box, type Scene } from "./print-crop.ts";
+import { cropFor, printedPoints, repeatOf, ringBands, type Box, type Scene } from "./print-crop.ts";
 import { PRINT_SHOT, printMmPerPx } from "../src/theme/tokens.ts";
+import { roles } from "../../frontend/src/lib/tokens.ts";
 import type { DemoStep, ScriptStep, StepScript } from "../src/content/scripts.ts";
 
 /**
@@ -66,7 +67,7 @@ export const printScale = (font: number) => (font > 0 ? Math.min(1.5, Math.max(1
  * The print copies' shape: the crop rules, how the screen is read, the print scale and the encoding. When any of them
  * changes, every print copy is captured again rather than reused.
  */
-const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), JSON.stringify(PRINT_SHOT), PRINT_QUALITY, PRINT_TEXT_PX, VARIATION_PRINT, PAPER_HIDES, String(readScene)].join("\n"))).slice(0, 12);
+const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), JSON.stringify(PRINT_SHOT), PRINT_QUALITY, FADE, String(encode), PRINT_TEXT_PX, VARIATION_PRINT, PAPER_HIDES, String(readScene)].join("\n"))).slice(0, 12);
 /**
  * What a print copy never shows: the caption bubble, the soft cursor and the ring's number — on
  * paper the step's own words sit beside it; whatever `isolate` set aside; and the ground of what
@@ -138,6 +139,8 @@ export interface PrintCopy {
   width: number;
   height: number;
   font: number;
+  /** The edges the crop cuts something on (`tools/print-crop.ts` `cutEdges`): the print fades the picture there. */
+  cut?: string;
 }
 
 function plays(): Play[] {
@@ -157,8 +160,17 @@ function plays(): Play[] {
 const sha = (b: Buffer) => createHash("sha1").update(b).digest("hex");
 
 /** Encodes in the browser itself, so no image library is needed: WebP for the site, JPEG for print. */
-async function encode(encoder: Page, png: Buffer, type: "image/webp" | "image/jpeg", quality: number, width?: number): Promise<Buffer> {
-  const b64 = await encoder.evaluate(async ([data, t, q, w]) => {
+/**
+ * How a print copy fades out on an edge its crop cuts (`tools/print-crop.ts` `cutEdges`): over this
+ * share of its width or height, into the paper's own colour. Drawn into the picture itself, so the
+ * PDF carries no transparency over it (a fade drawn over the picture in the page made Chromium
+ * re-encode each one, and cost 2 MB).
+ */
+const FADE = 0.08;
+const PAPER = roles.surface;
+
+async function encode(encoder: Page, png: Buffer, type: "image/webp" | "image/jpeg", quality: number, width?: number, fade = ""): Promise<Buffer> {
+  const b64 = await encoder.evaluate(async ([data, t, q, w, edges, share, paper]) => {
     const img = new Image();
     img.src = `data:image/png;base64,${data}`;
     await img.decode();
@@ -170,9 +182,21 @@ async function encode(encoder: Page, png: Buffer, type: "image/webp" | "image/jp
     if (g) {
       g.imageSmoothingQuality = "high";
       g.drawImage(img, 0, 0, c.width, c.height);
+      const band = Math.max(16, Math.round(Math.min(c.width, c.height) * share * 1.2), Math.round(Math.max(c.width, c.height) * share * 0.5));
+      for (const e of edges) {
+        const [x0, y0, x1, y1] = e === "t" ? [0, band, 0, 0] : e === "b" ? [0, c.height - band, 0, c.height] : e === "l" ? [band, 0, 0, 0] : [c.width - band, 0, c.width, 0];
+        const grad = g.createLinearGradient(x0, y0, x1, y1);
+        grad.addColorStop(0, `${paper}00`);
+        grad.addColorStop(1, paper);
+        g.fillStyle = grad;
+        if (e === "t") g.fillRect(0, 0, c.width, band);
+        else if (e === "b") g.fillRect(0, c.height - band, c.width, band);
+        else if (e === "l") g.fillRect(0, 0, band, c.height);
+        else g.fillRect(c.width - band, 0, band, c.height);
+      }
     }
     return c.toDataURL(t, q).split(",")[1] ?? "";
-  }, [png.toString("base64"), type, quality, width ?? 0] as const);
+  }, [png.toString("base64"), type, quality, width ?? 0, fade, FADE, PAPER] as const);
   return Buffer.from(b64, "base64");
 }
 
@@ -203,6 +227,50 @@ async function nearlySame(encoder: Page, a: Buffer, b: Buffer): Promise<boolean>
     }
     return differ / (d.length / 4) < 0.0005;
   }, [a.toString("base64"), b.toString("base64")] as const);
+}
+
+/**
+ * True when two pictures of one rectangle (device pixels, `scale` to the CSS pixel) show the same
+ * screen once the bands round the rings are left out: a step that only moved the ring.
+ */
+async function sameBesideRings(encoder: Page, a: Buffer, b: Buffer, bands: { outer: Box; inner: Box }[], scale: number): Promise<boolean> {
+  return encoder.evaluate(
+    async ([x, y, zones, k]) => {
+      const load = async (data: string) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${data}`;
+        await img.decode();
+        return img;
+      };
+      const [p, q] = await Promise.all([load(x), load(y)]);
+      const w = Math.min(p.naturalWidth, q.naturalWidth);
+      const h = Math.min(p.naturalHeight, q.naturalHeight);
+      if (Math.abs(p.naturalWidth - q.naturalWidth) > 3 * k || Math.abs(p.naturalHeight - q.naturalHeight) > 3 * k) return false;
+      const pixels = (img: HTMLImageElement) => {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const g = c.getContext("2d");
+        g?.drawImage(img, 0, 0);
+        return g?.getImageData(0, 0, w, h).data;
+      };
+      const [d, e] = [pixels(p), pixels(q)];
+      if (!d || !e) return false;
+      const inside = (bx: { x: number; y: number; width: number; height: number }, px: number, py: number) => px >= bx.x * k && px < (bx.x + bx.width) * k && py >= bx.y * k && py < (bx.y + bx.height) * k;
+      let differ = 0;
+      let counted = 0;
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          if (zones.some((z) => inside(z.outer, px, py) && !inside(z.inner, px, py))) continue;
+          counted++;
+          const i = (py * w + px) * 4;
+          if (Math.max(Math.abs((d[i] ?? 0) - (e[i] ?? 0)), Math.abs((d[i + 1] ?? 0) - (e[i + 1] ?? 0)), Math.abs((d[i + 2] ?? 0) - (e[i + 2] ?? 0))) > 24) differ++;
+        }
+      }
+      return counted > 0 && differ / counted < 0.002;
+    },
+    [a.toString("base64"), b.toString("base64"), bands, scale] as const,
+  );
 }
 
 /**
@@ -377,6 +445,8 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
     await settle(page);
     const demo = play.steps.filter((s): s is DemoStep => s.kind === "demo");
     let previous: { hash: string; file: string; print: PrintCopy; paper?: Buffer } | null = null;
+    // The step before's print copy as captured: its rectangle, what it pictured alone, its ring and its pixels.
+    let lastCopy: { box: Box; alone?: "dialog" | number; ring: Box | null; paper: Buffer; print: PrintCopy } | null = null;
     // Every print copy this play has made: a later step that pictures the same thing again names it, rather than another file.
     const papers: { paper: Buffer; print: PrintCopy }[] = [];
     for (const [i, step] of demo.entries()) {
@@ -436,13 +506,35 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
             break;
           }
         }
+        // Round five (40): a step that only moves the ring within the step before's picture shows nothing new:
+        // its words point at that picture rather than print it again.
+        const repeat = !print && lastCopy && !/\/v\d+$/.test(key) && lastCopy.alone === crop.alone ? repeatOf(lastCopy.box, crop.box as Box) : null;
+        if (repeat && lastCopy) {
+          const scale = (await page.evaluate(() => window.devicePixelRatio)) || 1;
+          let mine = paper;
+          if (repeat === "inside") {
+            // The step before's rectangle on this screen, set aside for paper the same way.
+            const again = await page.addStyleTag({ content: PAPER_HIDES });
+            await page.evaluate(isolate, crop.alone ?? null);
+            mine = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip: lastCopy.box });
+            await page.evaluate(() => {
+              for (const el of document.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
+                el.removeAttribute("data-paper-out");
+                el.removeAttribute("data-paper-ancestor");
+              }
+            });
+            await again.evaluate((el) => (el as Element).remove());
+          }
+          if (await sameBesideRings(encoder, lastCopy.paper, mine, ringBands([lastCopy.ring, scene.ring], lastCopy.box), scale)) print = lastCopy.print;
+        }
         if (!print) {
-          const jpeg = await encode(encoder, paper, "image/jpeg", PRINT_QUALITY, Math.round(crop.box.width * printScale(crop.font) * (/\/v\d+$/.test(key) ? VARIATION_PRINT : 1)));
+          const jpeg = await encode(encoder, paper, "image/jpeg", PRINT_QUALITY, Math.round(crop.box.width * printScale(crop.font) * (/\/v\d+$/.test(key) ? VARIATION_PRINT : 1)), crop.cut ?? "");
           const name = `print/${sha(jpeg).slice(0, 16)}.jpg`;
           mkdirSync(path.join(out, "print"), { recursive: true });
           if (!existsSync(path.join(out, name))) writeFileSync(path.join(out, name), jpeg);
-          print = { file: name, whole: crop.box.width * printMmPerPx(crop.box.width, crop.font) > PRINT_SHOT.besideMm, width: crop.box.width, height: crop.box.height, font: crop.font };
+          print = { file: name, whole: crop.box.width * printMmPerPx(crop.box.width, crop.font) > PRINT_SHOT.besideMm, width: crop.box.width, height: crop.box.height, font: crop.font, ...(crop.cut ? { cut: crop.cut } : {}) };
           papers.push({ paper, print });
+          lastCopy = { box: crop.box as Box, ...(crop.alone !== undefined ? { alone: crop.alone } : {}), ring: scene.ring, paper, print };
         }
       }
       index.shots[key] = file;

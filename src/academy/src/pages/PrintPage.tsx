@@ -17,8 +17,12 @@ interface Paper {
   whole: boolean;
   width?: number;
   font?: number;
+  /** The edges its crop cuts something on: the picture fades out there (in its pixels), so it reads as running on, never as sliced. */
+  cut?: string;
 }
 
+/** A cut edge has no border: the picture fades into the paper there (drawn into it by `make academy-shots`), and a line would close it again. */
+const OPEN: Record<string, string> = { t: "border-t-0", r: "border-r-0", b: "border-b-0", l: "border-l-0" };
 /** The page numbers each flow landed on, set by `tools/render-pdf.ts` on its second pass (`window.__pages`). */
 function pagesOf(): Record<string, number> {
   return (window as unknown as { __pages?: Record<string, number> }).__pages ?? {};
@@ -41,10 +45,24 @@ function paperImage(flowId: string, key: number | string, own?: string): Paper |
 const printedMm = (pic: Paper) => (pic.width ? pic.width * printMmPerPx(pic.width, pic.font ?? 0) : undefined);
 function Shot({ pic, alt }: { pic: Paper; alt: string }) {
   const mm = printedMm(pic);
-  return <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} rounded-xs border`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" />;
+  const open = [...(pic.cut ?? "")].map((e) => OPEN[e] ?? "").join(" ");
+  return <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} rounded-xs border ${open}`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" data-cut={pic.cut} />;
 }
 
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
+
+/**
+ * A line of code that may wrap only between its words: each run without a space (a value, a date,
+ * a path) is kept whole — "2026-11-25T10:15" never splits at its hyphen — unless it is longer than a
+ * line could hold, when it may break anywhere.
+ */
+function Words({ line }: { line: string }) {
+  return (
+    <>
+      {line.split(/(\s+)/).map((w, i) => (w && !/^\s+$/.test(w) && w.length <= 40 ? <span key={i} className="whitespace-nowrap">{w}</span> : w))}
+    </>
+  );
+}
 
 /**
  * Code on paper: each line its own block, so a line too long for the page wraps under its own
@@ -53,16 +71,25 @@ const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null
  */
 function Code({ text }: { text: string }) {
   const lines = text.split("\n");
-  // A block whose every line fits the column needs no hanging indents: one run of text, as the
-  // tagged PDF carries it most cheaply. (About 90 characters of this type fit across the column.)
-  if (lines.every((l) => l.length <= 88)) return <pre className="mt-2 whitespace-pre-wrap break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">{text}</pre>;
+  // A block whose every line fits the column needs no hanging indents: each line as written.
+  // (About 90 characters of this type fit across the column.) A block that fits on a page is never
+  // split: it moves whole to the next page. One longer than a page is cut between two of its lines,
+  // its box closed and opened again on each side of the cut (src/index.css), and says so first
+  // (`tools/render-pdf.ts`).
+  if (lines.every((l) => l.length <= 88))
+    return (
+      <pre className="mt-2 break-inside-avoid break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code" data-pack="code">
+        {lines.map((line, i) => <span key={i} className="block whitespace-pre-wrap">{line || "\u00a0"}</span>)}
+      </pre>
+    );
+  // Longer lines hang under their own indent and wrap only between words.
   return (
-    <pre className="mt-2 break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">
+    <pre className="mt-2 break-inside-avoid break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code" data-pack="code">
       {lines.map((line, i) => {
         const indent = line.length - line.trimStart().length;
         return (
           <span key={i} className="block whitespace-pre-wrap" style={{ paddingLeft: `${indent + 2}ch`, textIndent: "-2ch" }}>
-            {line.trimStart() || "\u00a0"}
+            {line.trimStart() ? <Words line={line.trimStart()} /> : "\u00a0"}
           </span>
         );
       })}
@@ -168,15 +195,24 @@ export function PrintPage({ operator }: { operator: boolean }) {
                   <div className="min-w-0 flex-1 text-sm">
                     <Inline text={st.text} plainIds />
                     {st.children.length > 0 && <Blocks blocks={st.children} />}
-                    {caption && found && <p className="mt-2 text-xs text-ink-muted"><Inline text={caption} plainIds /></p>}
+                    {/* The picture's own caption goes with the picture (below); with no picture printed here (the step before's already shows it), it closes the words. */}
+                    {caption && found && !pic && <p className="mt-2 text-xs text-ink-muted"><Inline text={caption} plainIds /></p>}
                   </div>
                 </div>
               );
               // What the step shows, always under its words and set in from the step's number, so
               // every step reads the same way: its picture, or its terminal, request, code or e-mail.
               const media = pic ? <Shot pic={pic} alt={alt} /> : sc && !found ? <PrintMedia step={sc} /> : null;
-              // A picture never splits; a long block of code may run on between its lines.
-              const under = media ? <div className={`pl-9 ${pic ? "break-inside-avoid" : ""}`}>{media}</div> : null;
+              // A picture never splits, and its caption travels with it: the line that says what it shows sits
+              // over it in the same block, so the two never part across a page. The step's own words may end a
+              // page with the picture opening the next; `tools/print-pack.ts` draws a picture a little smaller
+              // where that keeps it on the page it would leave a hole on.
+              const under = media ? (
+                <div className={`pl-9 ${pic ? "break-inside-avoid" : ""}`}>
+                  {pic && caption && <p className="mb-2 text-xs text-ink-muted"><Inline text={caption} plainIds /></p>}
+                  {media}
+                </div>
+              ) : null;
               return {
                 item: (
                   <li key={st.n} className="space-y-2">
@@ -227,9 +263,10 @@ export function PrintPage({ operator }: { operator: boolean }) {
                     {variations.length > 1 && <ul className="mt-3 space-y-3">{variations.slice(1)}</ul>}
                   </div>
                 )}
-                {/* As on the site: a light card, a hairline, the one accent for its eyebrow; never alone at the top of a page. */}
+                {/* As on the site: a light card, a hairline, the one accent for its eyebrow. It may open a page — its eyebrow says what it is —
+                    rather than drag the step before it over and leave that page half empty. */}
                 {f.workedWhen && (
-                  <div className="mt-5 break-before-avoid break-inside-avoid rounded-md border bg-surface p-4">
+                  <div className="mt-5 break-inside-avoid rounded-md border bg-surface p-4">
                     <p className="text-eyebrow font-semibold uppercase text-primary">You know it worked when</p>
                     <p className="mt-1 text-sm text-ink-body"><Inline text={f.workedWhen} plainIds /></p>
                   </div>
@@ -239,13 +276,16 @@ export function PrintPage({ operator }: { operator: boolean }) {
           })}
         </section>
       ))}
-      {/* Set like the cover, from the left edge. */}
-      <section className="print-page print-break flex min-h-screen flex-col justify-center gap-8 p-12">
+      {/* Set like the cover, everything from one left edge: the heading, the words, and the code with its address beside it. */}
+      <section className="print-page print-break flex min-h-screen flex-col justify-center gap-8 p-12" data-testid="print-closing">
         <h2 className="font-display text-title font-bold">Keep learning, live</h2>
         <p className="max-w-read text-lead text-ink-body">Open the academy for the interactive console beside every step.</p>
-        <a href={site.siteUrl} aria-label={`Open ${site.siteUrl}`}>
-          <Qr caption />
-        </a>
+        <div className="flex items-center gap-6 self-start rounded-lg border p-5">
+          <a href={site.siteUrl} aria-label={`Open ${site.siteUrl}`}>
+            <Qr />
+          </a>
+          <p className="font-mono text-sm text-ink"><Breakable text={site.siteUrl.replace(/^https?:\/\//, "")} /></p>
+        </div>
       </section>
     </div>
   );

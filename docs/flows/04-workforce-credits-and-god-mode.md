@@ -970,7 +970,7 @@ Shared vocabulary used below:
 - **Reachable from:** UI.
 - **Covered by tests:** `OperatorAccessView.test.tsx`. `ControlPlaneDebtsTests.Operators_come_from_the_explicit_list_only_and_every_entry_is_logged_for_the_owner`.
 
-### OP-11 Suspend or reinstate an organisation
+### OP-11 Suspend or reinstate an organisation from God mode
 - **Who:** operator.
 - **Level:** Operator / Developer
 - **Learn first:** OP-02.

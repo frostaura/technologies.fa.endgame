@@ -9,7 +9,7 @@ import { highlight } from "./highlight.tsx";
 /**
  * Renders the inline markdown the flow documents use — **bold**, `code`, *emphasis*, links — turns
  * every flow id it meets (ID-07, OPS-12) into a link to that flow, and sets each `{placeholder}`
- * outside code as the words it stands for, in italic with a dotted underline. `mark` highlights a search's terms.
+ * outside code as the words it stands for, between thin angle brackets ("‹name›"). `mark` highlights a search's terms.
  * Every inline style keeps its contrast on the page (`inlineStyle.test.ts`).
  */
 
@@ -47,7 +47,9 @@ export function Inline({ text: raw, self, plainIds = false, mark }: { text: stri
     else if (t.startsWith("{") || t.startsWith("<")) {
       out.push(
         <var key={k++} className={style.variable} title={`Stands for the ${placeholderWords(t)}, which the console fills in`} data-placeholder={t}>
+          <span className={style.bracket}>‹</span>
           {placeholderWords(t)}
+          <span className={style.bracket}>›</span>
         </var>,
       );
     }

@@ -153,7 +153,7 @@
   .keep-next {
     break-after: avoid;
   }
-  /* On paper a link is not a control: no link colour, underline or box; a placeholder reads as italic words. */
+  /* On paper a link is not a control: no link colour, underline or box; a placeholder keeps its angle brackets. */
   .print-doc a {
     color: inherit;
     text-decoration: none;
@@ -169,8 +169,13 @@
   .print-doc [class~="font-display"] {
     font-family: "Space Grotesk Print", "Inter Print", "Helvetica Neue", Arial, sans-serif;
   }
+  /* A block of code cut by a page keeps its ground, padding and corners on both sides of the cut: never a flat edge. */
+  .print-doc pre {
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
   .print-doc var {
-    @apply border-0 bg-transparent p-0 italic text-ink-body;
+    @apply border-0 bg-transparent p-0 not-italic text-ink-body;
     font-family: "Inter Print", "Helvetica Neue", Arial, sans-serif;
     font-size: inherit;
   }

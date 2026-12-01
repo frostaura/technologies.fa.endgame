@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { CROP, MAX, contains, cropFor, printedPoints, snap, type Box, type Line, type Scene } from "./print-crop.ts";
+import { CROP, MAX, contains, cropFor, cutEdges, repeatOf, ringBands, printedPoints, snap, type Box, type Line, type Scene } from "./print-crop.ts";
 
 const viewport = { width: 1180, height: 760 };
 const b = (x: number, y: number, width: number, height: number): Box => ({ x, y, width, height });
@@ -112,5 +112,40 @@ describe("a step's print crop", () => {
     const crop = cropFor(scene({ target, ring: b(1046, 8, 108, 48), ancestors: [{ box: b(0, 0, 1180, 64), card: true }], lines }));
     expect(contains(crop.box, target)).toBe(true);
     expect(crop.box.y + crop.box.height).toBeLessThanOrEqual(8 + 48 + CROP.pad + 1);
+  });
+});
+
+describe("a crop that cannot take a band in whole says which edge it cuts (round five: 39)", () => {
+  it("flags the right edge of a band wider than prints legibly, so the print fades it there", () => {
+    // The God-mode bar: one line of words across the whole 1,180 px screen, ringed.
+    const bar = b(0, 0, 1180, 36);
+    const words = line(40, 8, 1100, 12);
+    const crop = cropFor(scene({ target: bar, ring: b(-2, -2, 1184, 40), ancestors: [{ box: bar, card: true }, { box: b(0, 0, 1180, 760), card: false }], lines: [words], boxes: [bar] }));
+    expect(crop.box.width).toBeLessThanOrEqual(MAX.width);
+    expect(crop.cut).toContain("r");
+  });
+
+  it("flags nothing for a card taken whole, and never the ground the crop sits on", () => {
+    const card = b(300, 200, 400, 200);
+    const crop = cropFor(scene({ target: b(320, 220, 120, 36), ancestors: [{ box: b(320, 220, 120, 36), card: true }, { box: card, card: true }], lines: [line(330, 228, 100)], boxes: [card, b(0, 0, 1180, 760)] }));
+    expect(crop.cut).toBeUndefined();
+    expect(cutEdges(b(100, 100, 300, 200), { lines: [], boxes: [b(0, 0, 1180, 760)] })).toBe("");
+    expect(cutEdges(b(100, 100, 300, 200), { lines: [line(120, 280, 400)], boxes: [] })).toBe("r");
+    expect(cutEdges(b(100, 100, 300, 200), { lines: [], boxes: [b(150, 250, 100, 120)] })).toBe("b");
+  });
+});
+
+describe("a step that repeats the step before's picture (round five: 40)", () => {
+  it("is a candidate when its crop is the same rectangle or inside the one before", () => {
+    expect(repeatOf(b(100, 100, 400, 300), b(102, 99, 397, 302))).toBe("same");
+    expect(repeatOf(b(100, 100, 400, 300), b(150, 150, 200, 100))).toBe("inside");
+    expect(repeatOf(b(100, 100, 400, 300), b(450, 150, 200, 100))).toBeNull();
+  });
+
+  it("leaves out only a band round each ring, so a change inside a ring still counts", () => {
+    const [band] = ringBands([b(150, 150, 100, 60)], b(100, 100, 400, 300));
+    expect(band?.outer).toEqual(b(42, 42, 116, 76));
+    expect(band?.inner).toEqual(b(58, 58, 84, 44));
+    expect(ringBands([null], b(0, 0, 10, 10))).toEqual([]);
   });
 });

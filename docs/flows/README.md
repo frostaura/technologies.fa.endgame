@@ -67,7 +67,7 @@ What every person needs on day one: signing in, reading the home screen, startin
 | ACC-06 | An end user signs back in | Screen | [Identity and access](01-identity-and-access.md) |
 | ACC-07 | Open a public app with no sign-in | Screen | [Identity and access](01-identity-and-access.md) |
 | ACC-10 | Be refused at an app while signed in | Screen | [Identity and access](01-identity-and-access.md) |
-| ACC-11 | Sign out of an app | Screen | [Identity and access](01-identity-and-access.md) |
+| ACC-11 | Sign out of an app as its user | Screen | [Identity and access](01-identity-and-access.md) |
 | SHL-01 | Switch between normal and technical mode | Screen | [Identity and access](01-identity-and-access.md) |
 | SHL-03 | Use the header and breadcrumbs | Screen | [Identity and access](01-identity-and-access.md) |
 | SHL-04 | Skip to the content | Screen | [Identity and access](01-identity-and-access.md) |
@@ -127,7 +127,7 @@ What every person needs on day one: signing in, reading the home screen, startin
 | KIT-04 | A returning end user signs in with their passkey | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | KIT-06 | A visitor opens a public app signed out | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | KIT-07 | A signed-in person without access is refused | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
-| KIT-08 | Sign out of an app | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
+| KIT-08 | Sign a user out from your app's code | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | HOST-01 | A sleeping app wakes on a visit | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | HOST-06 | Reach an app at either of its two addresses | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 
@@ -188,7 +188,7 @@ Running an organisation day to day: people, hiring, credits, the app page, secre
 | TALK-22 | Act with "/", or send it to someone with "@" | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
 | NOTE-08 | The feed fails to load | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
 | NOTE-09 | Receive an urgent notice by e-mail | Automatic | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
-| SYS-01 | Switch between normal and technical mode | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
+| SYS-01 | Keep technical detail at hand with technical mode | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
 | SYS-02 | Open system status in normal mode | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
 | SYS-07 | A whole screen crashes | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
 | SYS-08 | One panel crashes and the rest keeps working | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
@@ -374,7 +374,7 @@ FrostAura only: God mode, provisioning and topping up organisations, prices, bac
 | --- | --- | --- | --- |
 | ID-11 | Set who is an operator, and whether the development sign-in can exist | Command line | [Identity and access](01-identity-and-access.md) |
 | SHL-05 | Recognise God mode | Screen | [Identity and access](01-identity-and-access.md) |
-| ORG-15 | Suspend or reinstate an organisation | API or assistant only | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
+| ORG-15 | Suspend or reinstate an organisation by API | API or assistant only | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
 | ORG-17 | An operator with no organisation of their own lands in God mode | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
 | ORG-18 | An operator reads an entered organisation's home | Screen | [The organisation, home and conversations](02-organisation-home-and-conversations.md) |
 | OP-01 | Know you are in God mode, and what a non-operator sees | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
@@ -386,7 +386,7 @@ FrostAura only: God mode, provisioning and topping up organisations, prices, bac
 | OP-07 | Set an organisation's deepest overdraft | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
 | OP-08 | Read every top-up made | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
 | OP-09 | Change the prices, and read the change history | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
-| OP-11 | Suspend or reinstate an organisation | API or assistant only | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
+| OP-11 | Suspend or reinstate an organisation from God mode | API or assistant only | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
 | HOST-08 | A visitor sees the outage page when the machine is unreachable | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | OPS-01 | Start the local stack | Command line | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | OPS-02 | Stop the local stack, keeping or wiping its data | Command line | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
