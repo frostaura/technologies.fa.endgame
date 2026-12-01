@@ -121,8 +121,11 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
 
   return (
     <ShellTalkContext.Provider value={shell}>
-      {/* A phone on its side (`rail:`): the bar becomes a rail at the left, and the page is one full-width column beside it. */}
-      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail")}>
+      {/*
+        A phone on its side (`rail:`): the bar becomes a rail at the left, and the page is one full-width column beside it.
+        While a field is typed into the rail steps aside, and so does its gutter (console-small 5 #1).
+      */}
+      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail rail:[html[data-typing]_&]:pl-0")}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:bg-surface focus:px-4 focus:py-2">
           Skip to the content
         </a>
