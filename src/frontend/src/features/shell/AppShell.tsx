@@ -65,8 +65,10 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
   // A phone and a tablet draw the conversation in the shell's sheet; a desktop docks it.
   const compact = phone || tablet;
   const wideHeader = useWideHeader();
-  // From xl the trail sits in the header's row; below it, on a row of its own. One trail either way.
-  const trailInRow = useMinWidth(breakpoints.xl);
+  // From 2xl (1,536) the trail sits in the header's row; below it, on a row of its own. One trail either way. At 1,280 the
+  // mode switch, the balance and the controls left the trail about 330 px, and a long place's trail was cut to almost
+  // nothing (console-desktop 5 #5 and #6, round four #46): it has the window's width on its own row until 1,536.
+  const trailInRow = useMinWidth(breakpoints["2xl"]);
 
   // The conversation's sheet. "Talk" pressed on a page with none: home opens its conversation as it arrives.
   const [arrivedForTalk] = useState(takeOpenTalkOnArrival);

@@ -32,7 +32,8 @@ Widths are the console's own viewport (inside the academy's frame, the frame's w
 | tablet | 640–1023 | The header on ONE row that never wraps: the mark, the organisation switcher, the Credits chip, Talk (on every page: it opens the conversation's drawer from the right, ARCH-012), the bell and the account menu, which holds the mode switch, System and Sign out below `hd`; where you are on a row of its own. The side panel's cards under the page, two across. |
 | desktop | ≥ 1024 | The page beside the side panel (22 rem). The header sticks on every page from a tablet up, with or without the docked pane; its height is `--shell-chrome` and the page's scroll padding, and the side panel sticks under it. |
 | `hd` | ≥ 1100 | The mode switch, System status (a link of its own, never inside the switch, in both modes; its word from `xl`) and Sign out sit in the header row. Below `hd` the account menu holds them. |
-| `xl` | ≥ 1280 | The trail moves into the header row; Sign out shows its word. |
+| `xl` | ≥ 1280 | Sign out shows its word. |
+| `2xl` | ≥ 1536 | The trail moves into the header row (below it, the trail has a row of its own under the bar, at the window's width, so the mode switch and the controls never squeeze it). |
 | `3xl` | ≥ 1600 | `ContentGrid` sets independent sections two across; the side panel widens to 26 rem. |
 | `4xl` | ≥ 2000 | The page column (page and panel) is capped at `layout.width.frame` (2200 px) and centred. The header is NEVER capped: it runs the window's width on every page, with the docked conversation or without it, so the mark and the controls never move sideways between pages (ARCH-012). |
 

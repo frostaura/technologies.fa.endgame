@@ -91,7 +91,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Steps:**
   1. The header shows:
      - the mark ("Endgame" beside it from 1,280 px wide);
-     - the breadcrumb "{organisation} / Whole organisation", in the bar from 1,280 px wide and on its own row beneath it below that;
+     - the breadcrumb "{organisation} / Whole organisation", in the bar from 1,536 px wide and on its own row beneath it below that;
      - the "Normal" / "Technical" switch, from 1,100 px wide;
      - the organisation switcher **"Working in"**, always in the bar, for someone in two or more organisations (ID-09);
      - the balance: a neutral chip reading **"Credits"**, the figure and a small status dot, which links to `/credits`, is read out as "{n} credits left" and polls every 30 seconds;
