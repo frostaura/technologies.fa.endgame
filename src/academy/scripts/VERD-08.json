@@ -34,7 +34,7 @@
       "act": [
         {
           "click": {
-            "text": "Yes"
+            "text": "Yes, build it"
           }
         },
         {
@@ -45,7 +45,7 @@
       ],
       "highlight": {
         "text": "Step by step",
-        "note": "Yes: a build run starts and you are taken to it."
+        "note": "Yes, build it: a build run starts and you are taken to it."
       }
     }
   ]

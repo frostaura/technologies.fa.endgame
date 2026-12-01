@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Children, cloneElement, Fragment, isValidElement, type ReactElement, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -10,7 +10,8 @@ import { Alert, StatusTag } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { filled, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { ContentGrid, SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
+import { stack, useMasonry } from "@/features/home/masonry";
+import { SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatCredits, formatDate, formatNumber, percent, plural } from "@/lib/format";
@@ -363,6 +364,40 @@ function VerdictBody({ idea, verdict, desktop }: { idea: Idea; verdict: Verdict;
   );
 }
 
+/** The evidence's least column width: two columns only where each keeps a readable measure. */
+const EVIDENCE_COLUMN = { min: 340, gap: 24, max: 2 } as const;
+
+/** Every section, fragments opened: a group of sections written together is still one section each. */
+function flatten(children: ReactNode, prefix = ""): ReactElement[] {
+  return Children.toArray(children).flatMap((child, i) => {
+    if (!isValidElement(child)) return [];
+    if (child.type === Fragment) return flatten((child.props as { children?: ReactNode }).children, `${prefix}${String(child.key ?? i)}.`);
+    return [prefix ? cloneElement(child, { key: `${prefix}${String(child.key ?? i)}` }) : child];
+  });
+}
+
+/**
+ * The evidence in columns, each section under whichever column is shortest so far, measured — so a long section never
+ * leaves a 700 px hole under its neighbour (desktop 25, real-stack 21), as the browser's own column balancing did.
+ */
+function Columns({ children }: { children: ReactNode }) {
+  const items = flatten(children);
+  const { container, columns, measure, heightOf } = useMasonry(items, (x) => String(x.key), () => 320, EVIDENCE_COLUMN);
+  const placed = new Map(stack(columns, heightOf, EVIDENCE_COLUMN.gap).map((p) => [String(p.item.key), p] as const));
+  return (
+    <div ref={container} data-columns={columns.length} className="grid items-start gap-x-6" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" }}>
+      {items.map((item) => {
+        const at = placed.get(String(item.key));
+        return (
+          <div key={item.key} ref={measure(String(item.key))} data-evidence-item="" className="min-w-0 self-start" style={at ? { gridColumn: at.column + 1, gridRow: `${at.top + 1} / span ${at.height}` } : undefined}>
+            {item}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Sections of a page, grouped. On a phone each is a fold, and the folds sit together in one card under a heading
  * and a line that sums them up — never a wall of separate fold cards. Elsewhere they are the evidence's columns:
@@ -373,9 +408,9 @@ function FoldGroup({ label, summary, children }: { label: string; summary?: stri
   const phone = useViewport() === "phone";
   if (!phone)
     return (
-      <ContentGrid masonry label={label} className="xl:block xl:columns-2 xl:gap-6 xl:[&>*:last-child]:mb-0 xl:[&>*]:mb-6 xl:[&>*]:break-inside-avoid">
-        {children}
-      </ContentGrid>
+      <div role="group" aria-label={label}>
+        <Columns>{children}</Columns>
+      </div>
     );
   return (
     <section aria-label={label} className="flex flex-col gap-2">
@@ -679,8 +714,9 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
           label="Confirm"
           question={confirming === "drop" ? "Drop this idea?" : "Build it against the verdict?"}
           detail={confirming === "drop" ? undefined : "This is recorded as an overrule."}
-          confirm="Yes"
-          cancel="No"
+          // Its own words on both choices, as every other confirmation says them (desktop 26).
+          confirm={confirming === "drop" ? "Yes, drop it" : "Yes, build it"}
+          cancel={confirming === "drop" ? "Keep it" : "Not now"}
           destructive={confirming === "drop"}
           busy={state.isLoading}
           onConfirm={() => void submit(confirming)}

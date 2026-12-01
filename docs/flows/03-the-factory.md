@@ -359,8 +359,8 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
 - **What you learn:** you can overrule research, and the overrule is recorded and counted.
 - **Steps:**
   1. Press **"Overrule and build anyway"**.
-  2. A card opens under the row of choices: "Build it against the verdict?" and "This is recorded as an overrule.", with **"Yes"** and an outlined **"No"** of the same size. Pressing the button again, "No" or Escape closes it.
-  3. Press **"Yes"**. A build run starts and you are taken to it.
+  2. A card opens under the row of choices: "Build it against the verdict?" and "This is recorded as an overrule.", with **"Yes, build it"** and an outlined **"Not now"** of the same size. Pressing the button again, "Not now" or Escape closes it.
+  3. Press **"Yes, build it"**. A build run starts and you are taken to it.
 - **You know it worked when:** the idea page shows a tinted panel "You overruled the verdict and chose to build it on {date}." and "The project carries a note that research advised against it." The idea joins "When you overruled".
 - **Variations and refusals:** "build" over a do-not-build gives 409 ("…takes an explicit overrule…"); an overrule of a build verdict gives 409. Auto-mode never overrules.
 - **Where:** `VerdictView.tsx`; `DecideAsync` (Overrule).
@@ -375,8 +375,8 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
 - **What you learn:** dropping ends the idea and keeps its record.
 - **Steps:**
   1. Press **"Drop the idea"**, an outlined destructive button in the same row of choices as the others, the same size.
-  2. A card opens under the row: "Drop this idea?", with a destructive **"Yes"** and an outlined **"No"** of the same size.
-  3. Press **"Yes"**. You stay on the page.
+  2. A card opens under the row: "Drop this idea?", with a destructive **"Yes, drop it"** and an outlined **"Keep it"** of the same size.
+  3. Press **"Yes, drop it"**. You stay on the page.
 - **You know it worked when:** the panel reads "You dropped the idea on {date}."
 - **Variations and refusals:** no run follows. A dropped idea cannot be revived.
 - **Where:** `DecideAsync` (default branch, status `dropped`).

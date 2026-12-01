@@ -268,7 +268,7 @@ describe("VerdictView", () => {
     renderWithStore(<VerdictView ideaId="i1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Overrule and build anyway" }));
     expect(api.calls.some((c) => c.method === "POST" && c.path.endsWith("/decision"))).toBe(false);
-    fireEvent.click(within(screen.getByRole("group", { name: "Confirm" })).getByRole("button", { name: "Yes" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Confirm" })).getByRole("button", { name: "Yes, build it" }));
     await waitFor(() => expect(api.calls.find((c) => c.method === "POST" && c.path.endsWith("/decision"))?.body).toEqual({ choice: "overrule" }));
   });
 
@@ -294,7 +294,7 @@ describe("VerdictView", () => {
     stub(json(ideaFixture()), { "POST /api/ideas/i1/decision": problem(409, "Someone else decided first") });
     renderWithStore(<VerdictView ideaId="i1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Drop the idea" }));
-    fireEvent.click(within(screen.getByRole("group", { name: "Confirm" })).getByRole("button", { name: "Yes" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Confirm" })).getByRole("button", { name: "Yes, drop it" }));
     expect(await screen.findByText(/Your decision was not recorded: Someone else decided first/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Drop the idea" })).toBeTruthy();
   });
@@ -372,7 +372,7 @@ describe("VerdictView", () => {
     const drop = await screen.findByRole("button", { name: "Drop the idea" });
     fireEvent.click(drop);
     expect(drop.getAttribute("aria-expanded")).toBe("true");
-    expect(within(screen.getByRole("group", { name: "Confirm" })).getByRole("button", { name: "No" })).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Confirm" })).getByRole("button", { name: "Keep it" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Overrule and build anyway" })).toBeTruthy();
   });
 
