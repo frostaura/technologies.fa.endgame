@@ -415,7 +415,7 @@ public sealed class NotificationSweep(IServiceScopeFactory scopeFactory, IOption
 
         foreach (var h in await db.HireProposals.AsNoTracking().Where(h => h.OrganisationId == organisationId && h.Status == Domain.Workforce.HireStatuses.Proposed).ToListAsync(cancellationToken))
         {
-            await Raise(h.DivisionId, h.ProjectId, h.AppId, NotificationKinds.Hire, $"Hire {h.Name} as {h.Role}?", h.Reason, new NotificationSubject("hire", h.Id), $"hire:{h.Id:N}");
+            await Raise(h.DivisionId, h.ProjectId, h.AppId, NotificationKinds.Hire, Work.HireText.Question(h.Name, h.Role), h.Reason, new NotificationSubject("hire", h.Id), $"hire:{h.Id:N}");
         }
 
         // Budgets: every monthly cap on a node, against this month's spend at it.

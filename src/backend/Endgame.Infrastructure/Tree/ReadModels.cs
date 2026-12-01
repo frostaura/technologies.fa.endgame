@@ -22,7 +22,7 @@ namespace Endgame.Infrastructure.Tree;
 /// control plane does not measure something yet, the field is null rather than an invented zero.
 /// </summary>
 public sealed class ReadModels(EndgameDbContext db, TenantSession session, ScopeResolver scopes, CascadeService cascade, CreditLedger ledger, TreeService tree, TimeProvider clock,
-    Platform.TelemetryService telemetry, Platform.HostingMeter hosting)
+    Platform.TelemetryService telemetry, Platform.HostingMeter hosting, Work.RecurringRoleFigures recurringFigures)
 {
     public const decimal EstimateTolerance = 0.10m;
 
@@ -380,7 +380,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         foreach (var h in proposals.Where(Sees))
         {
             var path = (await scopes.ForRowAsync(h.OrganisationId, h.DivisionId, h.ProjectId, h.AppId, cancellationToken)).Path.ToString();
-            needs.Add(new HireNeed("hire", h.Id, h.Id, $"Hire {h.Name} as {h.Role}?", h.Reason, path, h.ExpectedMonthlyCredits));
+            needs.Add(new HireNeed("hire", h.Id, h.Id, Work.HireText.Question(h.Name, h.Role), await recurringFigures.ReasonAsync(h, cancellationToken), path, h.ExpectedMonthlyCredits));
         }
 
         session.UseOrganisation(organisationId);

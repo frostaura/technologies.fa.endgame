@@ -19,4 +19,13 @@ public static class CreditText
 
         return rounded.ToString("#,0.##", CultureInfo.InvariantCulture);
     }
+
+    /// <summary>
+    /// A figure as the console writes every number of credits (ARCH-011, <c>formatNumber</c>): from 10 whole and grouped
+    /// ("1,840", "12"); under 10 up to two decimals ("7.47", "0.5"). Used where a sentence and a screen show the same figure,
+    /// so the two never disagree (real-stack review 6, #1: "12.36" on the hire page against "12" on Home).
+    /// </summary>
+    public static string Figure(decimal credits) =>
+        Math.Abs(credits) >= 10 ? decimal.Round(credits, 0, MidpointRounding.AwayFromZero).ToString("#,0", CultureInfo.InvariantCulture) : Format(credits);
+
 }

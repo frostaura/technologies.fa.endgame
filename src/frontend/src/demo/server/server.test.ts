@@ -367,7 +367,7 @@ describe("the workforce, credits and God mode as the academy shows them (S4)", (
     expect(w.employees.find((e) => e.kind === "contractor" && e.role === "Data contractor")?.status).toBe("released");
     expect(w.memory.some((m) => m.title === "Empty courts cluster on Tuesday and Wednesday" && m.sourceRunId)).toBe(true);
     const promotion = w.hires.find((h) => h.trigger === "promotion");
-    expect(promotion?.reason).toMatch(/^7 Data contractor contractors were briefed here in the last 30 days, costing 56.7 credits\./);
+    expect(promotion?.reason).toMatch(/^Data contractors were briefed 7 times here in the last 30 days, costing 57 credits\./);
     expect(promotion?.status).toBe("accepted");
   });
 

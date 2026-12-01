@@ -98,6 +98,7 @@ public sealed partial class EmployeeService(
     ReadModels reads,
     ModelGatewayOptions routes,
     Runs.RunService runs,
+    RecurringRoleFigures recurringFigures,
     TimeProvider clock)
 {
     /// <summary>The platform services an employee may be allowed to use.</summary>
@@ -624,21 +625,12 @@ public sealed partial class EmployeeService(
             }
 
             var ids = list.Select(c => c.Id).ToArray();
-            var cost = await ContractorCostAsync(scope.OrganisationId, ids, since, cancellationToken);
+            var cost = await recurringFigures.CostAsync(scope.OrganisationId, ids, since, cancellationToken);
             recurring.Add(new RecurringRoleView(paths(list[0]), list[0].Role, list.Count, WorkforceLimits.PromotionWindowDays, cost,
                 list.OrderByDescending(c => c.CreatedAt).Select(c => c.BriefedById!.Value).First(), list.OrderByDescending(c => c.CreatedAt).First().Brief ?? ""));
         }
 
         return recurring;
-    }
-
-    private async Task<decimal> ContractorCostAsync(Guid organisationId, Guid[] contractors, DateTimeOffset since, CancellationToken cancellationToken)
-    {
-        await using var command = await db.CommandAsync("""
-            SELECT COALESCE(SUM(amount), 0) FROM credit_entries
-            WHERE organisation_id = @org AND employee_id = ANY(@ids) AND kind IN ('settlement', 'hosting') AND billable AND created_at >= @since
-            """, cancellationToken, P("org", organisationId), new Npgsql.NpgsqlParameter("ids", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Uuid) { Value = contractors }, P("since", since));
-        return (decimal)(await command.ExecuteScalarAsync(cancellationToken) ?? 0m);
     }
 
     // ------------------------------------------------------------------ idle

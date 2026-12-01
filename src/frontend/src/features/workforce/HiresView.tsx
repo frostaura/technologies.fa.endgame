@@ -9,7 +9,7 @@ import { ConfirmCard } from "@/components/ui/confirm";
 import { LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { Field, filled, Input, Textarea } from "@/components/ui/field";
-import { formatCredits, formatDate, formatNumber, plural } from "@/lib/format";
+import { capitalise, formatCredits, formatDate, formatNumber, plural } from "@/lib/format";
 import { PageHeader, SECTION, SIDE_TITLE, useShowAll } from "@/components/ui/page";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -234,6 +234,15 @@ function RecurringRoles({ scope, tree, isAdmin }: { scope: string; tree: Tree | 
   );
 }
 
+/**
+ * A recurring role's history, told one way wherever it is told (real-stack review 6, #1): the unit "times", the window
+ * "in the last 30 days", the cost by the one number rule — the sentence `RecurringRoleFigures.Briefed` writes into a
+ * proposal's reason on its page and on Home.
+ */
+export function briefedFor(role: Pick<RecurringRole, "contractors" | "windowDays" | "costCredits">, where = "here"): string {
+  return `briefed ${plural(role.contractors, "time")} ${where} in the last ${plural(role.windowDays, "day")}, costing ${formatCredits(role.costCredits)}`;
+}
+
 function RecurringRow({ role, tree, isAdmin, waiting }: { role: RecurringRole; tree: Tree | undefined; isAdmin: boolean; waiting: Hire | null }) {
   const [propose, state] = useProposeHireMutation();
   const [open, setOpen] = useState(false);
@@ -250,7 +259,7 @@ function RecurringRow({ role, tree, isAdmin, waiting }: { role: RecurringRole; t
         scope: role.scope,
         name: name.trim(),
         role: role.role,
-        reason: `${role.role} was briefed ${plural(role.contractors, "time")} in ${plural(role.windowDays, "day")} with nobody in the role.`,
+        reason: `${/contractor$/i.test(role.role.trim()) ? `${role.role.trim()}s` : `${role.role} contractors`} were ${briefedFor(role)}, with nobody in the role.`,
         jobDescription: { mandate: role.lastBrief },
         expectedMonthlyCredits: monthly,
         trigger: "promotion",
@@ -267,7 +276,7 @@ function RecurringRow({ role, tree, isAdmin, waiting }: { role: RecurringRole; t
     <li className="flex flex-col gap-1.5 py-3.5 last:pb-0">
       <span className="font-semibold">{role.role}</span>
       <span className="text-ink-body">
-        Briefed {plural(role.contractors, "time")} in {plural(role.windowDays, "day")} at {scopeName(tree, role.scope)}, costing {formatCredits(role.costCredits)}.
+        {capitalise(briefedFor(role, `at ${scopeName(tree, role.scope)}`))}.
       </span>
       {role.lastBrief && <span className="text-sm text-ink-muted">Last brief: {role.lastBrief}</span>}
       {waiting ? (

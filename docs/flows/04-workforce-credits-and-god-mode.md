@@ -162,7 +162,7 @@ Shared vocabulary used below:
 - **Starts at:** the `/hires` aside "Contractor roles that keep coming back" ("A role briefed again and again is cheaper and better as a permanent hire, with a memory of its own.").
 - **Needs:** the same role briefed 3 or more times at one level within 30 days, with no employee in that role there.
 - **Steps:**
-  1. A row reads "<Role>", then "Briefed <n> times in <n> days at <place>, costing <n> credits.", then "Last brief: …".
+  1. A row reads "<Role>", then "Briefed <n> times at <place> in the last <n> days, costing <n> credits." (the one sentence a waiting proposal for the role tells too, HIRE-08), then "Last brief: …".
   2. Press "Propose as a permanent hire". A card opens under it headed "Propose <Role> as a permanent hire?". Fill in "Name the new employee". The form shows "Expected about <n> credits a month, from what the contractors cost."
   3. Press "Propose the hire" ("Cancel" closes the card). You are taken to the proposal (`/hires/<id>`). In auto-mode, within budget, it is already hired.
 - **You know it worked when:** you land on the proposal page for the new hire.
@@ -184,7 +184,7 @@ Shared vocabulary used below:
 - **Needs:** the role qualifies as recurring (HIRE-07).
 - **Steps:**
   1. The contractor leaves the chart.
-  2. A promotion proposal is raised, named after the role, which is then said once ("<Role> for <place>"), at what the contractors cost scaled to a month. Its reason reads "<n> <Role> contractors were briefed here in the last 30 days, costing <n> credits. Standing work is cheaper, and better remembered, done by an employee." What the contractor learned goes into the briefer's memory (MEM-06).
+  2. A promotion proposal is raised, named after the role, which is then said once ("<Role> for <place>"), at what the contractors cost scaled to a month. Its reason reads "<Role> contractors were briefed <n> times here in the last 30 days, costing <n> credits. Standing work is cheaper, and better remembered, done by an employee." ("Data contractor" reads "Data contractors"). While it waits, the reason's figures are read as they stand each time it is shown (`RecurringRoleFigures`), so its page, Home's needs and the Hiring panel's "Briefed <n> times at <place> in the last 30 days, costing <n> credits." always agree, in one unit, one window and the one number rule. A proposal named after its role is asked once on Home: "Hire a Data contractor?". What the contractor learned goes into the briefer's memory (MEM-06).
   3. The proposal reports to the briefer and copies the briefer's tools, services and thinking power.
   4. It is then auto-hired or waits, as in HIRE-06.
 - **You know it worked when:** a proposal with the trigger "A contractor role keeps recurring…" appears on `/hires`.

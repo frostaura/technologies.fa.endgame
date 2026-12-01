@@ -84,6 +84,7 @@ public sealed class HireService(
     CascadeService cascade,
     CreditLedger ledger,
     EmployeeService employees,
+    RecurringRoleFigures recurringFigures,
     MemoryService memory,
     TimeProvider clock)
 {
@@ -382,7 +383,7 @@ public sealed class HireService(
             var raised = await RaiseAsync(at, new HireInput(
                 HireTriggers.Promotion,
                 PromotionNeedKey(at, contractor.Role),
-                $"{recurring.Contractors} {contractor.Role} contractors were briefed here in the last {recurring.WindowDays} days, costing {recurring.CostCredits:0.##} credits. Standing work is cheaper, and better remembered, done by an employee.",
+                RecurringRoleFigures.PromotionReason(contractor.Role, recurring.Contractors, recurring.CostCredits),
                 contractor.Role,
                 contractor.Role,
                 new JobDescriptionInput($"The work {briefer.Name} kept briefing contractors for. The latest brief: {recurring.LastBrief}", briefer.JobDescription.Tools, briefer.JobDescription.Services, null, briefer.JobDescription.ModelTier),
@@ -583,7 +584,7 @@ public sealed class HireService(
         }
 
         var path = scope.Path.ToString();
-        return new HireView(h.Id, h.Status, h.Trigger, h.NeedKey, path, h.Reason, h.Name, h.Role,
+        return new HireView(h.Id, h.Status, h.Trigger, h.NeedKey, path, await recurringFigures.ReasonAsync(h, cancellationToken), h.Name, h.Role,
             new JobDescriptionView(h.Mandate, path, h.Tools, h.Services, h.MonthlyCreditLimit, h.ModelTier), manager,
             h.ExpectedMonthlyCredits, h.ExpectedMonthlyCredits <= headroom, headroom, h.ContractorRole,
             h.RaisedByUserId is null ? "runner" : "person", h.RaisedByRunId, decision, h.EmployeeId, h.CreatedAt, IsWithdrawn(h.Status, h.DecidedVia, h.DecidedBy),

@@ -2,6 +2,7 @@ import type { Employee, Hire, MemoryEntry } from "@/store/types";
 import { defineScript, settle, Script } from "../server/engine";
 import { blankTrackRecord } from "../server/mutations";
 import { headroom, hireNow } from "../server/routes/workforce";
+import { promotionReason } from "../server/views";
 import { ago, organisation, setting, uuidFor, type DemoRun, type World } from "../server/world";
 import { IDS, ORG, PEOPLE } from "./default";
 import { defineScenario, type Featured, type Scenario } from "./scenarios";
@@ -235,7 +236,7 @@ function finishContractor(w: World, run: DemoRun) {
       trigger: "promotion",
       needKey: `promotion:${TECH}:${c.role.toLowerCase()}`,
       scope: TECH,
-      reason: `${role.contractors} ${c.role} contractors were briefed here in the last ${role.windowDays} days, costing ${role.costCredits} credits. Standing work is cheaper, and better remembered, done by an employee.`,
+      reason: promotionReason(c.role, role.contractors, role.costCredits),
       name: c.role,
       role: c.role,
       jobDescription: { mandate: `The work ${odile.name} kept briefing contractors for. The latest brief: ${role.lastBrief}`, scope: TECH, tools: [...odile.jobDescription.tools], services: [...odile.jobDescription.services], monthlyCreditLimit: null, modelTier: odile.jobDescription.modelTier },

@@ -1,4 +1,5 @@
 import type { AppDetail, AppHealth, AppPaused, BudgetLine, Credits, Idea, Me, Membership, NeedsYou, NotBuilt, NotificationItem, OperatorOrganisation, Pricing, RunningCost, Tree, TreeApp, TreeDivision, TreeProject, Worker } from "@/store/types";
+import { formatCredits } from "@/lib/format";
 import { highestIn, homeOrganisation, roleAt } from "./access";
 import { ideaState } from "./tryAgain";
 import { DEFAULT_PRICING, appAt, chain, levelOf, node, orgOf, organisation, spentBelow, within, type DemoApp, type DemoNotification, type DemoUser, type World } from "./world";
@@ -217,7 +218,7 @@ function needsYou(world: World, org: string): NeedsYou[] {
   }
   for (const h of world.hires) {
     if (h.status !== "proposed" || orgOf(h.scope) !== org) continue;
-    out.push({ kind: "hire", id: h.id, hireId: h.id, title: `Hire ${h.name} as ${h.role.toLowerCase()}?`, detail: h.reason, scope: h.scope, expectedMonthlyCredits: h.expectedMonthlyCredits });
+    out.push({ kind: "hire", id: h.id, hireId: h.id, title: hireQuestion(h.name, h.role), detail: hireReason(world, h), scope: h.scope, expectedMonthlyCredits: h.expectedMonthlyCredits });
   }
   for (const e of world.employees) {
     if (!e.idle.flagged || e.status === "released" || orgOf(e.scope) !== org) continue;
@@ -381,6 +382,29 @@ export function estimatesIn(world: World, scope: string): Credits["estimates"] {
     typicalGapPercent: gap,
     typically: Math.abs(gap) <= 10 ? "within" : gap < 0 ? "under" : "over",
   };
+}
+
+/** `RecurringRoleFigures.PromotionReason`: one unit, one window, one rounding wherever the role's history is told. */
+export function promotionReason(role: string, briefings: number, credits: number): string {
+  return `${contractorsOf(role)} were briefed ${briefings} ${briefings === 1 ? "time" : "times"} here in the last 30 days, costing ${formatCredits(credits)}. Standing work is cheaper, and better remembered, done by an employee.`;
+}
+
+/** "Data contractor" → "Data contractors"; "Researcher" → "Researcher contractors". */
+export function contractorsOf(role: string): string {
+  return /contractor$/i.test(role.trim()) ? `${role.trim()}s` : `${role.trim()} contractors`;
+}
+
+/** `RecurringRoleFigures.ReasonAsync`: a promotion still waiting reads its role's figures as they stand, so its page, Home and the Hiring panel agree. */
+export function hireReason(world: World, h: { status: string; trigger: string; contractorRole: string | null; scope: string; reason: string; raisedBy?: string }): string {
+  if (h.status !== "proposed" || h.trigger !== "promotion" || h.raisedBy === "person" || !h.contractorRole) return h.reason;
+  const role = world.recurringRoles.find((r) => r.scope === h.scope && r.role.toLowerCase() === h.contractorRole?.toLowerCase());
+  return role && role.contractors > 0 ? promotionReason(h.contractorRole, role.contractors, role.costCredits) : h.reason;
+}
+
+/** `HireText.Question`: a proposal named after its role is asked once ("Hire a Data contractor?"). */
+export function hireQuestion(name: string, role: string): string {
+  if (name.trim().toLowerCase() === role.trim().toLowerCase()) return `Hire ${/^[aeiou]/i.test(role.trim()) ? "an" : "a"} ${role.trim()}?`;
+  return `Hire ${name} as ${role.toLowerCase()}?`;
 }
 
 /** The organisation has never been topped up (`CreditsView.NeverToppedUp`, D63). */
