@@ -29,6 +29,19 @@ describe("OperatorAccessView", () => {
     expect(screen.getByRole("status", { name: "" }).dataset.state).toBe("loading");
   });
 
+  it("leads each row with what was done, and names one operator once instead of a column of one name (console-small 5 #38, real-stack 5 #39)", async () => {
+    const same = LOG.map((e) => ({ ...e, operator: { id: "u9", email: "nell@frostaura.test", displayName: "Nell Avery" } }));
+    stub(json(same));
+    renderWithStore(<OperatorAccessView />);
+    const log = await screen.findByRole("list", { name: "Operator log" });
+    expect(screen.getByText("Nell Avery").closest("[data-operator-log-by]")).toBeTruthy();
+    const first = within(log).getAllByRole("listitem")[0] as HTMLElement;
+    const cells = [...first.querySelectorAll(".tbl-cell")].map((c) => c.textContent ?? "");
+    expect(cells[0]).toContain("Added 500 credits");
+    expect(cells).toHaveLength(2);
+    expect(first.textContent).not.toContain("Nell Avery");
+  });
+
   it("lists every entry in plain words, newest first, for the organisation", async () => {
     const api = stub(json(LOG));
     renderWithStore(<OperatorAccessView />);
