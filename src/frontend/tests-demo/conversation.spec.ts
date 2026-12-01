@@ -568,7 +568,15 @@ test.describe("round seven", () => {
     await page.getByLabel("Message Northwind").click();
     for (let i = 0; i < 10; i++) {
       await page.keyboard.press("Shift+Tab");
-      await page.waitForTimeout(80);
+      // Read once the thread has finished bringing the focused control into view (its place the same on two reads 100 ms
+      // apart), not after a fixed 80 ms: under load the scroll was still on its way and the check read it mid-flight.
+      let was = Number.NaN;
+      for (let t = 0; t < 30; t++) {
+        await page.waitForTimeout(100);
+        const at = await page.evaluate(() => Math.round(document.activeElement?.getBoundingClientRect().bottom ?? 0));
+        if (at === was) break;
+        was = at;
+      }
       const r = await page.evaluate(() => {
         const a = document.activeElement as HTMLElement;
         const pin = document.querySelector<HTMLElement>("[data-approval-pin]");
