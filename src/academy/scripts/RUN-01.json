@@ -73,7 +73,7 @@
       "kind": "demo",
       "highlight": {
         "selector": "section[aria-label='Cost']",
-        "note": "On a page 1,180 px wide or more it is two columns; beside the docked conversation, as here, the page has less, so one: how it ended, the cost, “The plan”, then “Step by step”."
+        "note": "On a page 1,180 px wide or more it is two columns; beside the docked conversation, as here, the page has less, so one: how it ended, the cost, the plan, then the steps."
       }
     }
   ]

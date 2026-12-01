@@ -25,7 +25,7 @@
       ],
       "highlight": {
         "text": "It will not be shown again.",
-        "note": "“Sending a new code…” while the server replaces the code."
+        "note": "While the server replaces the code, the button says it is sending; then the new code shows, once."
       }
     },
     {

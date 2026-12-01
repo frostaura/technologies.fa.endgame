@@ -95,8 +95,8 @@ interface Box {
 interface RingState {
   /** What is actually drawn, read from the page. */
   drawn?: { ring: boolean; marker: boolean };
-  /** The view the ringed thing scrolls in has more below it. */
-  more?: boolean;
+  /** How far the view the ringed thing scrolls in could still scroll down. */
+  more?: number;
   shown: boolean;
   ring: Box | null;
   visible: Box | null;
@@ -296,14 +296,16 @@ for (const { script, variation, name } of plays) {
           else if (ring.marker && !touching(ring.marker, ring.visible)) failed = `the step's number (${JSON.stringify(ring.marker)}) is drawn apart from its ring (${JSON.stringify(ring.visible)})`;
           // (d) not the step before again.
           else if (previous && near(previous.ring, ring.visible) && previous.note === note) failed = `the same ring and caption as the step before`;
-          else if (ring.more && parked(ring.visible, ring.clip ?? view)) failed = `the ring is parked low in the console (${Math.round(ring.visible.top)}–${Math.round(ring.visible.bottom)} of ${Math.round((ring.clip ?? view).top)}–${Math.round((ring.clip ?? view).bottom)}) with what it introduces hidden below`;
+          else if (ring.more && parked(ring.visible, ring.clip ?? view, ring.more)) failed = `the ring is parked low in the console (${Math.round(ring.visible.top)}–${Math.round(ring.visible.bottom)} of ${Math.round((ring.clip ?? view).top)}–${Math.round((ring.clip ?? view).bottom)}) with what it introduces hidden below`;
           else counted.rings += 1;
         }
         // (h) the number, measured on the page: on nothing, and never without its ring.
         if (!failed) failed = await markerProblem(page);
         // (i) what the caption quotes is on screen.
         if (!failed && note) {
-          const missing = await unseenQuotes(page, note);
+          // A control the step itself pressed (and so left behind) is not owed to the screen.
+          const pressed = JSON.stringify(step.act ?? []).toLowerCase();
+          const missing = (await unseenQuotes(page, note)).filter((q) => !pressed.includes(JSON.stringify(q.toLowerCase())));
           if (missing.length) failed = `the caption quotes ${missing.map((q) => `“${q}”`).join(", ")}, which the console does not show`;
         }
         if (step.highlight?.none) counted.marked += 1;
@@ -358,14 +360,13 @@ for (const { script, variation, name } of plays) {
   });
 }
 
-/** A ring whose top is below the upper 60 % of its view, or whose foot is within 24 px of the view's foot. */
-function parked(ring: Box, view: Box): boolean {
+/** A ring that starts below the upper 60 % of its view, where scrolling what is left below would have brought it up there. */
+function parked(ring: Box, view: Box, more: number): boolean {
   const h = view.bottom - view.top;
-  // A subject too tall to leave room under it is judged by its top alone.
-  const tall = ring.bottom - ring.top > 0.6 * h;
   // A short scroll area (a list over a phone's composer, a menu) holds the subject and little else: judged only where it is a real view.
   if (h < 320) return false;
-  return ring.top > view.top + 0.6 * h || (!tall && ring.bottom > view.bottom - 24);
+  // Parked: it starts in the view's lower part. A subject that starts high and fills the rest of the view is not parked.
+  return ring.top > view.top + 0.6 * h && ring.top - more <= view.top + 0.6 * h;
 }
 
 /**

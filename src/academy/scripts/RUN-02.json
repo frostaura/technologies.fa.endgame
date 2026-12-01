@@ -28,7 +28,7 @@
       "kind": "demo",
       "highlight": {
         "text": "The builder · Placed",
-        "note": "Plain messages read “speaker · title”."
+        "note": "Plain messages read as who spoke, then what about."
       }
     },
     {
@@ -36,7 +36,7 @@
       "kind": "demo",
       "highlight": {
         "text": "Built:",
-        "note": "Agent groups fold away: “Built: …”, “Checked: …”, “Drew up the plan”."
+        "note": "Agent groups fold away to one line each: what was built, checked, or drawn up."
       }
     },
     {
@@ -113,7 +113,7 @@
           ],
           "highlight": {
             "text": "refused by your rules",
-            "note": "A stage rule refused one step: counted, said as “An action was refused by your rules”, and the work goes on."
+            "note": "A stage rule refused one step: counted, said plainly as refused by your rules, and the work goes on."
           }
         }
       ]

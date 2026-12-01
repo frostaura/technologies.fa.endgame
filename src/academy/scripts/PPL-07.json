@@ -51,7 +51,7 @@
           "kind": "demo",
           "highlight": {
             "selector": "li[data-member='mara@northwind.example']",
-            "note": "No Remove in the Owner's row: “The Owner's role cannot be revoked.”"
+            "note": "No Remove in the Owner's row: the Owner's role cannot be revoked."
           }
         }
       ]

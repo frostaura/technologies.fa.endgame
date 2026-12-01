@@ -729,19 +729,19 @@ function drawnNow(el: HTMLElement | null): boolean {
 }
 
 /**
- * Whether the view the ringed thing scrolls in has more below it: its nearest scroll area, else
- * the page (not a layer stuck to the window, which the page's scroll does not move). Where it has,
- * the ring is owed a place in the view's upper part, with what follows it showing under it.
+ * How far the view the ringed thing scrolls in could still scroll down: its nearest scroll area,
+ * else the page (0 in a layer stuck to the window, which the page's scroll does not move). Where it
+ * could, the ring is owed a place in the view's upper part, with what follows it showing under it.
  */
-function moreBelow(el: Element): boolean {
+function moreBelow(el: Element): number {
   for (let box = el.parentElement; box && box !== el.ownerDocument.body && box !== el.ownerDocument.documentElement; box = box.parentElement) {
     const st = (box.ownerDocument.defaultView ?? window).getComputedStyle(box);
-    if (/(auto|scroll)/.test(st.overflowY) && box.scrollHeight > box.clientHeight + 2) return box.scrollTop + box.clientHeight < box.scrollHeight - 2;
-    if (st.position === "fixed" || st.position === "sticky") return false;
+    if (/(auto|scroll)/.test(st.overflowY) && box.scrollHeight > box.clientHeight + 2) return Math.max(0, box.scrollHeight - box.clientHeight - box.scrollTop);
+    if (st.position === "fixed" || st.position === "sticky") return 0;
   }
   const page = el.ownerDocument.scrollingElement;
   const win = el.ownerDocument.defaultView;
-  return !!page && !!win && page.scrollTop + win.innerHeight < page.scrollHeight - 2;
+  return page && win ? Math.max(0, page.scrollHeight - win.innerHeight - page.scrollTop) : 0;
 }
 
 /** What the ring shows now, in the demo's page coordinates: for the academy's checks of every step. */
@@ -754,7 +754,7 @@ export function ringState() {
     under: barsUnder(),
     // What is actually drawn, read from the page rather than from what was meant: a number never shows without its ring.
     drawn: { ring: drawnNow(ring), marker: drawnNow(marker) },
-    more: tracked ? moreBelow(tracked) : false,
+    more: tracked ? moreBelow(tracked) : 0,
   };
 }
 

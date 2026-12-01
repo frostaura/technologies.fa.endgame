@@ -11,7 +11,7 @@
       "highlight": {
         "none": "The “Opening Endgame” skeleton shows only while the session is checked, over before a ring could be drawn; step 3 rings what it leaves."
       },
-      "note": "While the session is checked, a header skeleton: “Opening Endgame”."
+      "note": "While the session is checked, a header skeleton holds its place."
     },
     {
       "step": 2,

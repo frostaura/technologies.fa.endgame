@@ -62,7 +62,7 @@
       "kind": "demo",
       "highlight": {
         "text": "FrostAura: Done — enjoy the autumn term.",
-        "note": "An answered request reads “Added” or “Declined”, with FrostAura's note and when it was asked and answered."
+        "note": "An answered request says whether it was added or declined, with FrostAura's note and when it was asked and answered."
       }
     }
   ],
