@@ -9,6 +9,7 @@ import { ListLayout } from "../components/ListLayout.tsx";
 import { PageHeader, Tag, type Crumb } from "../components/PageHeader.tsx";
 import { Page } from "../components/Shell.tsx";
 import { NotFound } from "./NotFound.tsx";
+import { count as plural } from "../lib/format.ts";
 import { ui } from "../components/ui.ts";
 
 const CLIENT_ROLES = ROLES.filter((r) => r !== "operator");
@@ -23,23 +24,24 @@ function ChoiceCard({ to, count, title, blurb, tag }: { to: string; count: numbe
       <span className="flex items-start justify-between gap-3">
         <span className="flex items-baseline gap-1.5">
           <span className={`${ui.figure} text-3xl`}>{count}</span>
-          <span className="text-sm text-ink-muted">flows</span>
+          <span className="text-sm text-ink-muted">{count === 1 ? "flow" : "flows"}</span>
         </span>
         {/* A tag sits on the count's line, so it never makes its card taller than its row's siblings. */}
         {tag && <Tag>{tag}</Tag>}
       </span>
-      <span className="mt-3 font-display text-xl font-semibold text-ink group-hover:text-primary-link">{title}</span>
+      <span className="mt-3 font-display text-xl font-semibold text-ink group-hover:text-primary-link xl:text-lg 2xl:text-xl">{title}</span>
       <span className="mt-1.5 text-sm text-ink-muted">{blurb}</span>
     </a>
   );
 }
 
 /**
- * Every section's cards on one grid — as many columns of one width as the page holds — so a card's
- * edges line up with the cards of the sections above and below it, and a short row leaves its
- * columns empty rather than stretching a card across them.
+ * Every section's cards on one count of columns per width, chosen for the page (`cols`): the client
+ * academy's five areas and five routes fill a row of five, the handbook's four areas and four routes
+ * a row of four. A full row's cards stand on the same columns in every section; a short last row is
+ * shared out across the row (`.choice-grid`, index.css), so no card is left alone beside empty columns.
  */
-const grid = () => "mt-5 grid grid-cols-1 gap-4 sm:grid-cols-cards";
+const grid = (cols: 4 | 5) => `choice-grid mt-5 ${cols === 5 ? "choice-grid-5" : "choice-grid-4"}`;
 
 export function Browse({ operator = false }: { operator?: boolean }) {
   const pool = operator ? operatorFlows : clientFlows;
@@ -48,6 +50,7 @@ export function Browse({ operator = false }: { operator?: boolean }) {
   const prefix = operator ? "/operator" : "";
   const areas = content.areas.filter((a) => pool.some((f) => f.area === a.id));
   const frostaura = operatorFlows.length;
+  const cols = operator ? 4 : 5;
   return (
     <Page>
       <PageHeader
@@ -58,33 +61,33 @@ export function Browse({ operator = false }: { operator?: boolean }) {
       />
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By area</h2>
-      <ul className={grid()}>
+      <ul className={grid(cols)} data-testid="choice-grid">
         {areas.map((a) => (
-          <li key={a.id} className="min-w-0">
+          <li key={a.id}>
             <ChoiceCard to={`${prefix}/area/${a.id}`} count={pool.filter((f) => f.area === a.id).length} title={a.title} blurb={a.summary} />
           </li>
         ))}
       </ul>
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By who you are</h2>
-      <ul className={grid()}>
+      <ul className={grid(cols)} data-testid="choice-grid">
         {roles.map((r) => (
-          <li key={r} className="min-w-0">
+          <li key={r}>
             <ChoiceCard to={`${prefix}/who/${r}`} count={flowsForRole(r, operator).length} title={ROLE_LABEL[r]} blurb={ROLE_BLURB[r]} />
           </li>
         ))}
         {!operator && (
           // Operators and host administrators are FrostAura's own: one card, to the separate handbook.
-          <li className="min-w-0">
+          <li>
             <ChoiceCard to="/operator" count={frostaura} title={`${ROLE_LABEL.operator} and ${ROLE_LABEL["host-admin"].toLowerCase()}`} blurb="FrostAura's own: God mode and running the platform, taught in the separate operator handbook." tag="FrostAura only" />
           </li>
         )}
       </ul>
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By how it is reached</h2>
-      <ul className={grid()}>
+      <ul className={grid(cols)} data-testid="choice-grid">
         {reaches.map((r) => (
-          <li key={r} className="min-w-0">
+          <li key={r}>
             <ChoiceCard to={`${prefix}/reach/${r}`} count={flowsForReach(r, operator).length} title={REACH_LABEL[r]} blurb={REACH_BLURB[r]} />
           </li>
         ))}
@@ -198,7 +201,7 @@ export function AreaPage({ id, operator = false }: { id: string; operator?: bool
       crumbs={trail(operator, "By area")}
       title={a.title}
       lede={a.summary}
-      meta={`${count} flows in ${sections.length} sections`}
+      meta={`${plural(count, "flow")} in ${plural(sections.length, "section")}`}
       aside={<SectionRail sections={sections} current={current} />}
       bar={sections.length > 1 ? <SectionChips sections={sections} current={current} /> : undefined}
     >
@@ -220,7 +223,7 @@ export function RolePage({ role, operator = false }: { role: string; operator?: 
   const r = role as Role;
   const flows = flowsForRole(r, operator);
   return (
-    <ListLayout crumbs={trail(operator, "By who you are")} title={ROLE_LABEL[r]} lede={ROLE_BLURB[r]} meta={`${flows.length} flows`}>
+    <ListLayout crumbs={trail(operator, "By who you are")} title={ROLE_LABEL[r]} lede={ROLE_BLURB[r]} meta={plural(flows.length, "flow")}>
       <FlowList flows={flows} />
     </ListLayout>
   );
@@ -231,7 +234,7 @@ export function ReachPage({ reach, operator = false }: { reach: string; operator
   const r = reach as Reach;
   const flows = flowsForReach(r, operator);
   return (
-    <ListLayout crumbs={trail(operator, "By how it is reached")} title={REACH_LABEL[r]} lede={REACH_BLURB[r]} meta={`${flows.length} flows`}>
+    <ListLayout crumbs={trail(operator, "By how it is reached")} title={REACH_LABEL[r]} lede={REACH_BLURB[r]} meta={plural(flows.length, "flow")}>
       <FlowList flows={flows} hideReach />
     </ListLayout>
   );

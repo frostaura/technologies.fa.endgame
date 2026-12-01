@@ -40,7 +40,8 @@ describe("the print faces", () => {
   it("set the whole print version, falling back only to static system faces, never a variable one", () => {
     const print = css.slice(css.indexOf("@media print"));
     const families = [...print.matchAll(/font-family:\s*([^;]+);/g)].map((m) => m[1] ?? "");
-    expect(families.length).toBeGreaterThanOrEqual(3);
+    // The body and the display face (a placeholder keeps the code's static monospace face on paper).
+    expect(families.length).toBeGreaterThanOrEqual(2);
     for (const f of families) {
       expect(f).toMatch(/^"(Inter|Space Grotesk) Print"/);
       // The site's own faces are variable, and so is the system UI face on a Mac.

@@ -53,9 +53,23 @@ export function OperatorHome() {
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 className="font-display text-2xl font-semibold text-ink">In order</h2>
         {/* Real filters: they narrow the list below, in place, and say which one is on. */}
-        {/* On a phone the choices wrap onto a second line rather than run off the screen's edge. */}
-        <div role="group" aria-label="Show only the flows reached by">
-          <div className="flex flex-wrap gap-1 rounded-lg border bg-ground p-1 sm:inline-flex sm:flex-nowrap sm:rounded-full">
+        {/* On a phone the five choices are one select, its own width: never a tray of pills broken over three ragged rows. */}
+        <label className="relative flex items-center sm:hidden">
+          <span className="sr-only">Show only the flows reached by</span>
+          <select
+            value={only ?? ""}
+            onChange={(e) => setOnly((e.target.value || null) as typeof only)}
+            className="min-h-touch w-full appearance-none rounded-full border bg-surface pl-4 pr-10 text-base font-medium text-ink"
+            data-testid="reach-select"
+          >
+            {choices.map(([r, label, n]) => (
+              <option key={label} value={r ?? ""}>{label} ({n})</option>
+            ))}
+          </select>
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="pointer-events-none absolute right-4 h-4 w-4 text-ink-muted"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </label>
+        <div role="group" aria-label="Show only the flows reached by" className="hidden sm:block">
+          <div className="inline-flex gap-1 rounded-full border bg-ground p-1">
             {choices.map(([r, label, n]) => (
               <button
                 key={label}

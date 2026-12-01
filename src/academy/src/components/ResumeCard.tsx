@@ -29,7 +29,7 @@ export function ResumeCard({ className = "" }: { className?: string }) {
         <span className="min-w-0 flex-1">
           <span className={`${ui.eyebrow} text-primary`}>{finished ? (next ? "Next up" : "Every path is done") : "Pick up where you left off"}</span>
           <span className="mt-1 block font-display text-xl font-semibold text-ink">
-            <span className="font-mono text-base font-semibold text-primary-link">{target.id}</span> {target.title}
+            <span className={`${ui.id} text-base`}>{target.id}</span> {target.title}
           </span>
           {finished ? (
             <span className="mt-1 block text-sm text-ink-muted">

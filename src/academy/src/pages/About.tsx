@@ -9,7 +9,7 @@ const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : "0
 
 /** An id as a chip that never breaks across a line; in a grid, every chip one width so the ids form columns. */
 const IdChip = ({ id }: { id: string }) => (
-  <a className="inline-flex w-full justify-center whitespace-nowrap rounded-full border bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-primary-link hover:border-primary-line hover:bg-primary-tint" href={href(`/flow/${id}`)}>{id}</a>
+  <a className={`${ui.id} inline-flex w-full justify-center rounded-full border bg-surface px-2.5 py-0.5 text-xs hover:border-primary-line hover:bg-primary-tint`} href={href(`/flow/${id}`)}>{id}</a>
 );
 
 /** How the academy is made, and how much of it plays live: the coverage report, on the page. */
@@ -46,7 +46,7 @@ export function About() {
         </div>
 
         {/* The coverage and the sources beside the reading column: the two end together. */}
-        <aside className="min-w-0 max-w-site space-y-4 lg:pt-4" aria-labelledby="coverage-h">
+        <aside className="min-w-0 max-w-site space-y-4" aria-labelledby="coverage-h">
           <h2 id="coverage-h" className="font-display text-2xl font-semibold text-ink">Coverage</h2>
           <p className="text-sm text-ink-muted">Across all {c.flows} flows, the operator handbook's included: a step script tells the live console, a terminal, a request panel or an e-mail what to show beside each step.</p>
           <dl className="grid gap-4 sm:grid-cols-2" data-testid="coverage">

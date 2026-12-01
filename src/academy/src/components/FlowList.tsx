@@ -3,6 +3,7 @@ import { href } from "../lib/router.ts";
 import { stateOf, useProgress } from "../lib/progress.ts";
 import { plain, sentence } from "../content/text.ts";
 import { ProgressDot, ReachChip } from "./Chips.tsx";
+import { ui } from "./ui.ts";
 
 /**
  * A list of flows as rows: progress, id, title, what it teaches, how it is reached. A flow begun
@@ -24,7 +25,7 @@ export function FlowList({ flows, numbered = false, next, first, hideReach = fal
             {numbered && <span className="w-6 shrink-0" aria-hidden="true" />}
             <ProgressDot state={stateOf(progress, first.id)} className="mt-0.5" />
             <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:gap-3">
-              <span className="whitespace-nowrap font-mono text-xs font-semibold leading-6 text-primary-link sm:w-16 sm:shrink-0">{first.id}</span>
+              <span className={`${ui.id} text-xs leading-6 sm:w-16 sm:shrink-0`}>{first.id}</span>
               {/* The same two columns as every row under it on a very wide screen: the title, and beside it what it is. */}
               <span className="min-w-0 flex-1 3xl:grid 3xl:grid-cols-2 3xl:gap-x-8">
                 <span className="block 3xl:self-start">
@@ -48,7 +49,7 @@ export function FlowList({ flows, numbered = false, next, first, hideReach = fal
               {/* A reference entry (no steps) is a note, not a lesson: no done mark, its place kept so titles align. */}
               {f.steps.length ? <ProgressDot state={stateOf(progress, f.id)} className="mt-0.5" /> : <span className="h-5 w-5 shrink-0" aria-hidden="true" />}
               <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:gap-3">
-                <span className="whitespace-nowrap font-mono text-xs font-semibold leading-6 text-primary-link sm:w-16 sm:shrink-0">{f.id}</span>
+                <span className={`${ui.id} text-xs leading-6 sm:w-16 sm:shrink-0`}>{f.id}</span>
                 {/* On a very wide screen what it teaches sits beside the title, so the row uses its width. */}
                 <span className="min-w-0 flex-1 3xl:grid 3xl:grid-cols-2 3xl:gap-x-8">
                   {/* The chips follow the title's last word like one more word, so every row places them alike: never on a line of their own while a sibling's sits inline. */}
