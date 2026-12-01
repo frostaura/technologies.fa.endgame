@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Ellipsis, MessageCircle } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { useMinWidth, useViewport, useWideHeader } from "@/lib/useViewport";
-import { breakpoints } from "@/lib/tokens";
+import { breakpoints, layout } from "@/lib/tokens";
 import { Link } from "@/components/Link";
 import { Icon } from "@/components/Icon";
 import { navigate, paths, useLocation } from "@/lib/router";
 import { Loading, Skeleton } from "@/components/states";
 import { cn } from "@/lib/utils";
 import { useFitsScreen } from "@/components/ui/page";
-import { crumbShort, normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
+import { conversationTrail, crumbShort, normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
 import { highestGrant } from "@/lib/roles";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useGetMeQuery } from "@/store/api";
@@ -17,6 +17,7 @@ import { GodModeBand } from "./GodModeBand";
 import { NotificationsBell } from "./NotificationsBell";
 import { OrganisationSwitcher } from "@/features/account/OrganisationSwitcher";
 import { MoreSheet, PhoneHeader, PhoneNav } from "./PhoneShell";
+import { barless } from "./phoneModel";
 import { AccountMenu, CreditsPill, ModeToggle, SignOut, SystemLink } from "./shellControls";
 import { TalkInSheet } from "./talk";
 import { DockLayoutContext, useDockState } from "../conversation/dockLayout";
@@ -130,6 +131,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   // (a contractor, a run that is not there) gives the column back once its title is drawn, never a skeleton for good.
   const { pathname } = useLocation();
   const titled = usePageTitled(pathname);
+  const bare = phone && barless(pathname);
   const awaitsTalk = viewport === "desktop" && !talk && maybeSignedIn && !titled && TALK_PAGES.test(pathname);
   const docked = viewport === "desktop" && (!!talk || awaitsTalk);
   const dock = useDockState(me?.user.id ?? null);
@@ -164,7 +166,9 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   const orgCrumb = org ? { label: org.name, href: home } : null;
   const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, (p) => paths.manage(p, active.entered ? org?.slug : undefined)), crumbs) : crumbs;
   const trail = normaliseCrumbs(given, orgCrumb);
-  const linkedTrail = normaliseCrumbs(given, orgCrumb, true);
+  const pageTrail = normaliseCrumbs(given, orgCrumb, true);
+  // The conversation filling the page: the trail names it, and the place it is about leads back to the page.
+  const linkedTrail = docked && dock.full ? conversationTrail(pageTrail, () => dock.setFull(false)) : pageTrail;
   // Beside the docked pane the page's side cards sit beside the page only from 3xl; collapsed to its rail, from lg.
   const besideFrom = !docked || dock.collapsed ? "lg" : "3xl";
 
@@ -174,7 +178,16 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
         A phone on its side (`rail:`): the bar becomes a rail at the left, and the page is one full-width column beside it.
         While a field is typed into the rail stays, and so does its gutter: the page never jumps sideways (console-small 6 #1).
       */}
-      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail")}>
+      {/*
+        A page with an action bar of its own (a new idea, `barless`): the bottom bar steps aside on a phone, and the bar's
+        room (`--nav-safe`) drops to the safe area, so the page's action bar docks to the screen's foot (console-small #40).
+      */}
+      <div
+        data-shell={viewport}
+        data-barless={bare ? "" : undefined}
+        style={bare ? ({ "--nav-safe": layout.safe.bottom } as CSSProperties) : undefined}
+        className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail")}
+      >
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:bg-surface focus:px-4 focus:py-2">
           Skip to the content
         </a>
