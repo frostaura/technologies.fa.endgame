@@ -287,6 +287,8 @@ describe("a notice's title and line as the house writes them (real-stack 19)", (
     expect(plainFigures("Version 2.0.1 stays")).toBe("Version 2.0.1 stays");
     const budget = { id: "n1", kind: "budget.80", severity: "info", title: "Technologies has used 80% of its monthly budget", detail: "361.0 of 450 credits spent this month at northwind/technologies.", scope: "northwind/technologies", subject: null, createdAt: "2026-11-25T01:00:00Z", read: false, emailedAt: null, resolved: false } as unknown as NotificationItem;
     expect(notificationLines(budget).line).toBe("361 of 450 credits spent this month.");
+    // The control plane names the month (real-stack 44): said as written, its place dropped.
+    expect(notificationLines({ ...budget, detail: "361.0 of 450 credits spent in November 2026 at northwind/technologies." }).line).toBe("361 of 450 credits spent in November 2026.");
   });
 });
 

@@ -165,7 +165,7 @@ defineScenario({
     if (b) b.cap = Math.floor(spent);
     const app = w.apps.find((a) => a.id === IDS.tableBookings);
     if (app) Object.assign(app, { running: "paused", status: "stopped", pausedReason: "budget", health: "unknown", healthSummary: "Paused: a monthly budget above it is spent. Raising the budget or the new month restores it." });
-    w.notifications.unshift({ id: uuidFor("notification:budget.cap:tech"), kind: "budget.cap", severity: "urgent", title: "Technologies reached its monthly budget", detail: `${Math.floor(spent)} of ${Math.floor(spent)} credits spent this month at ${ORG}/technologies. Work there stops until the budget is raised or the month turns.`, scope: `${ORG}/technologies`, subject: null, createdAt: new Date().toISOString(), read: false, emailedAt: null, organisation: ORG });
+    w.notifications.unshift({ id: uuidFor("notification:budget.cap:tech"), kind: "budget.cap", severity: "urgent", title: "Technologies reached its monthly budget", detail: `${Math.floor(spent)} of ${Math.floor(spent)} credits spent in ${new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" })} at ${ORG}/technologies. Work there stops until the budget is raised or the month turns.`, scope: `${ORG}/technologies`, subject: null, createdAt: new Date().toISOString(), read: false, emailedAt: null, organisation: ORG });
   },
   route: "/credits",
   featured: BASE_FEATURED,

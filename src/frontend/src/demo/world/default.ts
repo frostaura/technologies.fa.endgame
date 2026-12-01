@@ -433,14 +433,17 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
   );
 
   // Notifications of every kind ----------------------------------------------------------------
+  // The month a notice speaks of is named, as the control plane names it ("spent in November 2026"): "this month" on an old
+  // notice was wrong by the time it was read (real-stack 44).
+  const monthAgo = (mins: number) => new Date(a(mins)).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   const note = (key: string, kind: string, severity: "info" | "urgent", title: string, detail: string, scope: string, subject: { kind: string; id: string } | null, mins: number, read: boolean) =>
     w.notifications.push({ id: uuidFor(`notification:${key}`), kind, severity, title, detail, scope, subject, createdAt: a(mins), read, emailedAt: severity === "urgent" ? a(mins) : null, organisation: scope.split("/")[0] ?? scope });
   note("verdict:allergen", "verdict", "info", "A verdict is waiting: Allergen labels for the kitchen: pick a dish, print its allergen label with today's date and use-by.", String(verdicts.build.summary), `${ORG}/technologies`, { kind: "idea", id: IDS.ideaAllergen }, 50, false);
   note("verdict:cookery", "verdict", "info", "A verdict is waiting: Paid online bookings for the kids' cookery club, with a parent account for each family.", String(verdicts.change.summary), `${ORG}/learning`, { kind: "idea", id: IDS.ideaCookery }, 3 * 60, false);
   note("verdict:locator", "verdict", "info", "A verdict is waiting: Track where staff go after their shift from their phones, so we know if they work for competitors.", String(verdicts.redLine.summary), `${ORG}/technologies`, { kind: "idea", id: IDS.ideaLocator }, 5 * 60, false);
   note("hire:analyst", "hire", "info", "Hire Lark as data analyst?", "Technologies has briefed a data contractor 6 times in 30 days for booking and stock reports; a lasting analyst would know the numbers and cost less.", `${ORG}/technologies`, { kind: "hire", id: uuidFor("hire:analyst") }, 7 * 60, false);
-  note("budget.80:technologies", "budget.80", "info", "Technologies has used 80% of its monthly budget", `361.0 of 450 credits spent this month at ${ORG}/technologies.`, `${ORG}/technologies`, null, 20 * 60, false);
-  note("budget.cap:stock", "budget.cap", "urgent", "Stock Counter reached its monthly budget", `120 of 120 credits spent this month at ${ORG}/operations/stock-counter. Work there stops until the budget is raised or the month turns.`, `${ORG}/operations/stock-counter`, { kind: "app", id: IDS.stockCounter }, 3 * 60, false);
+  note("budget.80:technologies", "budget.80", "info", "Technologies has used 80% of its monthly budget", `361.0 of 450 credits spent in ${monthAgo(20 * 60)} at ${ORG}/technologies.`, `${ORG}/technologies`, null, 20 * 60, false);
+  note("budget.cap:stock", "budget.cap", "urgent", "Stock Counter reached its monthly budget", `120 of 120 credits spent in ${monthAgo(3 * 60)} at ${ORG}/operations/stock-counter. Work there stops until the budget is raised or the month turns.`, `${ORG}/operations/stock-counter`, { kind: "app", id: IDS.stockCounter }, 3 * 60, false);
   note("crashed:rota", "app.crashed", "urgent", "Shift Rota stopped working", "It crashed and visitors see an unavailable page. Its last good version can be restored from its history.", `${ORG}/operations/shift-rota/web`, { kind: "app", id: IDS.shiftRota }, 12, false);
   note("security:tb", "security.finding", "urgent", "The security review found 1 problem", 'In "Build: Court booking for the club". Publishing waits until they are fixed.', `${ORG}/technologies/court-booking`, null, 40 * day, true);
   note("credits.zero:old", "credits.zero", "urgent", "Credits have run out", "The balance is -3.2 credits. Work goes on into the overdraft of up to 800 credits; ask FrostAura for a top-up.", ORG, null, 19 * day, true);

@@ -113,8 +113,8 @@ export function RunView({ runId }: { runId: string }) {
   // tasks are drawn in the page instead.
   const beside = useMinWidth(breakpoints.xl);
   const name = view.kind === "loaded" ? shortRunName(view.data.title) : "Work";
-  // The trail runs through the division and project the work is in, as a verdict's does, never "Northwind / Build: …" beside a
-  // pane that says "Northwind › Learning" (desktop 19).
+  // The trail runs through the division and project the work is in, as a verdict's does, never the organisation straight to
+  // the work beside a pane that names its division (desktop 19).
   const tree = useActiveTree();
   const crumbs: { label: string; href?: string }[] = org ? [{ label: org.name, href: paths.home() }] : [];
   if (view.kind === "loaded" && view.data.scope) {
@@ -363,7 +363,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
             {terminal && run.finishedAt && ` · ended ${sameDay(run.startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
           </p>
           {mode === "technical" && (
-            // Each fact kept whole on its line: "last event #173" never leaves "#173" alone on the next (desktop 22).
+            // Each fact kept whole on its line: "last event" never leaves its number alone on the next (desktop 22).
             <code className="flex flex-wrap gap-x-1 break-words font-mono text-xs text-ink-muted">
               {[`${run.kind} run ${run.id}`, `scope ${run.scope}`, run.employeeId ? `employee ${run.employeeId}` : null, `last event #${run.lastSeq}`]
                 .filter((x): x is string => !!x)
