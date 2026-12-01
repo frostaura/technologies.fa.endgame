@@ -88,7 +88,7 @@ test.describe("the people pages on a wide desktop", () => {
   test("a hire proposal: the decision beside the proposal, in the side card under its cost, never floating under the job", async ({ page }) => {
     const problems = await open(page, "hire-pending");
     const card = page.getByTestId("hire-decision");
-    const hire = card.getByRole("button", { name: "Hire Lark" });
+    const hire = card.getByRole("button", { name: "Hire Lark anyway" });
     await expect(hire).toBeVisible();
     const jd = await page.locator("section[aria-labelledby='jd-title']").boundingBox();
     const box = await hire.boundingBox();
@@ -123,7 +123,7 @@ test.describe("the people pages on a wide desktop", () => {
     await open(page, "default", "/people?scope=northwind");
     const list = page.getByRole("list", { name: "People" });
     await expect(list.locator("li[data-member]")).toHaveCount(6);
-    const heading = await page.getByText("Where it was set", { exact: true }).first().boundingBox();
+    const heading = await page.getByText("Set at", { exact: true }).first().boundingBox();
     const cell = await list.locator("li[data-member='ada@northwind.example']").getByText("Set here", { exact: true }).boundingBox();
     expect(Math.abs((heading?.x ?? 0) - (cell?.x ?? 99))).toBeLessThanOrEqual(1);
     for (const since of await list.getByText(/^Since /).all()) expect((await since.boundingBox())?.height ?? 99).toBeLessThan(26);
@@ -205,11 +205,15 @@ test.describe("the people pages on a portrait tablet", () => {
 });
 
 test.describe("round four", () => {
-  test("a memory reads as words: no harness marker, three lines at most, the evidence whole behind a press (real-stack 50)", async ({ page }) => {
+  test("a memory reads as words: no harness marker, three lines at most, the evidence whole behind a press in technical mode (real-stack 50, real-stack 5 #1)", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 900 });
     await open(page, "s4-employee-long-record");
     const memory = page.getByRole("list", { name: "Memory entries" });
     await expect(memory).not.toContainText("characters cut");
+    // Normal mode reads sentences only; the evidence behind them is technical mode's.
+    await expect(memory.getByRole("button", { name: "Show the evidence" })).toHaveCount(0);
+    await expect(memory).not.toContainText("api/bookings");
+    await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Technical" }).click();
     const first = memory.getByRole("listitem").first();
     await expect(first.getByRole("button", { name: "Show the evidence" })).toBeVisible();
     await first.getByRole("button", { name: "Show the evidence" }).click();
@@ -290,4 +294,56 @@ test.describe("round four on a phone", () => {
     const tags = page.getByRole("main").locator("[data-table] .tbl-row [data-kind='status'] span");
     expect(await tags.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]);
   });
+});
+
+test.describe("round six: a memory reads as a person wrote it (real-stack 5 #1)", () => {
+  test.use({ viewport: { width: 1512, height: 900 } });
+
+  test("one lesson sent back four times is one entry, counted, in plain words with no code", async ({ page }) => {
+    await open(page, "s4-memory-as-written");
+    const entries = page.getByRole("list", { name: "Memory entries" });
+    const lessons = entries.locator("li", { hasText: "Sent back" });
+    await expect(lessons).toHaveCount(1);
+    const text = (await lessons.first().textContent()) ?? "";
+    expect(text).toContain("Sent back: The booking page shows the minutes…");
+    expect(text).toContain("4 times");
+    expect(text).not.toMatch(/`|call_app|api\/bookings|docs\/app\.md|le … e|characters cut/);
+    await expect(lessons.first().getByRole("button", { name: "Show the evidence" })).toHaveCount(0);
+  });
+});
+
+test.describe("round six: Talk sits in the employee's header on a phone and a tablet (console-small 5 #25, #26)", () => {
+  for (const [width, height, touch] of [
+    [375, 812, true],
+    [768, 1024, false],
+  ] as const) {
+    test(`at ${width}, Talk is above the figures, and the More menu never covers it`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+      const page = await context.newPage();
+      await open(page, "employee-memory");
+      const talk = page.locator("[data-talk-launcher]");
+      await expect(talk).toBeVisible();
+      const t = await talk.boundingBox();
+      const figures = await page.getByRole("region", { name: "Track record" }).boundingBox();
+      if (!t || !figures) throw new Error("Talk and the figures are on the page");
+      expect(t.y + t.height, "Talk ends above the figures").toBeLessThanOrEqual(figures.y);
+      const more = page.getByRole("main").getByRole("button", { name: "More" });
+      if (await more.count()) {
+        await more.click();
+        const menuId = await more.getAttribute("aria-controls");
+        const popover = page.locator(`[id="${menuId}"]`);
+        await expect(popover).toBeVisible();
+        // Placed under its trigger once it has opened (the menu eases in).
+        await page.waitForTimeout(400);
+        const menu = await popover.boundingBox();
+        if (!menu) throw new Error("the menu is on the page");
+        // Read again now: opening the menu may have scrolled the page.
+        const now = await talk.boundingBox();
+        if (!now) throw new Error("Talk is on the page");
+        const overlap = Math.max(0, Math.min(now.y + now.height, menu.y + menu.height) - Math.max(now.y, menu.y));
+        expect(overlap, "the menu opens below Talk").toBe(0);
+      }
+      await context.close();
+    });
+  }
 });

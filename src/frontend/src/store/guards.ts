@@ -189,6 +189,9 @@ export const creditsGuard: Guard<Credits> = obj<Credits>({
   balance: num,
   month: obj<Credits["month"]>({ spent: num, ai: num, hosting: num }),
   monthsLeftAtPace: nn,
+  monthFrom: withDefault(ns, null),
+  paceDays: withDefault(num, 30),
+  dailyAtPace: withDefault(nn, null),
   budgets: arr(
     obj<Credits["budgets"][number]>({
       scope: s,
@@ -515,6 +518,7 @@ export const memoryEntryGuard: Guard<MemoryEntry> = obj<MemoryEntry>({
   updatedAt: s,
   lastReviewedAt: ns,
   archived: withDefault(bool, false),
+  times: withDefault(num, 1),
 });
 
 export const memoryGuard: Guard<MemoryEntry[]> = arr(memoryEntryGuard);
@@ -523,7 +527,7 @@ export const memoryChangesGuard: Guard<MemoryChange[]> = arr(
   obj<MemoryChange>({
     id: s,
     memoryId: ns,
-    action: oneOf(["added", "corrected", "merged", "removed", "archived", "restored", "reviewed"] as const),
+    action: oneOf(["added", "corrected", "merged", "removed", "archived", "restored", "reviewed", "repeated"] as const),
     by: s,
     userId: ns,
     runId: ns,

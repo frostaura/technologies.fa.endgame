@@ -204,6 +204,9 @@ describe("one button (ARCH-011)", () => {
     expect(button).not.toMatch(/\bh-12\b|\btext-base\b/);
     expect(new Set(button.match(/\brounded-(?:xs|sm|md|lg|full)\b/g))).toEqual(new Set(["rounded-xs"]));
     expect(button).toContain("disabled:bg-quiet");
+    // A main action not ready yet still reads as a button: the grey fill inside the field's edge (console-desktop 5 #3).
+    expect(button).toContain("disabled:border-border-field");
+    expect(button).not.toContain("disabled:border-transparent");
     expect(button).not.toMatch(/disabled:opacity/);
   });
 

@@ -13,13 +13,20 @@ import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
 import { adminLine } from "./operatorLogModel";
 
-/** The log's columns. "When" holds a date and a time of day on one line, wider than a date column alone. */
+/**
+ * The log's columns, what was done first: on a phone each row is a card titled by its first cell, so the action leads
+ * and the date and who follow as its labelled lines — never a bold action under a "When" label, read as the date's
+ * value (console-small 5 #38). "When" holds a date and a time of day on one line, wider than a date column alone.
+ */
 const LOG_COLUMNS: Column[] = [
-  { key: "when", header: "When", kind: "date", track: "minmax(11.5rem, auto)" },
   { key: "what", header: "What was done", kind: "grow" },
+  { key: "when", header: "When", kind: "date", track: "minmax(11.5rem, auto)" },
   // As wide as a name needs (real-stack 33): the e-mail is the name's tooltip, not a second line on every row.
   { key: "who", header: "By", kind: "text", track: "minmax(9rem, auto)" },
 ];
+
+/** Who did it, by name. */
+const byName = (entry: OperatorAction) => entry.operator.displayName || entry.operator.email || "A FrostAura operator";
 
 const LINES: Record<string, string> = {
   "tobacco-gambling-finance": "tobacco, exploitative gambling or predatory finance",
@@ -101,42 +108,63 @@ export function OperatorAccessView() {
                   If anyone does, it is written here first.
                 </Empty>
               ) : (
-                // One table, newest first, every entry in the same columns: when, what was done, and by whom.
-                <Table label="Operator log" columns={LOG_COLUMNS} at="medium">
-                  {[...view.data]
-                    .sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
-                    .map((entry) => (
-                      <TableRow key={entry.id}>
-                        <Cell col="when">
-                          <time dateTime={entry.at} className="whitespace-nowrap text-sm tabular-nums text-ink-muted">
-                            {formatDate(entry.at)}, {formatTime(entry.at)}
-                          </time>
-                        </Cell>
-                        <Cell col="what" primary>
-                          <span className="flex min-w-0 flex-col gap-1">
-                            <span className="break-words font-semibold">{describeAction(entry)}</span>
-                            {technical && (
-                              <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-xs bg-ground px-3 py-2 font-mono text-xs text-ink-body">
-                                {entry.action}
-                                {entry.detail ? ` ${JSON.stringify(entry.detail)}` : ""}
-                              </pre>
-                            )}
-                          </span>
-                        </Cell>
-                        <Cell col="who">
-                          <span title={entry.operator.email || undefined} className="break-words text-sm text-ink-body">
-                            {entry.operator.displayName || entry.operator.email || "A FrostAura operator"}
-                          </span>
-                        </Cell>
-                      </TableRow>
-                    ))}
-                </Table>
+                <OperatorLog entries={view.data} technical={technical} />
               )}
             </>
           )}
         </>
       )}
     </AppShell>
+  );
+}
+
+/**
+ * One table, newest first, every entry in the same columns: what was done, when, and by whom — and when one person did
+ * all of it, that is said once above the table rather than in a column repeating one name (real-stack 5 #39).
+ */
+function OperatorLog({ entries, technical }: { entries: OperatorAction[]; technical: boolean }) {
+  const names = new Set(entries.map(byName));
+  const one = names.size === 1 ? [...names][0] : null;
+  const columns = one ? LOG_COLUMNS.filter((c) => c.key !== "who") : LOG_COLUMNS;
+  return (
+    <div className="flex flex-col gap-2.5">
+      {one && (
+        <p data-operator-log-by="" className="text-sm text-ink-body">
+          Every entry here was made by <span className="font-semibold text-ink">{one}</span>.
+        </p>
+      )}
+      <Table label="Operator log" columns={columns} at="medium">
+        {[...entries]
+          .sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
+          .map((entry) => (
+            <TableRow key={entry.id}>
+              <Cell col="what" primary>
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="break-words font-semibold">{describeAction(entry)}</span>
+                  {technical && (
+                    <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-xs bg-ground px-3 py-2 font-mono text-xs text-ink-body">
+                      {entry.action}
+                      {entry.detail ? ` ${JSON.stringify(entry.detail)}` : ""}
+                    </pre>
+                  )}
+                </span>
+              </Cell>
+              <Cell col="when">
+                <time dateTime={entry.at} className="whitespace-nowrap text-sm tabular-nums text-ink-muted">
+                  {formatDate(entry.at)}, {formatTime(entry.at)}
+                </time>
+              </Cell>
+              {!one && (
+                <Cell col="who">
+                  <span title={entry.operator.email || undefined} className="break-words text-sm text-ink-body">
+                    {byName(entry)}
+                  </span>
+                </Cell>
+              )}
+            </TableRow>
+          ))}
+      </Table>
+    </div>
   );
 }
 

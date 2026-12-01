@@ -326,13 +326,20 @@ export function creditsView(world: World, scope: string): Credits {
   const limit = o ? (o.ownLimit !== null ? Math.min(o.ownLimit, o.frostauraLimit) : o.frostauraLimit) : 0;
   const held = world.runs.filter((r) => orgOf(r.run.scope) === org && (r.run.status === "running" || r.run.status === "waiting")).reduce((n, r) => n + Math.max(0, (r.run.estimateCredits ?? 0) - r.run.spentCredits) * 0.1, 0);
   const monthSpent = spent.ai + spent.hosting;
-  const pace = monthSpent > 0 ? balance / (monthSpent * (30 / Math.max(1, new Date().getUTCDate()))) : null;
+  // `CreditWindows`: the pace is the average daily spend over the last 30 days (the demo's world holds one month of spend,
+  // read as those 30 days), and the projection the balance ÷ that average, in 30-day months.
+  const daily = monthSpent > 0 ? monthSpent / 30 : null;
+  const pace = daily !== null ? balance / daily / 30 : null;
+  const today = new Date();
   const nc = world.notCharged[org] ?? { credits: 0, repairs: 0 };
   return {
     scope,
     balance: round(balance),
     month: { spent: round(monthSpent), ai: round(spent.ai), hosting: round(spent.hosting) },
     monthsLeftAtPace: pace !== null && balance > 0 ? Math.round(pace * 10) / 10 : balance <= 0 ? 0 : null,
+    monthFrom: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)).toISOString(),
+    paceDays: 30,
+    dailyAtPace: daily !== null ? Math.round(daily * 100) / 100 : null,
     budgets: lines,
     estimates: { pieces: 23, withinPercent: 39, under: 17, over: 6, largestMissPercent: 64, typicalGapPercent: -38, typically: "under" },
     notCharged: nc,

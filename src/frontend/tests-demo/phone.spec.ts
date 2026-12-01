@@ -466,3 +466,37 @@ test.describe("a phone on its side", () => {
     expect(sheet?.height ?? 999).toBeLessThanOrEqual(375 - 16 + 1);
   });
 });
+
+test.describe("round six: the phone header (console-small 5 #1, #2, #3)", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test("while a field is typed into, no part of the header is left showing", async ({ page }) => {
+    await open(page, "default", "/start");
+    const field = page.getByRole("main").getByRole("textbox").first();
+    await field.click();
+    await field.pressSequentially("A tide board");
+    await page.waitForTimeout(400);
+    const header = page.locator("header[data-tucked]");
+    await expect(header).toHaveCount(1);
+    const { opacity, bottom } = await header.evaluate((h) => ({ opacity: Number(getComputedStyle(h).opacity), bottom: h.getBoundingClientRect().bottom }));
+    expect(opacity === 0 || bottom <= 0, "the tucked header is out of sight").toBe(true);
+  });
+
+  test("the title says it opens, and with two organisations its sheet switches between them", async ({ page }) => {
+    await open(page, "two-organisations", "/", "two-organisations");
+    const title = page.locator("header button[aria-haspopup='dialog']").first();
+    await expect(title.locator("svg")).toHaveCount(1);
+    await title.click();
+    await expect(page.getByRole("dialog").getByRole("combobox", { name: "Working in" })).toBeVisible();
+  });
+
+  test("the org chart keeps one title as it scrolls", async ({ page }) => {
+    await open(page, "default", "/");
+    const before = await page.locator("[data-phone-title]").textContent();
+    await page.mouse.wheel(0, 1200);
+    await page.waitForTimeout(300);
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(500);
+    expect(await page.locator("[data-phone-title]").textContent()).toBe(before);
+  });
+});

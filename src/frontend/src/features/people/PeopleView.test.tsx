@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MEMBERS } from "@/test/breadth";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { PeopleView } from "./PeopleView";
@@ -13,6 +13,7 @@ const TREE = {
   needsYou: [],
 };
 
+beforeEach(() => window.history.replaceState(null, "", "/people"));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -65,7 +66,7 @@ describe("PeopleView", () => {
     expect(within(list.querySelector('[data-member="o@example.test"]') as HTMLElement).getAllByText("Owner").length).toBe(2);
     // One table: the column headings over the rows, and a role that is not changed here in the same column as one that is.
     const table = list.parentElement as HTMLElement;
-    expect(table.textContent).toContain("PersonRoleWhere it was setSince");
+    expect(table.textContent).toContain("PersonRoleSet atSince");
     expect(screen.getByText("Invitations waiting")).toBeTruthy();
     const roles = screen.getByRole("region", { name: "What each role may do" });
     for (const r of ["Owner", "Admin", "Builder", "Viewer"]) expect(within(roles).getByText(r)).toBeTruthy();

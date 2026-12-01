@@ -124,14 +124,14 @@ const COLUMNS: Record<"member" | "invitation", Column[]> = {
   member: [
     { key: "person", header: "Person", kind: "grow" },
     { key: "role", header: "Role", kind: "text" },
-    { key: "where", header: "Where it was set", kind: "text" },
+    { key: "where", header: "Set at", kind: "text" },
     { key: "since", header: "Since", kind: "date", track: SINCE },
     { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
   ],
   invitation: [
     { key: "person", header: "Person", kind: "grow" },
     { key: "role", header: "Role", kind: "text" },
-    { key: "where", header: "Where it was set", kind: "text" },
+    { key: "where", header: "Set at", kind: "text" },
     { key: "since", header: "Their invitation", kind: "date", track: SINCE },
     { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
   ],

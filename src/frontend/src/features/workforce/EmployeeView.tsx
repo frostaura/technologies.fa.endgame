@@ -51,7 +51,7 @@ import { namesFor } from "../home/treeModel";
 import { useAppDispatch } from "@/store";
 import { JobFields } from "./JobFields";
 import { GROWING } from "./layout";
-import { readable, splitMemory } from "./memoryText";
+import { foldRepeats, memoryBody, memoryTitle, splitMemory } from "./memoryText";
 import {
   MEMORY_KIND,
   MEMORY_KINDS,
@@ -215,6 +215,12 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
             </span>
           </div>
         </div>
+        {/*
+          The conversation's launcher (a phone or a tablet) belongs to the header: on a phone between who this is and the
+          actions, so the "More" menu opens under it and never over it (console-small 5 #25); on a tablet a row of its own
+          under the actions, never two screens down under the memory (console-small 5 #26).
+        */}
+        {employee.kind === "employee" && !released && <TalkLauncher className="basis-full sm:order-last" />}
         {actions.buttons}
       </header>
 
@@ -269,8 +275,6 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
             </Fold>
           </div>
         )}
-        {/* A phone or a tablet: the button that opens this employee's conversation, near the top on a phone. */}
-        {employee.kind === "employee" && !released && <TalkLauncher className="max-sm:-order-1" />}
       </div>
     </>
   );
@@ -742,7 +746,14 @@ function taskRow(t: TaskItem): WorkRow {
   const s = workStatus(t.status);
   const when = s.ended ? `Ended ${timeAgo(t.updatedAt)}` : t.claimedAt ? `Started ${timeAgo(t.claimedAt)}` : `Added ${timeAgo(t.createdAt)}`;
   const credits =
-    t.actualCredits !== null ? `${formatNumber(t.actualCredits)}${t.estimateCredits !== null ? ` of ${formatNumber(t.estimateCredits)} estimated` : ""}` : t.estimateCredits !== null ? `${formatNumber(t.estimateCredits)} estimated` : null;
+    // Always with its unit: "1.8 credits", never a bare "1.8" beside "8 of 8 estimated" (console-small 5 #27).
+    t.actualCredits !== null
+      ? t.estimateCredits !== null
+        ? `${formatNumber(t.actualCredits)} of ${formatCredits(t.estimateCredits)} estimated`
+        : formatCredits(t.actualCredits)
+      : t.estimateCredits !== null
+        ? `${formatCredits(t.estimateCredits)} estimated`
+        : null;
   return {
     id: t.id,
     title: t.title,
@@ -979,7 +990,8 @@ function MemoryPanel({ employee, tree }: { employee: Employee; tree: Tree | unde
   const can = useCan(tree, employee.scope);
   const editable = can.build && !includeArchived && employee.kind === "employee";
   const changeList = changeView.kind === "loaded" ? changeView.data : [];
-  const all = useMemo(() => (view.kind === "loaded" ? view.data : []), [view]);
+  // A lesson learned again shows once, counted, whether the server counted it or it was written before it did.
+  const all = useMemo(() => (view.kind === "loaded" ? foldRepeats(view.data) : []), [view]);
   const words = search.trim().toLowerCase();
   const found = all.filter((e) => (!kind || e.kind === kind) && (!words || `${e.title} ${e.body}`.toLowerCase().includes(words)));
   // A long memory shows its newest entries and "Show all", so the page never runs to a wall of cards.
@@ -1094,7 +1106,7 @@ function MemoryUpkeep({ employee, tree }: { employee: Employee; tree: Tree | und
   );
 }
 
-function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }: { entry: MemoryEntry; employee: Employee; tree: Tree | undefined; changes: MemoryChange[]; editable: boolean; includeArchived: boolean }) {
+function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }: { entry: MemoryEntry & { times: number }; employee: Employee; tree: Tree | undefined; changes: MemoryChange[]; editable: boolean; includeArchived: boolean }) {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [why, setWhy] = useState("");
@@ -1128,10 +1140,13 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           from the row's own edge, never a box offset under the button that opened it. */}
       <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-1", editing && "hidden")}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
-          <span className="font-semibold">{readable(entry.title)}</span>
+          <span className="font-semibold" title={memoryTitle(entry.title) !== entry.title ? entry.title : undefined}>
+            {memoryTitle(entry.title)}
+          </span>
           <MemoryWords body={entry.body} />
           <span className="text-xs text-ink-muted">
             {MEMORY_KIND[entry.kind]} · About {scopeName(tree, entry.scope || employee.scope)} · {pending ? "Saving…" : entryOrigin(entry, changes)}
+            {entry.times > 1 && <span data-memory-times={entry.times}>{` · ${formatNumber(entry.times)} times`}</span>}
             {entry.sourceRunId && (
               <>
                 {" · "}
@@ -1186,7 +1201,9 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
  * before it, and the evidence itself kept whole in a monospace block that opens on request.
  */
 function MemoryWords({ body }: { body: string }) {
-  const { words, evidence } = useMemo(() => splitMemory(body), [body]);
+  // Normal mode reads sentences only (real-stack review 5, #1); the code, paths and calls behind them are technical mode's.
+  const technical = useAppSelector((s) => s.ui.mode) === "technical";
+  const { words, evidence } = useMemo(() => (technical ? splitMemory(body) : { words: memoryBody(body), evidence: null }), [body, technical]);
   const [whole, setWhole] = useState(false);
   const [proof, setProof] = useState(false);
   const [cut, setCut] = useState(false);

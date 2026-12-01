@@ -10,15 +10,16 @@ import { useGetMeQuery } from "@/store/api";
  * one sets the active organisation every screen reads, and opens its org chart. Nothing is drawn for
  * a person in one organisation, or for an operator inside one in God mode.
  */
-export function OrganisationSwitcher({ compact = false, className }: { compact?: boolean; className?: string }) {
+/** `stacked`: the label over the select, at the sheet's width (a phone's sheets), never wrapping beside it (console-small 5 #9). */
+export function OrganisationSwitcher({ compact = false, stacked = false, className }: { compact?: boolean; stacked?: boolean; className?: string }) {
   const me = useGetMeQuery(undefined);
   const active = useActiveOrganisation();
   const id = useId();
   const organisations = organisationsOf(me.data);
   if (organisations.length < 2 || active.entered) return null;
   return (
-    <div className={cn("flex min-w-0 items-center gap-2", className)}>
-      <label htmlFor={id} className={compact ? "sr-only" : "font-medium"}>
+    <div className={cn("flex min-w-0 gap-2", stacked ? "flex-col gap-1.5" : "items-center", className)}>
+      <label htmlFor={id} className={compact ? "sr-only" : stacked ? "text-sm font-medium" : "font-medium"}>
         Working in
       </label>
       <Select

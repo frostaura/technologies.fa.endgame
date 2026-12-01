@@ -5,7 +5,8 @@ import { useMinWidth, useViewport, useWideHeader } from "@/lib/useViewport";
 import { breakpoints } from "@/lib/tokens";
 import { Link } from "@/components/Link";
 import { Icon } from "@/components/Icon";
-import { navigate, paths } from "@/lib/router";
+import { navigate, paths, useLocation } from "@/lib/router";
+import { Loading, Skeleton } from "@/components/states";
 import { cn } from "@/lib/utils";
 import { useFitsScreen } from "@/components/ui/page";
 import { crumbShort, normaliseCrumbs } from "./crumbs";
@@ -51,6 +52,29 @@ export interface ShellConversation {
  *   Alerts, Credits, More), and the conversation in a full-screen sheet. The mode, the organisation
  *   and signing out are under More.
  */
+/** Whether the page column has drawn its title (its h1) yet, for the address it is on. */
+function usePageTitled(pathname: string): boolean {
+  const [titled, setTitled] = useState(false);
+  useEffect(() => {
+    // Watched only until the title is there: a page streaming a conversation is not read on every change.
+    let watch: MutationObserver | null = null;
+    const check = () => {
+      const found = !!document.querySelector("main h1");
+      setTitled(found);
+      if (found) watch?.disconnect();
+    };
+    check();
+    if (typeof MutationObserver === "undefined" || document.querySelector("main h1")) return;
+    watch = new MutationObserver(check);
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => watch?.disconnect();
+  }, [pathname]);
+  return titled;
+}
+
+/** The pages that hold a conversation beside them (ARCH-012): the org chart, a run, an app, an idea, an employee. */
+const TALK_PAGES = /^\/(?:$|runs\/|apps\/|ideas\/|employees\/)/;
+
 export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; aside?: ReactNode; talk?: ShellConversation; children: ReactNode }) {
   const { data: me } = useGetMeQuery(undefined);
   // The balance and the bell are the organisation's being shown: in God mode, the one entered.
@@ -65,8 +89,10 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
   // A phone and a tablet draw the conversation in the shell's sheet; a desktop docks it.
   const compact = phone || tablet;
   const wideHeader = useWideHeader();
-  // From xl the trail sits in the header's row; below it, on a row of its own. One trail either way.
-  const trailInRow = useMinWidth(breakpoints.xl);
+  // From 2xl (1,536) the trail sits in the header's row; below it, on a row of its own. One trail either way. At 1,280 the
+  // mode switch, the balance and the controls left the trail about 330 px, and a long place's trail was cut to almost
+  // nothing (console-desktop 5 #5 and #6, round four #46): it has the window's width on its own row until 1,536.
+  const trailInRow = useMinWidth(breakpoints["2xl"]);
 
   // The conversation's sheet. "Talk" pressed on a page with none: home opens its conversation as it arrives.
   const [arrivedForTalk] = useState(takeOpenTalkOnArrival);
@@ -87,7 +113,15 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
 
   // A desktop docks the conversation at the window's right edge, full height under a header that stays put (ARCH-012).
   // A page that also has side cards keeps them in the page column: beside the page from 3xl, under it below that.
-  const docked = viewport === "desktop" && !!talk;
+  // A page that holds a conversation (the org chart, a run, an app, an idea, an employee) has its pane's column from the
+  // first paint, with a skeleton in it while the page reads what it needs, so nothing reflows 416 px narrower once the
+  // conversation arrives (conversation 5 #10).
+  // The reservation lasts while the page is still reading (no title yet): a page that turns out to hold no conversation
+  // (a contractor, a run that is not there) gives the column back once its title is drawn, never a skeleton for good.
+  const { pathname } = useLocation();
+  const titled = usePageTitled(pathname);
+  const awaitsTalk = viewport === "desktop" && !talk && !!me && !titled && TALK_PAGES.test(pathname);
+  const docked = viewport === "desktop" && (!!talk || awaitsTalk);
   const dock = useDockState(me?.user.id ?? null);
   // The header stays put on a tablet and a desktop on EVERY page, not only beside the docked pane (real-stack 1): the
   // balance, the bell and the way out are always in reach, and a page never scrolls them away while a pane stays. Its
@@ -116,13 +150,17 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
   // Every page's trail starts at the organisation and never names the same place twice in a row.
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
   const trail = normaliseCrumbs(crumbs, org ? { label: org.name, href: home } : null);
+  const linkedTrail = normaliseCrumbs(crumbs, org ? { label: org.name, href: home } : null, true);
   // Beside the docked pane the page's side cards sit beside the page only from 3xl; collapsed to its rail, from lg.
   const besideFrom = !docked || dock.collapsed ? "lg" : "3xl";
 
   return (
     <ShellTalkContext.Provider value={shell}>
-      {/* A phone on its side (`rail:`): the bar becomes a rail at the left, and the page is one full-width column beside it. */}
-      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail")}>
+      {/*
+        A phone on its side (`rail:`): the bar becomes a rail at the left, and the page is one full-width column beside it.
+        While a field is typed into the rail steps aside, and so does its gutter (console-small 5 #1).
+      */}
+      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail rail:[html[data-typing]_&]:pl-0")}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:bg-surface focus:px-4 focus:py-2">
           Skip to the content
         </a>
@@ -147,7 +185,7 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
               </Link>
               {trail.length > 0 && trailInRow && (
                 <div className="flex min-w-0 flex-1">
-                  <Breadcrumb crumbs={trail} />
+                  <Breadcrumb crumbs={linkedTrail} />
                 </div>
               )}
               <div className="ml-auto flex min-w-0 shrink items-center justify-end gap-2 xl:gap-3">
@@ -172,7 +210,7 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
             </div>
             {trail.length > 0 && !trailInRow && (
               <div className="flex w-full px-4 pb-2.5 sm:px-8">
-                <Breadcrumb crumbs={trail} />
+                <Breadcrumb crumbs={linkedTrail} />
               </div>
             )}
           </header>
@@ -187,7 +225,12 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
             collapsed they go beside the page from lg, as on any other page.
           */}
           <div data-page-frame="" className={cn("flex min-w-0 flex-1 flex-col", docked && dock.full && "hidden")}>
-            <div data-page-column="" className={cn("mx-auto flex w-full min-w-0 max-w-frame flex-1 flex-col", besideFrom === "lg" ? "lg:flex-row" : "3xl:flex-row")}>
+            {/*
+              The page column runs the window's width, at the header's own gutters, at every width: never a column capped
+              and centred under a header that spans the window (console-desktop 5 #4, round four #22). A page keeps its
+              words at a readable measure itself (max-w-prose) and uses the room with its own columns.
+            */}
+            <div data-page-column="" className={cn("flex w-full min-w-0 flex-1 flex-col", besideFrom === "lg" ? "lg:flex-row" : "3xl:flex-row")}>
               {/*
                 Where the side cards sit UNDER the page (below lg; below 3xl beside the open pane), the page ends with its
                 content, so a short page leaves no dead band above them (console-small 45). With nothing under it, it fills
@@ -211,6 +254,22 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
               )}
             </div>
           </div>
+          {awaitsTalk && (
+            <aside
+              aria-label="Conversation pane"
+              aria-busy="true"
+              data-dock="reserved"
+              className={cn("sticky top-chrome z-20 flex h-dock shrink-0 flex-col self-start border-l bg-surface", dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide" : "w-dock")}
+            >
+              {!dock.collapsed && (
+                <Loading label="Loading the conversation" className="flex flex-col gap-3 p-5">
+                  <Skeleton className="h-10 rounded-xs" />
+                  <Skeleton className="h-24 rounded-md" />
+                  <Skeleton className="h-16 rounded-md" />
+                </Loading>
+              )}
+            </aside>
+          )}
           {docked && talk && (
             <DockLayoutContext.Provider value={dock}>
               <aside
@@ -326,11 +385,13 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
               className={cn(
                 "min-w-0 items-center gap-2",
                 i < firstShownOnPhone ? "hidden sm:flex" : "flex",
-                // Off a phone the row is one line: the first and last steps keep their words, and the
-                // steps between take what room is left, each up to its own width, cut short only when
-                // there is not enough.
+                // Off a phone the row is one line. The organisation keeps its words. Where the row is short, the
+                // current place gives way first (it is the h1 in full), down to a few words; only then do the places
+                // between shorten, each to an ellipsis and never to nothing (console-desktop 5 #6: at 1280 a middle
+                // step drawn at basis 0 took no room at all beside a long last one, "<Org> / / A spoiler-safe…").
                 i === 0 && !last && "sm:shrink-0",
-                middle && "sm:max-w-fit sm:shrink sm:grow sm:basis-0",
+                middle && "sm:min-w-12 sm:shrink-[0.01]",
+                last && i > 0 && "sm:min-w-24 sm:shrink-[100]",
                 // The steps hidden on a phone leave an ellipsis, drawn by CSS with empty alternative text so it is never read out.
                 i === firstShownOnPhone && i > 0 && "before:shrink-0 before:[content:'…_/'_/_''] sm:before:[content:none]",
               )}

@@ -247,11 +247,9 @@ export const tableTracks = {
   cardLabel: "7.5rem",
 } as const;
 
-/** Named widths. `frame` caps the whole console (header, page and side panel) so nothing spans an ultrawide. */
+/** Named widths. Nothing caps the console as a whole: the page column runs the window's width under a header that does. */
 export const layout = {
   width: {
-    /** The whole console's cap from the 4xl tier. */
-    frame: "137.5rem",
     page: "96rem",
     aside: "22rem",
     "aside-wide": "26rem",

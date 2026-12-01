@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "./Icon";
 import type { IconName } from "./iconNames";
 import { Link } from "./Link";
+import { CHIP_HIT } from "./ui/chip";
 
 /**
  * A model-written reply or summary, drawn from its markdown as React elements (never as HTML):
@@ -141,8 +142,9 @@ function inline(nodes: Inline[]): ReactNode {
         return <em key={i}>{inline(n.children)}</em>;
       case "code":
         return (
-          // A path breaks only after a "/", never mid-word, with no space inside the box (real-stack 11).
-          <code key={i} className="whitespace-normal break-words rounded-xs border bg-surface px-1 py-0.5 font-mono text-sm box-decoration-clone">
+          // A path breaks only after a "/" (a <wbr> there), and where it breaks the box is sliced, so no padding stands at a
+          // line's edge as a stray space (real-stack 11, conversation 5 #16). A segment longer than a whole line still wraps.
+          <code key={i} className="whitespace-normal break-words rounded-xs border bg-surface px-0.5 py-0.5 font-mono text-sm box-decoration-slice">
             {n.text.split("/").map((part, j, all) => (
               <Fragment key={j}>
                 {part}
@@ -177,7 +179,7 @@ function inline(nodes: Inline[]): ReactNode {
             href={n.href}
             data-chip={chip.kind.toLowerCase()}
             title={chip.kind}
-            className="mx-0.5 inline whitespace-nowrap rounded-full border border-primary-line bg-primary-tint py-0.5 pl-1.5 pr-2.5 text-sm font-semibold text-primary-hover hover:bg-surface"
+            className={cn("mx-0.5 inline whitespace-nowrap rounded-full border border-primary-line bg-primary-tint py-0.5 pl-1.5 pr-2.5 text-sm font-semibold text-primary-hover hover:bg-surface", CHIP_HIT)}
           >
             <Icon name={chip.icon} className="mr-1 inline size-3.5 align-text-bottom" />
             {inline(n.children)}

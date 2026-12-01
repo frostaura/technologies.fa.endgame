@@ -2,10 +2,11 @@ import { formatCredits, plural } from "@/lib/format";
 import type { BudgetLine, Credits } from "@/store/types";
 
 /**
- * How long the balance lasts at this month's pace, said honestly: a zero or negative balance has no
- * months left to count, and less than one month is said as such — never "about 0 months".
+ * How long the balance lasts, said honestly and with its window named (real-stack review 5, #2): the balance ÷ the
+ * average daily spend over the last 30 days (the server's `CreditWindows`), never a few hours of a new month stretched
+ * to a whole one. A zero or negative balance has no months left to count, and less than one month is said as such.
  */
-export function paceLine(credits: Pick<Credits, "balance" | "monthsLeftAtPace" | "overdraft">): string {
+export function paceLine(credits: Pick<Credits, "balance" | "monthsLeftAtPace" | "overdraft" | "paceDays" | "dailyAtPace">): string {
   if (credits.balance < 0) {
     const limit = overdraftLimit(credits);
     const left = limit + credits.balance;
@@ -20,9 +21,23 @@ export function paceLine(credits: Pick<Credits, "balance" | "monthsLeftAtPace" |
       : "Nothing is left to spend, and there is no overdraft, so work waits for a top-up.";
   }
   const months = credits.monthsLeftAtPace;
-  if (months === null) return "Nothing spent yet this month, so there is no pace to project.";
-  if (months < 1) return "At this month’s pace, it runs out within the month.";
-  return `At this month’s pace, about ${plural(Math.round(months), "month")}.`;
+  if (months === null) return "Not enough spending yet to say how long it lasts.";
+  const days = credits.paceDays ?? 30;
+  const window = `At the last ${plural(days, "day")}’ pace${credits.dailyAtPace != null ? ` (${formatCredits(credits.dailyAtPace)} a day)` : ""}`;
+  if (months < 1) return `${window}, it runs out within the month.`;
+  return `${window}, about ${plural(Math.round(months), "month")}.`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The days "this month" covers so far, named: "1 Dec so far" on the 1st, "1–15 Dec" on the 15th. */
+export function monthSoFar(monthFrom: string | null | undefined, now: Date = new Date()): string | null {
+  if (!monthFrom) return null;
+  const from = new Date(monthFrom);
+  if (Number.isNaN(from.getTime())) return null;
+  const month = MONTHS[from.getUTCMonth()];
+  const today = now.getUTCFullYear() === from.getUTCFullYear() && now.getUTCMonth() === from.getUTCMonth() ? now.getUTCDate() : null;
+  return today === null || today === 1 ? `1 ${month} so far` : `1–${today} ${month}`;
 }
 
 /** A whole number of credits typed by a person, or null when it is not one. */

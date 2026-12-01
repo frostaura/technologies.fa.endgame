@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Ellipsis, House, MessageCircle } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, House, MessageCircle } from "lucide-react";
 import { BottomNav, type NavItem } from "@/components/BottomNav";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -34,10 +34,13 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
   const typing = useTyping();
   // While a field is typed into, the header steps aside too, so the field keeps the room above the keyboard (console-small 3).
   const tucked = scrolledAway || typing;
-  const titleAway = useTitleScrolledAway();
+  const { away, title } = useTitleScrolledAway();
   const here = crumbs[crumbs.length - 1];
   const above = crumbs.slice(0, -1);
   const parent = above[above.length - 1];
+  // A page whose title IS the level above (the org chart, titled with the organisation's name, showing the whole organisation) keeps that
+  // one name as it scrolls: never the organisation's name at the top and "Whole organisation" further down (console-small 5 #3).
+  const titleAway = away && !(parent && title !== null && title.trim() === parent.label);
   // A page the bottom bar reaches in one tap (Alerts, Credits) is a top level of its own: no way "up" from it.
   const tab = pathname === paths.notifications() || pathname === paths.credits();
   const up = tab ? undefined : [...above].reverse().find((c) => c.href || c.onSelect);
@@ -53,7 +56,9 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
     // Sticky, and tucked away while the page is read downward: it comes back as soon as the person scrolls up.
     <header
       data-tucked={tucked || undefined}
-      className={cn("sticky top-0 z-30 border-b bg-surface pl-safe-l pr-safe-r pt-safe-t transition-transform duration-200 motion-reduce:transition-none", tucked && "-translate-y-full")}
+      // Tucked, it slides up AND fades out, so wherever the bar sits (under the demo's strip, a notch) no slice of its
+      // title is ever left showing at the top while a field is typed into (console-small 5 #1).
+      className={cn("sticky top-0 z-30 border-b bg-surface pl-safe-l pr-safe-r pt-safe-t transition duration-200 motion-reduce:transition-none", tucked && "pointer-events-none -translate-y-full opacity-0")}
     >
       <div className="flex min-h-bar items-center gap-1 px-1.5 py-1 short:min-h-touch short:py-0">
         {up ? (
@@ -73,9 +78,11 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
             onClick={() => setTrail(true)}
             aria-haspopup="dialog"
             aria-label={`Where you are: ${crumbs.map((c) => c.label).join(", then ")}`}
-            className="flex min-h-touch min-w-0 flex-1 flex-col items-start justify-center rounded-xs px-1 text-left"
+            className="flex min-h-touch min-w-0 flex-1 items-center gap-1 rounded-xs px-1 text-left"
           >
-            {titleBody}
+            {/* It opens where you are (and, with two organisations, which one): a chevron says it is pressable (console-small 5 #2). */}
+            <span className="flex min-w-0 flex-col items-start justify-center">{titleBody}</span>
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-muted" />
           </button>
         ) : (
           <div aria-current="page" className="flex min-h-touch min-w-0 flex-1 flex-col items-start justify-center px-1">
@@ -111,6 +118,8 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
             })}
           </ol>
         </nav>
+        {/* With more than one organisation, this is where you change which one too (nothing is drawn with one). */}
+        <OrganisationSwitcher stacked className="mt-4" />
       </Sheet>
     </header>
   );
@@ -196,14 +205,16 @@ function useTuckOnScroll() {
  * Whether the page's own title (its h1) has scrolled up under the header. A page with no title counts as
  * scrolled, so the header names the place.
  */
-function useTitleScrolledAway() {
+function useTitleScrolledAway(): { away: boolean; title: string | null } {
   const { pathname, search } = useLocation();
   const [away, setAway] = useState(false);
+  const [title, setTitle] = useState<string | null>(null);
   useEffect(() => {
     let watch: IntersectionObserver | null = null;
     let seen: Element | null = null;
     const attach = () => {
       const h1 = document.querySelector("main h1");
+      setTitle(h1?.textContent ?? null);
       if (h1 === seen) return;
       seen = h1;
       watch?.disconnect();
@@ -221,7 +232,7 @@ function useTitleScrolledAway() {
       appear?.disconnect();
     };
   }, [pathname, search]);
-  return away;
+  return { away, title };
 }
 
 /** A level of where you are: a link to it, or — on the org chart — selecting it in place. */
@@ -392,7 +403,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
               <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
             </Link>
           )}
-          <OrganisationSwitcher />
+          <OrganisationSwitcher stacked />
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Mode</span>
             <ModeToggle fill />

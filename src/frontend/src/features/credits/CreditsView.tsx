@@ -25,7 +25,7 @@ import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { LINK } from "@/components/ui/layout";
 import { AppShell } from "../shell/AppShell";
 import { CapControl, NarrowerLimit, NarrowerLimits, OwnLimit, TopUpRequests } from "./CreditsActions";
-import { capAbove, foldLoneApps, noCapLine, paceLine, type BudgetRowLine } from "./creditsModel";
+import { capAbove, foldLoneApps, monthSoFar, noCapLine, paceLine, type BudgetRowLine } from "./creditsModel";
 
 /**
  * A level's name that opens its page (an app, an employee): in the row's own ink, underlined only on hover, so the tree
@@ -102,7 +102,7 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
         </div>
         <StatRow cols={3} label="This month" className="max-sm:grid-cols-3 max-sm:gap-x-3">
           {/* Three across a phone, every label one line so the three figures share one (console-small 4, real-stack 24). */}
-          <Stat plain label={<Short phone="This month">Spent this month</Short>} value={formatNumber(credits.month.spent)} />
+          <Stat plain label={<Short phone="This month">Spent this month</Short>} value={formatNumber(credits.month.spent)} caption={monthSoFar(credits.monthFrom) ?? undefined} />
           <Stat plain label={<Short phone="AI work">On AI work</Short>} value={formatNumber(credits.month.ai)} />
           <Stat plain label={<Short phone="Hosting">On hosting</Short>} value={formatNumber(credits.month.hosting)} />
         </StatRow>

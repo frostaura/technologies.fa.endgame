@@ -22,7 +22,8 @@ public sealed record MemoryEntryView(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? LastReviewedAt,
-    bool Archived);
+    bool Archived,
+    int Times = 1);
 
 /// <summary>One line of the memory's change log.</summary>
 public sealed record MemoryChangeView(Guid Id, Guid? MemoryId, string Action, string By, Guid? UserId, Guid? RunId, JsonNode? Detail, DateTimeOffset At);
@@ -113,13 +114,36 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
             : await scopes.ForRowAsync(employee.OrganisationId, employee.DivisionId, employee.ProjectId, employee.AppId, cancellationToken);
         var now = clock.GetUtcNow();
         var added = new List<EmployeeMemoryRecord>();
+        var repeated = new List<EmployeeMemoryRecord>();
+        // What the employee or the platform writes is distilled to a person's sentence and kept once: a lesson learned
+        // again is the entry it repeats, counted, never a second card (real-stack review 5, #1). A person's words are theirs.
+        var distil = by != MemoryActors.Person;
+        session.UseOrganisation(organisationId);
+        var live = distil
+            ? await db.EmployeeMemories.Where(m => m.OrganisationId == organisationId && m.EmployeeId == employeeId && m.ArchivedAt == null).ToListAsync(cancellationToken)
+            : [];
         foreach (var entry in entries)
         {
-            var (title, body, kind) = Validate(entry.Title, entry.Body, entry.Kind ?? MemoryKinds.Fact);
+            var (inTitle, inBody) = distil ? MemoryText.Distil(entry.Title, entry.Body) : (entry.Title, entry.Body);
+            var (title, body, kind) = Validate(inTitle, inBody, entry.Kind ?? MemoryKinds.Fact);
             var about = entry.Scope is { Length: > 0 } s ? await scopes.RequireAsync(s, cancellationToken) : defaultScope;
             if (about.OrganisationId != organisationId)
             {
                 throw EndgameProblem.Invalid("A memory entry is about a place in the employee's own organisation.");
+            }
+
+            var same = distil ? Repeats(live.Concat(added), kind, about.DivisionId, about.ProjectId, about.AppId, title, body) : null;
+            if (same is not null)
+            {
+                same.Times += 1;
+                same.UpdatedAt = now;
+                same.SourceRunId = runId ?? same.SourceRunId;
+                if (!added.Contains(same) && !repeated.Contains(same))
+                {
+                    repeated.Add(same);
+                }
+
+                continue;
             }
 
             added.Add(new EmployeeMemoryRecord
@@ -139,13 +163,32 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
             });
         }
 
-        session.UseOrganisation(organisationId);
         db.EmployeeMemories.AddRange(added);
         db.EmployeeMemoryChanges.AddRange(added.Select(m => Change(m, MemoryActions.Added, by, userId, runId, new JsonObject { ["title"] = m.Title, ["kind"] = m.Kind }, now)));
+        db.EmployeeMemoryChanges.AddRange(repeated.Select(m => Change(m, MemoryActions.Repeated, by, userId, runId, new JsonObject { ["title"] = m.Title, ["kind"] = m.Kind, ["times"] = m.Times }, now)));
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();
         var paths = await PathsAsync(organisationId, cancellationToken);
-        return added.Select(m => View(m, paths(m))).ToList();
+        return added.Concat(repeated).Select(m => View(m, paths(m))).ToList();
+    }
+
+    /// <summary>
+    /// The entry a new one repeats, if any: of the same kind, about the same place, saying the same thing in nearly the
+    /// same words (<see cref="MemoryText.Same"/>). Entries written before distilling are compared as a person reads them.
+    /// </summary>
+    public static EmployeeMemoryRecord? Repeats(IEnumerable<EmployeeMemoryRecord> entries, string kind, Guid? divisionId, Guid? projectId, Guid? appId, string title, string body)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        return entries.FirstOrDefault(m =>
+        {
+            if (m.Kind != kind || m.DivisionId != divisionId || m.ProjectId != projectId || m.AppId != appId)
+            {
+                return false;
+            }
+
+            var (t, b) = MemoryText.Distil(m.Title, m.Body);
+            return MemoryText.Same(t, b, title, body);
+        });
     }
 
     /// <summary>A released employee's memory is archived and cannot be written until a rehire (UC-113 A1).</summary>
@@ -240,6 +283,7 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
                 CreatedAt = now,
                 UpdatedAt = now,
                 LastReviewedAt = now,
+                Times = from.Sum(f => Math.Max(1, f.Times)),
             };
             db.EmployeeMemories.Add(into);
             db.EmployeeMemories.RemoveRange(from);
@@ -415,5 +459,5 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
 
     /// <summary>Served as a person reads it (MemoryText) — entries kept from before that rule too.</summary>
     public static MemoryEntryView View(EmployeeMemoryRecord m, string scope) => new(
-        m.Id, m.EmployeeId, scope, MemoryText.Readable(m.Title), MemoryText.Readable(m.Body), m.Kind, m.SourceRunId, m.CreatedAt, m.UpdatedAt, m.LastReviewedAt, m.ArchivedAt is not null);
+        m.Id, m.EmployeeId, scope, MemoryText.Readable(m.Title), MemoryText.Readable(m.Body), m.Kind, m.SourceRunId, m.CreatedAt, m.UpdatedAt, m.LastReviewedAt, m.ArchivedAt is not null, Math.Max(1, m.Times));
 }

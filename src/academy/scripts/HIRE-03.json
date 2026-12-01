@@ -14,13 +14,13 @@
         },
         {
           "click": {
-            "text": "Hire Lark"
+            "text": "Hire Lark anyway"
           }
         }
       ],
       "highlight": {
         "text": "Hire Lark at about 300 credits a month?",
-        "note": "Pressing “Hire Lark” asks once more, with the cost."
+        "note": "Lark is more than the budget has room for, so editing the proposal is the main choice; pressing “Hire Lark anyway” asks once more, with the cost."
       }
     },
     {
@@ -107,7 +107,7 @@
             },
             {
               "click": {
-                "text": "Hire Lark"
+                "text": "Hire Lark anyway"
               }
             },
             {
@@ -146,7 +146,7 @@
           "act": [
             {
               "click": {
-                "text": "Hire Lark"
+                "text": "Hire Lark anyway"
               }
             },
             {

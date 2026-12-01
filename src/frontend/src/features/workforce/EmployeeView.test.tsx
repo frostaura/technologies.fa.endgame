@@ -146,6 +146,40 @@ describe("EmployeeView", () => {
     expect(screen.getByText("Standard, for reading and judging (research)")).toBeTruthy();
   });
 
+  it("reads a memory written as machine text as a person would, with repeats shown once and counted (real-stack review 5, #1)", async () => {
+    const title = "Sent back: The home page shows a line ab … e loaded. Update `docs/app.md` list-every-book feature row to mention the count.";
+    const lesson = (id: string, order: string) => ({ ...MEMORY[0], id, kind: "lesson", title, body: `Requirement r2 is marked met, but its evidence names no call_app call that was made (calls made: ${order}).` });
+    const memory = [lesson("t1", "GET api/books, POST api/books"), lesson("t2", "POST api/books, GET api/books"), lesson("t3", "GET api/books, POST api/books"), lesson("t4", "POST api/books, GET api/books")];
+    stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory": json(memory) });
+    const { store } = renderWithStore(<EmployeeView employeeId="e1" />);
+    store.dispatch(modeSet("normal"));
+    const entries = await screen.findByRole("list", { name: "Memory entries" });
+    const rows = within(entries).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    const row = rows[0] as HTMLElement;
+    expect(row.textContent).toContain("Sent back: The home page shows a line…");
+    expect(row.textContent).toContain("Requirement r2 is marked met, but its evidence names no call app call that was made.");
+    expect(row.textContent).toContain("· 4 times");
+    expect(row.textContent).not.toMatch(/`|ab … e|api\/books|call_app|docs\/app\.md/);
+    // The code behind it is technical mode's alone.
+    expect(within(row).queryByRole("button", { name: "Show the evidence" })).toBeNull();
+  });
+
+  it("says every figure of recent work with its unit (console-small 5 #27)", async () => {
+    const tasks = [
+      { ...TASKS[0], id: "ta", title: "Estimated and done", actualCredits: 8, estimateCredits: 8 },
+      { ...TASKS[0], id: "tb", title: "Done with no estimate", actualCredits: 1.8, estimateCredits: null },
+      { ...TASKS[0], id: "tc", title: "Only estimated", status: "todo", actualCredits: null, estimateCredits: 2.4 },
+    ];
+    stub(json(employeeDetailFixture()), { "GET /api/tasks": json(tasks) });
+    renderWithStore(<EmployeeView employeeId="e1" />);
+    await screen.findByRole("link", { name: "Estimated and done" });
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("8 of 8 credits estimated");
+    expect(text).toContain("1.8 credits");
+    expect(text).toContain("2.4 credits estimated");
+  });
+
   it("shows an empty memory and a memory that failed to load, distinctly", async () => {
     stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory": json([]) });
     const first = renderWithStore(<EmployeeView employeeId="e1" />);

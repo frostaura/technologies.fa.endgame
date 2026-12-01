@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { BudgetLine } from "@/store/types";
-import { capAbove, foldLoneApps, noCapLine, paceLine } from "./creditsModel";
+import { capAbove, foldLoneApps, monthSoFar, noCapLine, paceLine } from "./creditsModel";
 
 describe("paceLine", () => {
   it("never says about 0 months", () => {
     expect(paceLine({ balance: 0, monthsLeftAtPace: 0, overdraft: null })).toBe("Nothing is left to spend, and there is no overdraft, so work waits for a top-up.");
-    expect(paceLine({ balance: 50, monthsLeftAtPace: 0.3, overdraft: null })).toBe("At this month’s pace, it runs out within the month.");
-    expect(paceLine({ balance: 500, monthsLeftAtPace: 3.4, overdraft: null })).toBe("At this month’s pace, about 3 months.");
-    expect(paceLine({ balance: 500, monthsLeftAtPace: null, overdraft: null })).toContain("no pace to project");
+    expect(paceLine({ balance: 50, monthsLeftAtPace: 0.3, overdraft: null })).toBe("At the last 30 days’ pace, it runs out within the month.");
+    expect(paceLine({ balance: 500, monthsLeftAtPace: 3.4, overdraft: null })).toBe("At the last 30 days’ pace, about 3 months.");
+    expect(paceLine({ balance: 500, monthsLeftAtPace: null, overdraft: null })).toBe("Not enough spending yet to say how long it lasts.");
+    // The window and the rate it projects from are named (real-stack review 5, #2).
+    expect(paceLine({ balance: 4977, monthsLeftAtPace: 331.8, overdraft: null, paceDays: 30, dailyAtPace: 0.5 })).toBe("At the last 30 days’ pace (0.5 credits a day), about 332 months.");
+    expect(paceLine({ balance: 600, monthsLeftAtPace: 10, overdraft: null, paceDays: 10, dailyAtPace: 2 })).toBe("At the last 10 days’ pace (2 credits a day), about 10 months.");
   });
 
   it("says what is left of the overdraft when below zero, using the tighter of the two limits", () => {
@@ -57,5 +60,13 @@ describe("a project that is its one app (console-desktop 24, real-stack 35)", ()
     const notes = folded.find((l) => l.scope === "n/l/notes");
     expect(notes?.asApp).toBe(true);
     expect(notes?.appId).toBe("a1");
+  });
+});
+
+describe("monthSoFar (real-stack review 5, #2)", () => {
+  it("names the days this month covers, from the month's first in UTC", () => {
+    expect(monthSoFar("2026-12-01T00:00:00Z", new Date("2026-12-01T09:30:00Z"))).toBe("1 Dec so far");
+    expect(monthSoFar("2026-12-01T00:00:00Z", new Date("2026-12-15T09:30:00Z"))).toBe("1–15 Dec");
+    expect(monthSoFar(null)).toBeNull();
   });
 });

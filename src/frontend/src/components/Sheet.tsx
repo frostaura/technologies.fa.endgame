@@ -97,8 +97,11 @@ export function Sheet({
           side === "bottom" &&
             "inset-x-0 bottom-0 max-h-sheet rounded-t-lg pb-safe-b motion-safe:animate-sheet rail:inset-x-auto rail:bottom-auto rail:right-2 rail:top-2 rail:max-h-sheet-side rail:w-full rail:max-w-popover rail:rounded-lg rail:border rail:pb-0 rail:pr-safe-r",
           side === "full" && "inset-0 pb-safe-b pt-safe-t motion-safe:animate-sheet",
-          side === "side" && "inset-y-0 right-0 w-full max-w-dock border-l pb-safe-b pt-safe-t motion-safe:animate-slide",
+          side === "side" && "bottom-0 right-0 w-full max-w-dock border-l pb-safe-b motion-safe:animate-slide",
         )}
+        // A drawer from the side starts under the header, as the docked pane does on a laptop: one top rule at 768 and
+        // at 1,024, never over the bar at one width and under it at the other (conversation 5 #9).
+        style={side === "side" ? { top: "calc(var(--shell-chrome, 0px) + var(--demo-strip, 0px))" } : undefined}
       >
         {side === "bottom" && <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong rail:hidden" />}
         {hideTitle ? (

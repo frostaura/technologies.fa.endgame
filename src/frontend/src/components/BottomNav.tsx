@@ -49,7 +49,8 @@ export function BottomNav({ items, label = "Main" }: { items: NavItem[]; label?:
                 {item.icon}
               </span>
               {item.figure ? (
-                <span aria-hidden data-nav-figure="" className={cn("max-w-full truncate text-xs font-semibold leading-tight tabular-nums", item.figure.tone === "bad" ? "text-attention-text" : item.current ? "text-primary" : "text-ink")}>
+                // In the same weight and colour as every other tab's word (console-small 5 #4): only a real limit turns it red.
+                <span aria-hidden data-nav-figure="" className={cn("max-w-full truncate text-xs font-medium leading-tight tabular-nums", item.figure.tone === "bad" && "text-attention-text")}>
                   {item.figure.text}
                 </span>
               ) : (

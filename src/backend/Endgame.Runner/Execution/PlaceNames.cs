@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Endgame.Harness.Kernel;
 
 namespace Endgame.Runner.Execution;
@@ -8,7 +9,7 @@ namespace Endgame.Runner.Execution;
 /// the levels its cascade passes through (organisation, division, project, app) and, once <see cref="With"/> has read them,
 /// every division, project and app beneath its scope (C-1: an app beneath an organisation-level conversation read "Web").
 /// </summary>
-public sealed class PlaceNames
+public sealed partial class PlaceNames
 {
     /// <summary>The levels on the path down to the scope, from its cascade.</summary>
     private readonly IReadOnlyList<(string Level, string Path, string Name)> levels;
@@ -87,10 +88,47 @@ public sealed class PlaceNames
             return known.Name;
         }
 
-        var slug = path.TrimEnd('/').Split('/')[^1];
+        // An app nothing names reads as its project ("Book club", never "Web": real-stack 5 #20): the app's own slug is
+        // usually what it is ("web", "api"), not what the owner calls it.
+        var parts = path.TrimEnd('/').Split('/');
+        if (parts.Length >= 4 && places.FirstOrDefault(l => l.Path == string.Join('/', parts[..^1])).Name is { Length: > 0 } project)
+        {
+            return project;
+        }
+
+        if (parts.Length >= 4)
+        {
+            return Name(string.Join('/', parts[..^1]));
+        }
+
+        var slug = parts[^1];
         var words = slug.Split('-', StringSplitOptions.RemoveEmptyEntries);
         return words.Length == 0 ? path : string.Join(' ', words.Select((w, i) => i == 0 ? char.ToUpperInvariant(w[0]) + w[1..] : w));
     }
+
+    /// <summary>
+    /// A reply as the owner reads it: a place's path the model wrote anyway — in code ticks or bare — said as the place's
+    /// name, and no space left inside a bracket around it ("( `frostaura/community/book-club/web` )" → "(Book club)",
+    /// real-stack 5 #19). Links (whose targets start with "/") are left as they are.
+    /// </summary>
+    public string Spoken(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var org = levels.FirstOrDefault(l => l.Level == "organisation").Path is { Length: > 0 } o ? o : levels.FirstOrDefault().Path?.Split('/')[0];
+        if (string.IsNullOrEmpty(org))
+        {
+            return text;
+        }
+
+        var path = $"{Regex.Escape(org)}(?:/[a-z0-9][a-z0-9-]*)*";
+        var s = Regex.Replace(text, $@"`\s*({path})/?\s*`", m => Name(m.Groups[1].Value));
+        s = Regex.Replace(s, $@"(?<![\w/.\-\]])({Regex.Escape(org)}/[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*)(?![\w/])", m => Name(m.Groups[1].Value));
+        return BracketSpace().Replace(s, m => $"({m.Groups[1].Value.Trim()})");
+    }
+
+    /// <summary>A bracket with a space just inside it, on either side.</summary>
+    [GeneratedRegex(@"\((\s+[^()\n]*?|[^()\n]*?\s+)\)")]
+    private static partial Regex BracketSpace();
 
     /// <summary>The level of a place, when something names it.</summary>
     public string? Level(string path) => places.FirstOrDefault(l => l.Path == path).Level is { Length: > 0 } level ? level : null;
