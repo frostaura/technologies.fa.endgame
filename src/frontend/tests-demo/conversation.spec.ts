@@ -134,19 +134,24 @@ test.describe("the work card", () => {
     await expect(card.getByText("Needs you")).toHaveCount(0);
     await expect(card.locator("[data-open-part]")).toHaveCount(0);
     await expect(card.locator("[data-card-approval=in-card]")).toBeVisible();
-    // Each part's state sits on its own row's line: its top within the row's first line.
-    const tops = await card.locator("[data-part-state] > div > button").evaluateAll((rows) => rows.map((r) => {
-      const name = (r.querySelector("span") as HTMLElement).getBoundingClientRect().top;
-      const tag = (r.querySelector("[class*=rounded]") as HTMLElement).getBoundingClientRect().top;
-      return Math.abs(name - tag);
+    // Each part's tag sits UNDER its name, on the name's left edge, so the name has the row's whole width (conversation 11).
+    const rows = await card.locator("[data-part-state] > div > button").evaluateAll((all) => all.map((r) => {
+      const column = r.firstElementChild as HTMLElement;
+      const name = (column.children[0] as HTMLElement).getBoundingClientRect();
+      const tag = (column.children[1] as HTMLElement).getBoundingClientRect();
+      return { below: tag.top >= name.bottom - 1, edge: Math.abs(tag.left - name.left) };
     }));
-    for (const gap of tops) expect(gap).toBeLessThan(8);
+    for (const r of rows) {
+      expect(r.below, "a part's tag beside its name squeezes the name").toBe(true);
+      expect(r.edge).toBeLessThanOrEqual(1);
+    }
     await holdsInside(page, "[data-work-card]");
   });
 
   test("over its estimate and when it fails, the card says so plainly and keeps everything inside it", async ({ page }) => {
     await open(page, "talk-over-estimate", 1512, 1400);
-    await expect(page.locator("[data-credit-meter=over] [data-estimate-tick]")).toBeVisible();
+    // Ended over its estimate: said in words, the overrun in red (conversation 8).
+    await expect(page.locator("[data-credit-meter=over] [data-cost]")).toContainText(/ over$/);
     await holdsInside(page, "[data-work-card]");
     await open(page, "talk-card-failed", 1512, 1400);
     await expect(page.locator("[data-failure]")).toContainText(/Part \d of \d did not pass/);
@@ -491,6 +496,188 @@ test.describe("round six", () => {
       const b = await page.locator(sel).boundingBox();
       expect((b?.x ?? 0) - (rail?.x ?? 0), `${sel} touches the rail's left edge`).toBeGreaterThanOrEqual(8);
       expect((rail?.x ?? 0) + (rail?.width ?? 0) - ((b?.x ?? 0) + (b?.width ?? 0)), `${sel} touches the window's edge`).toBeGreaterThanOrEqual(8);
+    }
+  });
+});
+
+/** The round-six review of the pane (visual-review-6): what it found, held as measured rules. */
+test.describe("round seven", () => {
+  /** What is pinned in the visible thread, against the thread and the card it belongs to. */
+  async function pinned(page: Page) {
+    return page.evaluate(() => {
+      const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
+      const area = log.getBoundingClientRect();
+      // Anything held in place in the thread: a sticky box drawn inside it.
+      const held = [...log.querySelectorAll<HTMLElement>("*")].filter((e) => getComputedStyle(e).position === "sticky" && e.getBoundingClientRect().height > 0);
+      return held.map((e) => {
+        const card = e.closest("[data-work-card]") as HTMLElement | null;
+        const head = card?.querySelector("header")?.getBoundingClientRect();
+        const r = e.getBoundingClientRect();
+        return { height: r.height, top: r.top, threadHeight: area.height, headBottom: head?.bottom ?? -Infinity, isPin: e.hasAttribute("data-approval-pin") };
+      });
+    });
+  }
+
+  /** Rule (conversation 1, HIGH, three rounds): only a one-row bar is ever pinned, never over its card's head, at most 40% of the thread. */
+  async function pinRule(page: Page, where: string) {
+    for (const p of await pinned(page)) {
+      expect(p.isPin, `${where}: something other than the one-row answer bar is pinned`).toBe(true);
+      expect(p.height, `${where}: the pinned bar is more than one row`).toBeLessThanOrEqual(60);
+      expect(p.height, `${where}: the pinned bar takes more than 40% of the thread`).toBeLessThanOrEqual(p.threadHeight * 0.4);
+      expect(p.top, `${where}: the pinned bar covers its card's head`).toBeGreaterThanOrEqual(p.headBottom - 1);
+    }
+  }
+
+  for (const [w, h, full] of [
+    [1280, 800, false],
+    [1512, 900, true],
+  ] as const)
+    test(`a plan approval pins one row at most, never over its card, as the thread is scrolled and read (${w}${full ? ", full width" : ""}, conversation 1)`, async ({ page }) => {
+      await open(page, "talk-plan-approval", w, h);
+      if (full) await page.getByRole("button", { name: "Open full width" }).click();
+      await page.waitForTimeout(600);
+      const log = page.locator("[data-thread]").last();
+      for (let step = 0; step < 8; step++) {
+        await pinRule(page, `scrolled up ${step * 80} px`);
+        await log.evaluate((t) => (t.scrollTop -= 80));
+        await page.waitForTimeout(120);
+      }
+      // Read all of it, a note typed: the answer stays in the card, Approve and Decline reachable in it.
+      await log.evaluate((t) => (t.scrollTop = t.scrollHeight));
+      await page.getByRole("button", { name: "Read all of it" }).first().click();
+      await page.getByLabel("Add a note (optional)").first().fill("Keep the waitlist short.");
+      await page.waitForTimeout(200);
+      await pinRule(page, "read all, a note typed");
+      const approve = page.locator("[data-card-approval=in-card] [data-approval-actions]").getByRole("button", { name: "Approve" });
+      await approve.scrollIntoViewIfNeeded();
+      await expect(approve).toBeInViewport();
+      // Once the card's own answer is in sight, nothing is pinned.
+      await page.waitForTimeout(200);
+      await expect(page.locator("[data-approval-pin]:visible")).toHaveCount(0);
+    });
+
+  test("at 768 the drawer pins nothing over the card either (conversation 1)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 768, 1024);
+    await page.getByRole("button", { name: /^Talk/ }).first().click();
+    await page.waitForTimeout(600);
+    await pinRule(page, "768");
+  });
+
+  test("a keyboard never lands on something hidden under the pinned bar (conversation 2)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1280, 800);
+    await page.getByLabel("Message Northwind").click();
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press("Shift+Tab");
+      await page.waitForTimeout(80);
+      const r = await page.evaluate(() => {
+        const a = document.activeElement as HTMLElement;
+        const pin = document.querySelector<HTMLElement>("[data-approval-pin]");
+        if (!pin || pin.hidden || pin.contains(a) || !a.closest("[data-thread]")) return null;
+        return { bottom: a.getBoundingClientRect().bottom, pinTop: pin.getBoundingClientRect().top, what: (a.textContent ?? "").slice(0, 30) };
+      });
+      if (r) expect(r.bottom, `"${r.what}" is focused under the pinned bar`).toBeLessThanOrEqual(r.pinTop + 1);
+    }
+  });
+
+  test(`"An answer is waiting" focuses the card's heading, never Approve (conversation 4)`, async ({ page }) => {
+    await open(page, "talk-long-history", 1280, 800);
+    await page.locator("[data-waiting-above]").click();
+    const focused = await page.evaluate(() => ({ tag: document.activeElement?.tagName ?? "", text: (document.activeElement?.textContent ?? "").trim() }));
+    expect(focused.tag).toMatch(/^H[2-4]$/);
+    expect(focused.text).not.toBe("Approve");
+  });
+
+  test(`"Send again" sends in place: one bubble, no notice left, no copy (conversation 23)`, async ({ page }) => {
+    await open(page, "talk-not-sent", 1280, 800);
+    const box = page.getByLabel("Message Northwind");
+    await box.fill("How are the apps doing?");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("button", { name: "Send again" }).click();
+    await expect(page.locator("[data-not-sent]")).toHaveCount(0);
+    await expect(page.locator("[data-own-message]", { hasText: "How are the apps doing?" })).toHaveCount(1);
+  });
+
+  test("the thread follows the person's own send with pictures through to the answer (conversation 22)", async ({ page }) => {
+    await open(page, "quiet", 1280, 800);
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mNk+M9Qz0AEYBxVSF+FAP5FDvcfRYWgAAAAAElFTkSuQmCC", "base64");
+    await page.locator('input[type="file"]').first().setInputFiles([
+      { name: "court-a.png", mimeType: "image/png", buffer: png },
+      { name: "court-b.png", mimeType: "image/png", buffer: png },
+    ]);
+    await expect(page.locator("[data-attachment-chip=ready]")).toHaveCount(2);
+    await page.getByLabel("Message Northwind").fill("What do you see in these?");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.waitForTimeout(5000);
+    await expect(page.getByRole("button", { name: "New reply" })).toHaveCount(0);
+    const gap = await page.locator("[data-thread]").last().evaluate((t) => t.scrollHeight - t.scrollTop - t.clientHeight);
+    expect(gap, "the thread stopped above the answer").toBeLessThanOrEqual(2);
+    // Two pictures are a compact block, two across: never two full-width tiles (conversation 21).
+    const tiles = await page.locator("[data-sent-image]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tiles).size).toBe(1);
+  });
+
+  for (const w of [1280, 375] as const)
+    test(`the steps row is one line at ${w} (conversation 15, 16; real-stack 31)`, async ({ page }) => {
+      await open(page, "talk-long-history", w, 812);
+      if (w < 640) {
+        await page.getByRole("button", { name: /^Talk/ }).first().click();
+        await page.waitForTimeout(400);
+      }
+      const rows = await page.locator("[data-steps]:visible").evaluateAll((els) => els.map((e) => {
+        const words = e.querySelector("span.truncate") as HTMLElement;
+        const line = parseFloat(getComputedStyle(words).lineHeight);
+        return { lines: Math.round(words.getBoundingClientRect().height / line), clipped: words.scrollWidth > words.clientWidth, title: (e.querySelector("[title]") as HTMLElement | null)?.title ?? "" };
+      }));
+      expect(rows.length).toBeGreaterThan(0);
+      for (const r of rows) {
+        expect(r.lines, "the steps row wraps").toBe(1);
+        // Cut, it keeps the whole of it in its tooltip.
+        if (r.clipped) expect(r.title.length).toBeGreaterThan(0);
+      }
+    });
+
+  test("a part that needs a look is not counted done, its task agrees, and every plan has its track (conversation 6, 7)", async ({ page }) => {
+    await open(page, "talk-part-states", 1512, 1400);
+    const look = page.locator("[data-work-card]", { has: page.locator("[data-needs-look]") });
+    await expect(look.locator("[data-parts-done]")).toHaveText(/^0 of 1 part done · 1 needs a look$/);
+    await expect(look.locator("[data-status-chip]")).toHaveText("Needs a look");
+    for (const card of await page.locator("[data-work-card]").all()) await expect(card.locator("[data-plan-track]")).toHaveCount(1);
+    await look.getByRole("button", { name: "Show" }).click();
+    await expect(look.getByText("Did not succeed")).toHaveCount(0);
+  });
+
+  test("ended work says its cost in words, never a bar a few percent full (conversation 8)", async ({ page }) => {
+    await open(page, "talk-retry-carried", 1512, 1400);
+    const card = page.locator("[data-work-card][data-status=finished]").last();
+    await expect(card.locator("[role=meter]")).toHaveCount(0);
+    await expect(card.locator("[data-cost]")).toHaveText(/^Cost [\d.,]+ · estimate about /);
+  });
+
+  test("a card's words share one left edge (conversation 10)", async ({ page }) => {
+    await open(page, "talk-over-estimate", 1512, 1400);
+    const edges = await page.locator("[data-work-card] header").last().evaluate((h) => {
+      const left = (sel: string) => Math.round((h.querySelector(sel) as HTMLElement).getBoundingClientRect().left);
+      return [left("h3"), left("[data-card-meta]"), left("[data-credit-meter]")];
+    });
+    expect(new Set(edges).size).toBe(1);
+  });
+
+  test("full width keeps its side panel with nothing at work, and its column uses the room (conversation 29)", async ({ page }) => {
+    await open(page, "quiet", 2560, 1300);
+    await page.getByRole("button", { name: "Open full width" }).click();
+    await expect(page.locator("[data-full-side]")).toBeVisible();
+    const column = await page.locator("[data-full-column]").boundingBox();
+    expect(column?.width ?? 0).toBeGreaterThanOrEqual(1000);
+    await noSideways(page);
+  });
+
+  test("the header has a hint at every level, never cut (conversation 26, 27; real-stack 33)", async ({ page }) => {
+    for (const scenario of ["talk-plan-approval-app", "talk-plan-approval-employee"]) {
+      await open(page, scenario, 1280, 800);
+      const hint = page.locator("[data-pane-header=docked] h2 + span");
+      await expect(hint).toBeVisible();
+      const cut = await hint.evaluate((e) => e.scrollHeight > e.clientHeight + 1);
+      expect(cut, `${scenario}: the hint is cut`).toBe(false);
     }
   });
 });

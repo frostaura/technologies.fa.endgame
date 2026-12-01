@@ -181,9 +181,11 @@ function usePinnedAnswer(section: RefObject<HTMLElement | null>, bar: RefObject<
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const area = log.getBoundingClientRect();
+        // The bar is held its inset above the thread's padding box, so its foot is measured from there.
+        const pad = parseFloat(getComputedStyle(log).paddingBottom) || 0;
         const actions = (own.querySelector("[data-approval-actions]") ?? own).getBoundingClientRect();
         const head = (card.querySelector("header") ?? card).getBoundingClientRect();
-        const next = pinFits({ areaTop: area.top, areaBottom: area.bottom, actionsBottom: actions.bottom, headBottom: head.bottom, cardTop: card.getBoundingClientRect().top });
+        const next = pinFits({ areaTop: area.top, areaBottom: area.bottom - pad, actionsBottom: actions.bottom, headBottom: head.bottom, cardTop: card.getBoundingClientRect().top });
         if (next !== on) {
           on = next;
           setShown(next);
