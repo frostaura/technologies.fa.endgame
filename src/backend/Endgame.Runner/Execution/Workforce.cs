@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Endgame.Harness.Events;
 using Endgame.Harness.Kernel;
 using Endgame.Harness.Model;
