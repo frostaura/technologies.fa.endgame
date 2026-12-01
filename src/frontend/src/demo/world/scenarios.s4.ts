@@ -336,7 +336,7 @@ function employeeAtCap(w: World) {
   const kasper = emp(w, id.kasper);
   kasper.jobDescription.monthlyCreditLimit = 190;
   record(w, kasper.id).cost.monthCredits = 190;
-  w.notifications.unshift({ id: uuidFor("notification:s4:kasper-cap"), kind: "budget.cap", severity: "urgent", title: "Kasper reached their monthly budget", detail: "190 of 190 credits spent this month. They stop until it is raised or the month turns.", scope: COURT, subject: { kind: "employee", id: kasper.id }, createdAt: ago(25), read: false, emailedAt: null, organisation: ORG });
+  w.notifications.unshift({ id: uuidFor("notification:s4:kasper-cap"), kind: "budget.cap", severity: "urgent", title: "Kasper reached their monthly budget", detail: `190 of 190 credits spent in ${new Date(ago(25)).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}. They stop until it is raised or the month turns.`, scope: COURT, subject: { kind: "employee", id: kasper.id }, createdAt: ago(25), read: false, emailedAt: null, organisation: ORG });
 }
 
 /** Learning works under checkpoints, so idle Ruth is held for a person; Ivo, idle in Operations under auto-mode, was let go by the sweep an hour ago. */

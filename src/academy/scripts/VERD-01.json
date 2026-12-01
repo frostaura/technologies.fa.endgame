@@ -138,13 +138,13 @@
       "step": 9,
       "kind": "demo",
       "highlight": {
-        "text": "The verdict is ready",
-        "note": "The run finishes: “The verdict is ready”, with “Read it”."
+        "text": "The work that followed",
+        "note": "The run finishes and says what was decided: auto-mode chose to build it, with “Watch it” leading to the build."
       },
       "act": [
         {
           "wait": {
-            "text": "The verdict is ready"
+            "text": "The work that followed"
           }
         }
       ]

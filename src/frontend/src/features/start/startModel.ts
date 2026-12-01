@@ -50,13 +50,15 @@ export function researchPromise(autonomy: Autonomy | null): string {
  * What work started at `scope` may spend now: what the organisation can still spend (its balance plus its overdraft
  * room, less what is held for work in flight), and no more than the room left under the tightest cap on the way up.
  */
-export function roomFor(credits: Pick<Credits, "available" | "heldCredits" | "budgets">, scope: string): number {
+export function roomFor(credits: Pick<Credits, "available" | "budgets">, scope: string): number {
   const parts = scope.split("/");
   const chain = parts.map((_, i) => parts.slice(0, i + 1).join("/"));
   const caps = credits.budgets.filter((b) => b.level !== "employee" && b.capCredits !== null && chain.includes(b.scope)).map((b) => (b.capCredits ?? 0) - b.spentCredits);
   // An older control plane that sends no `available` says nothing about room: nothing is claimed.
   if (!Number.isFinite(credits.available)) return Number.POSITIVE_INFINITY;
-  return Math.max(0, Math.min(credits.available - (credits.heldCredits ?? 0), ...caps));
+  // `available` is already net of what is held for work in flight: taking `heldCredits` off again said 5,176 here against the
+  // hire page's 5,177 for one organisation (real-stack 4).
+  return Math.max(0, Math.min(credits.available, ...caps));
 }
 
 /**

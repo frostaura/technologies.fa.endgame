@@ -1,4 +1,4 @@
-import { formatCredits, formatNumber } from "@/lib/format";
+import { capitalise, formatCredits, formatNumber } from "@/lib/format";
 import { ESTIMATE_FLOOR } from "@/lib/estimates";
 import { isPlain, plainOrNull, withoutPaths } from "@/lib/plain";
 
@@ -248,6 +248,10 @@ export function deriveRun(events: readonly RunEvent[]): DerivedRun {
   const approvals = new Map<string, DerivedApproval>();
   const openReservations = new Map<string, number>();
   let anonymousReservation = 0;
+  // What repairs used, from each call's own settlement — the source the parts' "not charged" figures add up from, so the
+  // card and the parts can never disagree (desktop 21). A log with no calls in it falls back to the scored figure.
+  let repairs = 0;
+  let scoredFree: number | null = null;
 
   for (const e of events) {
     const p = e.payload ?? {};
@@ -325,6 +329,7 @@ export function deriveRun(events: readonly RunEvent[]): DerivedRun {
       case "model.replied": {
         run.modelCalls += 1;
         if (p.billable !== false) run.settledCredits += num(p, "settledCredits") ?? 0;
+        else repairs += num(p, "settledCredits") ?? 0;
         const callId = str(p, "callId");
         if (callId) openReservations.delete(callId);
         else anonymousReservation = Math.max(0, anonymousReservation - (num(p, "reservedCredits") ?? anonymousReservation));
@@ -387,7 +392,7 @@ export function deriveRun(events: readonly RunEvent[]): DerivedRun {
       case "estimate.scored": {
         const scored = readScored(p);
         if (scored) run.scored = scored;
-        run.notCharged = num(p, "nonBillableCredits") ?? run.notCharged;
+        scoredFree = num(p, "nonBillableCredits") ?? scoredFree;
         break;
       }
       case "message": {
@@ -417,6 +422,7 @@ export function deriveRun(events: readonly RunEvent[]): DerivedRun {
     }
   }
 
+  run.notCharged = run.modelCalls > 0 ? repairs : (scoredFree ?? 0);
   run.tasks = [...tasks.values()];
   settleTasks(run.tasks, run.status);
   run.approvals = [...approvals.values()];
@@ -505,7 +511,7 @@ export function refusalStep(p: Record<string, unknown>): Pick<TraceStep, "tone" 
 /** `run.finished`'s reason when the credit budget ran out (`WorkflowOutcome.BudgetReason`). */
 export const BUDGET_REASON = "budget_exhausted";
 
-export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) => string | null = () => null): TraceStep | null {
+export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) => string | null = () => null, stopped = false): TraceStep | null {
   const p = e.payload ?? {};
   const technical = mode === "technical";
   const base = { seq: e.seq, at: e.at, raw: technical ? JSON.stringify(p, null, 2) : null, credits: null as string | null, detail: null as string | null };
@@ -525,7 +531,7 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
       const budget = outcome === "failed" && str(p, "reason") === BUDGET_REASON;
       const title = declined ? "Not started: you declined it" : budget ? "Stopped: the budget ran out" : outcome === "failed" ? "Stopped: it did not succeed" : outcome === "cancelled" ? "Cancelled" : "Finished";
       const detail = technical ? [str(p, "summary"), str(p, "detail")].filter(Boolean).join("\n\n") || null : str(p, "summary");
-      return { ...base, tone: declined ? "quiet" : outcome === "failed" ? "attention" : "money", icon: "health", title, detail, credits: totals ? credits(num(totals, "credits")) : null };
+      return { ...base, tone: declined ? "quiet" : outcome === "failed" ? "attention" : "money", icon: "health", title, detail, credits: technical && totals ? credits(num(totals, "credits")) : null };
     }
     case "plan.proposed":
       return { ...base, tone: "factory", icon: "plan", title: "Proposed the plan", detail: str(p, "summary") };
@@ -590,7 +596,9 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
     case "evaluation.failed":
       return { ...base, tone: "attention", icon: "evaluate", title: `Checked and failed: ${itemName(p, planItem, mode)}`, detail: evaluationDetail(p, mode) };
     case "estimate.made":
-      return { ...base, tone: "money", icon: "credits", title: str(p, "stage") === "plan" ? "Estimated the cost again, from the plan" : "Estimated the cost", credits: credits(num(p, "credits")) };
+      return { ...base, tone: "money", icon: "credits", title: str(p, "stage") === "plan" ? "Estimated the cost again, from the plan" : "Estimated the cost",
+        // An estimate is not a charge: in the charges column it was added up with them (real-stack 3), so it is said in words.
+        ...(technical ? { credits: credits(num(p, "credits")) } : { detail: num(p, "credits") !== null ? `About ${formatCredits(num(p, "credits") ?? 0)}` : null }) };
     case "estimate.scored": {
       const scored = readScored(p);
       return {
@@ -598,7 +606,7 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
         tone: "money",
         icon: "credits",
         title: "Scored the estimate",
-        detail: scored ? `Estimated ${formatNumber(scored.estimated)}, cost ${formatNumber(scored.actual)} (${accuracy(scored.estimated, scored.actual)})` : null,
+        detail: scored ? scoredWords(scored, stopped).sentence : null,
       };
     }
     case "message":
@@ -775,6 +783,26 @@ export function estimateName(figure: number, first: number | null, planned: numb
 
 /** `PlanRequirement.PublicOnlyNote`'s sentence inside the plan message. */
 const PUBLIC_ONLY = /[^.!?]*\bonce you make the app public\b[^.!?]*[.!?]/i;
+
+/**
+ * How an estimate scored, in every place it is said: the cost card's slot and the step that scored it. Work that stopped
+ * part-way did not do what was estimated, so being under it is no saving and is not scored (small 35); being over it is, and
+ * the figure is shown in both places (real-stack 2).
+ */
+export function scoredWords(scored: { estimated: number; actual: number }, stopped: boolean): { value: string | null; caption: string; sentence: string } {
+  const word = accuracy(scored.estimated, scored.actual);
+  const tiny = scored.estimated < ESTIMATE_FLOOR;
+  const est = formatNumber(scored.estimated);
+  const cost = formatNumber(scored.actual);
+  if (stopped && (tiny || scored.actual <= scored.estimated))
+    return { value: null, caption: `Stopped at ${cost} of ${est}`, sentence: `Stopped at ${cost} of an estimated ${est}` };
+  if (tiny) return { value: null, caption: capitalise(word), sentence: `Estimated ${est}, cost ${cost} (${word})` };
+  return {
+    value: word === "on the estimate" ? "Exact" : word,
+    caption: stopped ? `Stopped at ${cost} of ${est}` : `Cost ${cost} against ${est}`,
+    sentence: `Estimated ${est}, cost ${cost} (${word})${stopped ? ", and it stopped before it finished" : ""}`,
+  };
+}
 
 export function accuracy(estimated: number, actual: number): string {
   if (estimated <= 0) return "no estimate";

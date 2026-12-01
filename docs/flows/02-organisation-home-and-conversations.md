@@ -724,7 +724,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 
 ### ONT-04 Read either view on a phone or with a screen reader
 - **Who:** any member.
-- **Starts at:** as ONT-02 / ONT-03, on a phone (or any width, for a screen reader). On a phone the three view tabs read "Organisation", "Who works" and "Data flow" (their full names are read out).
+- **Starts at:** as ONT-02 / ONT-03, on a phone (or any width, for a screen reader). On a phone the three view tabs read "Divisions", "Who works" and "Data flow" (their full names are read out).
 - **Needs:** —
 - **Level:** Foundation · **Learn first:** ONT-01 · **What you learn:** both views are made for a phone too, and read aloud as they are seen.
 - **Steps:**
@@ -1374,7 +1374,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Needs:** —
 - **Level:** Core · **Learn first:** SYS-01 · **What you learn:** normal mode answers whether Endgame is working; naming its services is technical detail.
 - **Steps:**
-  1. The breadcrumb reads "System". The page is titled "Is Endgame working?" and answers in plain words, never naming a service: "Everything is working" (tagged Healthy) or "Part of Endgame is not answering" (tagged Needs attention, with what that means while it lasts), the figures "Parts answering" ("7 of 8"), "Last checked" and "Checked again"; then "What each part does for you", each part named by what it does ("Opening your apps", "Research, building and changes", "Everything that is stored", …) and tagged "Working" or "Not answering", what is not answering first; and beside it "Which part, and why" with "Switch to technical mode".
+  1. The breadcrumb reads "System". The page is titled "Is Endgame working?" and answers in plain words, never naming a service: "Everything is working" (tagged Healthy) or "Part of Endgame is not answering" (tagged Needs attention, with what that means while it lasts), the figures "Parts answering" ("7 of 8") and "Not answering" side by side, and under them when it was asked ("Checked just now"); then "What each part does for you", each part named by what it does ("Opening your apps", "Research, building and changes", "Everything that is stored", …) and tagged "Working" or "Not answering", what is not answering first; and beside it "Which part, and why" with "Switch to technical mode".
   2. Selecting the button switches mode and shows SYS-03 in place.
 - **You know it worked when:** the heading "System status" appears.
 - **Variations and refusals:** none further.

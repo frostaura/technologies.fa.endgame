@@ -22,7 +22,9 @@ async function open(page: Page, scenario: string, route?: string) {
   if (route) await page.evaluate((r) => (window as unknown as { endgameDemo: { goto: (a: { route: string }) => Promise<void> } }).endgameDemo.goto({ route: r }), route);
   await page.evaluate(() => (window as unknown as { endgameDemo: { settled: (ms: number) => Promise<void> } }).endgameDemo.settled(6000));
   // The cards rise into place as the page opens: measure where they settle.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  // Only animations that end are waited on: a live dot's pulse (the pane's "researching") never does, and waiting on it held
+  // every verdict test to the timeout.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => undefined))));
   return problems;
 }
 
@@ -58,7 +60,7 @@ test.describe("a verdict at 1920 × 1080, on real-sized research", () => {
     // Said once: the decision is not repeated in the page beside it.
     await expect(page.getByRole("button", { name: "Overrule and build anyway" })).toHaveCount(1);
     // The evidence flows down two columns, each section the height of what it holds.
-    const lefts = await page.getByRole("group", { name: "The evidence" }).locator(":scope > section").evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
+    const lefts = await page.getByRole("group", { name: "The evidence" }).locator("[data-evidence-item] > section").evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
     expect(lefts.length).toBe(2);
     // Long lists show the first five and say how many there are.
     const products = page.getByRole("list", { name: "Existing products" }).locator(":scope > li");
@@ -137,12 +139,35 @@ test.describe("a verdict on a phone, 375 × 812", () => {
   }
 });
 
+test.describe("a long verdict's columns end together (desktop 25, real-stack 21)", () => {
+  for (const width of [1280, 1512, 2560]) {
+    test(`at ${width} no column of evidence ends far above the other`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(await open(page, "verdict-long")).toEqual([]);
+      const ends = await page.getByRole("group", { name: "The evidence" }).locator("[data-evidence-item]").evaluateAll((els) => {
+        const cols = new Map<string, number>();
+        for (const e of els) {
+          const r = e.getBoundingClientRect();
+          const key = String(Math.round(r.left));
+          cols.set(key, Math.max(cols.get(key) ?? 0, r.bottom));
+        }
+        return [...cols.values()];
+      });
+      // The reviewers measured holes of 700+ px under the short column; placed by measure, the columns end within a section.
+      if (ends.length === 2) expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0)), "a column ends far above the other").toBeLessThan(460);
+      // Sections never overlap: each starts below the one above it in its column.
+      const boxes = await page.getByRole("group", { name: "The evidence" }).locator("[data-evidence-item] > section").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ l: Math.round(r.left), t: r.top, b: r.bottom })));
+      for (const a of boxes) for (const b of boxes) if (a !== b && a.l === b.l && a.t < b.t) expect(b.t, "two sections overlap").toBeGreaterThanOrEqual(a.b + 8);
+    });
+  }
+});
+
 test.describe("a verdict's layout", () => {
   for (const width of [1280, 1512, 1920, 2560]) {
     test(`at ${width} sets the evidence in two columns with level tops, the hero's figures in one row, and the record as one card`, async ({ page }) => {
       await page.setViewportSize({ width, height: 1000 });
       expect(await open(page, "verdict-build")).toEqual([]);
-      const sections = await page.getByRole("group", { name: "The evidence" }).locator(":scope > section").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: Math.round(r.left), top: Math.round(r.top) })));
+      const sections = await page.getByRole("group", { name: "The evidence" }).locator("[data-evidence-item] > section").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: Math.round(r.left), top: Math.round(r.top) })));
       const lefts = [...new Set(sections.map((s) => s.left))];
       expect(lefts.length).toBe(2);
       // Each column starts at the same top.

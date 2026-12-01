@@ -244,8 +244,10 @@ export function activeWork(tree: Tree): { id: string; name: string; activity: st
  * its caption, so the label never wraps to two lines beside one-word labels and pushes its value under theirs (console-small
  * 12, real-stack 29), and the figure still names its period.
  */
-export function monthFigure(credits: number): { value: string; label: string; caption: string } {
-  return { value: formatNumber(credits), label: formatNumber(credits) === "1" ? "credit" : "credits", caption: "this month" };
+export function monthFigure(credits: number): { value: string; label: string; caption?: string } {
+  // Spending, said as such: "Credits 777" beside the header's "Credits 1,840" read as a second balance (desktop 3). One label
+  // and no caption, as every figure beside it, so the row's tiles are one height (small 13).
+  return { value: formatNumber(credits), label: "spent this month" };
 }
 
 export function orgFigures(counts: OrgCounts, monthCredits: number): { value: string; label: string; caption?: string }[] {

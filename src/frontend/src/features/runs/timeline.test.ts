@@ -218,3 +218,14 @@ describe("a refusal says who refused it (R6-1)", () => {
   });
 });
 
+
+describe("article (small 36)", () => {
+  it("names a role with its initialism in capitals, and the article it is said with", async () => {
+    const { article } = await import("./timeline");
+    expect(article("qa engineer")).toBe("a QA engineer");
+    expect(article("QA engineer")).toBe("a QA engineer");
+    expect(article("Software engineer")).toBe("a software engineer");
+    expect(article("ai researcher")).toBe("an AI researcher");
+    expect(article("Engineer")).toBe("an engineer");
+  });
+});

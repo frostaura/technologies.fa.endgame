@@ -220,9 +220,10 @@ describe("roomFor and shortfall (D63)", () => {
       { scope: "acme/tools", name: "Tools", level: "division" as const, depth: 1, spentCredits: 18, capCredits: 20, appId: null },
       { scope: "acme/other", name: "Other", level: "division" as const, depth: 1, spentCredits: 0, capCredits: 1, appId: null },
     ];
-    expect(roomFor({ available: 50, heldCredits: 5, budgets }, "acme")).toBe(45);
-    expect(roomFor({ available: 50, heldCredits: 5, budgets }, "acme/tools")).toBe(2);
-    expect(roomFor({ available: -3, heldCredits: 0, budgets: [] }, "acme")).toBe(0);
+    // What is held is already out of `available`: never taken off twice (real-stack 4, 5,176 against 5,177).
+    expect(roomFor({ available: 45, budgets }, "acme")).toBe(45);
+    expect(roomFor({ available: 45, budgets }, "acme/tools")).toBe(2);
+    expect(roomFor({ available: -3, budgets: [] }, "acme")).toBe(0);
     expect(shortfall(45, 12)).toBeNull();
     expect(shortfall(2, 12)).toMatch(/You have 2 credits to spend here, and this needs about 12 credits\./);
   });

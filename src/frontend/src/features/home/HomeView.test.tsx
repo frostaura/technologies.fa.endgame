@@ -187,8 +187,9 @@ describe("HomeView", () => {
     expect(figure("Division")).toBe("1");
     expect(figure("Employee")).toBe("1");
     // The period is the figure's caption, so its label is one word like its neighbours' (console-small 12).
-    expect(figure("Credits")).toBe("77");
-    expect(within(band).getByText("This month")).toBeTruthy();
+    // Spending is labelled as spending, never "Credits" beside the header's balance (desktop 3).
+    expect(figure("Spent this month")).toBe("77");
+    expect(within(band).queryByText("Credits")).toBeNull();
     expect(screen.getAllByText(/Kit is fixing the export/).length).toBeGreaterThan(0);
   });
 

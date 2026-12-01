@@ -268,7 +268,7 @@ export function Dashboard({ appId, canChange }: { appId: string; canChange: bool
           {view.stale && <Stale reason={view.stale.reason} />}
           {view.data.length === 0 ? (
             <Empty icon="research" title="Nothing is kept on the dashboard yet">
-              Ask a question above, then keep the answer here. It is worked out again from the latest records whenever this page opens.
+              Ask a question under “Ask about this app”, then keep the answer here. It is worked out again from the latest records whenever this page opens.
             </Empty>
           ) : (
             <>
@@ -322,8 +322,8 @@ function SavedCard({ appId, question, canChange, onRefused }: { appId: string; q
       <div className="flex items-start gap-2">
         <h3 className="min-w-0 flex-1 break-words pt-0.5 font-display text-base font-semibold">{question.question}</h3>
         {canChange && !pending && (
-          <Button size="icon" variant="quiet" className="-mr-2 -mt-2" onClick={() => void drop()} aria-label={`Take off “${question.question}”`} title="Take it off the dashboard">
-            <X aria-hidden className="size-4" />
+          <Button size="icon" variant="quiet" className="group -mr-2 -mt-2" onClick={() => void drop()} aria-label={`Take off “${question.question}”`} title="Take it off the dashboard">
+            <X aria-hidden className="size-4 text-ink-muted group-hover:text-primary-hover" />
           </Button>
         )}
       </div>

@@ -154,8 +154,11 @@ describe("describeEvent", () => {
   });
 
   it("writes a step's credits with the one formatter: never \"1 credits\", never more than two decimals", () => {
-    expect(describeEvent(e(16, "estimate.made", { credits: 1 }), "normal")?.credits).toBe("1 credit");
-    expect(describeEvent(e(17, "estimate.made", { credits: 7.4666 }), "normal")?.credits).toBe("7.47 credits");
+    expect(describeEvent(e(16, "estimate.made", { credits: 1 }), "technical")?.credits).toBe("1 credit");
+    expect(describeEvent(e(17, "estimate.made", { credits: 7.4666 }), "technical")?.credits).toBe("7.47 credits");
+    // In normal mode an estimate is said in words, never in the charges column, where it was added up with them (real-stack 3).
+    expect(describeEvent(e(17, "estimate.made", { credits: 7.4666 }), "normal")?.credits).toBeNull();
+    expect(describeEvent(e(17, "estimate.made", { credits: 7.4666 }), "normal")?.detail).toBe("About 7.47 credits");
   });
 
   it("marks an approval with the hand, asked in the waiting tone and answered in the quiet one, never the red shield", () => {

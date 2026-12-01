@@ -300,7 +300,21 @@ export function StartView() {
             </Button>
             <span className="text-ink-muted phone:text-sm">
               <span className="phone:hidden">Takes a few minutes. You can leave and come back.</span>
-              <span className="hidden phone:inline">{estimate.kind === "loaded" ? `${formatCredits(estimate.estimate.credits)} for research` : "Takes a few minutes"}</span>
+              {/* On a phone the estimate panel is off the screen: the bar says why its button waits, and what it will cost (small 40). */}
+              <span data-testid="start-bar-state" className="hidden items-center gap-2 phone:inline-flex">
+                {estimate.kind === "loaded" ? (
+                  `${formatCredits(estimate.estimate.credits)} for research`
+                ) : estimate.kind === "loading" ? (
+                  <>
+                    <Spinner />
+                    Working out the cost…
+                  </>
+                ) : estimate.kind === "failed" ? (
+                  "No estimate, so it cannot start"
+                ) : (
+                  "Describe the idea first"
+                )}
+              </span>
             </span>
           </StartBar>
 

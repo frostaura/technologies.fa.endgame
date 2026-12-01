@@ -279,7 +279,12 @@ for (const size of [{ width: 1920, height: 1080 }, { width: 2560, height: 1300 }
       });
       const sections = page.getByTestId("app-sections");
       expect(((await sections.boundingBox())?.width ?? 0) / room, `${scenario}: the sections leave the page's width empty`).toBeGreaterThan(0.97);
-      const ends = await sections.locator(":scope > div").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
+      // Two columns, each section placed under the shorter one, measured (round seven: a fixed split left 500–800 px between them).
+      const ends = await sections.locator("[data-app-section]").evaluateAll((els) => {
+        const cols = new Map<string, number>();
+        for (const e of els) cols.set(e.getAttribute("data-column") ?? "0", Math.max(cols.get(e.getAttribute("data-column") ?? "0") ?? 0, e.getBoundingClientRect().bottom));
+        return [...cols.values()];
+      });
       expect(ends).toHaveLength(2);
       expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0)), `${scenario}: the stacks end this far apart`).toBeLessThanOrEqual(400);
     }
@@ -289,17 +294,23 @@ for (const size of [{ width: 1920, height: 1080 }, { width: 2560, height: 1300 }
 test("at 2560 the two stacks of sections sit side by side, their tops level, every card the width of its stack", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1300 });
   await open(page, "app-busy");
-  const stacks = page.getByTestId("app-sections").locator(":scope > div");
-  const [a, b] = [await stacks.nth(0).boundingBox(), await stacks.nth(1).boundingBox()];
+  const columns = await page.getByTestId("app-sections").locator("[data-app-section]").evaluateAll((els) => {
+    const cols = new Map<string, { left: number; right: number; top: number; widths: number[] }>();
+    for (const e of els) {
+      const r = e.getBoundingClientRect();
+      const c = e.getAttribute("data-column") ?? "0";
+      const was = cols.get(c) ?? { left: r.left, right: r.right, top: r.top, widths: [] };
+      const card = (e.firstElementChild?.firstElementChild ?? e.firstElementChild)?.getBoundingClientRect().width ?? 0;
+      cols.set(c, { left: Math.min(was.left, r.left), right: Math.max(was.right, r.right), top: Math.min(was.top, r.top), widths: [...was.widths, card] });
+    }
+    return [...cols.values()].sort((a, b) => a.left - b.left);
+  });
+  const [a, b] = columns;
   expect(a && b).toBeTruthy();
   if (!a || !b) return;
-  expect(Math.abs(a.y - b.y), "the stacks' tops").toBeLessThanOrEqual(1);
-  expect(b.x).toBeGreaterThan(a.x + a.width);
-  for (const stack of [stacks.nth(0), stacks.nth(1)]) {
-    const width = (await stack.boundingBox())?.width ?? 0;
-    const cards = await stack.locator(":scope > div > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
-    for (const w of cards) expect(Math.abs(w - width), "a card narrower than its stack").toBeLessThanOrEqual(1);
-  }
+  expect(Math.abs(a.top - b.top), "the stacks' tops").toBeLessThanOrEqual(1);
+  expect(b.left).toBeGreaterThan(a.right);
+  for (const col of [a, b]) for (const w of col.widths) expect(Math.abs(w - (col.right - col.left)), "a card narrower than its stack").toBeLessThanOrEqual(1);
   // Every version's title has a line of its own: never squeezed into a sliver beside who made it (real-stack 42).
   const titles = await page.getByRole("list", { name: "Versions" }).locator("li > div > span:first-child").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
   expect(titles.length).toBeGreaterThan(1);
@@ -315,7 +326,9 @@ for (const size of [{ width: 375, height: 812 }, { width: 1512, height: 900 }] a
       await expect(remedy, scenario).toBeInViewport();
       const r = await remedy.boundingBox();
       const o = await page.getByRole("link", { name: "Open the app" }).boundingBox();
-      expect(r && o && r.y < o.y, `${scenario}: the remedy is not above "Open the app"`).toBe(true);
+      // On a phone the remedy comes first; on a desktop "Open the app" sits in the title row, the remedy right under it (desktop 14).
+      if (size.width < 640) expect(r && o && r.y < o.y, `${scenario}: the remedy is not above "Open the app"`).toBe(true);
+      else await expect(page.locator("[data-app-title-row]").getByRole("link", { name: "Open the app" })).toBeVisible();
       // Its current version is not "Live now" while the app is down or paused (console-small 31).
       await openFolds(page);
       await expect(page.getByRole("list", { name: "Versions" }).getByText("Live now")).toHaveCount(0);
@@ -343,3 +356,26 @@ test("in technical mode the health tile's caption is whole: the probe's long wor
   const cut = await page.getByRole("region", { name: "Today" }).locator("*").evaluateAll((els) => els.filter((e) => e.children.length === 0 && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
   expect(cut).toEqual([]);
 });
+
+// Round seven: one order on every app page, and "Open the app" in the title row (desktop 14, 15, 16).
+for (const width of [1512, 1920, 2560]) {
+  test(`at ${width} every app page has one order and "Open the app" at the title row's right`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const scenario of ["app-busy", "app-asleep", "app-never-measured"]) {
+      await open(page, scenario);
+      const h1 = await page.getByRole("heading", { level: 1 }).boundingBox();
+      const button = await page.getByRole("link", { name: "Open the app" }).boundingBox();
+      expect(button && h1 && Math.abs(button.y - h1.y) < h1.height && button.x > h1.x + h1.width, `${scenario}: "Open the app" is not in the title row`).toBe(true);
+      // The dashboard follows the figures and comes before the sections, kept or not.
+      const dashboard = await page.getByRole("heading", { name: "Dashboard" }).boundingBox();
+      const sections = await page.getByTestId("app-sections").boundingBox();
+      expect(dashboard && sections && dashboard.y < sections.y, `${scenario}: the dashboard is not before the sections`).toBe(true);
+      // Nothing loose between the figures and the sections: every child of the page column is a card or a known row.
+      const loose = await page.locator("main").evaluate((m) => {
+        const col = m.querySelector("[data-testid='app-sections']")?.parentElement;
+        return [...(col?.children ?? [])].filter((c) => c.tagName === "P" && !(c as HTMLElement).className.includes("border")).map((c) => c.textContent);
+      });
+      expect(loose, `${scenario}: a loose sentence between the figures and the sections`).toEqual([]);
+    }
+  });
+}

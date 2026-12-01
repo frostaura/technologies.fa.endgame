@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Children, cloneElement, Fragment, isValidElement, type ReactElement, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
+import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Fold } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
@@ -10,7 +10,8 @@ import { Alert, StatusTag } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { filled, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { ContentGrid, SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
+import { stack, useActingInside, useMasonry } from "@/features/home/masonry";
+import { SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatCredits, formatDate, formatNumber, percent, plural } from "@/lib/format";
@@ -28,8 +29,7 @@ import { usePageConversation } from "../conversation/pageConversation";
 import { useDockState } from "../conversation/dockLayout";
 import { TryAgain } from "../runs/TryAgain";
 import { ResearchTrace } from "./ResearchTrace";
-import { namesFor } from "../home/treeModel";
-import { decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs, plainProductName, redLineBreached, sameText, searchTotal, shortSummary, shownStrands, sourceCount, sourceLabel, sourceSites, titleCase } from "./verdictModel";
+import { decidedSentence, decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs, plainProductName, redLineBreached, sameText, searchTotal, shortSummary, shownStrands, sourceCount, sourceLabel, sourceSites, titleCase } from "./verdictModel";
 
 const OUTCOME: Record<VerdictOutcome, string> = { build: "Build", change: "Change", "do-not-build": "Do not build" };
 
@@ -56,7 +56,6 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   const researching = !cached.data || cached.data.status === "researching";
   const query = useGetIdeaQuery(ideaId, { pollingInterval: researching ? RESEARCH_POLL_MS : 0 });
   const view = viewOf(query);
-  const tree = useActiveTree();
   const active = useActiveOrganisation();
   const idea = view.kind === "loaded" ? view.data : null;
   // The conversation at the level the idea belongs to, docked beside its verdict (ARCH-012) — the organisation's for an
@@ -68,14 +67,9 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   // with the pane collapsed); anywhere else it falls under the page, so the decision is drawn under the verdict.
   const desktop = useSideBeside(!!talk);
 
-  const crumbs: Crumb[] = [];
-  const org = active.organisation;
-  if (org) crumbs.push({ label: org.name, href: paths.home() });
-  if (idea?.scope) {
-    const parts = idea.scope.split("/");
-    namesFor(tree.data, idea.scope).slice(1).forEach((name, i) => crumbs.push({ label: name, href: paths.manage(parts.slice(0, i + 2).join("/")) }));
-  }
-  crumbs.push({ label: idea?.title ?? "Idea" });
+  // The shell builds the trail from the idea's place (or its organisation before it is placed); the page adds only the idea.
+  const crumbs: Crumb[] = [{ label: idea?.title ?? "Idea" }];
+  const scope = idea?.scope || active.organisation?.slug || undefined;
 
   // Beside a verdict: the decision, in view all the way down, and how research reached it. Before there is
   // a verdict there is nothing to decide: research's record sits beside the page instead.
@@ -100,7 +94,7 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
         ];
 
   return (
-    <AppShell crumbs={crumbs} aside={aside} talk={talk}>
+    <AppShell scope={scope} crumbs={crumbs} aside={aside} talk={talk}>
       {view.kind === "loading" && (
         <Loading label="Loading the verdict" className="flex flex-col gap-6">
           <Skeleton className="h-56 rounded-lg" />
@@ -363,6 +357,41 @@ function VerdictBody({ idea, verdict, desktop }: { idea: Idea; verdict: Verdict;
   );
 }
 
+/** The evidence's least column width: two columns only where each keeps a readable measure. */
+const EVIDENCE_COLUMN = { min: 340, gap: 24, max: 2 } as const;
+
+/** Every section, fragments opened: a group of sections written together is still one section each. */
+function flatten(children: ReactNode, prefix = ""): ReactElement[] {
+  return Children.toArray(children).flatMap((child, i) => {
+    if (!isValidElement(child)) return [];
+    if (child.type === Fragment) return flatten((child.props as { children?: ReactNode }).children, `${prefix}${String(child.key ?? i)}.`);
+    return [prefix ? cloneElement(child, { key: `${prefix}${String(child.key ?? i)}` }) : child];
+  });
+}
+
+/**
+ * The evidence in columns, each section under whichever column is shortest so far, measured — so a long section never
+ * leaves a 700 px hole under its neighbour (desktop 25, real-stack 21), as the browser's own column balancing did.
+ */
+function Columns({ children }: { children: ReactNode }) {
+  const items = flatten(children);
+  const acting = useActingInside();
+  const { container, columns, measure, heightOf } = useMasonry(items, (x) => String(x.key), () => 320, { ...EVIDENCE_COLUMN, hold: acting.acting });
+  const placed = new Map(stack(columns, heightOf, EVIDENCE_COLUMN.gap).map((p) => [String(p.item.key), p] as const));
+  return (
+    <div ref={container} onFocus={acting.onFocus} onPointerDown={acting.onPointerDown} onBlur={acting.onBlur} data-columns={columns.length} className="grid items-start gap-x-6" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" }}>
+      {items.map((item) => {
+        const at = placed.get(String(item.key));
+        return (
+          <div key={item.key} ref={measure(String(item.key))} data-evidence-item="" className="min-w-0 self-start" style={at ? { gridColumn: at.column + 1, gridRow: `${at.top + 1} / span ${at.height}` } : undefined}>
+            {item}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Sections of a page, grouped. On a phone each is a fold, and the folds sit together in one card under a heading
  * and a line that sums them up — never a wall of separate fold cards. Elsewhere they are the evidence's columns:
@@ -373,9 +402,9 @@ function FoldGroup({ label, summary, children }: { label: string; summary?: stri
   const phone = useViewport() === "phone";
   if (!phone)
     return (
-      <ContentGrid masonry label={label} className="xl:block xl:columns-2 xl:gap-6 xl:[&>*:last-child]:mb-0 xl:[&>*]:mb-6 xl:[&>*]:break-inside-avoid">
-        {children}
-      </ContentGrid>
+      <div role="group" aria-label={label}>
+        <Columns>{children}</Columns>
+      </div>
     );
   return (
     <section aria-label={label} className="flex flex-col gap-2">
@@ -448,7 +477,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
           </Badge>
           <ResearchLine idea={idea} />
         </div>
-        <h1 className={cn(TITLE, "[text-wrap:balance]")}>{verdict.headline}</h1>
+        <h1 className={cn(TITLE, "[text-wrap:balance] max-sm:[text-wrap:pretty]")}>{verdict.headline}</h1>
         {short &&
           (open ? (
             <div id="full-reasoning" aria-label="The full reasoning" role="region" className="flex flex-col gap-3">
@@ -585,13 +614,6 @@ function Evidence({ title, id, index, children }: { title: string; id?: string; 
   );
 }
 
-const DECIDED: Record<DecisionChoice, string> = {
-  build: "You chose to build it",
-  change: "You asked for the idea to be changed and researched again",
-  overrule: "You overruled the verdict and chose to build it",
-  drop: "You dropped the idea",
-};
-
 const DECIDED_TAG: Record<DecisionChoice, { label: string; tone: BadgeTone }> = {
   build: { label: "Built", tone: "good" },
   change: { label: "Researched again", tone: "info" },
@@ -625,7 +647,7 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
       <div role="status" data-decision={d.choice} className="flex flex-col items-start gap-2">
         <Badge tone={tag.tone}>{tag.label}</Badge>
         <p className="font-semibold">
-          {d.via === "auto-mode" ? DECIDED[d.choice].replace(/^You (chose|asked)/, "Auto-mode $1") : DECIDED[d.choice]} on {formatDate(d.at)}.
+          {decidedSentence(d)} on {formatDate(d.at)}.
         </p>
         {d.overruled && <p className="text-ink-body">The project carries a note that research advised against it.</p>}
         {d.runId && (
@@ -686,8 +708,9 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
           label="Confirm"
           question={confirming === "drop" ? "Drop this idea?" : "Build it against the verdict?"}
           detail={confirming === "drop" ? undefined : "This is recorded as an overrule."}
-          confirm="Yes"
-          cancel="No"
+          // Its own words on both choices, as every other confirmation says them (desktop 26).
+          confirm={confirming === "drop" ? "Yes, drop it" : "Yes, build it"}
+          cancel={confirming === "drop" ? "Keep it" : "Not now"}
           destructive={confirming === "drop"}
           busy={state.isLoading}
           onConfirm={() => void submit(confirming)}

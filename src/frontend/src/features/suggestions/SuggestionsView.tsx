@@ -263,7 +263,7 @@ function SuggestionCard({ suggestion, scope, index, canAct, onRefused }: { sugge
       {/* Below 1280 one column, the choices last; from 1280 the idea and its choices beside why it is suggested. */}
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="line-clamp-2 break-words font-display text-lg font-semibold" title={suggestion.title}>
+          <h2 className="break-words font-display text-lg font-semibold">
             {suggestion.title}
           </h2>
           <span className="text-sm text-ink-muted">Suggested {timeAgo(suggestion.createdAt)}</span>

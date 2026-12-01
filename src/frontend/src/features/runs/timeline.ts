@@ -25,6 +25,8 @@ export interface TimelineStep extends TraceStep {
   /** Technical mode: the event type this line ends with, and the later event folded into it (a model call and its reply). */
   event?: string;
   pairedSeq?: number;
+  /** What the line's calls used that was never billed ("0.2 not charged"), beside its credits. */
+  free?: string;
 }
 
 /** The work before the plan's parts: placing it, hiring, planning. */
@@ -236,10 +238,14 @@ const MILESTONES: Record<string, string> = {
   publish: "Put it live",
 };
 
-function article(role: string): string {
+/** Initialisms a role may be written with in lower case ("qa engineer"), said in capitals wherever a role is named. */
+const INITIALISMS = /\b(?:qa|ux|ui|ai|seo)\b(?=\s)/gi;
+
+export function article(role: string): string {
   // An initialism keeps its capitals: "a QA engineer", not "a qA engineer".
-  const lower = /^[A-Z]{2}/.test(role) ? role : role.charAt(0).toLowerCase() + role.slice(1);
-  return /^[aeiou]/i.test(lower) ? `an ${lower}` : `a ${lower}`;
+  const lower = (/^[A-Z]{2}/.test(role) ? role : role.charAt(0).toLowerCase() + role.slice(1)).replace(INITIALISMS, (w) => w.toUpperCase());
+  // An initialism is said by its letters: "a QA engineer", "an AI researcher" — never "a qa engineer" (small 36).
+  return /^(?:[aeiou]|[AEFHILMNORSX][A-Z])/.test(lower) ? `an ${lower}` : `a ${lower}`;
 }
 
 /**
@@ -474,6 +480,9 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
   const milestones = new Set<string>();
   const announced = new Set<string>();
   const plainLines: string[] = [];
+  // Work that ended without succeeding scores its estimate as stopped, never as a saving (small 35).
+  const endedAs = str([...events].reverse().find((e) => e.type === "run.finished")?.payload ?? {}, "outcome");
+  const stopped = endedAs === "failed" || endedAs === "cancelled";
   for (const e of events) {
     const mark = e.type === "message" ? str(e.payload ?? {}, "milestone") : null;
     if (mark) announced.add(mark);
@@ -616,7 +625,7 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
     if (e.type === "tool.requested") addCredits(owner, p);
 
     if (technical) {
-      const step = describeEvent(e, "technical", planItem);
+      const step = describeEvent(e, "technical", planItem, stopped);
       if (!step) continue;
       if (kind) step.title = `${kind}${str(p, "agent") ? ` · ${str(p, "agent")}` : ""}${str(p, "step") ? ` · ${str(p, "step")}` : ""}`;
       // A call and what answered it are one line: the model call with its reply, a tool call with its permission and its
@@ -699,7 +708,7 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
       default:
         break;
     }
-    const step = describeEvent(e, "normal", planItem);
+    const step = describeEvent(e, "normal", planItem, stopped);
     if (!step) continue;
     // The outcome is shown once, above the steps.
     if (e.type === "run.finished") step.detail = null;

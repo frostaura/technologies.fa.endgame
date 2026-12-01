@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, useId, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { evenTwoColumns, stack, useActingInside, useMasonry } from "@/features/home/masonry";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import { CheckRow, Radio } from "@/components/ui/check";
 import { ConfirmCard } from "@/components/ui/confirm";
@@ -18,7 +19,7 @@ import { paths } from "@/lib/router";
 import { plainOrNull } from "@/lib/plain";
 import { cn } from "@/lib/utils";
 import { useAppDispatch } from "@/store";
-import { useGetAppQuery, useGetCascadeQuery, useGetDashboardQuery, useGetMeQuery, useGetSecretsQuery, useGetSharesQuery, useRemoveShareMutation, useUpdateAppSettingsMutation } from "@/store/api";
+import { useGetAppQuery, useGetCascadeQuery, useGetMeQuery, useGetSecretsQuery, useGetSharesQuery, useRemoveShareMutation, useUpdateAppSettingsMutation } from "@/store/api";
 import { shareApp } from "@/store/sensitive";
 import type { AppAccess, AppDetail, AppShareCreated } from "@/store/types";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -43,32 +44,26 @@ import { usePageConversation } from "../conversation/pageConversation";
 export function AppView({ appId }: { appId: string }) {
   const query = useGetAppQuery(appId, { pollingInterval: 20_000, skipPollingIfUnfocused: true });
   const view = viewOf(query);
-  const tree = useActiveTree();
   const active = useActiveOrganisation();
   const me = useGetMeQuery(undefined);
   const app = view.kind === "loaded" ? view.data : null;
 
-  const crumbs: Crumb[] = [];
+  // The trail from the app's own scope (its organisation, which may not be the person's first, then its division and project):
+  // the shell builds it from the scope above the app, and the page adds only the app (desktop 9, 19).
+  const crumbs: Crumb[] = [{ label: app?.name ?? "App" }];
   // The app's own organisation, from its scope: the person's first organisation may be another one.
   const first = active.organisation ?? me.data?.organisation;
   const appOrg = app?.scope.split("/")[0];
   const member = me.data?.memberships.find((m) => m.organisationSlug === appOrg);
   const org = first && (!appOrg || first.slug === appOrg) ? first : appOrg ? { name: member?.organisationName ?? appOrg, slug: appOrg } : null;
-  if (org) crumbs.push({ label: org.name, href: active.entered ? paths.homeOf(org.slug) : paths.home() });
-  if (app) {
-    const names = namesFor(tree.data, app.scope);
-    const parts = app.scope.split("/");
-    // Every level above the app is a place to go: its own page under Manage.
-    names.slice(1, -1).forEach((n, i) => crumbs.push({ label: n, href: paths.manage(parts.slice(0, i + 2).join("/")) }));
-    crumbs.push({ label: app.name });
-  } else crumbs.push({ label: "App" });
+  const above = app ? app.scope.split("/").slice(0, -1).join("/") : undefined;
   // The conversation about this app, docked beside its page (ARCH-012).
   const talk = usePageConversation(app ? { scope: app.scope } : null);
 
   // One note at a time across the page's cards, the side column's included (D37): what the last card did.
   return (
     <CardNotesProvider>
-    <AppShell crumbs={crumbs} talk={talk}>
+    <AppShell scope={above} crumbs={crumbs} talk={talk}>
       {view.kind === "loading" && (
         <Loading label="Loading the app" className="flex flex-col gap-6">
           <Skeleton className="h-12 w-1/2" />
@@ -132,18 +127,59 @@ function RunningAndWho({ app, orgName }: { app: AppDetail; orgName: string }) {
 /** One card of the page: the house card, which a phone's fold flattens into itself (never a card in a card). */
 const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card";
 
+/** A section's place in reading order, from its `order-N` class. */
+function orderOf(el: ReactElement): number {
+  return Number(/(?:^|\s)order-(\d+)/.exec(String((el.props as { className?: string }).className ?? ""))?.[1] ?? 99);
+}
+
+/** Every section, fragments opened, in reading order. */
+function sectionsOf(...groups: ReactNode[]): ReactElement[] {
+  const out: ReactElement[] = [];
+  const walk = (node: ReactNode) =>
+    Children.forEach(node, (child) => {
+      if (!isValidElement(child)) return;
+      if (child.type === Fragment) walk((child.props as { children?: ReactNode }).children);
+      else out.push(child);
+    });
+  groups.forEach(walk);
+  return out.map((el, i) => ({ el, i })).sort((a, b) => orderOf(a.el) - orderOf(b.el) || a.i - b.i).map(({ el }) => el);
+}
+
+/** Two columns from about 60 rem of page column (`pageAt.wide`), each at least half of it. */
+const SECTION_COLUMNS = { min: 468, gap: 24, max: 2 } as const;
+
 /**
- * The page's sections in two columns wherever the page column has the room (`page-wide:`), each column a stack that
- * ends with its content, so neither leaves a hole beside a short neighbour (console-desktop 19, real-stack 42). In one
- * column (a phone, or a page column narrowed by the pane and the side column) they read in `order`, the two ways to act
- * on the app first; in two, the left holds changing it, how it runs and who can open it, its history and what it may spend;
- * the right asking about it, who has it, its secrets and what it is made of — two stacks of about the same height.
+ * The page's sections in reading order (`order`): the two ways to act on the app first, then how it runs, its history, sharing,
+ * secrets, what it may spend, what it uses and the app itself. Where the page column has the room, two columns, each section
+ * under whichever column is shortest so far, measured — so the two end together on every app, kept dashboard or not, busy
+ * history or short (desktop 15, 19, real-stack 42); a fixed split of sections left one column 500–800 px longer on some apps.
  */
 function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
+  const items = sectionsOf(left, right);
+  const key = (el: ReactElement) => String(el.key ?? orderOf(el));
+  const acting = useActingInside();
+  const { container, columns, measure, heightOf } = useMasonry(items, key, () => 240, { ...SECTION_COLUMNS, place: evenTwoColumns, hold: acting.acting });
+  const placed = new Map(stack(columns, heightOf, SECTION_COLUMNS.gap).map((p) => [key(p.item), p] as const));
+  const two = columns.length > 1;
   return (
-    <div data-testid="app-sections" className="flex flex-col gap-6 max-sm:gap-5 page-wide:grid page-wide:grid-cols-2 page-wide:items-start">
-      <div className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">{left}</div>
-      <div className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">{right}</div>
+    <div
+      ref={container}
+      onFocus={acting.onFocus}
+      onPointerDown={acting.onPointerDown}
+      onBlur={acting.onBlur}
+      data-testid="app-sections"
+      data-columns={columns.length}
+      className={two ? "grid items-start gap-x-6" : "flex flex-col gap-6 max-sm:gap-5"}
+      style={two ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" } : undefined}
+    >
+      {items.map((el) => {
+        const at = placed.get(key(el));
+        return (
+          <div key={key(el)} ref={measure(key(el))} data-app-section="" data-column={two ? at?.column : 0} className={cn("flex min-w-0 flex-col", two && "self-start")} style={two && at ? { gridColumn: at.column + 1, gridRow: `${at.top + 1} / span ${at.height}` } : undefined}>
+            {el}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -161,8 +197,6 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
   const [rebuilt, setRebuilt] = useState<string | null>(null);
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
   const t = app.telemetry;
-  const kept = useGetDashboardQuery(app.id);
-  const tiles = (kept.data?.length ?? 0) > 0;
   const dashboard = (
     <Fold title="Dashboard" summary="The questions kept on it">
       <ErrorBoundary name="The dashboard">
@@ -177,10 +211,15 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
     (!app.publishedAt && !app.notBuilt && health.label === "Healthy") || health.label === "Health unknown" ? { value: NO_VALUE, tone: "muted" } : { value: health.label, tone: health.tone === "good" ? "good" : health.tone === "bad" ? "bad" : "ink" };
   return (
     <>
-      <header className={cn("flex min-w-0 flex-col gap-2 max-sm:-order-3", RISE)}>
-        <h1 className={cn(TITLE, "break-words")}>{app.name}</h1>
-        <AppAddress addresses={app.addresses} />
-      </header>
+      {/* The title row: the name and its address, and "Open the app" at the row's right, as a run's controls are — never a lone
+          button on a row of its own (desktop 14). A phone puts it under the title, after anything wrong with the app. */}
+      <div data-app-title-row="" className="flex min-w-0 flex-col gap-3 max-sm:contents page-medium:flex-row page-medium:items-start page-medium:justify-between page-medium:gap-6">
+        <header className={cn("flex min-w-0 flex-col gap-2 max-sm:-order-4 page-medium:flex-1", RISE)}>
+          <h1 className={cn(TITLE, "break-words")}>{app.name}</h1>
+          <AppAddress addresses={app.addresses} />
+        </header>
+        <OpenTheApp app={app} />
+      </div>
 
       {/* A crashed or paused app leads with what is wrong and the one thing that fixes it, under its title; "Open the
           app" then follows, quietly, beside why its visitors cannot use it (console-small 30). */}
@@ -214,10 +253,8 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           {rebuilt}
         </p>
       )}
-      <OpenTheApp app={app} />
-
       {waiting ? (
-        <p data-testid="not-published-yet" className="flex max-w-prose flex-wrap items-center gap-x-3 gap-y-1 text-ink-body max-sm:-order-2">
+        <p data-testid="not-published-yet" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-surface px-5 py-4 text-ink-body shadow-card max-sm:-order-2">
           <Badge tone="neutral">Not published yet</Badge>
           <span>
             Its health, visits and response times show here once a version is published. {app.cost.monthCredits > 0 ? `It has cost ${formatCredits(app.cost.monthCredits)} this month.` : "It has cost nothing this month."}
@@ -239,19 +276,25 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           <Stat label="Cost this month" value={headlineNumber(app.cost.monthCredits)} caption={capNote(app, budgets.data)} />
         </StatRow>
       )}
-      {/* What the figures cannot say in a line: the health summary in full, and why there are no visits or responses to measure yet. */}
-      {/* When the stopped panel shows, it says the summary itself, once. */}
-      {!waiting && longHealth(app, technical) && !(stopped && builder) && (
-        <p className={cn("max-w-prose text-ink-body", technical && "break-words font-mono text-sm")} data-testid="health-summary">
-          {longHealth(app, technical)}
-        </p>
-      )}
-      {!waiting && !held && (!t || t.latencyP50Ms === null || t.requestsToday === 0) && (
-        <p className="max-w-prose text-sm text-ink-muted">{t ? (t.latencyP50Ms === null ? "Its response times are measured once it has visitors." : "Its response times show once it has visitors today.") : "It reports its visits once it has run, and its response times once it has visitors."}</p>
+      {/* What the figures cannot say in a line — the health summary in full, why there is nothing to measure yet — said once,
+          in one note under them, never loose sentences between the figures and the sections (desktop 16). When the stopped
+          panel shows, it says the summary itself, once. */}
+      {!waiting && ((longHealth(app, technical) && !(stopped && builder)) || (!held && (!t || t.latencyP50Ms === null || t.requestsToday === 0))) && (
+        <div data-testid="figures-note" className="flex flex-col gap-1 rounded-md border bg-surface px-5 py-4 shadow-card">
+          {longHealth(app, technical) && !(stopped && builder) && (
+            <p className={cn("max-w-prose text-ink-body", technical && "break-words font-mono text-sm")} data-testid="health-summary">
+              {longHealth(app, technical)}
+            </p>
+          )}
+          {!held && (!t || t.latencyP50Ms === null || t.requestsToday === 0) && (
+            <p className="max-w-prose text-sm text-ink-muted">{t ? (t.latencyP50Ms === null ? "Its response times are measured once it has visitors." : "Its response times show once it has visitors today.") : "It reports its visits once it has run, and its response times once it has visitors."}</p>
+          )}
+        </div>
       )}
 
-      {/* The questions kept about it are its own figures: with tiles, they follow its figures across the page. */}
-      {tiles && dashboard}
+      {/* The questions kept about it are its own figures: they follow its figures across the page on every app, kept or not —
+          one order on every app page, an empty dashboard a short card in the same place (desktop 15). */}
+      {dashboard}
 
       {/* Two stacks that end near each other where the page column has the room: changing it, how it runs and who can open
           it, and its past on the left; asking about it, who has it, and what it is made of on the right — the two ways to act
@@ -270,13 +313,6 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
               )}
               <div data-testid="app-settings" className="order-3 flex min-w-0 flex-col gap-6 max-sm:gap-5">
                 <RunningAndWho app={app} orgName={orgName} />
-              </div>
-              <div className="order-4 min-w-0">
-                <Fold title="History" summary="Every version, and bringing one back">
-                  <ErrorBoundary name="The history">
-                    <History app={app} canRestore={builder} />
-                  </ErrorBoundary>
-                </Fold>
               </div>
               <div className="order-7 min-w-0">
                 <Fold title="What it may spend">
@@ -298,8 +334,13 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
                   </ErrorBoundary>
                 </Fold>
               </div>
-              {/* Nothing kept yet: a short card under "Ask about this app", which is how a question gets kept. */}
-              {!tiles && <div className="order-2 min-w-0">{dashboard}</div>}
+              <div className="order-4 min-w-0">
+                <Fold title="History" summary="Every version, and bringing one back">
+                  <ErrorBoundary name="The history">
+                    <History app={app} canRestore={builder} />
+                  </ErrorBoundary>
+                </Fold>
+              </div>
               <div className="order-5 min-w-0">
                 <Fold title="Sharing" summary={app.settings.access === "shared" ? plural(app.sharedWith, "person", "people") : capitalise(app.settings.access)}>
                   <ErrorBoundary name="Sharing">{app.settings.access === "shared" ? admin ? <Sharing app={app} /> : <SharingForOthers app={app} /> : <SharingOff app={app} />}</ErrorBoundary>
@@ -446,7 +487,7 @@ function AppAddress({ addresses }: { addresses: AppDetail["addresses"] }) {
 function OpenTheApp({ app }: { app: AppDetail }) {
   const why = notOpenable(app);
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:-order-3">
+    <div data-open-app="" className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:-order-2 page-medium:max-w-sm page-medium:shrink-0 page-medium:flex-col page-medium:items-end">
       <a href={app.addresses.subdomain ?? app.addresses.path} target="_blank" rel="noreferrer noopener" className={cn(buttonVariants({ variant: why ? "secondary" : "primary" }), "max-sm:w-full")}>
         Open the app
       </a>
@@ -454,7 +495,7 @@ function OpenTheApp({ app }: { app: AppDetail }) {
           page's two ways in kept together rather than a lone bar between the figures and the sections (console-small 21). */}
       <TalkLauncher className="sm:w-auto max-sm:order-last" />
       {why && (
-        <p data-testid="open-note" className="max-w-prose text-sm text-ink-muted">
+        <p data-testid="open-note" className="max-w-prose text-sm text-ink-muted page-medium:text-right">
           {why}
         </p>
       )}
