@@ -40,12 +40,22 @@ const HEAD_ROOM = 24;
 /** How long the thread keeps the question in place while the turns around it fill in as they come into view. */
 const HOLD_MS = 2000;
 
-/** What the highlight marks, for a moment, once the thread has been taken to the question. */
-export const SOUGHT_CLASS = "ring-2 ring-primary ring-offset-2";
+/**
+ * What the highlight marks, for a moment, once the thread has been taken to the question: the card's OWN edge tinted in
+ * the accent (a ring hugging it, no offset), never a second outline drawn apart from it at another radius (conversation 5).
+ */
+export const SOUGHT_CLASS = "border-primary ring-1 ring-primary";
 
 /** The card the open question sits in: an approval standing alone, or the work card it belongs to. */
 export function cardOf(question: Element): HTMLElement {
   return question.closest<HTMLElement>("[data-standalone-approval], [data-work-card]") ?? (question as HTMLElement);
+}
+
+/** What the focus lands on when the thread is taken to a question: the card's own heading, made focusable for it. */
+export function headingOf(card: Element, question: Element): HTMLElement | null {
+  const heading = card.querySelector<HTMLElement>("[data-card-heading]") ?? card.querySelector<HTMLElement>("[data-approval-question]") ?? question.closest("section")?.querySelector<HTMLElement>("h4") ?? null;
+  if (heading && !heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+  return heading;
 }
 
 /** The scroll position of `log` that puts `el`'s top {@link HEAD_ROOM} under the log's own top edge. */
@@ -92,8 +102,9 @@ export function scrollToWaiting(log: HTMLElement | null, question: Element | nul
     card.classList.remove(...marks);
     delete card.dataset.sought;
   }, hold);
-  // The question's first control takes the focus, so a keyboard is where the eye is — without moving anything else.
-  question.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  // The card's heading takes the focus, so a keyboard is where the eye is — never Approve, where one stray Enter would
+  // answer a question days old (conversation 4). Tab from there reaches the answer.
+  headingOf(card, question)?.focus({ preventScroll: true });
   return stop;
 }
 

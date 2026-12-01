@@ -6,6 +6,10 @@ function thread(at: number) {
   const log = document.createElement("div");
   const card = document.createElement("article");
   card.setAttribute("data-standalone-approval", "");
+  const heading = document.createElement("h4");
+  heading.setAttribute("data-approval-question", "");
+  heading.textContent = "Keep the apps here always on?";
+  card.append(heading);
   const actions = document.createElement("div");
   actions.setAttribute("data-approval-actions", "");
   const approve = document.createElement("button");
@@ -18,7 +22,7 @@ function thread(at: number) {
   Object.defineProperty(log, "scrollTop", { get: () => top, set: (v: number) => (top = v), configurable: true });
   log.getBoundingClientRect = () => ({ top: 100, bottom: 500, left: 0, right: 400, width: 400, height: 400, x: 0, y: 100, toJSON: () => null });
   card.getBoundingClientRect = () => ({ top: 100 + at - top, bottom: 300 + at - top, left: 0, right: 400, width: 400, height: 200, x: 0, y: 100 + at - top, toJSON: () => null });
-  return { log, card, actions, approve };
+  return { log, card, actions, approve, heading };
 }
 
 afterEach(() => {
@@ -33,7 +37,7 @@ describe("taking the thread to a question waiting above (conversation 11)", () =
   });
 
   it("scrolls the THREAD's own box, never the window and never through scrollIntoView", () => {
-    const { log, card, actions, approve } = thread(4_000);
+    const { log, card, actions, approve, heading } = thread(4_000);
     const intoView = vi.fn();
     Element.prototype.scrollIntoView = intoView;
     const windowScroll = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
@@ -43,9 +47,11 @@ describe("taking the thread to a question waiting above (conversation 11)", () =
     expect(intoView).not.toHaveBeenCalled();
     expect(windowScroll).not.toHaveBeenCalled();
     expect(window.scrollY).toBe(0);
-    // The eye and the keyboard land on it: marked for a moment, its first answer focused.
+    // The eye and the keyboard land on it: marked for a moment, its HEADING focused — never Approve, which one stray
+    // Enter would press (conversation 4).
     expect(card.dataset.sought).toBe("");
-    expect(document.activeElement).toBe(approve);
+    expect(document.activeElement).toBe(heading);
+    expect(document.activeElement).not.toBe(approve);
   });
 
   it("does nothing for a question no longer in the thread", () => {
