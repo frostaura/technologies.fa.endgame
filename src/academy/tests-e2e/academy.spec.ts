@@ -617,10 +617,10 @@ test("a laptop window always gets the laptop's console, readable; the page chang
         await expect(page).toHaveURL(/step\/3$/);
         await expect(page.getByTestId("steps-sheet")).toBeHidden();
       }
-      // Scrolled down to the steps, the bar goes with the player: it never stands over the steps it no longer drives.
+      // Scrolled down, the bar goes with the player: it never stands over the page under the frame it drives.
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const after = await page.getByTestId("stage-bar").boundingBox();
-      expect(after && after.y + after.height <= 0.5, `${width}×${height}: the bar stayed on screen`).toBe(true);
+      const [after, frameAfter] = [await page.getByTestId("stage-bar").boundingBox(), await page.getByTestId("frame").boundingBox()];
+      expect(after && frameAfter && (after.y + after.height <= 0.5 || after.y >= frameAfter.y + frameAfter.height - 1), `${width}×${height}: the bar left its frame`).toBe(true);
     }
     await context.close();
   }
@@ -746,9 +746,11 @@ test("nothing is written over the console: the ring carries the step's number, t
     for (const address of ["./#/flow/ORG-08/step/1", "./#/flow/IDEA-02/step/1", "./#/flow/CRED-01/step/2"]) {
       await page.goto(address);
       const frame = page.frameLocator("[data-testid=demo-frame]");
-      await expect(frame.locator("[data-demo-marker]")).toBeVisible({ timeout: 20_000 });
+      // The ring is drawn; its number hangs on it only where there is clear ground for it (frame #12), and is the caption's number.
+      await expect(frame.locator("[data-demo-spotlight]")).toBeVisible({ timeout: 20_000 });
       await expect(frame.locator("[data-demo-note]")).toHaveCount(0);
-      expect((await frame.locator("[data-demo-marker]").textContent())?.trim()).toBe(address.split("/").at(-1));
+      if (await frame.locator("[data-demo-marker]").isVisible()) expect((await frame.locator("[data-demo-marker]").textContent())?.trim()).toBe(address.split("/").at(-1));
+      await expect(page.getByTestId("caption-strip")).toContainText(address.split("/").at(-1) ?? "");
       const [fb, strip] = [await page.getByTestId("frame").boundingBox(), await page.getByTestId("caption-strip").boundingBox()];
       expect(strip && fb && (strip.y >= fb.y + fb.height || strip.x >= fb.x + fb.width), `${address}: the caption is under or beside the frame`).toBe(true);
     }
@@ -970,8 +972,9 @@ test("at 768 the frame has one place and size, chosen by the window alone: the s
   const frame = async () => {
     await expect(page.getByTestId("demo-frame")).toBeVisible();
     await page.waitForTimeout(400);
-    const b = await page.getByTestId("frame").boundingBox();
-    return b && [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
+    // Where it sits on the page (the learner may have scrolled to choose a branch), and its size.
+    const [b, y] = [await page.getByTestId("frame").boundingBox(), await page.evaluate(() => window.scrollY)];
+    return b && [Math.round(b.x), Math.round(b.y + y), Math.round(b.width), Math.round(b.height)];
   };
   const seen: (number[] | null)[] = [];
   for (const address of ["./#/flow/ID-02/step/1", "./#/flow/IDEA-02/step/1", "./#/flow/TALK-01/step/2", "./#/flow/ID-02/step/3"]) {
@@ -980,7 +983,7 @@ test("at 768 the frame has one place and size, chosen by the window alone: the s
   }
   await page.locator("summary", { hasText: "What else can happen" }).first().click();
   await page.getByRole("list", { name: "Branches you can watch" }).getByRole("button").first().click();
-  await expect(page.getByTestId("caption")).toContainText("Arrive at Credits signed out");
+  await expect(page.getByTestId("caption-strip")).toContainText("Arrive at Credits signed out");
   seen.push(await frame());
   await page.getByTestId("branch-close").click();
   seen.push(await frame());

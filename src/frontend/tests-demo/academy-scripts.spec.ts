@@ -363,8 +363,8 @@ for (const { script, variation, name } of plays) {
 /** A ring that starts below the upper 60 % of its view, where scrolling what is left below would have brought it up there. */
 function parked(ring: Box, view: Box, more: number): boolean {
   const h = view.bottom - view.top;
-  // A short scroll area (a list over a phone's composer, a menu) holds the subject and little else: judged only where it is a real view.
-  if (h < 320) return false;
+  // A short scroll area (a list over a phone's composer, a menu, a short sheet) holds the subject and little else: judged only where it is a real view.
+  if (h < 360) return false;
   // Parked: it starts in the view's lower part. A subject that starts high and fills the rest of the view is not parked.
   return ring.top > view.top + 0.6 * h && ring.top - more <= view.top + 0.6 * h;
 }
