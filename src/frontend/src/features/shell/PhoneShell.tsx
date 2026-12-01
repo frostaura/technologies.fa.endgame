@@ -38,8 +38,8 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
   const here = crumbs[crumbs.length - 1];
   const above = crumbs.slice(0, -1);
   const parent = above[above.length - 1];
-  // A page whose title IS the level above (the org chart, titled "Northwind", showing the whole organisation) keeps that
-  // one name as it scrolls: never "Northwind" at the top and "Whole organisation" further down (console-small 5 #3).
+  // A page whose title IS the level above (the org chart, titled with the organisation's name, showing the whole organisation) keeps that
+  // one name as it scrolls: never the organisation's name at the top and "Whole organisation" further down (console-small 5 #3).
   const titleAway = away && !(parent && title !== null && title.trim() === parent.label);
   // A page the bottom bar reaches in one tap (Alerts, Credits) is a top level of its own: no way "up" from it.
   const tab = pathname === paths.notifications() || pathname === paths.credits();

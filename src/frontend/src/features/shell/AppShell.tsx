@@ -334,7 +334,7 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
                 // Off a phone the row is one line. The organisation keeps its words. Where the row is short, the
                 // current place gives way first (it is the h1 in full), down to a few words; only then do the places
                 // between shorten, each to an ellipsis and never to nothing (console-desktop 5 #6: at 1280 a middle
-                // step drawn at basis 0 took no room at all beside a long last one, "Northwind / / A spoiler-safe…").
+                // step drawn at basis 0 took no room at all beside a long last one, "<Org> / / A spoiler-safe…").
                 i === 0 && !last && "sm:shrink-0",
                 middle && "sm:min-w-12 sm:shrink-[0.01]",
                 last && i > 0 && "sm:min-w-24 sm:shrink-[100]",

@@ -8,7 +8,7 @@ import type { Crumb } from "./AppShell";
  */
 export function normaliseCrumbs(crumbs: Crumb[], org: Crumb | null): Crumb[] {
   // The organisation leads every trail as a link, on every page: a page that names it without one (the org chart's
-  // "Northwind / Whole organisation") is given the organisation's own, so it is never the one grey ancestor
+  // "<Org> / Whole organisation") is given the organisation's own, so it is never the one grey ancestor
   // (console-desktop 4 #18, twice still there).
   const first = crumbs[0];
   const own = org && first && first.label === org.label && !first.href && !first.onSelect && crumbs.length > 1 ? [{ ...first, href: org.href }, ...crumbs.slice(1)] : crumbs;
