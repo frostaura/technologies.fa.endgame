@@ -1,5 +1,6 @@
 import type { RequestStep } from "../content/scripts.ts";
 import { ScrollPane } from "./ScrollPane.tsx";
+import { SideScroll } from "./SideScroll.tsx";
 
 function json(v: unknown): string {
   return typeof v === "string" ? v : JSON.stringify(v, null, 2);
@@ -27,14 +28,14 @@ export function RequestPanel({ step, wide = false }: { step: RequestStep; wide?:
             ))}
           </dl>
         )}
-        {step.body !== undefined && <pre className={`mt-3 overflow-x-auto whitespace-pre rounded-xs bg-ground p-3 font-mono text-xs text-ink ${wide ? "flex-1" : ""}`}>{json(step.body)}</pre>}
+        {step.body !== undefined && <SideScroll className={`mt-3 rounded-xs bg-ground ${wide ? "flex-1" : ""}`}><pre className="whitespace-pre p-3 font-mono text-xs text-ink">{json(step.body)}</pre></SideScroll>}
       </div>
       <div className="flex min-w-0 flex-1 animate-rise flex-col rounded-md border bg-surface p-5 shadow-card animate-delay-2">
         <p className="text-eyebrow font-semibold uppercase text-ink-muted">Response</p>
         <p className="mt-2 font-mono text-sm">
           <span className={`rounded-xxs px-2 py-0.5 font-semibold ${ok ? "bg-success-tint text-success-text" : "bg-attention-tint text-attention-text"}`}>{step.response.status}</span>
         </p>
-        {step.response.body !== undefined && <pre className="mt-3 flex-1 overflow-x-auto whitespace-pre rounded-xs bg-ground p-3 font-mono text-xs text-ink">{json(step.response.body)}</pre>}
+        {step.response.body !== undefined && <SideScroll className="mt-3 flex-1 rounded-xs bg-ground"><pre className="whitespace-pre p-3 font-mono text-xs text-ink">{json(step.response.body)}</pre></SideScroll>}
       </div>
     </div>
     </ScrollPane>

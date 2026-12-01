@@ -15,6 +15,7 @@ import { StepRail, type RailStep } from "../components/StepRail.tsx";
 import { useDeskPlan } from "../stage/useDeskPlan.ts";
 import { Crumbs } from "../components/PageHeader.tsx";
 import { ui } from "../components/ui.ts";
+import { INLINE_STYLE } from "../components/inlineStyle.ts";
 import { Blocks } from "../components/Blocks.tsx";
 import { Inline } from "../components/Inline.tsx";
 import { ReachChip } from "../components/Chips.tsx";
@@ -29,6 +30,9 @@ import { DoneTick, DoneToggle } from "../components/DoneToggle.tsx";
 import { Medal } from "../components/ProgressMarks.tsx";
 import { mediaOf, type Media } from "../stage/media.ts";
 import { NotFound } from "./NotFound.tsx";
+
+/** A flow id shown as words (not a link): the one id style (`INLINE_STYLE.id`), without the link's underline. */
+const ID_WORDS = "whitespace-nowrap font-mono text-xs font-semibold text-primary-link";
 
 /** How long a step must be on screen to count as seen: long enough to read that it is there, not a flick past. */
 const SEEN_AFTER_MS = 800;
@@ -491,7 +495,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     f.level && pathTitle ? { label: pathTitle, to: operator ? "/operator" : `/path/${f.level}` } : { label: "Browse", to: "/browse" },
     { label: areaInfo?.title ?? `Area ${f.area}`, to: `${operator ? "/operator" : ""}/area/${f.area}` },
   ];
-  const idChip = <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-primary-ink">{f.id}</span>;
+  // The one flow-id style (`INLINE_STYLE.id`, set as the academy lane's `ui.id`), here as words rather than a link: no underline (academy #18).
+  const idChip = <span className={`shrink-0 ${ID_WORDS}`}>{f.id}</span>;
   const chips = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
       {mode !== "phone" && mode !== "tablet" && mode !== "desk" && <span data-print="hide"><Crumbs items={[...crumbs, { label: f.id }]} /></span>}
@@ -502,7 +507,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
           <span>Learn first:</span>
           {prereqs.map((p) => (
             // A thumb's height on touch: a flow id is a link to press, not a word to aim at (academy #14).
-            <a key={p.id} href={href(`/flow/${p.id}`)} className="font-mono text-xs font-semibold text-primary-link underline decoration-primary-line underline-offset-2 hover:decoration-primary touch:inline-flex touch:min-h-touch touch:items-center touch:px-1" aria-label={`Learn first: ${p.id} ${p.title}`}>{p.id}</a>
+            <a key={p.id} href={href(`/flow/${p.id}`)} className={`${INLINE_STYLE.id} relative touch:before:absolute touch:before:-inset-x-1 touch:before:-inset-y-3.5`} aria-label={`Learn first: ${p.id} ${p.title}`}>{p.id}</a>
           ))}
         </span>
       )}
@@ -792,7 +797,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         {(mode === "phone" || mode === "tablet") && (
           // One line above the title: the flow's id, then where it sits, cut short rather than broken over lines.
           <nav aria-label="Breadcrumb" className="-mt-1 flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-ink-muted" data-testid="phone-crumbs">
-            <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-primary-ink">{f.id}</span>
+            <span className={`shrink-0 ${ID_WORDS}`}>{f.id}</span>
             {crumbs.map((c, i) => (
               <span key={c.to} className={`flex items-center gap-2 ${i ? "min-w-0" : "shrink-0"}`}>
                 {i > 0 && <span aria-hidden="true">›</span>}
