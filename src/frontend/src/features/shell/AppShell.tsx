@@ -295,6 +295,28 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
               )}
             </aside>
           )}
+          {/*
+            A page with no conversation of its own keeps the pane's collapsed rail (console-desktop 6 #37): the page column is
+            the same width as beside a collapsed pane, so moving between pages never jumps sideways, and the conversation is
+            one press away — the organisation's, opened on the org chart.
+          */}
+          {viewport === "desktop" && !docked && !!me && (
+            <aside aria-label="Conversation pane" data-dock="rail-only" className="sticky top-chrome z-20 flex h-dock w-dock-rail shrink-0 flex-col self-start border-l bg-surface">
+              <button
+                type="button"
+                onClick={() => {
+                  askToOpenTalkOnArrival();
+                  navigate(home);
+                }}
+                aria-label="Talk: open the conversation on the org chart"
+                title="Talk: open the conversation on the org chart"
+                className="flex h-full w-full flex-col items-center gap-3 py-4 text-ink-muted hover:bg-ground hover:text-ink"
+              >
+                <MessageCircle aria-hidden className="size-5 text-primary" />
+                <span className="text-vertical whitespace-nowrap text-sm font-semibold text-ink">Talk</span>
+              </button>
+            </aside>
+          )}
           {docked && talk && (
             <DockLayoutContext.Provider value={dock}>
               <aside

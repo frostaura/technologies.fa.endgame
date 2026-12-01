@@ -78,7 +78,10 @@ describe("the sticky header", () => {
       </AppShell>,
     );
     await screen.findByText("No pane here");
-    expect(screen.queryByRole("complementary", { name: "Conversation pane" })).toBeNull();
+    // No conversation of its own: only the pane's collapsed rail, which opens the org chart's (console-desktop 6 #37).
+    const rail = screen.getByRole("complementary", { name: "Conversation pane" });
+    expect(rail.dataset.dock).toBe("rail-only");
+    expect(rail.className).toContain("w-dock-rail");
     const header = document.querySelector("header") as HTMLElement;
     expect(header.parentElement?.className).toContain("sticky");
     expect(header.parentElement?.className).toContain("top-0");
