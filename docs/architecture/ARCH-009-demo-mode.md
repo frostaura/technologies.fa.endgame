@@ -115,7 +115,7 @@ and what `{idea}`, `{run}`, `{app}`, `{employee}` and `{hire}` in a route stand 
 | `two-organisations` | A person in two organisations | |
 | `screening-offline` | God mode with no model to screen a new organisation (it needs the operator's own decision) | |
 | `operator-no-organisation` | A FrostAura operator who holds no role in any organisation: home is the God-mode panel | |
-| `tree-unreachable`, `tree-refresh-fails` | Home cannot reach the control plane once (then "Try again" works); or it loads, then every refresh fails | |
+| `tree-unreachable`, `tree-refresh-fails` | Home cannot reach the control plane until the person clicks (its own 15 s polling keeps failing; "Try again" works); or it loads, then every refresh fails | |
 | `ontology-unreachable` | The organisation graph cannot be read once | |
 | `notifications-unreachable`, `notifications-refresh-fails` | The feed cannot be read once; or it loads, then every refresh fails | |
 | `status-unhealthy`, `status-no-services`, `status-unreachable`, `status-refresh-fails` | System status with the Runner not answering; with no services at all; unreadable once; read once, then failing | |

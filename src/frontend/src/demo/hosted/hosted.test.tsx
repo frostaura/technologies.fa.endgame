@@ -34,6 +34,7 @@ import { pageKeyFor, type AppPageKey } from "./apps";
 import { defaultWorld } from "../world/default";
 import { STORIES, storyFor } from "../world/story";
 import type { HostedApp, HostedAppState, HostedContext, HostedVisitor } from "./types";
+import { holdAnswers } from "../host";
 
 // ---------------------------------------------------------------------------------------------
 // The C# the pages are ported from
@@ -575,6 +576,33 @@ describe("HostedAppView", () => {
     act(() => vi.advanceTimersByTime(1));
     expect(screen.getByTestId("reading-list-app")).toBeTruthy();
     expect(onWake).toHaveBeenCalledOnce();
+  });
+
+  // HOST-01 step 1 holds the clock on "waking": a held wake waits for the release, then wakeMs more.
+  it("holds a sleeping app's wake while answers are held, and starts its wakeMs once they are let go", async () => {
+    vi.useFakeTimers();
+    const onWake = vi.fn();
+    holdAnswers(true);
+    try {
+      render(<HostedAppView ctx={context({ app: { id: "app-view-held", state: "asleep" }, visitor: V.member, wakeMs: 1500, onWake })} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(screen.getByTestId("hosted-waiting")).toBeTruthy();
+      expect(onWake).not.toHaveBeenCalled();
+      await act(async () => {
+        holdAnswers(false);
+        await vi.advanceTimersByTimeAsync(1499);
+      });
+      expect(screen.queryByTestId("reading-list-app")).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.getByTestId("reading-list-app")).toBeTruthy();
+      expect(onWake).toHaveBeenCalledOnce();
+    } finally {
+      holdAnswers(false);
+    }
   });
 
   it("signs out and comes back to the app's home", () => {

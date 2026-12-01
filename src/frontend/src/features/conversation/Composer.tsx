@@ -360,8 +360,9 @@ export function Composer(p: ComposerProps) {
         </label>
         {/* A phone on its side: the box and its tools on one row, so the thread keeps the height (conversation 10). */}
         <div className="flex flex-col short:flex-row short:items-end">
-        {/* The box's own padding stays put while its words scroll: no line is sliced by the edge or sits on the tools (conversation 36). */}
-        <div className="flex min-w-0 px-4 pb-1.5 pt-3 short:flex-1 short:pb-3">
+        {/* The box's own padding stays put while its words scroll: no line is sliced by the edge or sits on the tools (conversation 36).
+            Worked by touch, the box itself is a thumb's height, so the padding above and below it moves into it and the composer keeps its height. */}
+        <div className="flex min-w-0 px-4 pb-1.5 pt-3 short:flex-1 short:pb-3 touch:pb-0 touch:pt-1.5 short:touch:pb-1.5">
         <textarea
           ref={box}
           id={p.inputId}
@@ -378,7 +379,7 @@ export function Composer(p: ComposerProps) {
           aria-controls={open ? listId : undefined}
           aria-activedescendant={open && items.length > 0 ? `${listId}-${highlighted}` : undefined}
           aria-describedby={`${p.inputId}-cost`}
-          className={cn("block min-h-8 w-full min-w-0 resize-none bg-transparent p-0 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0", p.inSheet ? "max-h-composer-sheet" : "max-h-composer")}
+          className={cn("block min-h-8 w-full min-w-0 resize-none touch:min-h-touch bg-transparent p-0 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0", p.inSheet ? "max-h-composer-sheet" : "max-h-composer")}
         />
         </div>
         <div className="flex items-center gap-0.5 px-2 pb-2 short:shrink-0 short:pb-1.5">

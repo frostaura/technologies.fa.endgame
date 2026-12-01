@@ -180,6 +180,9 @@ function isCard(el: HTMLElement): boolean {
   return false;
 }
 
+/** How far a panel anchored to the top bar may run up under it and still be ringed from the bar's edge down. */
+const TUCKED = 12;
+
 /** The layer an element is drawn in over the page (a menu, a dropdown), itself included: its ring keeps inside it, off the page and the bars behind. */
 function layerOf(el: HTMLElement): HTMLElement | null {
   for (let p: HTMLElement | null = el; p && p !== el.ownerDocument.body; p = p.parentElement) {
@@ -515,8 +518,12 @@ function place() {
       if (!holder) return ring;
       const whole = boxOf(holder);
       // A panel anchored to the console's top bar (the bell's dropdown, tucked a few pixels under it) is
-      // ringed from the bar's edge down: its ring never stands over the bar.
-      const h = floating && holder.ownerDocument === document ? { ...whole, top: Math.max(whole.top, clipFor(document.body).top) } : whole;
+      // ringed from the bar's edge down: its ring never stands over the bar. One that opens over a lower
+      // row of the header (the breadcrumb row under the bell, NOTE-02) stands over the header by design:
+      // it is ringed whole, from its own top.
+      const bar = clipFor(document.body).top;
+      const tucked = whole.top < bar && bar - whole.top <= TUCKED;
+      const h = floating && holder.ownerDocument === document && tucked ? { ...whole, top: bar } : whole;
       if (!holds(whole, subject, 1) || holds(h, ring, 0)) return ring;
       const kept = keepInside(ring, h, 1, subject, RING_MIN + RING_LINE);
       // A floating panel rung whole, or a control in a strip across the top, is ringed inside its holder's edge,

@@ -34,7 +34,7 @@
         }
       ],
       "highlight": {
-        "text": "Talking to Court booking",
+        "selector": "[data-pane-header] div:has(> h2)",
         "note": "The app’s own conversation, about it only."
       }
     },

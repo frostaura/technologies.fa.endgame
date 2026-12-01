@@ -299,9 +299,12 @@ export interface World {
    * Reads a scenario makes fail, to show what a failed read looks like: a request by method and
    * route pattern (`GET tree`), answered normally `skip` times, then failing `times` times (always,
    * when unset) — with `status` as a problem body, or, with none, as a control plane that cannot be
-   * reached. `served` counts the requests seen.
+   * reached. `served` counts the requests seen. `untilClick`: instead of a count, it fails until the
+   * person clicks anything on the console after it first failed (host.ts sets `clicked`), so a step
+   * that shows the failure keeps it however long it is looked at, while the page's own polling asks
+   * again, and "Try again" is what brings the answer back.
    */
-  outages?: { method: string; pattern: string; skip?: number; times?: number; status?: number; detail?: string; served?: number }[];
+  outages?: { method: string; pattern: string; skip?: number; times?: number; status?: number; detail?: string; served?: number; untilClick?: boolean; clicked?: boolean }[];
   /** System status as a scenario sets it: services reporting unhealthy (key → the probe's words), or none at all. */
   systemStatus?: { unhealthy?: Record<string, string>; none?: boolean };
   /** A development deployment (ID-03): the development sign-in is offered, for this account. Never in any other scenario. */

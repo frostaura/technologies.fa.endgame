@@ -329,6 +329,9 @@ export const layout = {
     "chart-row": "fit-content(9rem) minmax(0, 1fr)",
     /** A line that grows and the thing that ends it (a figure, an action): the money pages' rows. */
     "grow-end": "minmax(0, 1fr) auto",
+    /** Words held at a reading measure and what ends their line right after them: a wide notice row, whose time and
+     * "Mark read" never stand a screen from its title however wide the page column runs (real-stack 21). */
+    "measure-end": "minmax(0, 46rem) auto",
     /** A control before its words (a switch, a dot), and the words; then, optionally, what ends the row. */
     "lead-grow": "auto minmax(0, 1fr)",
     "lead-grow-end": "auto minmax(0, 1fr) auto",

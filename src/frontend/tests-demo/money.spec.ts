@@ -247,7 +247,10 @@ async function cut(page: Page, selector: string) {
 }
 
 test.describe("round three", () => {
-  test("every notice is one shape: the time on the title's line, 'Mark read' whole at the tag line's end (real-stack 16–18)", async ({ page }) => {
+  // One shape, each part drawn once (the row draws its time in two places and shows one): where the page is wide the time
+  // is on the title's line; narrower it ends the tag line, before "Mark read" (console-small 36: a time column beside the
+  // title squeezed it to five lines at 320).
+  test("every notice is one shape: the time on the title's line where wide, on the tag line narrow, 'Mark read' whole at the tag line's end (real-stack 16–18)", async ({ page }) => {
     for (const width of [375, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await open(page, "default", "/notifications");
@@ -256,9 +259,22 @@ test.describe("round three", () => {
       const rights = new Set<number>();
       for (const row of await rows.all()) {
         const title = await row.getByRole("link").first().boundingBox();
-        const time = await row.locator("time").boundingBox();
-        expect(Math.abs((time?.y ?? 0) - (title?.y ?? 0)), `${width}: the time is not on the title's line`).toBeLessThanOrEqual(14);
+        await expect(row.locator("time:visible"), `${width}: the time is shown once`).toHaveCount(1);
+        const time = await row.locator("time:visible").boundingBox();
         const mark = row.getByRole("button", { name: "Mark read" });
+        const markBox = await mark.boundingBox();
+        const middle = (b: { y: number; height: number } | null) => (b?.y ?? 0) + (b?.height ?? 0) / 2;
+        if (width >= 1920) expect(Math.abs((time?.y ?? 0) - (title?.y ?? 0)), `${width}: the time is not on the title's line`).toBeLessThanOrEqual(14);
+        else {
+          // Narrow, the time follows the tags, in their block beside "Mark read", under the title and its line.
+          const block = await row.locator("time:visible").evaluate((t) => {
+            const r = t.parentElement?.getBoundingClientRect();
+            return { top: r?.top ?? 0, bottom: r?.bottom ?? 0, badge: !!t.parentElement?.querySelector("span") };
+          });
+          expect(block.badge && (time?.y ?? 0) >= block.top - 0.5 && (time?.y ?? 0) + (time?.height ?? 0) <= block.bottom + 0.5, `${width}: the time is not in the tags' block`).toBe(true);
+          expect((time?.y ?? 0) > (title?.y ?? 0) + (title?.height ?? 0) - 1, `${width}: the time is not under the title`).toBe(true);
+          expect(Math.abs(middle({ y: block.top, height: block.bottom - block.top }) - middle(markBox)), `${width}: "Mark read" is not on the tags' line`).toBeLessThanOrEqual(8);
+        }
         expect(await mark.evaluate((b) => b.scrollWidth <= b.clientWidth && !(b.textContent ?? "").includes("…")), `${width}: "Mark read" is cut`).toBe(true);
         const box = await mark.boundingBox();
         rights.add(Math.round((box?.x ?? 0) + (box?.width ?? 0)));
@@ -335,14 +351,32 @@ test.describe("round three", () => {
     await noSideways(page);
   });
 
-  test("an assistant's address breaks only after a slash, never inside an app's id (real-stack 55)", async ({ page }) => {
+  // The whole address is Technical mode's (real-stack 18): there it breaks only after a slash and never scrolls. In
+  // Normal mode an app's address is its name, Copy and one line cut at its end, the whole of it in the line's tooltip.
+  test("an assistant's address breaks only after a slash, never inside an app's id (real-stack 55, 18)", async ({ page }) => {
     for (const width of [375, 1512, 1920]) {
       await page.setViewportSize({ width, height: 900 });
+      // The mode is the person's own setting (kept in the browser): Technical at every width, a phone's included.
+      await open(page, "default", "/assistants");
+      await page.evaluate(() => localStorage.setItem("endgame.mode", "technical"));
       await open(page, "default", "/assistants");
       const codes = page.getByRole("list", { name: "App addresses" }).locator("code");
       expect(await codes.count()).toBeGreaterThan(2);
       expect(await breaksNotAfter(codes, "/"), `${width}: an address broke inside a segment`).toEqual([]);
       expect(await codes.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length), `${width}: an address scrolls`).toBe(0);
+
+      await page.evaluate(() => localStorage.setItem("endgame.mode", "normal"));
+      await open(page, "default", "/assistants");
+      const short = page.getByRole("list", { name: "App addresses" }).locator("code");
+      expect(await short.count()).toBeGreaterThan(2);
+      const lines = await short.evaluateAll((els) =>
+        els.map((e) => ({ whole: e.getAttribute("title") ?? "", text: e.textContent ?? "", one: e.getClientRects().length === 1 && e.getBoundingClientRect().height < 2.2 * parseFloat(getComputedStyle(e).lineHeight || "16"), cut: getComputedStyle(e).textOverflow === "ellipsis" })),
+      );
+      for (const l of lines) {
+        expect(l.whole, `${width}: a cut address keeps the whole of it in its tooltip`).toBe(l.text);
+        expect(l.whole).toMatch(/\/mcp\/apps\/[0-9a-f-]{36}$/);
+        expect(l.one && l.cut, `${width}: ${l.text} is not one line cut at its end`).toBe(true);
+      }
     }
   });
 });

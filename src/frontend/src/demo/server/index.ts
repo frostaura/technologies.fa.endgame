@@ -62,7 +62,7 @@ export function outage(world: World, method: string, path: string): Reply | "unr
   const n = o.served ?? 0;
   o.served = n + 1;
   const skip = o.skip ?? 0;
-  if (n < skip || (o.times !== undefined && n >= skip + o.times)) return null;
+  if (n < skip || (o.times !== undefined && n >= skip + o.times) || (o.untilClick && o.clicked)) return null;
   if (o.status === undefined) return "unreachable";
   return problem(o.status, "unavailable", "Service unavailable", o.detail ?? "The control plane could not answer just now.");
 }
