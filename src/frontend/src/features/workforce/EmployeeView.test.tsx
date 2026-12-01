@@ -165,6 +165,21 @@ describe("EmployeeView", () => {
     expect(within(row).queryByRole("button", { name: "Show the evidence" })).toBeNull();
   });
 
+  it("says every figure of recent work with its unit (console-small 5 #27)", async () => {
+    const tasks = [
+      { ...TASKS[0], id: "ta", title: "Estimated and done", actualCredits: 8, estimateCredits: 8 },
+      { ...TASKS[0], id: "tb", title: "Done with no estimate", actualCredits: 1.8, estimateCredits: null },
+      { ...TASKS[0], id: "tc", title: "Only estimated", status: "todo", actualCredits: null, estimateCredits: 2.4 },
+    ];
+    stub(json(employeeDetailFixture()), { "GET /api/tasks": json(tasks) });
+    renderWithStore(<EmployeeView employeeId="e1" />);
+    await screen.findByRole("link", { name: "Estimated and done" });
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("8 of 8 credits estimated");
+    expect(text).toContain("1.8 credits");
+    expect(text).toContain("2.4 credits estimated");
+  });
+
   it("shows an empty memory and a memory that failed to load, distinctly", async () => {
     stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory": json([]) });
     const first = renderWithStore(<EmployeeView employeeId="e1" />);

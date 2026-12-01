@@ -746,7 +746,14 @@ function taskRow(t: TaskItem): WorkRow {
   const s = workStatus(t.status);
   const when = s.ended ? `Ended ${timeAgo(t.updatedAt)}` : t.claimedAt ? `Started ${timeAgo(t.claimedAt)}` : `Added ${timeAgo(t.createdAt)}`;
   const credits =
-    t.actualCredits !== null ? `${formatNumber(t.actualCredits)}${t.estimateCredits !== null ? ` of ${formatNumber(t.estimateCredits)} estimated` : ""}` : t.estimateCredits !== null ? `${formatNumber(t.estimateCredits)} estimated` : null;
+    // Always with its unit: "1.8 credits", never a bare "1.8" beside "8 of 8 estimated" (console-small 5 #27).
+    t.actualCredits !== null
+      ? t.estimateCredits !== null
+        ? `${formatNumber(t.actualCredits)} of ${formatCredits(t.estimateCredits)} estimated`
+        : formatCredits(t.actualCredits)
+      : t.estimateCredits !== null
+        ? `${formatCredits(t.estimateCredits)} estimated`
+        : null;
   return {
     id: t.id,
     title: t.title,
