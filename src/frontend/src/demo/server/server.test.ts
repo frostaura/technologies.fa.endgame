@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { dispatch } from "./index";
+import { dispatch, outage } from "./index";
 import { match } from "./http";
 import { consoleCalls } from "./consoleEndpoints";
 import { clock, seek, tick } from "./engine";
 import { answerApproval } from "./routes/work";
 import { MODELS_UNREACHABLE } from "./scripts";
 import { buildWorld } from "../world/scenarios";
+import "../world/scenarios.s2";
 import "../world/scenarios.s4";
 import { IDS, ORG, PEOPLE } from "../world/default";
 import type { World } from "./world";
@@ -48,6 +49,14 @@ const call = (w: World, method: string, p: string, body: Record<string, unknown>
 const detail = (r: { body?: unknown }) => (r.body as { detail?: string }).detail;
 
 describe("the control plane's rules", () => {
+  // SYS-10: home polls the tree every 15 s; a failure that lasts until the person clicks outlives any number of polls.
+  it("keeps an until-click outage failing through every read until the person clicks, then answers", () => {
+    const w = buildWorld("tree-unreachable", "owner").world;
+    for (let i = 0; i < 5; i++) expect(outage(w, "GET", "tree")).toBe("unreachable");
+    for (const o of w.outages ?? []) o.clicked = true;
+    expect(outage(w, "GET", "tree")).toBeNull();
+  });
+
   it("answers a signed-out caller with 401", async () => {
     const r = await call(as("signed-out"), "GET", "me");
     expect(r.status).toBe(401);

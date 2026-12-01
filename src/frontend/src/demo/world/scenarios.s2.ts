@@ -21,7 +21,8 @@ function failing(w: World, ...outages: Outage[]) {
 }
 
 // Home: the tree cannot be read (SYS-10), or a refresh after a good load fails (ORG-13).
-defineScenario({ name: "tree-unreachable", title: "Home cannot reach the control plane once, then can", apply: (w) => (quiet(w), failing(w, { method: "GET", pattern: "tree", times: 1 })), route: "/" });
+// Until the person clicks: home polls the tree every 15 s, and a lesson that shows the failure must keep it however long it is looked at.
+defineScenario({ name: "tree-unreachable", title: "Home cannot reach the control plane until you try again", apply: (w) => (quiet(w), failing(w, { method: "GET", pattern: "tree", untilClick: true })), route: "/" });
 defineScenario({ name: "tree-refresh-fails", title: "Home loads, then every refresh fails", apply: (w) => (quiet(w), failing(w, { method: "GET", pattern: "tree", skip: 1 })), route: "/" });
 
 // The two graphs cannot be read (ONT-06), once; "Try again" then draws them.

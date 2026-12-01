@@ -196,6 +196,14 @@ export function startHost(params: URLSearchParams): AppStore {
   Object.defineProperty(window, "EventSource", { value: cp.EventSource, configurable: true, writable: true });
   installDevice(() => world.users.filter((u) => u.passkeys > 0 && world.device.includes(u.id)).map((u) => ({ id: u.id, label: `${u.displayName} · ${u.email}` })));
   store = makeStore();
+  // An outage that lasts until the person acts (`untilClick`) ends at their first click after it failed.
+  document.addEventListener(
+    "click",
+    () => {
+      for (const o of world.outages ?? []) if (o.untilClick && (o.served ?? 0) > (o.skip ?? 0)) o.clicked = true;
+    },
+    true,
+  );
   let last = performance.now();
   setInterval(() => {
     const now = performance.now();
