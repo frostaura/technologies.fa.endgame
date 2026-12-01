@@ -647,24 +647,30 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         <div ref={gridRef} className="grid min-h-0 flex-1 gap-5" style={total > 0 && columnW ? ({ gridTemplateColumns: `minmax(0, ${columnW}px) minmax(0, 1fr)` } as CSSProperties) : undefined} data-testid="player-grid">
           {stage && <div className="flex min-h-0 min-w-0 flex-col" data-print="hide" data-testid="frame-column">{stage}</div>}
           <div className="relative flex min-h-0 min-w-0 flex-col">
-            <div ref={colRef} onScroll={(e) => { setScrolled(e.currentTarget.scrollTop > 4); measureMore(); }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 pr-1" data-testid="side-column">
-              <header className="pb-5" data-testid="title-row">
-                {/* Where the flow sits, then its title: the head of the column, beside the console (academy #4). */}
-                {/* Set as running words, so a long area name wraps as a sentence does, its separator never left alone at a line's start. */}
-                <nav aria-label="Breadcrumb" className="min-w-0 text-sm leading-relaxed text-ink-muted" data-print="hide" data-testid="desk-crumbs">
-                  <span className="mr-2 inline-block align-middle">{idChip}</span>
-                  {crumbs.map((c, i) => (
-                    <span key={c.to}>
-                      {i > 0 && <span aria-hidden="true">{" "}›{" "}</span>}
-                      <a href={href(c.to)} className="font-medium hover:text-primary-link">{c.label}</a>
-                    </span>
-                  ))}
-                </nav>
-                <div className="mt-2">{title(compact ? "text-player-title-sm" : "text-player-title")}</div>
-                {(f.aliases.length > 0 || f.reach !== "screen" || prereqs.length > 0) && <div className="mt-3">{chips}</div>}
-                {/* The lede under the title, so the band over the console is gone and the console keeps the height. */}
-                {lead && <p className={`mt-3 text-pretty text-ink-body ${compact ? "text-sm" : "text-base"}`}>{lead}</p>}
-              </header>
+            {/* Where the flow sits and its title: pinned at the head of the column, beside the console, so the page is named whatever step the column shows (academy #4). */}
+            <header className="shrink-0 pb-3" data-testid="title-row">
+              {/* Set as running words, so a long area name wraps as a sentence does, its separator never left alone at a line's start. */}
+              <nav aria-label="Breadcrumb" className="min-w-0 text-sm leading-relaxed text-ink-muted" data-print="hide" data-testid="desk-crumbs">
+                <span className="mr-2 inline-block align-middle">{idChip}</span>
+                {crumbs.map((c, i) => (
+                  <span key={c.to}>
+                    {i > 0 && <span aria-hidden="true">{" "}›{" "}</span>}
+                    <a href={href(c.to)} className="font-medium hover:text-primary-link">{c.label}</a>
+                  </span>
+                ))}
+              </nav>
+              <div className="mt-1.5">{title(`line-clamp-3 ${compact ? "text-player-title-sm" : "text-player-title"}`)}</div>
+            </header>
+            <div ref={colRef} onScroll={(e) => { setScrolled(e.currentTarget.scrollTop > 4); measureMore(); }} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 pr-1" data-testid="side-column">
+              {/* The column scrolls on its own under its pinned head: its ends fade, so no card is cut hard at the top or the foot. */}
+              <span className={`pointer-events-none sticky top-0 z-10 -mb-10 block h-10 bg-gradient-to-b from-surface to-surface/0 transition-opacity ${scrolled ? "opacity-100" : "opacity-0"}`} aria-hidden="true" data-testid="side-fade-top" />
+              {(f.aliases.length > 0 || f.reach !== "screen" || prereqs.length > 0 || lead) && (
+                <div className="pb-5 pt-1">
+                  {(f.aliases.length > 0 || f.reach !== "screen" || prereqs.length > 0) && <div className="mb-3">{chips}</div>}
+                  {/* The lede under the title, so nothing stands over the console and it keeps the height. */}
+                  {lead && <p className={`text-pretty text-ink-body ${compact ? "text-sm" : "text-base"}`}>{lead}</p>}
+                </div>
+              )}
               {resumeLine}
               {noSteps}
               {branchList ?? steps}
@@ -674,8 +680,6 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
                 {about}
               </div>
             </div>
-            {/* The column scrolls on its own: its ends fade, so no card is cut hard at the top or the foot. */}
-            <span className={`pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-surface to-surface/0 transition-opacity ${scrolled ? "opacity-100" : "opacity-0"}`} aria-hidden="true" data-testid="side-fade-top" />
             {total > 0 && (
               <div className="relative shrink-0 border-t bg-surface pt-3" data-print="hide" data-testid="side-footer">
                 <span className="pointer-events-none absolute inset-x-0 bottom-full h-10 bg-gradient-to-t from-surface to-surface/0" aria-hidden="true" />

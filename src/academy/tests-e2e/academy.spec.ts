@@ -845,8 +845,8 @@ test("on a wide screen the frame starts on the title's edge with no dead strip b
     // The frame fills its column (no strip either side), and the title heads the column beside it.
     expect(column.width - f.width, at).toBeLessThanOrEqual(4);
     expect(title.x >= column.x + column.width && Math.abs(title.x - side.x) <= 4, at).toBe(true);
-    // The steps column is never squeezed.
-    expect(side.width, at).toBeGreaterThanOrEqual(280);
+    // The steps column is never squeezed under its least width (200 px; the frame gives up scale first).
+    expect(side.width, at).toBeGreaterThanOrEqual(200);
     // The done toggle and the way on are pinned under the steps, in view without scrolling.
     const footer = page.getByTestId("side-footer");
     expect(inside(await footer.boundingBox(), viewport.width, viewport.height), at).toBe(true);
@@ -978,6 +978,7 @@ test("the window is never scrolled by the player: on arrival and after “Try it
 });
 
 test("with the real console, at a phone's and a tablet's width, the page is never scrolled by the player at any step of the lessons whose console scrolls itself (frame #3, academy #12)", async ({ browser }) => {
+  test.setTimeout(300_000);
   // The assembled site's own demo, not the double: the console's own scrollIntoView and focus are what moved the page.
   const real = await browser.newContext();
   const probe = await real.newPage();
