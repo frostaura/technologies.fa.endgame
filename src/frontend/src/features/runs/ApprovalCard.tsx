@@ -15,9 +15,9 @@ import { ClampedText } from "@/components/Fold";
  * technical detail), an optional note that goes back to the work with the answer, and what declining does.
  * Used on the run page and inline in the conversation.
  */
-export function ApprovalCard({ runId, approval, compact = false }: { runId: string; approval: DerivedApproval; compact?: boolean }) {
+export function ApprovalCard({ runId, approval, compact = false, seePlan }: { runId: string; approval: DerivedApproval; compact?: boolean; seePlan?: () => void }) {
   if (approval.answer === EXPIRED) return <ClosedApproval approval={approval} compact={compact} />;
-  return <OpenApproval runId={runId} approval={approval} compact={compact} />;
+  return <OpenApproval runId={runId} approval={approval} compact={compact} seePlan={seePlan} />;
 }
 
 /** An approval the work's end closed before anyone answered it (R3-2): nothing is left to decide, so nothing is offered. */
@@ -33,7 +33,7 @@ function ClosedApproval({ approval, compact }: { approval: DerivedApproval; comp
   );
 }
 
-function OpenApproval({ runId, approval, compact }: { runId: string; approval: DerivedApproval; compact: boolean }) {
+function OpenApproval({ runId, approval, compact, seePlan }: { runId: string; approval: DerivedApproval; compact: boolean; seePlan?: () => void }) {
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
   const [answer, state] = useAnswerApprovalMutation();
   const [optimistic, setOptimistic] = useState<"approve" | "reject" | null>(null);
@@ -66,7 +66,7 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
           ? "flex flex-col gap-2.5 rounded-md border bg-surface px-4 py-3 shadow-card"
           : // Where the page has the room, the question and its answer sit side by side, so a wide card is never words in its
             // left third and white beside them (desktop 2).
-            "flex flex-col gap-3 rounded-md border border-l-4 border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8 [&>*]:max-w-prose"
+            "flex flex-col gap-3 rounded-md border border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8 [&>*]:max-w-prose"
       }
     >
       <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3"}>
@@ -74,7 +74,19 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
           Needs you
         </StatusTag>
         <p className="text-base font-semibold">{approval.question}</p>
-        {approval.detail && <ClampedText className="break-words text-sm text-ink-body">{approval.detail}</ClampedText>}
+        {approval.detail &&
+          (seePlan ? (
+            <>
+              <p data-testid="approval-gist" className="line-clamp-2 break-words text-sm text-ink-body">
+                {approval.detail}
+              </p>
+              <Button variant="quiet" size="sm" className="-ml-3 self-start" onClick={seePlan}>
+                See the plan
+              </Button>
+            </>
+          ) : (
+            <ClampedText className="break-words text-sm text-ink-body">{approval.detail}</ClampedText>
+          ))}
         {technical && approval.technical && <p className="break-words font-mono text-xs text-ink-body">{approval.technical}</p>}
       </div>
       <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3 page-wide:pt-9"}>

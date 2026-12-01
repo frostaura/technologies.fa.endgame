@@ -238,10 +238,14 @@ const MILESTONES: Record<string, string> = {
   publish: "Put it live",
 };
 
-function article(role: string): string {
+/** Initialisms a role may be written with in lower case ("qa engineer"), said in capitals wherever a role is named. */
+const INITIALISMS = /\b(?:qa|ux|ui|ai|seo)\b(?=\s)/gi;
+
+export function article(role: string): string {
   // An initialism keeps its capitals: "a QA engineer", not "a qA engineer".
-  const lower = /^[A-Z]{2}/.test(role) ? role : role.charAt(0).toLowerCase() + role.slice(1);
-  return /^[aeiou]/i.test(lower) ? `an ${lower}` : `a ${lower}`;
+  const lower = (/^[A-Z]{2}/.test(role) ? role : role.charAt(0).toLowerCase() + role.slice(1)).replace(INITIALISMS, (w) => w.toUpperCase());
+  // An initialism is said by its letters: "a QA engineer", "an AI researcher" — never "a qa engineer" (small 36).
+  return /^(?:[aeiou]|[AEFHILMNORSX][A-Z])/.test(lower) ? `an ${lower}` : `a ${lower}`;
 }
 
 /**

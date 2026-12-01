@@ -249,6 +249,7 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
 - **Who:** Viewer or above.
 - **Starts at:** any of these lead to `/ideas/{id}`:
   - **"Read it"** on a finished research run ("The verdict is ready"); research that stopped offers "See the idea" / "Open it" instead, as there is no verdict to read;
+  - once the verdict is answered, the finished research run says what was decided instead ("Research finished. You chose to build it on 1 Dec 2026.") and leads to what followed: **"The work that followed" / "Watch it"** when the decision started work, otherwise **"The verdict and what was decided" / "Open it"**;
   - the home strip's **"Verdict waiting"** card;
   - a notification;
   - "Taken — see its research".

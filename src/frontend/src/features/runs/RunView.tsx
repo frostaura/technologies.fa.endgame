@@ -319,7 +319,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
           what waits for an answer straight under it, then the controls (the order classes: the header lets go of its box there,
           so its parts take their own places in the page). */}
       <header className={cn("flex flex-col gap-2 max-sm:contents", RISE)}>
-        <div data-run-heading="" className="flex flex-col gap-x-6 gap-y-3 max-sm:contents page-medium:flex-row page-medium:items-end page-medium:justify-between">
+        {/* Pause and Cancel are small and sit beside the title; what a finished build leads to (two buttons naming the app) sits
+            under it, so a long title is never squeezed into a third of the row beside them (real-stack 22). */}
+        <div data-run-heading="" className={cn("flex flex-col gap-x-6 gap-y-3 max-sm:contents", terminal ? "" : "page-medium:flex-row page-medium:items-end page-medium:justify-between")}>
           <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 page-medium:flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {/* Followed live: the breathing dot sits inside the status it belongs to, never loose beside it (desktop 6, small 17). */}
@@ -349,9 +351,16 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
             {terminal && run.finishedAt && ` · ended ${sameDay(run.startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
           </p>
           {mode === "technical" && (
-            <code className="break-words font-mono text-xs text-ink-muted">
-              {run.kind} run {run.id} · scope {run.scope}
-              {run.employeeId ? ` · employee ${run.employeeId}` : ""} · last event #{run.lastSeq}
+            // Each fact kept whole on its line: "last event #173" never leaves "#173" alone on the next (desktop 22).
+            <code className="flex flex-wrap gap-x-1 break-words font-mono text-xs text-ink-muted">
+              {[`${run.kind} run ${run.id}`, `scope ${run.scope}`, run.employeeId ? `employee ${run.employeeId}` : null, `last event #${run.lastSeq}`]
+                .filter((x): x is string => !!x)
+                .map((x, i) => (
+                  <span key={x} className="whitespace-nowrap">
+                    {i > 0 ? "· " : ""}
+                    {x}
+                  </span>
+                ))}
             </code>
           )}
         </div>
@@ -381,7 +390,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       <div data-split="" className="flex flex-col gap-6 max-sm:contents page-split:grid page-split:grid-cols-run-wide page-split:grid-rows-lead-rest page-split:items-start">
         {lead && (
           <div data-split-lead="" className="contents page-split:col-start-1 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
-            <Approvals runId={run.id} approvals={derived.approvals} />
+            <Approvals runId={run.id} approvals={derived.approvals} planBelow={!!derived.plan && !derived.plan.accepted} />
             {endCard && <div className="order-1 flex min-w-0 flex-col">{endCard}</div>}
           </div>
         )}
@@ -391,7 +400,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
           {inline && tasks && <div className="order-5 flex min-w-0 flex-col">{tasks}</div>}
         </div>
         <div data-split-main="" className={cn("contents page-split:col-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6", lead ? "page-split:row-start-2" : "page-split:row-span-2 page-split:row-start-1")}>
-          {plan && <div className="order-3 flex min-w-0 flex-col">{plan}</div>}
+          {plan && <div id="the-plan" className="order-3 flex min-w-0 scroll-mt-chrome flex-col">{plan}</div>}
           <div className="order-4 flex min-w-0 flex-col">{trace}</div>
         </div>
       </div>
@@ -580,7 +589,7 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
  * The approvals the work waits on, each answerable; and those its end closed before anyone answered (R3-2), shown closed
  * with that said, so a question nobody answered is never left looking like one still waiting.
  */
-function Approvals({ runId, approvals }: { runId: string; approvals: DerivedApproval[] }) {
+function Approvals({ runId, approvals, planBelow = false }: { runId: string; approvals: DerivedApproval[]; planBelow?: boolean }) {
   const pending = approvals.filter((a) => a.answer === null);
   const expired = approvals.filter((a) => a.answer === EXPIRED);
   const phone = useViewport() === "phone";
@@ -609,13 +618,16 @@ function Approvals({ runId, approvals }: { runId: string; approvals: DerivedAppr
             </StatusTag>
             <span className="truncate text-sm text-ink-body">{pending[0]?.question ?? ""}</span>
           </span>
-          <span className="shrink-0 pt-2 font-semibold text-primary-link">Answer</span>
+          {/* A small filled button's face, so the bar reads as an action, not a bare word (small 37). */}
+          <span className={cn(buttonVariants({ size: "sm" }), "mt-2 shrink-0")}>Answer</span>
         </button>
       )}
       {pending.length > 0 && (
         <section ref={ref} aria-label="Waiting for your approval" className="flex scroll-mt-4 flex-col gap-3 max-sm:-order-2">
           {pending.map((a) => (
-            <ApprovalCard key={a.id} runId={runId} approval={a} />
+            // Asked to accept the plan drawn right below: the card says it in two lines and leads to the plan, never repeating
+            // it whole above itself (desktop 23).
+            <ApprovalCard key={a.id} runId={runId} approval={a} seePlan={planBelow && /\bplan\b/i.test(a.question) ? seeThePlan : undefined} />
           ))}
         </section>
       )}
@@ -628,6 +640,14 @@ function Approvals({ runId, approvals }: { runId: string; approvals: DerivedAppr
       )}
     </>
   );
+}
+
+/** Scrolls to the plan, opening its fold on a phone. */
+function seeThePlan() {
+  const plan = document.getElementById("the-plan");
+  if (!plan) return;
+  plan.querySelector("[data-fold-body]")?.dispatchEvent(new Event("endgame:reveal"));
+  plan.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /** What the folded plan says on a phone: how far it has got, and where failed work stopped after its parts. */
@@ -692,14 +712,15 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
                 <span aria-hidden className="pt-0.5 text-sm tabular-nums text-ink-muted">
                   {formatNumber(index + 1)}
                 </span>
-                <span className="min-w-0 break-words font-medium">{technical ? `${item.id} · ${label}` : label}</span>
+                {/* At the plan's own reading measure: never a 170-character line across a wide card (desktop 24). */}
+                <span className="min-w-0 max-w-prose break-words font-medium">{technical ? `${item.id} · ${label}` : label}</span>
                 {/* The tag: always in the right-hand column on a wide card, always under the words on a narrow one. */}
                 <span className="col-start-2 flex items-start sm:col-start-3 sm:row-start-1 sm:justify-end">
                   <Badge tone={state.tone}>{state.label}</Badge>
                 </span>
                 {technical && item.detail && <p className="col-start-2 whitespace-pre-line break-words text-sm text-ink-body">{item.detail}</p>}
                 {technical && item.covers.length > 0 && <span className="col-start-2 text-sm text-ink-muted">Covers {item.covers.join(", ")}</span>}
-                {!technical && plainOrNull(item.outcome) && <span className="col-start-2 break-words text-sm text-ink-body">{inPart(item.outcome ?? "", label)}</span>}
+                {!technical && plainOrNull(item.outcome) && <span className="col-start-2 max-w-prose break-words text-sm text-ink-body">{inPart(item.outcome ?? "", label)}</span>}
                 {check && <span className="col-start-2 break-words text-sm text-ink-muted">{technical ? `Check: ${check}` : `How it is checked: ${check}`}</span>}
                 {evidence && <span className="col-start-2 break-words text-sm text-ink-body">{evidence}</span>}
                 <PartTasks tasks={partTasks(item, tasks)} />

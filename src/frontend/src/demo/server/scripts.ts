@@ -457,6 +457,12 @@ function patchTotals(s: Script, run: DemoRun) {
   return s.steps;
 }
 
+/** "a software engineer", "a QA engineer": an initialism keeps its capitals and is said by its letters (small 36). */
+function roleWithArticle(role: string): string {
+  const said = role.replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase());
+  return `${/^(?:[aeiou]|[AEFHILMNORSX][A-Z])/.test(said) ? "an" : "a"} ${said}`;
+}
+
 function round(n: number) {
   return Math.round(n * 1_000_000) / 1_000_000;
 }
@@ -989,7 +995,7 @@ defineScript("build", (world, run) => {
       s.effect((w) => {
         hireEmployee(w, { key: h.who.key, name: h.who.name, role: h.who.role, scope: h.scope, limit: h.limit, mandate: h.who.role === "Software engineer" ? `Build and maintain ${story.name}.` : h.who.role === "QA engineer" ? `Check ${story.name}'s work against its plan, sceptically, before it ships.` : `Answer for ${story.division.name}: its people, its budget and its work.`, reason: h.reason, trigger: h.step.startsWith("hire:division") ? "division" : "stage", runId: run.run.id });
       });
-      s.event("message", { from: "runner", text: `${h.who.name} joins as ${/^[aeiou]/i.test(h.who.role) ? "an" : "a"} ${h.who.role.toLowerCase()}, at up to ${h.limit} credits a month: ${h.reason}`, title: `Hired ${h.who.name}`, milestone: h.step.replace(/^hire:/, "hired:") });
+      s.event("message", { from: "runner", text: `${h.who.name} joins as ${roleWithArticle(h.who.role)}, at up to ${h.limit} credits a month: ${h.reason}`, title: `Hired ${h.who.name}`, milestone: h.step.replace(/^hire:/, "hired:") });
     }
   }
   s.mark("build:hired");

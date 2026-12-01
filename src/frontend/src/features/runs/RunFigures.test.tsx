@@ -1,8 +1,9 @@
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEventSource, ME, json, renderWithStore, stubApi } from "@/test/harness";
 import { ideaFixture } from "@/test/fixtures";
 import { RunView } from "./RunView";
+import { ApprovalCard } from "./ApprovalCard";
 import { flushRunStreams } from "./useRunStream";
 import { addShown, partTotals, shownCredits } from "./partTotals";
 import { scoredWords } from "./runModel";
@@ -147,6 +148,17 @@ describe("a research run's end follows the decision", () => {
     expect(await screen.findByText(/You chose to build it on/)).toBeTruthy();
     expect(screen.queryByText(/waits for your decision/)).toBeNull();
     expect(screen.getByRole("link", { name: /The work that followed/ }).getAttribute("href")).toContain("/runs/r2");
+  });
+});
+
+describe("a plan's approval leads to the plan rather than repeating it (desktop 23)", () => {
+  it("says the plan in two lines and offers to see it", () => {
+    const seePlan = vi.fn();
+    const approval = { id: "a1", question: "Accept this plan?", detail: "A long plan summary. Left out: reminders.", technical: null, answer: null, note: null, seq: 3, onDecline: "stops" as const };
+    renderWithStore(<ApprovalCard runId="r1" approval={approval} seePlan={seePlan} />);
+    expect(screen.getByTestId("approval-gist").className).toContain("line-clamp-2");
+    fireEvent.click(screen.getByRole("button", { name: "See the plan" }));
+    expect(seePlan).toHaveBeenCalled();
   });
 });
 
