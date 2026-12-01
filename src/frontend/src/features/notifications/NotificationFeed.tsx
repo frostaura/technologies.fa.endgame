@@ -129,8 +129,9 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
   };
   // Every row has one shape (real-stack 16), each part drawn once and placed by the row's grid: narrow, the title with
   // the time at the end of its first line, its line under it, then the tags with "Mark read" at the end of their line;
-  // where the page is wide, the tags, the time and "Mark read" sit on the title's line at the row's end, so a wide row
-  // never strands its time a screen from its words or puts "Mark read" on a line by itself (real-stack 21). The bell's
+  // where the page is wide, the tags, the time and "Mark read" sit on the title's line right after its words, which are held
+  // at a reading measure (`measure-end`), so a wide row never strands its time a screen from its words, however wide the
+  // page column runs, or puts "Mark read" on a line by itself (real-stack 21). The bell's
   // narrow popover puts the time on the tag line.
   const time = compact ? timeAgo(item.createdAt) : noticeTime(item.createdAt);
   return (
@@ -149,7 +150,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
       {/* One grid of two columns, every part placed: the title and its time on the first row; the line and the technical
           line under it; the tags and "Mark read" last. Where the page is wide, the tags, the time and "Mark read" are one
           group at the end of the title's row. */}
-      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3">
+      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3 page-wide:grid-cols-measure-end">
         <Link
           href={notificationHref(item)}
           onClick={() => {
