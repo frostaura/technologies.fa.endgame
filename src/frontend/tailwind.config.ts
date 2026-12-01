@@ -67,7 +67,7 @@ const config: Config = {
     plugin(({ addBase }) => {
       addBase({
         "a[data-in-text]": { display: "inline", minHeight: "0", position: "relative" },
-        "a[data-in-text]::after": { content: '""', position: "absolute", inset: "-0.875rem -0.625rem" },
+        "a[data-in-text]::after": { content: '""', position: "absolute", inset: "-0.75rem -0.125rem" },
       });
     }),
     // `low:` — a window with little height: the conversation pane folds its header, strip and cost line to one line each.
