@@ -36,7 +36,8 @@ export function BottomNav({ items, label = "Main" }: { items: NavItem[]; label?:
       data-bottom-nav=""
       // While a field is typed into (`data-typing` on the root, set by the phone shell) the bar steps aside for the keyboard.
       // The rail of a phone on its side stays: it costs no height, and the page beside it never jumps sideways (console-small 6 #1).
-      className="fixed inset-x-0 bottom-0 z-40 [html[data-typing]_&]:hidden rail:[html[data-typing]_&]:block border-t bg-surface pb-safe-b pl-safe-l pr-safe-r rail:inset-x-auto rail:inset-y-0 rail:left-0 rail:w-rail rail:border-r rail:border-t-0 rail:pb-safe-b rail:pr-0 rail:pt-safe-t"
+      // A page with an action bar of its own (`data-barless` on the shell, a new idea) has the bar step aside too (console-small #40).
+      className="fixed inset-x-0 bottom-0 z-40 [html[data-typing]_&]:hidden rail:[html[data-typing]_&]:block [[data-barless]_&]:hidden rail:[[data-barless]_&]:block border-t bg-surface pb-safe-b pl-safe-l pr-safe-r rail:inset-x-auto rail:inset-y-0 rail:left-0 rail:w-rail rail:border-r rail:border-t-0 rail:pb-safe-b rail:pr-0 rail:pt-safe-t"
     >
       {/* One equal slot per item, so a bar with fewer items (a first run's three) leaves no hole. */}
       <ul style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} className="mx-auto grid h-nav max-w-form items-stretch short:h-bar rail:flex rail:h-full rail:flex-col rail:justify-center rail:gap-1">

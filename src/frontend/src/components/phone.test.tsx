@@ -338,6 +338,32 @@ describe("the shell on a phone", () => {
     expect(document.querySelector("header")?.hasAttribute("data-tucked")).toBe(false);
   });
 
+  it("steps the bottom bar aside on the New idea page, so its action bar docks to the screen's foot (console-small #40)", () => {
+    pretend(PHONE);
+    stub();
+    window.history.replaceState(null, "", "/start");
+    renderWithStore(
+      <AppShell crumbs={[{ label: "Acme", href: "/" }, { label: "New idea" }]}>
+        <p>The form</p>
+      </AppShell>,
+    );
+    const shell = document.querySelector<HTMLElement>("[data-shell]");
+    expect(shell?.hasAttribute("data-barless")).toBe(true);
+    expect(shell?.style.getPropertyValue("--nav-safe")).toContain("safe-area-inset-bottom");
+    // The bar hides under a barless shell; a phone on its side keeps its rail.
+    const bar = screen.getByRole("navigation", { name: "Main" });
+    expect(bar.className).toContain("[[data-barless]_&]:hidden");
+    expect(bar.className).toContain("rail:[[data-barless]_&]:block");
+    cleanup();
+    window.history.replaceState(null, "", "/people");
+    renderWithStore(
+      <AppShell crumbs={[{ label: "People" }]}>
+        <p>A page</p>
+      </AppShell>,
+    );
+    expect(document.querySelector("[data-shell]")?.hasAttribute("data-barless")).toBe(false);
+  });
+
   it("lists every level above in a sheet, each one tap away", () => {
     pretend(PHONE);
     stub();
