@@ -158,14 +158,32 @@ function Decide({ hire, onEdit, onError }: { hire: Hire; onEdit: () => void; onE
 
   return (
     <section aria-label="Your decision" className="flex flex-col gap-3">
-      {/* The decision, one choice a row: the same in the narrow side column as under the page on a phone. */}
-      <div className="flex flex-col gap-2">
-        <Button onClick={() => setConfirming("accept")} disabled={state.isLoading} aria-expanded={confirming === "accept"}>
-          Hire {hire.name}
-        </Button>
-        <Button variant="secondary" onClick={onEdit} disabled={state.isLoading}>
-          Edit the proposal
-        </Button>
+      {/*
+        The decision, each choice as wide as its words, side by side as they fit (console-small 5 #23, real-stack 4 #38);
+        a full-width row each only on a phone. When the hire is more than the budget has room for, the main thing to do
+        is to change the proposal, and hiring it anyway is the outlined choice (real-stack 5 #8) — never a blue "Hire"
+        straight under the red warning.
+      */}
+      <div className="flex flex-wrap gap-2 max-sm:flex-col">
+        {hire.withinBudget ? (
+          <>
+            <Button onClick={() => setConfirming("accept")} disabled={state.isLoading} aria-expanded={confirming === "accept"}>
+              Hire {hire.name}
+            </Button>
+            <Button variant="secondary" onClick={onEdit} disabled={state.isLoading}>
+              Edit the proposal
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={onEdit} disabled={state.isLoading}>
+              Edit the proposal
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirming("accept")} disabled={state.isLoading} aria-expanded={confirming === "accept"}>
+              Hire {hire.name} anyway
+            </Button>
+          </>
+        )}
         <Button variant="danger-outline" onClick={() => setConfirming("decline")} disabled={state.isLoading} aria-expanded={confirming === "decline"}>
           Decline
         </Button>

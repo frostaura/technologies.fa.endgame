@@ -23,16 +23,32 @@ describe("HireView", () => {
     stub(json(hireFixture()));
     renderWithStore(<HireView hireId="h1" />);
     const side = await screen.findByRole("complementary", { name: "Beside this page" });
-    expect(within(side).getByRole("button", { name: "Hire Lin" })).toBeTruthy();
+    expect(within(side).getByRole("button", { name: /^Hire Lin/ })).toBeTruthy();
     expect(within(side).getByRole("button", { name: "Decline" })).toBeTruthy();
     expect(within(side).getByRole("heading", { name: "If it has nothing to do" })).toBeTruthy();
-    expect(within(screen.getByRole("main")).queryByRole("button", { name: "Hire Lin" })).toBeNull();
+    expect(within(screen.getByRole("main")).queryByRole("button", { name: /^Hire Lin/ })).toBeNull();
     // Editing waits the decision: it is made on the page, and the side card says so.
     fireEvent.click(within(side).getByRole("button", { name: "Edit the proposal" }));
     expect(await screen.findByRole("form", { name: "Edit the proposal" })).toBeTruthy();
     expect(within(side).getByText("Save or cancel the edit to decide on it.")).toBeTruthy();
   });
 
+
+  it("makes editing the main choice when the hire is more than the budget has room for (real-stack 5 #8)", async () => {
+    stub(json(hireFixture({ withinBudget: false })));
+    renderWithStore(<HireView hireId="h1" />);
+    const card = await screen.findByTestId("hire-decision");
+    const edit = within(card).getByRole("button", { name: "Edit the proposal" });
+    const anyway = within(card).getByRole("button", { name: "Hire Lin anyway" });
+    expect(edit.className).toContain("bg-primary");
+    expect(anyway.className).not.toContain("bg-primary");
+    cleanup();
+    stub(json(hireFixture({ withinBudget: true })));
+    renderWithStore(<HireView hireId="h1" />);
+    const fits = await screen.findByTestId("hire-decision");
+    expect(within(fits).getByRole("button", { name: "Hire Lin" }).className).toContain("bg-primary");
+    expect(within(fits).queryByRole("button", { name: /anyway/ })).toBeNull();
+  });
 
   it("loading, failed", async () => {
     stub("pending");
@@ -54,7 +70,7 @@ describe("HireView", () => {
     expect(await screen.findByText("800")).toBeTruthy();
     expect(screen.getByText("credits a month, at most")).toBeTruthy();
     expect(screen.getByText("Its own budget caps it.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hire Lin" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Hire Lin/ }));
     expect(screen.getByText("Hire Lin at about 800 credits a month?")).toBeTruthy();
     expect(document.body.textContent).not.toContain("1,500");
   });
@@ -86,7 +102,7 @@ describe("HireView", () => {
   it("accepts after confirming, with a note", async () => {
     const api = stub(json(hireFixture()), { "POST /api/hires/h1/accept": json(hireFixture({ status: "accepted", employeeId: "e7", decision: { via: "person", by: "Owner", at: "2026-11-24T10:00:00Z", note: "Go" } })) });
     renderWithStore(<HireView hireId="h1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Hire Lin" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Hire Lin/ }));
     const form = screen.getByRole("form", { name: "Confirm the hire" });
     fireEvent.change(within(form).getByLabelText(/A note for the record/), { target: { value: "Go" } });
     fireEvent.click(within(form).getByRole("button", { name: "Yes, hire" }));

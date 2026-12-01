@@ -77,7 +77,7 @@ async function walk(page: Page, start: string) {
   await demo(page, "goto", { route: "/credits", scenario: "default" });
   await expect(page.getByText("Spent this month").first()).toBeVisible();
   await demo(page, "goto", { route: "/hires/{hire}" });
-  await page.getByRole("button", { name: "Hire Lark" }).click();
+  await page.getByRole("button", { name: "Hire Lark anyway" }).click();
   await page.getByRole("button", { name: "Yes, hire" }).click();
   await expect(page.getByText("Lark was hired").first()).toBeVisible();
   await demo(page, "goto", { route: "/employees/{employee}" });

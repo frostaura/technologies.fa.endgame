@@ -88,7 +88,7 @@ test.describe("the people pages on a wide desktop", () => {
   test("a hire proposal: the decision beside the proposal, in the side card under its cost, never floating under the job", async ({ page }) => {
     const problems = await open(page, "hire-pending");
     const card = page.getByTestId("hire-decision");
-    const hire = card.getByRole("button", { name: "Hire Lark" });
+    const hire = card.getByRole("button", { name: "Hire Lark anyway" });
     await expect(hire).toBeVisible();
     const jd = await page.locator("section[aria-labelledby='jd-title']").boundingBox();
     const box = await hire.boundingBox();
