@@ -186,7 +186,9 @@ describe("HomeView", () => {
     };
     expect(figure("Division")).toBe("1");
     expect(figure("Employee")).toBe("1");
-    expect(figure("Credits this month")).toBe("77");
+    // The period is the figure's caption, so its label is one word like its neighbours' (console-small 12).
+    expect(figure("Credits")).toBe("77");
+    expect(within(band).getByText("This month")).toBeTruthy();
     expect(screen.getAllByText(/Kit is fixing the export/).length).toBeGreaterThan(0);
   });
 
@@ -402,5 +404,18 @@ describe("HomeView", () => {
     fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
     await waitFor(() => expect(within(manage).queryByRole("link", { name: "People" })).toBeNull());
     expect(within(manage).queryByRole("link", { name: /Secrets/ })).toBeNull();
+  });
+
+  it("offers no New idea to someone who cannot start one anywhere, and offers it to a Builder of one division (console-small 11)", async () => {
+    const viewer: Tree = { ...TREE, viewerRole: "viewer", organisation: { ...(TREE.organisation as NonNullable<Tree["organisation"]>), role: "viewer" }, divisions: TREE.divisions.map((d) => ({ ...d, role: "viewer" as const })) };
+    stub(json(viewer));
+    renderWithStore(<HomeView />);
+    await screen.findByRole("region", { name: "Organisation" });
+    expect(screen.queryByRole("link", { name: "New idea" })).toBeNull();
+    cleanup();
+    const builder: Tree = { ...viewer, divisions: viewer.divisions.map((d, i) => ({ ...d, role: i === 0 ? ("builder" as const) : ("viewer" as const) })) };
+    stub(json(builder));
+    renderWithStore(<HomeView />);
+    expect(await screen.findByRole("link", { name: "New idea" })).toBeTruthy();
   });
 });

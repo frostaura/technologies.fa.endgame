@@ -70,7 +70,7 @@ describe("NotificationsView", () => {
     const main = await screen.findByRole("main");
     const list = await within(main).findByRole("list", { name: "Notifications" });
     const verdict = list.querySelector('[data-notification="n2"]') as HTMLElement;
-    expect(within(verdict).getByRole("link").textContent).toBe("A verdict is waiting: A personal health trends app. A device or script posts my health…");
+    expect(within(verdict).getByRole("link").textContent).toBe("A verdict is waiting: A personal health trends app. A device or script posts my health readings such as weight, resting heart rate and…");
     expect(within(verdict).getByRole("link").getAttribute("href")).toBe("/ideas/i1");
     expect(verdict.textContent).toContain("This idea is three commodities bolted together.");
     expect(verdict.textContent).not.toContain("The case against first");

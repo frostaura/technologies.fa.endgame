@@ -104,7 +104,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
      - the eyebrow "Organisation";
      - the organisation's name as a large button (selects the whole organisation, ORG-07);
      - chips for any employee placed at organisation level (for example the standing Security reviewer), each "{Name} · {Role}" and "— {activity}" when it is working;
-     - five figures grouped together, each said once (the server's summary line of the same counts is not shown again): "{n} division(s)", "{n} project(s)", "{n} app(s)", "{n} employee(s)", "{n} credits this month" — beside the name where the page column is 60 rem or wider, under it otherwise, three then two on a phone;
+     - five figures grouped together, each said once (the server's summary line of the same counts is not shown again): "{n} division(s)", "{n} project(s)", "{n} app(s)", "{n} employee(s)", "{n} credits" captioned "This month" (the period is the caption, so every label is one short word) — spread in equal columns between the name and "New idea" beside the name where the page column is 60 rem or wider, under it otherwise, three then two on a phone;
      - a "New idea" button, which goes to `/start`.
 
      The band follows the selection (ORG-07): with a division selected it reads "Division in {organisation}", the division's name, and its projects, apps, employees and credits this month; a project, "Project in {division}" with its apps, employees and credits; an employee, "Employee in {place}" with their role and what they are doing. Below the top it offers **"Back to {organisation}"** beside the eyebrow.
@@ -1373,7 +1373,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Needs:** —
 - **Level:** Core · **Learn first:** SYS-01 · **What you learn:** normal mode answers whether Endgame is working; naming its services is technical detail.
 - **Steps:**
-  1. The breadcrumb reads "System". The page is titled "Is Endgame working?" and answers in plain words, never naming a service: "Everything is working" (tagged Healthy) or "Part of Endgame is not answering" (tagged Needs attention, with what that means while it lasts), the figures "Parts answering" ("7 of 8"), "Last checked" and "Checked again", and beside it "Which part, and why" with "Switch to technical mode".
+  1. The breadcrumb reads "System". The page is titled "Is Endgame working?" and answers in plain words, never naming a service: "Everything is working" (tagged Healthy) or "Part of Endgame is not answering" (tagged Needs attention, with what that means while it lasts), the figures "Parts answering" ("7 of 8"), "Last checked" and "Checked again"; then "What each part does for you", each part named by what it does ("Opening your apps", "Research, building and changes", "Everything that is stored", …) and tagged "Working" or "Not answering", what is not answering first; and beside it "Which part, and why" with "Switch to technical mode".
   2. Selecting the button switches mode and shows SYS-03 in place.
 - **You know it worked when:** the heading "System status" appears.
 - **Variations and refusals:** none further.

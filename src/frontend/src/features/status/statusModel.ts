@@ -50,3 +50,22 @@ export function formatLatency(ms: number): string {
 export function unhealthyFirst<T extends { state: string }>(services: readonly T[]): T[] {
   return [...services.filter((s) => s.state !== "healthy"), ...services.filter((s) => s.state === "healthy")];
 }
+
+/**
+ * What each part Endgame runs on does for a person, in plain words: normal mode never names infrastructure (CLAUDE.md
+ * rule 12), so a part is told by what stops when it stops. A part the console does not know is "Another part".
+ */
+const PLAIN_PART: Record<string, string> = {
+  "control-plane": "Your organisation, people and credits",
+  edge: "Opening your apps",
+  runner: "Research, building and changes",
+  dock: "Starting and stopping apps",
+  database: "Everything that is stored",
+  console: "This console",
+  ops: "Public addresses and backups",
+  collector: "Visits and health figures",
+};
+
+export function plainPart(key: string): string {
+  return PLAIN_PART[key] ?? "Another part";
+}

@@ -367,3 +367,13 @@ test.describe("ideas from your portfolio", () => {
     expect(await overflowing(page)).toEqual([]);
   });
 });
+
+// Round six.
+test("the red-line alert's words run the card's width, not a reading measure in its left two thirds (desktop 11)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "verdict-long-red-line");
+  const alert = page.getByRole("alert", { name: "Red line" });
+  const card = await alert.boundingBox();
+  const words = await alert.locator("p").first().boundingBox();
+  expect((words?.x ?? 0) + (words?.width ?? 0), "the words stop short of the card's edge").toBeGreaterThan((card?.x ?? 0) + (card?.width ?? 0) - 40);
+});

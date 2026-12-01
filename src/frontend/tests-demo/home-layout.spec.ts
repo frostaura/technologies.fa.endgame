@@ -225,9 +225,10 @@ for (const [width, height] of [
       const tops = await hero.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(tops).toHaveLength(5);
       expect(new Set(tops).size, `figure values ${tops.join(", ")}`).toBe(1);
-      // Grouped beside each other, never five small numbers spread across the banner (console-desktop 6).
+      // One group of equal columns between the name and "New idea" (console-desktop 7 asked them to share the row rather than
+      // leave a screen of white before the button); still a group, never five numbers strewn across a 2560 banner (desktop 6).
       const lefts = await hero.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
-      for (let i = 1; i < lefts.length; i++) expect((lefts[i] ?? 0) - (lefts[i - 1] ?? 0), "two figures sit far apart").toBeLessThanOrEqual(220);
+      for (let i = 1; i < lefts.length; i++) expect((lefts[i] ?? 0) - (lefts[i - 1] ?? 0), "two figures sit far apart").toBeLessThanOrEqual(340);
     });
 
     test("the banner says the level selected, with its own figures (console-desktop 4)", async ({ page }) => {
@@ -371,3 +372,68 @@ for (const [width, height] of [
     });
   });
 }
+
+// Round six: the banner, the bell, the notifications and the System page.
+for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
+  test(`at ${width} the banner's figures share its width with no screen of white before "New idea" (desktop 7)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "default");
+    const figures = await page.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => ({ left: b.left, right: b.right })));
+    const button = await page.getByRole("region", { name: "Organisation" }).getByRole("link", { name: "New idea" }).boundingBox();
+    const last = figures.at(-1);
+    // The last figure's column ends near the button: its slot (a fifth of the room) is at most a few hundred pixels wide.
+    expect((button?.x ?? 0) - (last?.left ?? 0), "the figures sit at the left with white before New idea").toBeLessThan(420);
+    const lefts = figures.map((f) => f.left);
+    const gaps = lefts.slice(1).map((l, i) => l - (lefts[i] ?? 0));
+    expect(Math.max(...gaps) - Math.min(...gaps), "the figures are not evenly spread").toBeLessThan(4);
+  });
+}
+
+test("a Viewer is offered no New idea, and is told what waits rather than that it needs them (console-small 11)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, "default", undefined, "viewer");
+  await expect(page.getByRole("link", { name: "New idea" })).toHaveCount(0);
+  await expect(page.getByText(/things? (is|are) waiting/)).toBeVisible();
+});
+
+for (const [width, height] of [[1512, 900], [375, 812]] as const) {
+  test(`at ${width} the bell's count sits on its corner, never over half of it or above it (real-stack r4 2)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "default");
+    const r = await page.locator("[data-bell-count]:visible").first().evaluate((badge) => {
+      const bell = badge.parentElement?.querySelector("svg")?.getBoundingClientRect();
+      const b = badge.getBoundingClientRect();
+      return bell ? { over: Math.max(0, Math.min(b.right, bell.right) - Math.max(b.left, bell.left)) * Math.max(0, Math.min(b.bottom, bell.bottom) - Math.max(b.top, bell.top)), bell: bell.width * bell.height, above: bell.top - b.top, h: b.height } : null;
+    });
+    expect(r).not.toBeNull();
+    expect(r!.over / r!.bell, "the count covers too much of the bell").toBeLessThan(0.25);
+    expect(r!.above, "the count floats above the bell").toBeLessThanOrEqual(r!.h / 2);
+  });
+}
+
+test("at 1920 a notice's title runs its row's width, not a reading measure cut with an ellipsis (desktop 22)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "default", "/notifications");
+  const title = page.locator("li[data-notification]").filter({ hasText: "Allergen labels" }).getByRole("link").first();
+  await expect(title).toHaveText(/use-by\.$/);
+});
+
+test("at 320 a notice's time is on its tags' line, so its title keeps the width (console-small 36)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, "default", "/notifications");
+  const row = page.locator("li[data-notification]").first();
+  const title = await row.getByRole("link").first().boundingBox();
+  const time = await row.locator("time:visible").first().boundingBox();
+  expect((time?.y ?? 0), "the time sits beside the title").toBeGreaterThan((title?.y ?? 0) + (title?.height ?? 0) - 1);
+  expect(title?.width ?? 0).toBeGreaterThan(220);
+});
+
+test("the System page says what each part does, four across where the page has the room (desktop 29)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "status-unhealthy", "/system");
+  const parts = page.getByRole("list", { name: "Parts" }).locator("li");
+  await expect(parts).toHaveCount(8);
+  await expect(parts.first()).toContainText("Not answering");
+  const tops = new Set(await parts.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top))));
+  expect(tops.size).toBe(2);
+});

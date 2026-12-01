@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { TAP } from "@/lib/touch";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -292,22 +292,17 @@ export function StartView() {
 
           {/* Under the form it submits, at its left edge, at every width — never floating mid-right under a side card with a dead
               column below it (real-stack 19). On a phone it stays in view above the bottom bar, however long the idea is. */}
-          <div
-            className={cn(
-              "flex flex-wrap items-center gap-x-4 gap-y-2",
-              "phone:sticky phone:bottom-nav-safe phone:z-10 phone:-mx-4 phone:flex-nowrap phone:border-t phone:bg-surface phone:px-4 phone:py-3 rail:static rail:mx-0 rail:border-t-0 rail:bg-transparent rail:px-0 rail:py-0",
-              RISE,
-              stagger(5),
-            )}
-          >
+          {/* It is drawn as a bar (an edge and the surface) only while it is pinned above the bottom bar: where it rests under the
+              form it is the form's own last row, never a grey band across the page (console-small 35, r4 15). */}
+          <StartBar>
             <Button type="submit" disabled={!ready || submitting} className="phone:shrink-0">
               {submitting ? "Starting research…" : "Research this idea"}
             </Button>
             <span className="text-ink-muted phone:text-sm">
               <span className="phone:hidden">Takes a few minutes. You can leave and come back.</span>
-              <span className="hidden phone:inline">{estimate.kind === "loaded" ? `${formatCredits(estimate.estimate.credits)} for research` : "A few minutes; you can leave"}</span>
+              <span className="hidden phone:inline">{estimate.kind === "loaded" ? `${formatCredits(estimate.estimate.credits)} for research` : "Takes a few minutes"}</span>
             </span>
-          </div>
+          </StartBar>
 
           <section aria-label="What happens next" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4 sm:p-6", RISE, stagger(6))}>
             <NextSteps scope={firstRun ? null : (scope ?? null)} division={place && place.scope !== org?.slug ? place.label : null} />
@@ -484,5 +479,48 @@ function Examples({ organisation, tree, onPick }: { organisation: string; tree: 
         Ideas from your portfolio{open.length > 0 ? ` (${formatNumber(open.length)} open)` : ""}
       </Link>
     </SideCard>
+  );
+}
+
+/**
+ * The start's row. On a phone it stays in view above the bottom bar while the form is on screen; it knows whether it is
+ * pinned there (its place in the page is below it) and only then wears a bar's edge and surface.
+ */
+function StartBar({ children }: { children: ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const after = useRef<HTMLSpanElement>(null);
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    const measure = () => {
+      const b = bar.current?.getBoundingClientRect();
+      const a = after.current?.getBoundingClientRect();
+      setPinned(!!b && !!a && a.top - b.bottom > 1);
+    };
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  return (
+    <>
+      <div
+        ref={bar}
+        data-start-bar=""
+        data-pinned={pinned || undefined}
+        className={cn(
+          "flex flex-wrap items-center gap-x-4 gap-y-2",
+          "phone:sticky phone:bottom-nav-safe phone:z-10 phone:-mx-4 phone:flex-nowrap phone:border-t phone:border-transparent phone:px-4 phone:py-3 phone:data-[pinned]:border-border phone:data-[pinned]:bg-surface rail:static rail:mx-0 rail:border-t-0 rail:bg-transparent rail:px-0 rail:py-0",
+          RISE,
+          stagger(5),
+        )}
+      >
+        {children}
+      </div>
+      {/* Where the row rests in the page: once it is pinned, this mark is below it. */}
+      <span ref={after} aria-hidden className="-mt-8 block h-0" />
+    </>
   );
 }

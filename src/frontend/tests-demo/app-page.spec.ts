@@ -323,3 +323,23 @@ for (const size of [{ width: 375, height: 812 }, { width: 1512, height: 900 }] a
     }
   });
 }
+
+// Round six.
+test("four kept questions are two columns of two, never three columns with a hole under two of them (desktop 16)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "app-busy");
+  await page.getByRole("button", { name: "Collapse the pane" }).click().catch(() => undefined);
+  const tiles = page.getByRole("list", { name: "Kept questions" }).locator(":scope > li");
+  const n = await tiles.count();
+  const lefts = new Set((await tiles.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)))));
+  if (n === 4) expect(lefts.size, "four tiles over three columns").toBe(2);
+});
+
+test("in technical mode the health tile's caption is whole: the probe's long words are said under the tiles (desktop 15)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "app-busy");
+  await page.getByRole("button", { name: "Technical", exact: true }).first().click();
+  await expect(page.getByTestId("health-summary")).toBeVisible();
+  const cut = await page.getByRole("region", { name: "Today" }).locator("*").evaluateAll((els) => els.filter((e) => e.children.length === 0 && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  expect(cut).toEqual([]);
+});

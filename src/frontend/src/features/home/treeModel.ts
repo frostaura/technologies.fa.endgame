@@ -239,13 +239,22 @@ export function activeWork(tree: Tree): { id: string; name: string; activity: st
   return out;
 }
 
-export function orgFigures(counts: OrgCounts, monthCredits: number): { value: string; label: string }[] {
+/**
+ * A level's spend this month as a figure: the label is one short word like its neighbours' ("credits"), and the period is
+ * its caption, so the label never wraps to two lines beside one-word labels and pushes its value under theirs (console-small
+ * 12, real-stack 29), and the figure still names its period.
+ */
+export function monthFigure(credits: number): { value: string; label: string; caption: string } {
+  return { value: formatNumber(credits), label: formatNumber(credits) === "1" ? "credit" : "credits", caption: "this month" };
+}
+
+export function orgFigures(counts: OrgCounts, monthCredits: number): { value: string; label: string; caption?: string }[] {
   return [
     { value: formatNumber(counts.divisions), label: counts.divisions === 1 ? "division" : "divisions" },
     { value: formatNumber(counts.projects), label: counts.projects === 1 ? "project" : "projects" },
     { value: formatNumber(counts.apps), label: counts.apps === 1 ? "app" : "apps" },
     { value: formatNumber(counts.employees), label: counts.employees === 1 ? "employee" : "employees" },
-    { value: formatNumber(monthCredits), label: formatNumber(monthCredits) === "1" ? "credit this month" : "credits this month" },
+    monthFigure(monthCredits),
   ];
 }
 
@@ -297,7 +306,7 @@ export function progressLine(progress: { label: string; step: number; of: number
 export interface ScopeSummary {
   kind: string;
   name: string;
-  figures: { value: string; label: string }[];
+  figures: { value: string; label: string; caption?: string }[];
   /** A line under the name: an employee's role and what they are doing. */
   line: string | null;
 }
@@ -321,7 +330,7 @@ export function scopeSummary(tree: Tree, selection: Selection | null): ScopeSumm
   const p = d && projSlug ? d.projects.find((x) => x.slug === projSlug) : undefined;
   const a = p && appSlug ? p.apps.find((x) => x.slug === appSlug) : undefined;
   const count = (n: number, one: string, many: string) => ({ value: formatNumber(n), label: n === 1 ? one : many });
-  const month = (credits: number) => ({ value: formatNumber(credits), label: formatNumber(credits) === "1" ? "credit this month" : "credits this month" });
+  const month = monthFigure;
 
   if (selection?.kind === "employee" && selection.employeeId) {
     const pool = [...org.workers, ...tree.divisions.flatMap((x) => [...x.workers, ...x.projects.flatMap((y) => [...y.workers, ...y.apps.flatMap((z) => z.workers)])])];
@@ -329,7 +338,7 @@ export function scopeSummary(tree: Tree, selection: Selection | null): ScopeSumm
     const place = selection.trail[selection.trail.length - 2] ?? org.name;
     return { kind: `Employee in ${place}`, name: w?.name ?? selection.trail[selection.trail.length - 1] ?? "", figures: [], line: w ? [w.role, w.activity ? activityLine(w.name, w.activity) : null].filter(Boolean).join(" · ") || null : null };
   }
-  if (a && p) return { kind: `App in ${p.name}`, name: a.name, line: null, figures: [a.visitsToday !== null ? count(a.visitsToday, "visit today", "visits today") : { value: "—", label: "visits today" }, month(a.spend.monthCredits)] };
+  if (a && p) return { kind: `App in ${p.name}`, name: a.name, line: null, figures: [{ ...(a.visitsToday !== null ? count(a.visitsToday, "visit", "visits") : { value: "—", label: "visits" }), caption: "today" }, month(a.spend.monthCredits)] };
   if (p && d) {
     const people = employeesIn([p.workers, ...p.apps.map((x) => x.workers)]);
     return { kind: `Project in ${d.name}`, name: p.name, line: null, figures: [count(p.apps.length, "app", "apps"), count(people, "employee", "employees"), month(p.spend.monthCredits)] };

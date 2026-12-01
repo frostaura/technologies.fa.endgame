@@ -31,6 +31,9 @@ describe("the System page in normal mode (console-desktop 49)", () => {
     // Rule 12: normal mode never names infrastructure.
     const main = screen.getByRole("heading", { name: "Is Endgame working?" }).closest("main") ?? document.body;
     expect(main.textContent).not.toMatch(/Runner|Control plane|2000 ms/);
+    // Each part by what it does, what is not answering first (desktop 29).
+    const parts = screen.getByRole("list", { name: "Parts" });
+    expect(Array.from(parts.querySelectorAll("li")).map((li) => li.textContent)).toEqual(["Research, building and changesNot answering", "Your organisation, people and creditsWorking"]);
   });
 
   it("says everything is working when every part answered", async () => {
