@@ -7,7 +7,12 @@ import type { Crumb } from "./AppShell";
  * same as the level above it (an app named for its project) is shown once, as the deeper of the two.
  */
 export function normaliseCrumbs(crumbs: Crumb[], org: Crumb | null): Crumb[] {
-  const withOrg = org && crumbs.length > 0 && crumbs[0]?.label !== org.label ? [org, ...crumbs] : crumbs;
+  // The organisation leads every trail as a link, on every page: a page that names it without one (the org chart's
+  // "Northwind / Whole organisation") is given the organisation's own, so it is never the one grey ancestor
+  // (console-desktop 4 #18, twice still there).
+  const first = crumbs[0];
+  const own = org && first && first.label === org.label && !first.href && !first.onSelect && crumbs.length > 1 ? [{ ...first, href: org.href }, ...crumbs.slice(1)] : crumbs;
+  const withOrg = org && own.length > 0 && own[0]?.label !== org.label ? [org, ...own] : own;
   return withOrg.filter((crumb, i) => withOrg[i + 1]?.label !== crumb.label);
 }
 
