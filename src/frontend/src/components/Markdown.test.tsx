@@ -35,6 +35,14 @@ describe("Markdown", () => {
     expect(container.textContent).not.toContain("/apps/");
   });
 
+  it("gives an inline chip a thumb's hit area on touch, and lets a path break only after a slash with no padding at the break (conversation 5 #16, #46)", () => {
+    const { container } = render(<Markdown text={"Ask [Kasper](/employees/e1) about `src/Endgame.Designer.cs`, and the screen."} />);
+    expect(screen.getByRole("link", { name: "Kasper" }).className).toContain("touch:after:-inset-y-2.5");
+    const code = container.querySelector("code") as HTMLElement;
+    expect(code.className).toContain("box-decoration-slice");
+    expect(code.querySelectorAll("wbr")).toHaveLength(1);
+  });
+
   it("gives a code block a copy button", () => {
     render(<Markdown text={"```bash\nmake test\n```"} />);
     expect(screen.getByRole("button", { name: "Copy the code" })).toBeTruthy();

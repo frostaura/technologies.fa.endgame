@@ -10,6 +10,13 @@ import { Avatar } from "../Avatar";
  */
 
 /** The look of every chip, for a control that has to be its own element (a link, a select). */
+/**
+ * An inline chip a person presses (a person, app or idea named in a reply): on touch its hit area is a thumb's height,
+ * drawn by an invisible `::after` above and below it, so the 26 px chip stays a chip among the words and is still a
+ * 44 px target (conversation 5 #46). The element carries no overflow clip, so its cut words never cut the hit area.
+ */
+export const CHIP_HIT = "relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-2.5 touch:after:content-['']";
+
 export const CHIP = "inline-flex max-w-full min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-ground text-sm text-ink";
 
 /** A plain chip: a name, a count, a setting. */
