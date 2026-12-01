@@ -202,7 +202,7 @@ function SentFile({ file }: { file: ConversationAttachment }) {
       <FileText aria-hidden className="size-4 shrink-0 text-primary" />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         {/* Its stem cut, its extension kept, tight against it, as in the tray (conversation 39 of round five). */}
-        <span className="flex min-w-0 font-medium">
+        <span className="flex min-w-0 max-w-chip font-medium">
           <span className="truncate">{nameParts(file.name).stem}</span>
           <span className="shrink-0">{nameParts(file.name).ext}</span>
         </span>
