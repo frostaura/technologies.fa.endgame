@@ -406,8 +406,9 @@ for (const [width, height] of [[1512, 900], [375, 812]] as const) {
       return bell ? { over: Math.max(0, Math.min(b.right, bell.right) - Math.max(b.left, bell.left)) * Math.max(0, Math.min(b.bottom, bell.bottom) - Math.max(b.top, bell.top)), bell: bell.width * bell.height, above: bell.top - b.top, h: b.height } : null;
     });
     expect(r).not.toBeNull();
-    expect(r!.over / r!.bell, "the count covers too much of the bell").toBeLessThan(0.25);
-    expect(r!.above, "the count floats above the bell").toBeLessThanOrEqual(r!.h / 2);
+    const { over = 1, bell = 1, above = 99, h = 0 } = r ?? {};
+    expect(over / bell, "the count covers too much of the bell").toBeLessThan(0.25);
+    expect(above, "the count floats above the bell").toBeLessThanOrEqual(h / 2);
   });
 }
 
