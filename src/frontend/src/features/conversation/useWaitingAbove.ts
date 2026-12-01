@@ -96,3 +96,23 @@ export function scrollToWaiting(log: HTMLElement | null, question: Element | nul
   question.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   return stop;
 }
+
+/**
+ * Whether any run of this conversation — a turn, or the work a turn started — has a question waiting for an answer, read
+ * from the run logs already held: the collapsed rail says so, since nothing else would (conversation 5).
+ */
+export function answerWaiting(logs: Record<string, { events: readonly { type: string; payload?: Record<string, unknown> | null }[] } | undefined>, runIds: readonly string[]): boolean {
+  for (const id of runIds) {
+    const events = logs[id]?.events ?? [];
+    if (events.some((e) => e.type === "run.finished")) continue;
+    const asked = new Set<string>();
+    for (const e of events) {
+      const approval = typeof e.payload?.approvalId === "string" ? e.payload.approvalId : null;
+      if (!approval) continue;
+      if (e.type === "approval.requested") asked.add(approval);
+      else if (e.type === "approval.answered") asked.delete(approval);
+    }
+    if (asked.size > 0) return true;
+  }
+  return false;
+}

@@ -32,7 +32,7 @@ import { answeredAt, interrupted, receiptsOf, segmentsOf, turnsOf, type HistoryT
 import { useDraftFiles } from "../conversation/useDraftFiles";
 import { useOpenAtLatestCard } from "../conversation/threadOpening";
 import { useKeyboardInset } from "../conversation/useKeyboardInset";
-import { scrollToWaiting, useWaitingAbove } from "../conversation/useWaitingAbove";
+import { answerWaiting, scrollToWaiting, useWaitingAbove } from "../conversation/useWaitingAbove";
 import { WorkCard } from "../conversation/WorkCard";
 import { CardApproval } from "../conversation/CardApproval";
 import { ReplyText } from "../conversation/ReplyText";
@@ -169,9 +169,11 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   const answerer = selection.kind === "employee" ? name : null;
 
   const rail = variant === "docked" && !!dock?.collapsed;
+  // The runs of this conversation, turns and the work they started: the rail says when one waits for an answer (conversation 5).
+  const ownRuns = [...(turns ?? []).flatMap((t) => [t.runId, ...t.started.map((x) => x.runId)]), ...messages.flatMap((m) => (m.runId ? [m.runId] : []))];
   // Under DRAWER_UNTIL the rail stays, and the pane opens over the page's edge as a drawer (console-small 1).
   const inDrawer = rail && !!dock?.drawerOpen;
-  if (rail && !inDrawer) return <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} onOpen={() => dock.setCollapsed(false)} />;
+  if (rail && !inDrawer) return <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} runIds={ownRuns} onOpen={() => dock.setCollapsed(false)} />;
 
   const full = variant === "full";
   // Full width on a wide window: the thread keeps its reading width, and the room beside it holds the work and who is at it.
@@ -316,7 +318,7 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   if (!inDrawer) return pane;
   return (
     <>
-      <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} onOpen={() => dock.setCollapsed(false)} />
+      <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} runIds={ownRuns} onOpen={() => dock.setCollapsed(false)} />
       <Drawer onClose={() => dock.setCollapsed(true)} inputId={inputId}>
         {pane}
       </Drawer>
@@ -687,8 +689,9 @@ function AlsoHappening({ busy }: { busy: Busy[] }) {
  * one border (conversation 4): who it is, a chat mark, its name read up the rail, typing dots while a reply is written,
  * the number at work here as a badge under the name, and a marker when a reply arrived while it was closed.
  */
-function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Selection; name: string; live: boolean; busy: number; onOpen: () => void }) {
+function CollapsedRail({ selection, name, live, busy, runIds, onOpen }: { selection: Selection; name: string; live: boolean; busy: number; runIds: string[]; onOpen: () => void }) {
   const [unread, setUnread] = useState(false);
+  const waiting = useAppSelector((s) => answerWaiting(s.runs, runIds));
   const was = useRef(live);
   useEffect(() => {
     // A reply that finished while the pane was closed is news.
@@ -700,7 +703,7 @@ function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Sel
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Open the conversation with ${name}${unread ? ": a new reply" : ""}${busy > 0 ? `, ${busy} at work here` : ""}`}
+        aria-label={`Open the conversation with ${name}${waiting ? ": an answer is waiting for you" : unread ? ": a new reply" : ""}${busy > 0 ? `, ${busy} at work here` : ""}`}
         title={`Talk to ${name}`}
         className="flex h-full w-full flex-col items-center gap-3 py-4 text-ink-muted hover:bg-ground hover:text-ink"
       >
@@ -709,6 +712,13 @@ function CollapsedRail({ selection, name, live, busy, onOpen }: { selection: Sel
           {unread && <span data-unread="" className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-surface bg-primary" />}
         </span>
         <MessageCircle aria-hidden className="size-5 text-primary" />
+        {waiting && (
+          // An answer waits: said on the rail in the waiting tone, read up it like the name (conversation 5).
+          <span data-rail-waiting="" title="An answer is waiting for you" className="flex flex-col items-center gap-1.5 text-warn-text">
+            <span aria-hidden className="size-2 rounded-full bg-warn" />
+            <span className="text-vertical whitespace-nowrap text-xs font-semibold">Needs you</span>
+          </span>
+        )}
         <span className="text-vertical max-h-64 truncate text-sm font-semibold text-ink">Talk to {name}</span>
         {live && (
           <span className="flex flex-col items-center gap-1 text-xs" role="img" aria-label="A reply is being written">

@@ -55,3 +55,16 @@ describe("taking the thread to a question waiting above (conversation 11)", () =
     expect(log.scrollTop).toBe(12_000);
   });
 });
+
+describe("the rail knows an answer is waiting (conversation 5)", () => {
+  it("finds a question asked and not answered in any of the conversation's runs", async () => {
+    const { answerWaiting } = await import("./useWaitingAbove");
+    const asked = { events: [{ type: "approval.requested", payload: { approvalId: "a1" } }] };
+    const answered = { events: [...asked.events, { type: "approval.answered", payload: { approvalId: "a1" } }] };
+    const ended = { events: [...asked.events, { type: "run.finished", payload: {} }] };
+    expect(answerWaiting({ r1: asked }, ["r1"])).toBe(true);
+    expect(answerWaiting({ r1: answered }, ["r1"])).toBe(false);
+    expect(answerWaiting({ r1: ended }, ["r1"])).toBe(false);
+    expect(answerWaiting({ r1: asked }, ["r2"])).toBe(false);
+  });
+});

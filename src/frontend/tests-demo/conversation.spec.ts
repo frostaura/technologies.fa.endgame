@@ -478,4 +478,17 @@ test.describe("round six", () => {
     await expect(page.locator("[data-needs-look]")).toHaveCount(1);
     await expect(page.locator("[data-failure]")).toHaveCount(1);
   });
+
+  test("collapsed, the rail says an answer is waiting, read up it (conversation 5)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1512, 900);
+    await page.getByRole("button", { name: "Collapse the pane" }).click();
+    await expect(page.locator("[data-rail-waiting]")).toBeVisible();
+    await expect(page.getByRole("button", { name: /an answer is waiting for you/ })).toBeVisible();
+    const rail = await page.locator("aside[data-dock=collapsed]").boundingBox();
+    for (const sel of ["[data-rail-waiting]", "[data-rail-busy]"]) {
+      const b = await page.locator(sel).boundingBox();
+      expect((b?.x ?? 0) - (rail?.x ?? 0), `${sel} touches the rail's left edge`).toBeGreaterThanOrEqual(8);
+      expect((rail?.x ?? 0) + (rail?.width ?? 0) - ((b?.x ?? 0) + (b?.width ?? 0)), `${sel} touches the window's edge`).toBeGreaterThanOrEqual(8);
+    }
+  });
 });
