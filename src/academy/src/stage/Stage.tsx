@@ -10,7 +10,7 @@ import { RequestPanel } from "./RequestPanel.tsx";
 import { EmailCard } from "./EmailCard.tsx";
 import { CodePanel } from "./CodePanel.tsx";
 import { Facts } from "./Facts.tsx";
-import { chooseConsole, PLAYER, stackPlan, type Arrangement, type FrameFit } from "./geometry.ts";
+import { chooseConsole, deskPlan, fitFrame, PHONE_MOST, PLAYER, type Arrangement, type FrameFit } from "./geometry.ts";
 import { Inline } from "../components/Inline.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { shotFor } from "../lib/data.ts";
@@ -62,6 +62,8 @@ export interface StageStatus {
   live: boolean;
   /** The step has something to play again. */
   replayable: boolean;
+  /** A phone's console sits beside its caption, with the steps under the caption (`aside`): the page then lists them nowhere else. */
+  beside?: boolean;
 }
 
 export function Stage({ flow, script, active, run, interactive, onTry, onBack, branch, nav, extra, aside, mode, device, big = false, onBig, stepText, onStatus, reserve = 0, captured = (n) => shotFor(flow.id, n) }: {
@@ -169,14 +171,14 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       // the frame keeps its size whatever plays in it.
       const gap = 10;
       if (laptop) {
-        // Beside the steps (and in full screen), the largest console its column holds over its bar;
-        // with the steps under it, the size the window alone gives it (`stackPlan`): under the site's
-        // header and over the bar, the page never scrolled to make room.
+        // In full screen, the largest console the screen holds over its bar; else the size the window
+        // alone gives it (`deskPlan`): under the site's header and over the bar, the page never
+        // scrolled to make room, and the same frame on every lesson at this window size.
         const r = inside(box);
         const bar = PLAYER.bar + PLAYER.barGap;
-        const next = full || mode !== "stack"
+        const next = full || (mode !== "desk" && mode !== "stack")
           ? chooseConsole({ width: r.width, height: r.height, caption: 0, nav: bar }, "desk")
-          : { fit: stackPlan({ width: document.documentElement.clientWidth, height: window.innerHeight }).fit, arrangement: "stacked" as const };
+          : { fit: deskPlan({ width: document.documentElement.clientWidth, height: window.innerHeight }).fit, arrangement: "stacked" as const };
         setChoice((was) => (was && was.fit.width === next.fit.width && was.fit.height === next.fit.height && was.fit.device === next.fit.device ? was : next));
         return;
       }
@@ -203,7 +205,11 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         space = { width: inside(box).width, height, caption, nav: 0 };
       }
       // A phone on its side draws the phone's console, its words in the page's strip beside it.
-      const next = mode === "landscape" && !big ? { ...chooseConsole({ ...space, caption: 0 }, "phone"), arrangement: "stacked" as const } : chooseConsole(space, device);
+      // Beside a laptop window's column of steps, a phone's console keeps its caption under it: a card
+      // beside it left a dead middle column under the caption (visual review 6, frame #16).
+      const next = mode === "landscape" && !big ? { ...chooseConsole({ ...space, caption: 0 }, "phone"), arrangement: "stacked" as const }
+        : mode === "desk" && !full ? { fit: fitFrame({ width: space.width, height: space.height - space.caption - space.nav }, "phone", PHONE_MOST), arrangement: "stacked" as const }
+          : chooseConsole(space, device);
       setChoice((was) => (was && was.arrangement === next.arrangement && was.fit.width === next.fit.width && was.fit.height === next.fit.height && was.fit.device === next.fit.device ? was : next));
     };
     measure();
@@ -243,7 +249,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     const spot = (args: Record<string, unknown>) => Object.fromEntries(Object.entries({ ...args, marker }).filter(([k]) => k !== "note"));
     const key = `${flow.id}:${active}:${run}:${attempt}:${drawn}`;
     requestKey.current = key;
-    if (ops.length) setRequest({ key, ops: ops.map((o) => (o.op === "highlight" && !o.catchUp ? { ...o, args: spot(o.args) } : o)) });
+    // The step's own actions carry its number too: the demo rings where they play at once, so the
+    // number is on screen from the moment Next is pressed, not only once the motion is over.
+    if (ops.length) setRequest({ key, ops: ops.map((o) => (o.op === "highlight" && !o.catchUp ? { ...o, args: spot(o.args) } : o.op === "act" && !o.catchUp ? { ...o, args: { ...o.args, marker } } : o)) });
     // The step's words are read again from their start.
     setExpanded(false);
   }, [active, run, media, usesFrame, script, flow, marker, attempt, drawn]);
@@ -258,9 +266,10 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   }, [unavailable]);
   const showFrame = usesFrame && media === "demo" && !unavailable;
   const replayable = media === "terminal" || media === "code" || (media === "demo" && !!script);
+  const railed = !!aside && beside && !full;
   useEffect(() => {
-    onStatus?.({ frame: frameState, live: showFrame, replayable });
-  }, [frameState, showFrame, replayable, onStatus]);
+    onStatus?.({ frame: frameState, live: showFrame, replayable, beside: railed });
+  }, [frameState, showFrame, replayable, onStatus, railed]);
 
   const highlightNote = step?.kind === "demo" ? step.highlight?.note : undefined;
   const note = step?.note ?? highlightNote;
@@ -272,7 +281,8 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   // One caption, in one strip under the frame at every size, never over the console: the step's
   // number (the same number the ring carries), then what to look at. On a phone the flow's own words
   // for the step lead, since the steps are not beside the frame; the note follows when opened.
-  const phoneWords = mode === "phone" || mode === "landscape";
+  // A phone's console in a strip of two lines: on a phone, and beside a laptop window's column of steps.
+  const phoneWords = mode === "phone" || mode === "landscape" || (mode === "desk" && !laptop && !full);
   const lead: ReactNode = unavailable && notice && media === "demo"
     ? "The live console could not be loaded here, so this step shows its picture and its words."
     : interactive
@@ -303,7 +313,8 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   // or around the frame, so the frame keeps its size and place.
   // On a phone the strip has two short lines: the step's words lead, and "More" names the branch.
   // A branch is named in the ink, not the error colour: most branches are not refusals ("Nothing measured yet").
-  const branchTag = branch && !phoneWords && !beside ? <span className="font-semibold text-ink">{branch.title} · </span> : null;
+  // On a phone the strip's two lines are short: the branch is named by a word, its title in "Read step" (academy #16).
+  const branchTag = branch && !beside ? <span className="font-semibold text-ink">{phoneWords ? "What else · " : `${branch.title} · `}</span> : null;
   const leave = branch ? (
     <button type="button" onClick={branch.onClose} className={`${ui.icon} -my-2 shrink-0`} aria-label="Back to the steps" data-testid="branch-close">
       <Icon d={CLOSE} />
@@ -396,7 +407,8 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             <p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug text-ink" aria-live="polite" data-testid="caption">
               <span className="font-semibold">You're driving.</span> Nothing you do here is kept.
             </p>
-            <button type="button" onClick={onBack} className={`${ui.primary} shrink-0 px-4`}>Back to the lesson</button>
+            {/* The one way back, outlined: Next stays the bar's one primary (academy #10). */}
+            <button type="button" onClick={onBack} className={`${ui.small} shrink-0 bg-surface`}>Back to the lesson</button>
           </div>
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -405,8 +417,8 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             <p ref={captionRef} className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{branchTag}{lead}</p>
             {/* Cut at two lines: the rest is a press away, never lost (academy review 5, #2). */}
             {clipped && (
-              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center px-1 text-sm font-medium text-primary-link" data-testid="caption-more-button">
-                More
+              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center whitespace-nowrap px-1 text-sm font-medium text-primary-link" data-testid="caption-more-button">
+                Read step
               </button>
             )}
           </div>
@@ -427,7 +439,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     return (
       <div
         ref={root}
-        className={full ? "flex h-full flex-col items-center justify-center gap-2.5 bg-surface p-4" : `flex min-h-0 flex-col ${stacked ? "gap-2" : "gap-2.5"} ${mode === "desk" ? "h-full" : ""}`}
+        className={full ? "flex h-full flex-col items-center justify-center gap-2.5 bg-surface p-4" : `flex min-h-0 flex-col gap-2 ${mode === "desk" ? "h-full" : ""}`}
         data-testid="stage"
         data-mode={mode}
         data-full={full || undefined}
@@ -465,7 +477,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             <span className="font-semibold">You're driving.</span>{" "}
             {phoneWords ? "Nothing here is kept." : "Click around the console; nothing you do here is kept."}
           </p>
-          <button type="button" onClick={onBack} className={`${ui.primary} shrink-0 ${phoneWords ? "px-3" : "px-4"}`}>Back to the lesson</button>
+          <button type="button" onClick={onBack} className={`${ui.small} shrink-0 bg-surface ${phoneWords ? "px-3" : ""}`}>Back to the lesson</button>
         </div>
       ) : (
         <>
@@ -496,8 +508,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             {/* The strip keeps its two lines: "More" opens the step's words in full in a sheet from the
                 bottom edge, so nothing grows under the controls or pushes the frame away. */}
             {phoneWords && (lead || more) && (
-              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center px-1 text-sm font-medium text-primary-link">
-                More
+              // "Read step", not "More": the phone's console has its own "More" tab just above it (academy #17).
+              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center whitespace-nowrap px-1 text-sm font-medium text-primary-link" data-testid="caption-more-button">
+                Read step
               </button>
             )}
             {!beside && fullButton}

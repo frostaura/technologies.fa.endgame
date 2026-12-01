@@ -24,6 +24,12 @@ describe("the steps rail", () => {
     expect(onSelect).toHaveBeenCalledWith(1);
   });
 
+  it("sets each step whole: a step's own list is in the rail, never ended on its colon (visual review 6, academy #3)", () => {
+    const withList = [{ n: 1, text: "Each employee appears as a chip, with these badges where they apply:", blocks: [{ kind: "list" as const, ordered: false, items: [{ text: "Paused", children: [] }, { text: "Nothing to do", children: [] }] }] }];
+    render(<StepRail steps={withList} self="ORG-11" active={1} furthest={0} onSelect={() => {}} />);
+    expect(screen.getByRole("navigation", { name: "Steps" }).textContent).toContain("Nothing to do");
+  });
+
   it("sets every step's words in full: a code span wraps rather than being sliced", () => {
     render(<StepRail steps={steps} self="APP-01" active={1} furthest={0} onSelect={() => {}} />);
     const words = screen.getByText("make ops-test-worker").closest("span.min-w-0");

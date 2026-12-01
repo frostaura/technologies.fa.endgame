@@ -139,6 +139,9 @@ export function DemoFrame({
         ref={frame}
         src={DEMO_SRC}
         aria-label={name}
+        // While the learner watches, the console takes no Tab of its own: the keyboard reaches the step
+        // controls next, not thirteen of the console's controls first (academy #13). Handed over, it does.
+        tabIndex={interactive ? 0 : -1}
         className={`absolute left-0 top-0 origin-top-left bg-surface ${state === "unavailable" ? "invisible" : ""}`}
         style={inner}
         onError={() => bridge.current?.fail("The live console could not be loaded.")}
