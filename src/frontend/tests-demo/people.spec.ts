@@ -319,8 +319,9 @@ test.describe("round six: Talk sits in the employee's header on a phone and a ta
       await open(page, "employee-memory");
       const talk = page.locator("[data-talk-launcher]");
       await expect(talk).toBeVisible();
-      const t = (await talk.boundingBox())!;
-      const figures = (await page.getByRole("region", { name: "Track record" }).boundingBox())!;
+      const t = await talk.boundingBox();
+      const figures = await page.getByRole("region", { name: "Track record" }).boundingBox();
+      if (!t || !figures) throw new Error("Talk and the figures are on the page");
       expect(t.y + t.height, "Talk ends above the figures").toBeLessThanOrEqual(figures.y);
       const more = page.getByRole("main").getByRole("button", { name: "More" });
       if (await more.count()) {
@@ -330,7 +331,8 @@ test.describe("round six: Talk sits in the employee's header on a phone and a ta
         await expect(popover).toBeVisible();
         // Placed under its trigger once it has opened (the menu eases in).
         await page.waitForTimeout(400);
-        const menu = (await popover.boundingBox())!;
+        const menu = await popover.boundingBox();
+        if (!menu) throw new Error("the menu is on the page");
         const overlap = Math.max(0, Math.min(t.y + t.height, menu.y + menu.height) - Math.max(t.y, menu.y));
         expect(overlap, "the menu opens below Talk").toBe(0);
       }

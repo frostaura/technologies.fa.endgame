@@ -140,7 +140,7 @@ export function plainWords(text: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^[,;:\s]+/, "");
-  return s.length > 0 ? s[0]!.toUpperCase() + s.slice(1) : s;
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /** At most `sentences` whole sentences in `room` characters; past that, cut between words with "…". */

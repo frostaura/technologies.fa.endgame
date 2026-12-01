@@ -317,7 +317,7 @@ test.describe("round six: every step of the trail keeps its words", () => {
           expect(step.width, `${scenario}: "${step.text}" takes room`).toBeGreaterThan(24);
           expect(step.cut, `${scenario}: "${step.text}" is not cut while the current place can give way`).toBe(false);
         }
-        expect(steps.at(-1)!.width, `${scenario}: the current place keeps a few words`).toBeGreaterThanOrEqual(90);
+        expect(steps[steps.length - 1]?.width ?? 0, `${scenario}: the current place keeps a few words`).toBeGreaterThanOrEqual(90);
       }
     });
   }
