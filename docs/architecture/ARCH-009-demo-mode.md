@@ -117,7 +117,7 @@ and what `{idea}`, `{run}`, `{app}`, `{employee}` and `{hire}` in a route stand 
 | `operator-no-organisation` | A FrostAura operator who holds no role in any organisation: home is the God-mode panel | |
 | `tree-unreachable`, `tree-refresh-fails` | Home cannot reach the control plane until the person clicks (its own 15 s polling keeps failing; "Try again" works); or it loads, then every refresh fails | |
 | `ontology-unreachable` | The organisation graph cannot be read once | |
-| `notifications-unreachable`, `notifications-refresh-fails` | The feed cannot be read once; or it loads, then every refresh fails | |
+| `notifications-unreachable`, `notifications-refresh-fails` | The feed cannot be read until you press Try again; or it loads, then every refresh fails | |
 | `status-unhealthy`, `status-no-services`, `status-unreachable`, `status-refresh-fails` | System status with the Runner not answering; with no services at all; unreadable once; read once, then failing | |
 | `session-unreachable` | The session check cannot reach the control plane once | |
 | `s1-app-public`, `s1-app-private`, `s1-app-not-published` | Tutor Match, as a visitor meets it: public, private, or with no published version yet | |

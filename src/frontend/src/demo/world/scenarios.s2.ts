@@ -28,8 +28,10 @@ defineScenario({ name: "tree-refresh-fails", title: "Home loads, then every refr
 // The two graphs cannot be read (ONT-06), once; "Try again" then draws them.
 defineScenario({ name: "ontology-unreachable", title: "The organisation graph cannot be read once, then can", apply: (w) => (quiet(w), failing(w, { method: "GET", pattern: "ontology", times: 1 })), route: "/" });
 
-// Notifications cannot be read (NOTE-08): on the first load (once), or on every refresh after a good one.
-defineScenario({ name: "notifications-unreachable", title: "The notifications cannot be read once, then can", apply: (w) => (quiet(w), failing(w, { method: "GET", pattern: "notifications", times: 1 })), route: "/notifications" });
+// Notifications cannot be read (NOTE-08): until the person presses Try again, or on every refresh after a good one. Until
+// the press, not once: the console opens inside its frame, whose bell reads the same feed first, and a read counted once
+// was spent there and quietly read again by the page.
+defineScenario({ name: "notifications-unreachable", title: "The notifications cannot be read until you try again", apply: (w) => (quiet(w), failing(w, { method: "GET", pattern: "notifications", untilClick: true })), route: "/notifications" });
 defineScenario({ name: "notifications-refresh-fails", title: "The notifications load, then a refresh fails", apply: (w) => (quiet(w), failing(w, { method: "GET", pattern: "notifications", skip: 1 })), route: "/notifications" });
 
 // System status in each of its states (SYS-03, SYS-04).
