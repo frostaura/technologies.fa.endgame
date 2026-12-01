@@ -29,13 +29,13 @@ export function shotFor(flowId: string, key: number | string): string | undefine
   return shots[`${flowId}/${key}`];
 }
 /** A step's print picture: a detail around what it rings, or the whole screen (`make academy-shots`). */
-const prints = printsJson as unknown as Record<string, [string, number, number, number, number]>;
-export function printFor(flowId: string, key: number | string): { file: string; whole: boolean; width: number; height: number; font: number } | undefined {
+const prints = printsJson as unknown as Record<string, [string, number, number, number, number, string?]>;
+export function printFor(flowId: string, key: number | string): { file: string; whole: boolean; width: number; height: number; font: number; cut?: string } | undefined {
   const p = prints[`${flowId}/${key}`];
   if (!p) return undefined;
-  const [name, whole, width, height, font] = p;
+  const [name, whole, width, height, font, cut] = p;
   // A bare name is a `print/<hash>.jpg` (tools/build-content.ts packPrints).
-  return { file: name.includes("/") || name.includes(".") ? name : `print/${name}.jpg`, whole: whole === 1, width, height, font };
+  return { file: name.includes("/") || name.includes(".") ? name : `print/${name}.jpg`, whole: whole === 1, width, height, font, ...(cut ? { cut } : {}) };
 }
 
 export const site = siteJson as {

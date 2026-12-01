@@ -44,9 +44,10 @@ export function readPrints(dir = path.join(root, "public/shots")): Record<string
  * hash, when it is a `print/<hash>.jpg`), whole or detail, its size and its smallest text — since
  * every byte of it is in the one script every page loads. `printFor` (lib/data.ts) reads them back.
  */
-export function packPrints(prints: Record<string, { file: string; whole: boolean; width?: number; height?: number; font?: number }>): Record<string, [string, number, number, number, number]> {
+export function packPrints(prints: Record<string, { file: string; whole: boolean; width?: number; height?: number; font?: number; cut?: string }>): Record<string, [string, number, number, number, number] | [string, number, number, number, number, string]> {
   const name = (file: string) => /^print\/[^/]+\.jpg$/.test(file) ? file.slice(6, -4) : file;
-  return Object.fromEntries(Object.entries(prints).map(([k, p]) => [k, [name(p.file), p.whole ? 1 : 0, p.width ?? 0, p.height ?? 0, p.font ?? 0]]));
+  // The edges a crop cuts (`cut`) ride as a sixth field, only where there are any.
+  return Object.fromEntries(Object.entries(prints).map(([k, p]) => [k, p.cut ? [name(p.file), p.whole ? 1 : 0, p.width ?? 0, p.height ?? 0, p.font ?? 0, p.cut] : [name(p.file), p.whole ? 1 : 0, p.width ?? 0, p.height ?? 0, p.font ?? 0]]));
 }
 
 export function readShots(dir = path.join(root, "public/shots")): Record<string, string> {

@@ -61,6 +61,12 @@ export interface Crop {
    * around the subject, with any bar that sticks over it hidden.
    */
   alone?: "dialog" | number;
+  /**
+   * The edges ("t", "r", "b", "l") the crop cuts through a line of words or a box it could not take
+   * in whole (a band wider than prints legibly, a card taller than the screen): the print fades the
+   * picture out on that side, so the cut reads as "it goes on" rather than a slice. Absent, nothing is cut.
+   */
+  cut?: string;
 }
 
 export const CROP = {
@@ -231,12 +237,12 @@ export function cropFor(input: Scene): Crop {
   // Alone where it can be: the open dialog, else the innermost card of a real size around the subject.
   if (scene.dialog && (!subject || contains(scene.dialog, subject))) {
     const alone = aloneBox(scene.dialog, subject && scene.ring ? scene.ring : null, vw, vh);
-    if (alone) return { box: rounded(alone), font: smallest(scene.lines, alone), alone: "dialog" };
+    if (alone) return withCut({ box: rounded(alone), font: smallest(scene.lines, alone), alone: "dialog" }, scene);
   } else if (subject) {
     const at = scene.ancestors.findIndex((a) => a.card && a.box.width >= CROP.aloneWidth && a.box.height >= CROP.aloneHeight && contains(a.box, scene.target ?? subject, 2) && fits(a.box));
     const card = at >= 0 ? scene.ancestors[at] : undefined;
     const alone = card ? aloneBox(card.box, scene.ring, vw, vh) : null;
-    if (alone) return { box: rounded(alone), font: smallest(scene.lines, alone), alone: at };
+    if (alone) return withCut({ box: rounded(alone), font: smallest(scene.lines, alone), alone: at }, scene);
   }
   // Under a dialog the page is a dimmed backdrop: only what is inside the dialog keeps the crop's edges off it.
   if (scene.dialog && (!subject || contains(scene.dialog, subject))) {
@@ -296,10 +302,77 @@ function finish(placed: Box, focus: Box, scene: Scene, vw: number, vh: number): 
   const keep = box(Math.max(placed.x, focus.x), Math.max(placed.y, focus.y), Math.min(right(placed), right(focus)), Math.min(bottom(placed), bottom(focus)));
   const snapped = rounded(trim(snap(placed, scene.lines, keep, vw, vh, scene.boxes ?? []), keep, scene));
   const inside = scene.lines.filter((l) => contains(snapped, l) && intersects(snapped, l) && l.font > 0);
-  return { box: snapped, font: inside.length ? Math.min(...inside.map((l) => l.font)) : 0 };
+  return withCut({ box: snapped, font: inside.length ? Math.min(...inside.map((l) => l.font)) : 0 }, scene);
+}
+
+/**
+ * The edges a crop cuts something on: a line of words, or a box (a card, a field, a button), that
+ * crosses the edge — starting inside the crop and running on past it. Ground the crop sits on (a
+ * box that runs past both opposite edges) is not cut on those two edges; a line is cut wherever it
+ * crosses. A crop pictured alone sits on plain paper: only its own card's contents are judged.
+ */
+export function cutEdges(box: Box, scene: Pick<Scene, "lines" | "boxes">): string {
+  const over = 2;
+  const [l, t, r, b] = [box.x, box.y, right(box), bottom(box)];
+  const edges = new Set<string>();
+  const judge = (thing: Box, isLine: boolean) => {
+    if (!intersects(box, thing)) return;
+    const [tl, tt, tr, tb] = [thing.x, thing.y, right(thing), bottom(thing)];
+    const across = tl < l - over && tr > r + over;
+    const down = tt < t - over && tb > b + over;
+    if (isLine || !across) {
+      if (tl < l - over && tr > l + over) edges.add("l");
+      if (tr > r + over && tl < r - over) edges.add("r");
+    }
+    if (isLine || !down) {
+      if (tt < t - over && tb > t + over) edges.add("t");
+      if (tb > b + over && tt < b - over) edges.add("b");
+    }
+  };
+  for (const line of joinLines(scene.lines)) judge(line, true);
+  for (const x of scene.boxes ?? []) judge(x, false);
+  return ["t", "r", "b", "l"].filter((e) => edges.has(e)).join("");
+}
+
+function withCut(crop: Crop, scene: Scene): Crop {
+  // Pictured alone, everything outside the card is hidden: only what lies inside its card can be cut.
+  const card = crop.alone === undefined ? null : crop.alone === "dialog" ? scene.dialog : (scene.ancestors[crop.alone]?.box ?? null);
+  const judged = card ? { lines: scene.lines.filter((x) => intersects(card, x)), boxes: (scene.boxes ?? []).filter((x) => contains(card, x)) } : scene;
+  const cut = cutEdges(crop.box, judged);
+  return cut ? { ...crop, cut } : crop;
 }
 
 /** The size, in points, that text of `font` CSS pixels prints at when a crop `width` pixels wide is set on the page. */
 export function printedPoints(font: number, width: number): number {
   return (font * printMmPerPx(width, font) * 72) / 25.4;
+}
+
+/**
+ * Whether a step's crop could repeat the step before's (round five: 40): the same rectangle ("same"),
+ * or one inside it ("inside") — in which case the step before's picture may already show all of it.
+ * Whether it does is the pixels' to say (`tools/capture-shots.ts`), with the rings left out (`ringBands`).
+ */
+export function repeatOf(previous: Box, box: Box, slack = 6): "same" | "inside" | null {
+  const same = Math.abs(previous.x - box.x) <= slack && Math.abs(previous.y - box.y) <= slack && Math.abs(right(previous) - right(box)) <= slack && Math.abs(bottom(previous) - bottom(box)) <= slack;
+  if (same) return "same";
+  return contains(previous, box, slack) ? "inside" : null;
+}
+
+/**
+ * The bands round each ring, relative to `origin`, that a comparison of two pictures leaves out: the
+ * ring's own line and a margin either side. A step that only moves the ring from one part of a
+ * picture to another differs from the step before in these bands alone; one that changes what the
+ * screen shows (a toggle turned, a field filled) differs elsewhere too, inside a ring included.
+ */
+export function ringBands(rings: (Box | null)[], origin: Box, band = 8): { outer: Box; inner: Box }[] {
+  return rings.flatMap((r) =>
+    r
+      ? [
+          {
+            outer: { x: r.x - band - origin.x, y: r.y - band - origin.y, width: r.width + 2 * band, height: r.height + 2 * band },
+            inner: { x: r.x + band - origin.x, y: r.y + band - origin.y, width: Math.max(0, r.width - 2 * band), height: Math.max(0, r.height - 2 * band) },
+          },
+        ]
+      : [],
+  );
 }
