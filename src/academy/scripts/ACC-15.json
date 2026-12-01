@@ -9,7 +9,7 @@
       "step": 1,
       "kind": "demo",
       "highlight": {
-        "testId": "hosted-waiting",
+        "testId": "hosted-waking-status",
         "note": "Course Notes is asleep: the request waits while Edge wakes it. There is no “waking up” page."
       }
     },

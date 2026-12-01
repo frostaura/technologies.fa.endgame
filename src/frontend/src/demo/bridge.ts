@@ -722,6 +722,32 @@ async function perform(action: Action) {
   if (!instantNow) await sleep(220);
 }
 
+/** What an action presses, types into or rests on, if it names something on screen. */
+function targetOf(a: Action): { target: Target | string; field: boolean } | null {
+  if ("click" in a) return { target: a.click, field: false };
+  if ("hover" in a) return { target: a.hover, field: false };
+  if ("type" in a) return { target: a.type.into, field: true };
+  if ("select" in a) return { target: a.select.into, field: true };
+  return null;
+}
+
+/**
+ * Rings, with the step's number, where a step's actions are about to play: the smallest box on screen
+ * now that holds every control they name (a form whose fields are filled in, then its button), so the
+ * learner sees at once what the step is about. Nothing is waited for: a control not drawn yet is left
+ * to the step's own spotlight.
+ */
+function ringWhereActing(actions: Action[], marker: number) {
+  const els = actions.map(targetOf).flatMap((t) => (t ? [find(t.target, t.field, true)] : [])).filter((el): el is HTMLElement => !!el && el.ownerDocument === document);
+  if (!els.length) return;
+  let box: HTMLElement | null = els[0] as HTMLElement;
+  while (box && !els.every((el) => box?.contains(el))) box = box.parentElement;
+  if (!box || box === document.body) return;
+  const r = box.getBoundingClientRect();
+  if (r.height > window.innerHeight * 0.62 || r.width * r.height > 0.6 * window.innerWidth * window.innerHeight) return;
+  showSpotlight(box, { marker });
+}
+
 async function settleBeforeHolding() {
   await quiet();
   await settled();
@@ -801,18 +827,30 @@ export const endgameDemo = {
       closed = true;
       await sleep(300);
     }
-    const subject = closed ? subjectOf(el, !!args.region) : around;
-    reveal(el, !reduced(), subject);
-    showSpotlight(el, { marker: typeof args.marker === "number" ? args.marker : null, region: !!args.region, keep: (want, current) => (current && current !== el && current.isConnected ? reveal(current, false, current, want) : reveal(el, false, subject, want)) }, () => find(target, false, false, true));
-    await scrolledToRest(el);
+    // A prompt still standing over it (the device asking, a confirmation) is what the learner sees and
+    // answers: the ring goes round that dialog, above its scrim — never round the page behind it
+    // (visual review 6, frame #1).
+    const over = coveringLayer(el) ?? (around !== el ? coveringLayer(around) : null);
+    const dialog = over ? (over.matches("[role=dialog], [role=alertdialog]") ? over : over.querySelector<HTMLElement>("[role=dialog], [role=alertdialog]") ?? over) : null;
+    const ringed = dialog ?? el;
+    const region = dialog ? false : !!args.region;
+    const subject = dialog ? subjectOf(dialog) : closed ? subjectOf(el, region) : around;
+    reveal(ringed, !reduced(), subject);
+    showSpotlight(ringed, { marker: typeof args.marker === "number" ? args.marker : null, region, keep: (want, current) => (current && current !== ringed && current.isConnected ? reveal(current, false, current, want) : reveal(ringed, false, subject, want)) }, () => (dialog && dialog.isConnected ? dialog : find(target, false, false, true)));
+    await scrolledToRest(ringed);
     return true;
   },
-  async act(actions: Action[], instant = false) {
+  async act(actions: Action[], instant = false, marker?: number) {
     // A step's actions change the screen: the step before's ring and note never stand over the new
     // state, and answers the step before held go first.
     holdAnswers(false);
     clearSpotlight();
     await closeRingedSheet();
+    // Played for the learner, with its number: the ring is there at once, round where the actions
+    // play (the form a name is typed into, the button pressed), and the motion plays inside it — the
+    // step's own spotlight then lands where the actions ended (visual review 6, frame #14: ID-01 step 3
+    // showed no ring for 6.5 s while its form was filled in).
+    if (!instant && typeof marker === "number") ringWhereActing(actions, marker);
     instantNow = instant;
     keepFocusOut(Infinity);
     try {
@@ -871,6 +909,56 @@ function keepFocusOut(until: number) {
   focusQuietUntil = until;
 }
 
+/**
+ * Scrolls an element into view inside the demo's own page only — its scroll areas, then the demo's
+ * window (and, for an Edge page drawn in a frame, that frame in the demo's page) — never the page
+ * the demo is embedded in. The browser's own `scrollIntoView` and a focus without `preventScroll`
+ * also scroll every ancestor window, so the academy's page moved under the learner whenever the
+ * console brought something into view by itself (visual review 6, frame #3: ONT-02, ONT-04 and
+ * ORG-19 scrolled the lesson page 109–144 px at phone and tablet widths).
+ */
+export function scrollWithin(el: Element, options: ScrollIntoViewOptions = {}) {
+  const block = options.block ?? "start";
+  const behavior = options.behavior ?? "auto";
+  const win = windowOf(el);
+  const margin = parseFloat(win.getComputedStyle(el).scrollMarginTop) || 0;
+  const delta = (r: DOMRect, top: number, bottom: number) => {
+    const start = r.top - margin - top;
+    const end = r.bottom - bottom;
+    if (block === "start") return start;
+    if (block === "end") return end;
+    if (block === "center") return (r.top + r.bottom) / 2 - (top + bottom) / 2;
+    // nearest: only as far as it takes to show it, its top first when it is taller than the view.
+    if (start < 0) return start;
+    if (end > 0) return Math.min(end, start);
+    return 0;
+  };
+  let moved = 0;
+  for (let box = el.parentElement; box && box !== el.ownerDocument.documentElement && box !== el.ownerDocument.body; box = box.parentElement) {
+    const st = win.getComputedStyle(box);
+    if (box.scrollHeight <= box.clientHeight + 1 || !/(auto|scroll)/.test(st.overflowY)) continue;
+    const b = box.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const by = Math.max(-box.scrollTop, Math.min(delta(new DOMRect(r.x, r.y - moved, r.width, r.height), b.top + box.clientTop, b.top + box.clientTop + box.clientHeight), box.scrollHeight - box.clientHeight - box.scrollTop));
+    if (Math.abs(by) >= 1) {
+      box.scrollBy({ top: by, behavior });
+      moved += by;
+    }
+  }
+  const r = el.getBoundingClientRect();
+  const by = delta(new DOMRect(r.x, r.y - moved, r.width, r.height), 0, win.innerHeight);
+  if (Math.abs(by) >= 1) win.scrollBy({ top: by, behavior });
+  // An Edge page drawn in a frame of the demo's page: that frame is brought into the demo's own view, and no further.
+  if (win !== window && win.frameElement) scrollWithin(win.frameElement, { block: "nearest", behavior });
+}
+
+/** Whether an element shows whole in its window's view. */
+function inWindow(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  const win = windowOf(el);
+  return r.top >= 0 && r.bottom <= win.innerHeight;
+}
+
 export function installBridge(embedded: boolean) {
   embeddedNow = embedded;
   if (embedded) {
@@ -881,11 +969,18 @@ export function installBridge(embedded: boolean) {
     document.head.append(corner);
     // A screen that focuses a field by itself (a form or a confirmation the step opened) would pull
     // focus — and the browser's scroll — out of the academy page and into the frame. While a step
-    // plays, and just after, that focus is not taken.
+    // plays, and just after, that focus is not taken; at any other time it is taken without the
+    // browser's scroll (which runs out into the academy's page), the field brought into the demo's
+    // own view instead.
     const focus = HTMLElement.prototype.focus;
     HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions) {
       if (performance.now() < focusQuietUntil) return;
-      focus.call(this, options);
+      focus.call(this, { ...options, preventScroll: true });
+      if (!options?.preventScroll && !inWindow(this)) scrollWithin(this, { block: "nearest" });
+    };
+    // The rule, not an instance fix: nothing the console does scrolls the page it is embedded in.
+    Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+      scrollWithin(this, typeof arg === "object" ? arg : { block: arg === false ? "end" : "start" });
     };
   }
   window.endgameDemo = endgameDemo;
@@ -912,7 +1007,7 @@ async function handle(m: Envelope) {
       case "act": {
         post({ id: m.id, op: "act" });
         const actions = Array.isArray(args.actions) ? (args.actions as Action[]) : [];
-        await endgameDemo.act(actions, args.instant === true);
+        await endgameDemo.act(actions, args.instant === true, typeof args.marker === "number" ? args.marker : undefined);
         post({ id: `done-${m.id}`, op: "step-done", args: { id: m.id } });
         break;
       }
