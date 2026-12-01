@@ -263,11 +263,29 @@ dialog or sheet, even one over only part of it (a highlight closes such a sheet 
 "Close: …" first, and a sheet opened to act in is closed again even when the act drew it anew).
 The step's number hangs outside the ring's top-left corner — or another corner or edge where that
 would leave the view or sit on words (`markerAt`) — so it never covers the first letter of what is
-ringed; a ring cut to a sliver is not drawn, nor its number (`data-demo-marker`). Before it is drawn, what it surrounds is scrolled so it
+ringed. Where no spot outside is clear (the ring fills the view, or words or a control touch it on
+every side), the number is set inside the ring, on what it holds — its top-left corner first, then
+the other corners and along its inside edges wherever nothing is under it, and where nothing is
+clear, in the top-left corner all the same on a white halo (`data-inside`), so every ring carries
+its number; a ring cut to a sliver is not drawn, nor its number (`data-demo-marker`). A subject
+that is the whole screen — taller than the view, or more than 60 % of it, judged against the window
+less the console's bars, never a card that clips its own overflow (`wholeView`) — is ringed by
+nothing when the step names a region: a ring a few pixels inside the frame reads as a second bezel.
+Named as a thing rather than a region, it is ringed by its first meaningful part (`partOf`): going
+down toward what was named — or, where that is the subject itself, its first part with words in it,
+a header row or the first card — the first element at most 62 % of the view's height and 60 % of its
+area, never a ring cut by the view's edge through its rows. A step whose control a dialog, a sheet
+or the device's own prompt still stands over (after any "Close: …" has been pressed) rings that
+dialog, above its scrim, never the page behind it; the ring and its number are drawn in the demo's
+top layer, over the scrim. Before it is drawn, what it surrounds is scrolled so it
 shows whole (`snapScroll`): left where it is when it already does, with room around it; else its
 top is snapped 20 px under the top of the view it scrolls in (under a sticky header), so a card is
 never sliced and an approval shows with its Approve and Decline; one taller than the view keeps the
-named element in view. Embedded, the scrollbar corner takes the page's ground. The cursor is a
+named element in view. Embedded, the scrollbar corner takes the page's ground. Embedded, the demo
+never scrolls the page it sits in: every scroll — a step's own, and the console's (`scrollIntoView`,
+a focus without `preventScroll`, which the bridge replaces with `scrollWithin` as a rule, not per
+call) — moves the demo's scroll areas and its own window only, so the lesson page never moves under
+the learner. The cursor is a
 small arrow: its tip rests just inside the lower edge of the control it presses (`approach` in
 `bridge.ts`), and it fades out after the press. It carries `data-demo-cursor`, so a capture can
 leave it out.
