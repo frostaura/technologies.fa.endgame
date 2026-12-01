@@ -68,7 +68,7 @@ const PROJECT_MIN = 320;
 const WIRE_INDENT = 56;
 
 /** How many of a division's projects sit side by side in a column `width` wide: one, unless two or more fit. */
-export function projectColumns(width: number): number {
+function projectColumns(width: number): number {
   return Math.max(1, Math.floor((width - WIRE_INDENT + 14) / (PROJECT_MIN + 14)));
 }
 

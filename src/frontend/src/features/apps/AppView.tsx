@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, useId, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { evenTwoColumns, stack, useMasonry } from "@/features/home/masonry";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import { CheckRow, Radio } from "@/components/ui/check";
 import { ConfirmCard } from "@/components/ui/confirm";
@@ -132,18 +133,55 @@ function RunningAndWho({ app, orgName }: { app: AppDetail; orgName: string }) {
 /** One card of the page: the house card, which a phone's fold flattens into itself (never a card in a card). */
 const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card";
 
+/** A section's place in reading order, from its `order-N` class. */
+function orderOf(el: ReactElement): number {
+  return Number(/(?:^|\s)order-(\d+)/.exec(String((el.props as { className?: string }).className ?? ""))?.[1] ?? 99);
+}
+
+/** Every section, fragments opened, in reading order. */
+function sectionsOf(...groups: ReactNode[]): ReactElement[] {
+  const out: ReactElement[] = [];
+  const walk = (node: ReactNode) =>
+    Children.forEach(node, (child) => {
+      if (!isValidElement(child)) return;
+      if (child.type === Fragment) walk((child.props as { children?: ReactNode }).children);
+      else out.push(child);
+    });
+  groups.forEach(walk);
+  return out.map((el, i) => ({ el, i })).sort((a, b) => orderOf(a.el) - orderOf(b.el) || a.i - b.i).map(({ el }) => el);
+}
+
+/** Two columns from about 60 rem of page column (`pageAt.wide`), each at least half of it. */
+const SECTION_COLUMNS = { min: 468, gap: 24, max: 2 } as const;
+
 /**
- * The page's sections in two columns wherever the page column has the room (`page-wide:`), each column a stack that
- * ends with its content, so neither leaves a hole beside a short neighbour (console-desktop 19, real-stack 42). In one
- * column (a phone, or a page column narrowed by the pane and the side column) they read in `order`, the two ways to act
- * on the app first; in two, the left holds changing it, how it runs and who can open it, its history and what it may spend;
- * the right asking about it, who has it, its secrets and what it is made of — two stacks of about the same height.
+ * The page's sections in reading order (`order`): the two ways to act on the app first, then how it runs, its history, sharing,
+ * secrets, what it may spend, what it uses and the app itself. Where the page column has the room, two columns, each section
+ * under whichever column is shortest so far, measured — so the two end together on every app, kept dashboard or not, busy
+ * history or short (desktop 15, 19, real-stack 42); a fixed split of sections left one column 500–800 px longer on some apps.
  */
 function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
+  const items = sectionsOf(left, right);
+  const key = (el: ReactElement) => String(el.key ?? orderOf(el));
+  const { container, columns, measure, heightOf } = useMasonry(items, key, () => 240, { ...SECTION_COLUMNS, place: evenTwoColumns });
+  const placed = new Map(stack(columns, heightOf, SECTION_COLUMNS.gap).map((p) => [key(p.item), p] as const));
+  const two = columns.length > 1;
   return (
-    <div data-testid="app-sections" className="flex flex-col gap-6 max-sm:gap-5 page-wide:grid page-wide:grid-cols-2 page-wide:items-start">
-      <div className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">{left}</div>
-      <div className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">{right}</div>
+    <div
+      ref={container}
+      data-testid="app-sections"
+      data-columns={columns.length}
+      className={two ? "grid items-start gap-x-6" : "flex flex-col gap-6 max-sm:gap-5"}
+      style={two ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" } : undefined}
+    >
+      {items.map((el) => {
+        const at = placed.get(key(el));
+        return (
+          <div key={key(el)} ref={measure(key(el))} data-app-section="" data-column={two ? at?.column : 0} className={cn("flex min-w-0 flex-col", two && "self-start")} style={two && at ? { gridColumn: at.column + 1, gridRow: `${at.top + 1} / span ${at.height}` } : undefined}>
+            {el}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -278,13 +316,6 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
               <div data-testid="app-settings" className="order-3 flex min-w-0 flex-col gap-6 max-sm:gap-5">
                 <RunningAndWho app={app} orgName={orgName} />
               </div>
-              <div className="order-4 min-w-0">
-                <Fold title="History" summary="Every version, and bringing one back">
-                  <ErrorBoundary name="The history">
-                    <History app={app} canRestore={builder} />
-                  </ErrorBoundary>
-                </Fold>
-              </div>
               <div className="order-7 min-w-0">
                 <Fold title="What it may spend">
                   <ErrorBoundary name="What it may spend">
@@ -302,6 +333,13 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
                 <Fold title="Ask about this app" summary="A question about its data, answered with a chart">
                   <ErrorBoundary name="Asking about this app">
                     <AskPanel appId={app.id} canAsk={builder} />
+                  </ErrorBoundary>
+                </Fold>
+              </div>
+              <div className="order-4 min-w-0">
+                <Fold title="History" summary="Every version, and bringing one back">
+                  <ErrorBoundary name="The history">
+                    <History app={app} canRestore={builder} />
                   </ErrorBoundary>
                 </Fold>
               </div>

@@ -22,6 +22,7 @@ export function useMasonry<T>(
     max,
     shape = () => "",
     choose,
+    place = placeInColumns,
   }: {
     min: number;
     gap: number;
@@ -29,6 +30,8 @@ export function useMasonry<T>(
     shape?: (item: T) => string;
     /** How many of the columns that fit to use, from the width alone and the items' shape: never a measured height. */
     choose?: (most: number, width: number) => number;
+    /** How items are put into columns; by default each under the shortest column so far. */
+    place?: <U>(items: readonly U[], count: number, height: (item: U) => number, gap: number) => U[][];
   },
 ) {
   const container = useRef<HTMLDivElement | null>(null);
@@ -99,11 +102,11 @@ export function useMasonry<T>(
     const decided = moved ? { count: most, used: { ...heights } } : layout;
     if (moved) setLayout({ signature, ...decided });
     const used = (item: T) => decided.used[key(item)] ?? height(item);
-    columns = placeInColumns(items, decided.count, used, gap);
+    columns = place(items, decided.count, used, gap);
     heightOf = height;
   } else {
     // The first frame, on estimates: every column that fits, in reading order.
-    columns = placeInColumns(items, same ? layout.count : most, height, gap);
+    columns = place(items, same ? layout.count : most, height, gap);
   }
   return { container, columns, measure, heightOf, width };
 }
@@ -164,4 +167,37 @@ export function balancedCount<T>(items: readonly T[], most: number, width: numbe
     }
   }
   return best;
+}
+
+/**
+ * Two columns that end as close together as the items allow (real-stack 42, desktop 15): the first item opens the left column
+ * and the second the right, so the two ways to act stand side by side at the top; every other item goes to whichever column
+ * makes the two end nearest, each column keeping the items' order. Tried exhaustively for a page's handful of sections; more
+ * than 14, or other than two columns, falls back to the shortest column so far.
+ */
+export function evenTwoColumns<T>(items: readonly T[], count: number, height: (item: T) => number, gap = 0): T[][] {
+  if (count !== 2 || items.length > 14 || items.length < 3) return placeInColumns(items, count, height, gap);
+  const h = items.map((item) => height(item) + gap);
+  const rest = items.length - 2;
+  let best = 0;
+  let bestScore = Infinity;
+  for (let mask = 0; mask < 1 << rest; mask += 1) {
+    let left = h[0] ?? 0;
+    let right = h[1] ?? 0;
+    for (let i = 0; i < rest; i += 1) {
+      if (mask & (1 << i)) right += h[i + 2] ?? 0;
+      else left += h[i + 2] ?? 0;
+    }
+    const score = Math.abs(left - right);
+    if (score < bestScore) {
+      bestScore = score;
+      best = mask;
+    }
+  }
+  const columns: T[][] = [[], []];
+  items.forEach((item, i) => {
+    const right = i === 1 || (i > 1 && (best & (1 << (i - 2))) !== 0);
+    columns[right ? 1 : 0]?.push(item);
+  });
+  return columns;
 }

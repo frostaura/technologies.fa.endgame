@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balancedCount, placeInColumns, stack } from "./masonry";
+import { balancedCount, evenTwoColumns, placeInColumns, stack } from "./masonry";
 
 describe("placeInColumns", () => {
   it("puts each item under the shortest column so far, so a short division leaves no hole", () => {
@@ -47,5 +47,21 @@ describe("balancedCount (desktop 1, real-stack 20)", () => {
   });
   it("keeps the width's own count when the columns already end together", () => {
     expect(balancedCount(["a", "b", "c"], 3, 1200, 24, () => 400)).toBe(3);
+  });
+});
+
+describe("evenTwoColumns (real-stack 42, desktop 15)", () => {
+  it("opens each column with the first two, then ends the two as close together as the items allow", () => {
+    const heights: Record<string, number> = { change: 350, ask: 170, running: 710, history: 600, sharing: 300, secrets: 140, spend: 380, uses: 260, itself: 400 };
+    const at = (k: string) => heights[k] ?? 0;
+    const cols = evenTwoColumns(Object.keys(heights), 2, at, 24);
+    expect(cols[0]?.[0]).toBe("change");
+    expect(cols[1]?.[0]).toBe("ask");
+    const ends = cols.map((c) => c.reduce((n, k) => n + at(k) + 24, 0));
+    const greedy = placeInColumns(Object.keys(heights), 2, at, 24).map((c) => c.reduce((n, k) => n + at(k) + 24, 0));
+    expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0))).toBeLessThanOrEqual(Math.abs((greedy[0] ?? 0) - (greedy[1] ?? 0)));
+    expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0))).toBeLessThan(60);
+    // Each column keeps the items' order.
+    for (const c of cols) expect(c).toEqual([...c].sort((a, b) => Object.keys(heights).indexOf(a) - Object.keys(heights).indexOf(b)));
   });
 });

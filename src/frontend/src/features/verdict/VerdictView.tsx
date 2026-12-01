@@ -483,7 +483,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
           </Badge>
           <ResearchLine idea={idea} />
         </div>
-        <h1 className={cn(TITLE, "[text-wrap:balance]")}>{verdict.headline}</h1>
+        <h1 className={cn(TITLE, "[text-wrap:balance] max-sm:[text-wrap:pretty]")}>{verdict.headline}</h1>
         {short &&
           (open ? (
             <div id="full-reasoning" aria-label="The full reasoning" role="region" className="flex flex-col gap-3">

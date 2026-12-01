@@ -198,13 +198,17 @@ for (const width of [375, 768, 1280, 1920]) {
   });
 }
 
-test("a finished research run closes its outcome card with the verdict, not a second card above it", async ({ page }) => {
+test("a finished research run closes its outcome card with what was decided and what followed, never a second card (real-stack 5)", async ({ page }) => {
   await open(page, "research-verdict", 1512);
   await page.getByRole("link", { name: "See every step" }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Research");
   const ended = page.getByRole("region", { name: "How it ended" });
-  await expect(ended.getByRole("link", { name: /The verdict is ready/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /The verdict is ready/ })).toHaveCount(1);
+  // This verdict was answered by auto-mode: the end says so and leads to the build that followed, never "the verdict waits"
+  // (real-stack 5); one link, inside the card.
+  await expect(ended).toContainText("Auto-mode chose to build it");
+  await expect(ended).not.toContainText("waits for your decision");
+  await expect(ended.getByRole("link", { name: /The work that followed/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /The work that followed|The verdict is ready/ })).toHaveCount(1);
 });
 
 /**
@@ -298,6 +302,53 @@ test("a build that failed part-way scores no saving against its estimate (consol
   const cost = page.getByRole("region", { name: "Cost" });
   await expect(cost.getByText(/Stopped at .* of 90/)).toBeVisible();
   await expect(cost.getByText(/% under/)).toHaveCount(0);
+});
+
+for (const scenario of ["build-failed", "run-long", "build-published"]) {
+  test(`${scenario}: every figure on the page is the sum of the figures shown under it (desktop 21, real-stack 3, small 35)`, async ({ page }) => {
+    await open(page, scenario, 1512);
+    const cost = page.getByRole("region", { name: "Cost" });
+    const figure = (text: string | null) => Number((/([\d.,]+)/.exec(text ?? "")?.[1] ?? "0").replace(/,/g, ""));
+    const tile = async (label: string) =>
+      figure(
+        await cost.evaluate((region, l) => {
+          for (const v of region.querySelectorAll("[data-stat-value]")) {
+            let el: Element | null = v;
+            while (el && el !== region && !(el.textContent ?? "").trim().startsWith(l)) el = el.parentElement;
+            if (el && el !== region) return v.textContent;
+          }
+          return null;
+        }, label),
+      );
+    const line = (await page.getByTestId("parts-add-up").textContent()) ?? "";
+    const together = figure(/together ([\d.,]+)/.exec(line)?.[1] ?? "0");
+    const repairs = figure(/and ([\d.,]+) more its repairs/.exec(line)?.[1] ?? "0");
+    // The card and the line over the steps say one figure each, from the same calls.
+    expect(await tile("Spent")).toBe(together);
+    expect(await tile("Not charged"), "Not charged disagrees with what the parts' repairs add up to").toBe(repairs);
+    // The parts' own figures add up to the line's, as shown; a part that includes lines under it says "incl." and they add up to it.
+    const parts = await page.locator("ol[aria-label='Steps'] > li[data-part]").evaluateAll((lis) =>
+      lis.map((li) => {
+        const metas = [...li.querySelectorAll("[data-meta-line]")].map((m) => m.textContent ?? "");
+        return metas;
+      }),
+    );
+    const credits = (t: string) => Number((/([\d.,]+) credits?/.exec(t)?.[1] ?? "0").replace(/,/g, ""));
+    const sum = parts.reduce((n, metas) => n + credits(metas[0] ?? ""), 0);
+    expect(Math.abs(sum - together), "the parts do not add up to the line over them").toBeLessThan(together >= 10 ? 1 : 0.011);
+    if (scenario === "build-failed") {
+      // A stopped build is never scored as a saving, in the card or in the step that scored it.
+      await expect(page.getByText(/\(\d+% under\)/)).toHaveCount(0);
+      await expect(page.getByText("Stopped at 0.83 of an estimated 90")).toHaveCount(1);
+    }
+  });
+}
+
+test("a finished build's actions sit under its title, never squeezing it (real-stack 22)", async ({ page }) => {
+  await open(page, "build-published", 1512);
+  const h1 = await page.getByRole("heading", { level: 1 }).boundingBox();
+  const actions = await page.locator("[data-run-controls]").boundingBox();
+  expect(actions && h1 && actions.y >= h1.y + h1.height - 1, "the actions sit beside the title").toBe(true);
 });
 
 test("at 2560 a step's words take the row's width up to its cost column (desktop 17)", async ({ page }) => {

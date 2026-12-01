@@ -174,7 +174,7 @@ for (const [width, height] of [
       }
     });
 
-    test("the chart takes as many columns as its width holds, and its first row is the organisation's order (console-desktop 3, 5)", async ({ page }) => {
+    test("the chart takes the columns its width holds, or fewer that end together, and its first row is the organisation's order (console-desktop 3, 5; r6 1)", async ({ page }) => {
       for (const scenario of ["quiet", "messy-tree", "default"]) {
         await open(page, scenario, "/");
         const r = await page.evaluate(() => {
@@ -184,8 +184,12 @@ for (const [width, height] of [
           const firstRow = items.filter((i) => Math.abs(i.getBoundingClientRect().top - (items[0]?.getBoundingClientRect().top ?? 0)) < 2).sort((x, y) => x.getBoundingClientRect().left - y.getBoundingClientRect().left);
           return { columns: Number(grid?.dataset.columns ?? 1), width: grid?.clientWidth ?? 0, count: items.length, names, firstRow: firstRow.map((i) => i.querySelector("[data-division-name]")?.textContent ?? "") };
         });
+        // Round seven changed the rule: as many columns as fit, or fewer — down to half of them — where fewer leave far less
+        // empty under the short ones (desktop 1, real-stack 20: 700+ px holes). The count is still decided from the width and the
+        // divisions' shape, never a drifting height, and the first row is still the organisation's order.
         const fit = Math.max(1, Math.min(4, r.count, Math.floor((r.width + 24) / (384 + 24))));
-        expect(r.columns, `${scenario}: columns are the width's`).toBe(fit);
+        expect(r.columns, `${scenario}: more columns than the width holds`).toBeLessThanOrEqual(fit);
+        expect(r.columns, `${scenario}: fewer than half the columns the width holds`).toBeGreaterThanOrEqual(Math.ceil(fit / 2));
         expect(r.firstRow, `${scenario}: the first row is out of order`).toEqual(r.names.slice(0, r.columns));
       }
     });
@@ -373,19 +377,48 @@ for (const [width, height] of [
   });
 }
 
-// Round six: the banner, the bell, the notifications and the System page.
+// Round six: the banner, the bell, the notifications and the System page. Round seven: the banner's figures are one compact
+// group by the name, not spread a screen apart (desktop 4), and its month figure says it is spending (desktop 3).
 for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
-  test(`at ${width} the banner's figures share its width with no screen of white before "New idea" (desktop 7)`, async ({ page }) => {
+  test(`at ${width} the banner's figures are one even, compact group labelled as what they are (desktop 3, 4)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, "default");
     const figures = await page.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => ({ left: b.left, right: b.right })));
-    const button = await page.getByRole("region", { name: "Organisation" }).getByRole("link", { name: "New idea" }).boundingBox();
-    const last = figures.at(-1);
-    // The last figure's column ends near the button: its slot (a fifth of the room) is at most a few hundred pixels wide.
-    expect((button?.x ?? 0) - (last?.left ?? 0), "the figures sit at the left with white before New idea").toBeLessThan(420);
     const lefts = figures.map((f) => f.left);
     const gaps = lefts.slice(1).map((l, i) => l - (lefts[i] ?? 0));
     expect(Math.max(...gaps) - Math.min(...gaps), "the figures are not evenly spread").toBeLessThan(4);
+    expect(Math.max(...gaps), "the figures float far apart").toBeLessThan(200);
+    const band = page.locator("[data-org-figures]");
+    await expect(band.getByText("Spent this month")).toBeVisible();
+    await expect(band.getByText("Credits", { exact: true })).toHaveCount(0);
+  });
+
+  test(`at ${width} the chart's columns end together and its projects are never stretched (desktop 1, 2, real-stack 20)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "default", "/");
+    const chart = page.getByRole("region", { name: "Organisation chart" });
+    const ends = () =>
+      chart.locator("[data-chart-item]").evaluateAll((els) => {
+        const cols = new Map<string, number>();
+        for (const e of els) cols.set(e.getAttribute("data-column") ?? "0", Math.max(cols.get(e.getAttribute("data-column") ?? "0") ?? 0, e.getBoundingClientRect().bottom));
+        return [...cols.values()];
+      });
+    // The reviewers measured 700–780 px under the short columns; balanced, the columns end within a project card of each other.
+    await expect.poll(async () => { const e = await ends(); return Math.max(...e) - Math.min(...e); }, { message: "a column ends far above the others" }).toBeLessThan(320);
+    // Side by side, a division's projects start level and each card ends with its own content (no dead band at its foot).
+    for (const grid of await chart.locator("[data-project-columns]").all()) {
+      const r = await grid.evaluate((g) => {
+        const columns = [...g.children].filter((c) => c.firstElementChild);
+        const tops = columns.map((c) => Math.round(c.firstElementChild?.getBoundingClientRect().top ?? 0));
+        const stretched = [...g.querySelectorAll("article")].filter((a) => {
+          const last = a.lastElementChild?.getBoundingClientRect().bottom ?? 0;
+          return a.getBoundingClientRect().bottom - last > 40;
+        }).length;
+        return { tops, stretched };
+      });
+      expect(new Set(r.tops).size, "first project cards start at different heights").toBeLessThanOrEqual(1);
+      expect(r.stretched, "a project card is stretched past its content").toBe(0);
+    }
   });
 }
 

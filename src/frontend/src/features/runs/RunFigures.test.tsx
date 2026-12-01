@@ -93,13 +93,14 @@ describe("a run's figures agree with each other", () => {
     let partsSum = 0;
     for (const part of parts) {
       const lines = [...part.querySelectorAll("[data-meta-line]")];
-      if (lines.length === 0) continue;
-      const head = figures(lines[0]!);
+      const first = lines[0];
+      if (!first) continue;
+      const head = figures(first);
       partsSum += head.credits;
       const children = lines.slice(1).map(figures);
       if (children.some((c) => c.credits > 0)) {
         // The parent says it includes them, and they add up to it, exactly as shown.
-        expect(lines[0]!.textContent).toContain("incl.");
+        expect(first.textContent).toContain("incl.");
         expect(Math.round(children.reduce((n, c) => n + c.credits, 0) * 100) / 100).toBe(head.credits);
         expect(Math.round(children.reduce((n, c) => n + c.free, 0) * 100) / 100).toBe(head.free);
       }
