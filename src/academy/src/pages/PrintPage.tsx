@@ -47,6 +47,19 @@ function Shot({ pic, alt }: { pic: Paper; alt: string }) {
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
 
 /**
+ * A line of code that may wrap only between its words: each run without a space (a value, a date,
+ * a path) is kept whole — "2026-11-25T10:15" never splits at its hyphen — unless it is longer than a
+ * line could hold, when it may break anywhere.
+ */
+function Words({ line }: { line: string }) {
+  return (
+    <>
+      {line.split(/(\s+)/).map((w, i) => (w && !/^\s+$/.test(w) && w.length <= 40 ? <span key={i} className="whitespace-nowrap">{w}</span> : w))}
+    </>
+  );
+}
+
+/**
  * Code on paper: each line its own block, so a line too long for the page wraps under its own
  * indent (hanging two characters further) rather than back to the left edge, and JSON keeps its
  * shape. A long block may run on to the next page between lines, never through one.
@@ -56,13 +69,14 @@ function Code({ text }: { text: string }) {
   // A block whose every line fits the column needs no hanging indents: one run of text, as the
   // tagged PDF carries it most cheaply. (About 90 characters of this type fit across the column.)
   if (lines.every((l) => l.length <= 88)) return <pre className="mt-2 whitespace-pre-wrap break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">{text}</pre>;
+  // Longer lines hang under their own indent and wrap only between words.
   return (
     <pre className="mt-2 break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">
       {lines.map((line, i) => {
         const indent = line.length - line.trimStart().length;
         return (
           <span key={i} className="block whitespace-pre-wrap" style={{ paddingLeft: `${indent + 2}ch`, textIndent: "-2ch" }}>
-            {line.trimStart() || "\u00a0"}
+            {line.trimStart() ? <Words line={line.trimStart()} /> : "\u00a0"}
           </span>
         );
       })}
@@ -239,13 +253,16 @@ export function PrintPage({ operator }: { operator: boolean }) {
           })}
         </section>
       ))}
-      {/* Set like the cover, from the left edge. */}
-      <section className="print-page print-break flex min-h-screen flex-col justify-center gap-8 p-12">
+      {/* Set like the cover, everything from one left edge: the heading, the words, and the code with its address beside it. */}
+      <section className="print-page print-break flex min-h-screen flex-col justify-center gap-8 p-12" data-testid="print-closing">
         <h2 className="font-display text-title font-bold">Keep learning, live</h2>
         <p className="max-w-read text-lead text-ink-body">Open the academy for the interactive console beside every step.</p>
-        <a href={site.siteUrl} aria-label={`Open ${site.siteUrl}`}>
-          <Qr caption />
-        </a>
+        <div className="flex items-center gap-6 self-start rounded-lg border p-5">
+          <a href={site.siteUrl} aria-label={`Open ${site.siteUrl}`}>
+            <Qr />
+          </a>
+          <p className="font-mono text-sm text-ink"><Breakable text={site.siteUrl.replace(/^https?:\/\//, "")} /></p>
+        </div>
       </section>
     </div>
   );

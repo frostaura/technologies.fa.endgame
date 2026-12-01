@@ -35,6 +35,32 @@ describe("the print version", () => {
   });
 });
 
+describe("the print version's lines (round five: 44, 45, 47)", () => {
+  it("names every flow in the contents by its title alone: no two flows share one", () => {
+    for (const operator of [false, true]) {
+      const { container } = render(<PrintPage operator={operator} />);
+      const titles = [...container.querySelectorAll("#contents ~ div li a > span:nth-child(2)")].map((s) => s.textContent ?? "");
+      expect(titles.length).toBeGreaterThan(10);
+      expect(titles.filter((t) => t.includes(" · "))).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it("sets the closing page from one left edge: nothing in it is centred", () => {
+    const { getByTestId } = render(<PrintPage operator={false} />);
+    const closing = getByTestId("print-closing");
+    for (const el of [closing, ...closing.querySelectorAll("*")]) expect(el.className.toString()).not.toMatch(/\b(text-center|items-center justify-center|mx-auto)\b/);
+    expect(closing.querySelector("figcaption")).toBeNull();
+  });
+
+  it("keeps a value whole in a long line of code: it wraps between words, never inside a date", () => {
+    const { container } = render(<PrintPage operator={true} />);
+    const kept = [...container.querySelectorAll("[data-testid=print-code] span.whitespace-nowrap")].map((s) => s.textContent ?? "");
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((t) => !/\s/.test(t))).toBe(true);
+  });
+});
+
 describe("a step picture's print size", () => {
   it("prints the smallest text at the set size, never larger than the cap, never wider than the column", () => {
     const pt = (font: number, width: number) => (font * printMmPerPx(width, font) * 72) / 25.4;
