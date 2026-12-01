@@ -93,7 +93,8 @@ function HireBody({ hire, tree, editing, onEditDone, decision }: { hire: Hire; t
         </Badge>
         <h1 className={cn(TITLE, "max-w-prose")}>{nameWithRole(hire.name, hire.role)}</h1>
         <p className="text-ink-body">
-          For {scopeName(tree, hire.scope)} · {TRIGGER[hire.trigger]} · Raised by {hire.raisedBy === "person" ? "a person" : "Endgame"} {formatDate(hire.createdAt)}
+          {/* Each separator kept with the item before it (a no-break space), so no line starts with "·" (console-small 5 #22). */}
+          For {scopeName(tree, hire.scope)}{"\u00a0· "}{TRIGGER[hire.trigger]}{"\u00a0· "}Raised by {hire.raisedBy === "person" ? "a person" : "Endgame"} {formatDate(hire.createdAt)}
         </p>
         {hire.reason && <p className="max-w-prose text-base">{hire.reason}</p>}
       </section>

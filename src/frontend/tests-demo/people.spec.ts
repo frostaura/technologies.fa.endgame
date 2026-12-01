@@ -123,7 +123,7 @@ test.describe("the people pages on a wide desktop", () => {
     await open(page, "default", "/people?scope=northwind");
     const list = page.getByRole("list", { name: "People" });
     await expect(list.locator("li[data-member]")).toHaveCount(6);
-    const heading = await page.getByText("Where it was set", { exact: true }).first().boundingBox();
+    const heading = await page.getByText("Set at", { exact: true }).first().boundingBox();
     const cell = await list.locator("li[data-member='ada@northwind.example']").getByText("Set here", { exact: true }).boundingBox();
     expect(Math.abs((heading?.x ?? 0) - (cell?.x ?? 99))).toBeLessThanOrEqual(1);
     for (const since of await list.getByText(/^Since /).all()) expect((await since.boundingBox())?.height ?? 99).toBeLessThan(26);
