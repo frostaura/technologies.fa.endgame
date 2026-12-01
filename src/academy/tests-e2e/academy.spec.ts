@@ -179,7 +179,9 @@ test("client navigation never mixes in the operator handbook", async ({ page }) 
   }
   await page.goto("./#/search?q=backup");
   await expect(page.getByRole("status")).toBeVisible();
-  expect(await page.getByRole("link", { name: /OPS-12/ }).count()).toBe(0);
+  // The client results never list a handbook flow; the handbook's own hits follow under their heading, each marked as the handbook's.
+  expect(await page.getByTestId("search-results").getByRole("link", { name: /OPS-12/ }).count()).toBe(0);
+  await expect(page.getByTestId("search-handbook").getByRole("link", { name: /OPS-12/ })).toContainText("Operator handbook");
 });
 
 test("the address is the step: keys, Back and Forward, an edited address and scrolling all move it, and everything agrees", async ({ page }) => {
@@ -875,11 +877,13 @@ test("finishing the first flow is a milestone: its badge rises in, and the progr
   await expect(page.getByRole("img", { name: /^Ten flows: not yet, 9 flows to go$/ })).toBeVisible();
 });
 
-test("the progress page's three move-or-reset cards line their buttons up, and Browse fills its rows", async ({ page }) => {
+test("the progress page's move-or-reset cards set their buttons right under their words, and Browse fills its rows", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
   await page.goto("./#/progress");
-  const actions = await page.getByTestId("card-actions").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
-  expect(new Set(actions).size).toBe(1);
+  // Round six (academy 30): buttons pushed to the foot to line up with Import's field left a dead band under Export's and Reset's words.
+  const gaps = await page.getByTestId("card-actions").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top - (el.previousElementSibling?.getBoundingClientRect().bottom ?? 0)));
+  expect(gaps.length).toBe(3);
+  for (const g of gaps) expect(g).toBeLessThanOrEqual(20);
   await page.goto("./#/browse");
   // Each row of choice cards: every card in a row one height, and no row leaves a column empty beside a shorter last row.
   const rows = await page.locator("main ul").evaluateAll((uls) => uls.map((ul) => [...ul.children].map((li) => { const r = li.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })));

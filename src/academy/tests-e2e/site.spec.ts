@@ -181,8 +181,8 @@ test("search marks and matches whole words, answers an id with that flow first, 
   const marks = await page.locator("[data-testid=search-results] mark").allTextContents();
   expect(marks.length).toBeGreaterThan(0);
   for (const m of marks) expect(m.toLowerCase()).toMatch(/^(god|mode|modes|gods)$/);
-  // The handbook's matches are counted and linked, never listed.
-  await expect(page.getByTestId("search-elsewhere")).toContainText("operator handbook");
+  // The handbook's matches are listed after the client results, under their own heading, each marked as the handbook's (round six: 21).
+  await expect(page.getByTestId("search-handbook").getByRole("link", { name: /SHL-05/ })).toContainText("Operator handbook");
   const shown = await page.locator("[data-testid=search-results] > li a > span:first-child").allTextContents();
   expect(shown).not.toContain("SHL-05");
   expect(shown.filter((id) => id.startsWith("OP-"))).toEqual([]);
@@ -207,7 +207,9 @@ test("the header's search starts empty on every page, and / selects what it hold
   await box.fill("xylophone quantum");
   await box.press("Enter");
   await expect(page).toHaveURL(/#\/search\?q=xylophone/);
-  await expect(box).toHaveValue("");
+  // Round six (24): the results page's own box holds the query; the header carries no second, empty one there.
+  await expect(box).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("combobox", { name: "Search the academy" })).toHaveValue("xylophone quantum");
   await page.goto("./#/learn");
   await expect(box).toHaveValue("");
   await box.fill("passkey");
@@ -238,10 +240,7 @@ test("sibling cards line up: Learn's footers, Browse's columns, the 404's counts
   expect(foots.length).toBe(4);
   expect(Math.max(...foots) - Math.min(...foots)).toBeLessThanOrEqual(1);
   await page.goto("./#/browse");
-  const lefts = await page.locator("main ul").evaluateAll((uls) => uls.map((ul) => [...ul.children].map((c) => Math.round(c.getBoundingClientRect().left))));
-  // Every section's cards stand on the same columns: no left edge that the widest section's first row does not have.
-  const widest = lefts.reduce((a, b) => (new Set(b).size > new Set(a).size ? b : a), []);
-  for (const row of lefts) for (const x of row) expect(widest).toContain(x);
+  await browseRowsFill(page);
   for (const [w, h] of [[1280, 800], [1512, 900]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("./#/nope");
@@ -277,11 +276,207 @@ test("a placeholder is set apart by its brackets, never styled like a link (roun
   expect(style).toEqual({ deco: "none", italic: "normal" });
 });
 
-test("on a phone the handbook's filters and an area's section chips never run off the screen's edge (round five: 33)", async ({ browser }) => {
+test("on a phone the handbook's filter is one select inside the screen, never a tray of pills over ragged rows (round five: 33, round six: 32)", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await page.goto("./#/operator");
-  const right = await page.locator("[aria-label='Show only the flows reached by'] button").evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().right)));
-  expect(right).toBeLessThanOrEqual(375);
+  const select = page.getByTestId("reach-select");
+  await expect(select).toBeVisible();
+  const box = await select.boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(375);
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await expect(page.locator("[aria-label='Show only the flows reached by'] button").first()).toBeHidden();
+  await select.selectOption("cli");
+  await expect(page.getByRole("status")).toContainText("flows reached by Command line");
+  await context.close();
+});
+
+/**
+ * Browse's rule (round six: 26): one count of columns per width for every section of the page, and
+ * no row left short — every row runs from the grid's left edge to its right, and every full row has
+ * the same number of cards standing on the same columns.
+ */
+async function browseRowsFill(page: Page) {
+  const sections = await page.getByTestId("choice-grid").evaluateAll((uls) =>
+    uls.map((ul) => {
+      const g = ul.getBoundingClientRect();
+      const rows = new Map<number, { left: number; right: number }[]>();
+      for (const c of ul.children) {
+        const r = c.getBoundingClientRect();
+        const top = Math.round(r.top);
+        rows.set(top, [...(rows.get(top) ?? []), { left: Math.round(r.left), right: Math.round(r.right) }]);
+      }
+      return { left: Math.round(g.left), right: Math.round(g.right), rows: [...rows.values()] };
+    }),
+  );
+  expect(sections.length).toBe(3);
+  const widest = Math.max(...sections.flatMap((s) => s.rows.map((r) => r.length)));
+  const columns = new Set<string>();
+  for (const s of sections) {
+    for (const row of s.rows) {
+      expect(row[0]?.left).toBe(s.left);
+      expect(Math.abs((row[row.length - 1]?.right ?? 0) - s.right)).toBeLessThanOrEqual(1);
+      if (row.length === widest) columns.add(row.map((c) => c.left).join(","));
+    }
+  }
+  // Every full row, in every section, stands on one set of columns.
+  expect(columns.size).toBe(1);
+}
+
+test("Browse keeps one column count per width in every section and leaves no card alone in a row (round six: 26, 27)", async ({ browser }) => {
+  for (const [w, h] of [[1512, 900], [2560, 1300], [1280, 800], [768, 1024]] as const) {
+    const { page, close } = await at(browser, w, h);
+    for (const address of ["./#/browse", "./#/operator/browse"]) {
+      await page.goto(address);
+      await browseRowsFill(page);
+    }
+    // A count of one reads "1 flow".
+    await expect(page.getByRole("main")).not.toContainText(/\b1 flows\b/);
+    await expect(page.getByRole("main")).toContainText(/\b1\s*flow\b/);
+    await close();
+  }
+});
+
+test("search finds every word whole: “run 13” opens RUN-13 and never a flow that has “13” only inside another id (round six: 21)", async ({ page }) => {
+  await page.goto("./#/search?q=run%2013");
+  const ids = await page.locator("[data-testid=search-results] > li a > span:first-child").allTextContents();
+  expect(ids[0]).toBe("RUN-13");
+  for (const wrong of ["AST-07", "ID-03", "KIT-13", "VERD-03"]) expect(ids).not.toContain(wrong);
+  // "run" inside "first-run" is never marked.
+  const marks = await page.locator("[data-testid=search-results] mark").allTextContents();
+  for (const m of marks) expect(m.toLowerCase()).toMatch(/^(run|runs|13)$/);
+});
+
+test("search results keep a reading measure and use a wide screen, with the path chip after the title (round six: 23)", async ({ browser }) => {
+  const { page, close } = await at(browser, 1920, 1080);
+  await page.goto("./#/search?q=passkey");
+  const rows = await page.locator("[data-testid=search-results] > li").evaluateAll((els) => els.slice(0, 4).map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), w: Math.round(r.width), top: Math.round(r.top) }; }));
+  // Two columns of rows, each no wider than a reading measure and its gutter.
+  expect(new Set(rows.map((r) => r.x)).size).toBe(2);
+  for (const r of rows) expect(r.w).toBeLessThanOrEqual(760);
+  const first = page.locator("[data-testid=search-results] > li").first();
+  const title = await first.locator("span.text-base").first().boundingBox();
+  const chip = await first.locator("span.rounded-full").first().boundingBox();
+  expect(Math.abs((chip?.y ?? 0) + (chip?.height ?? 0) / 2 - ((title?.y ?? 0) + (title?.height ?? 0) / 2))).toBeLessThan(8);
+  await page.goto("./#/search?q=xylophone%20quantum");
+  const card = await page.getByRole("main").getByTestId("no-match").boundingBox();
+  expect(card?.width ?? 9999).toBeLessThanOrEqual(1400);
+  await close();
+});
+
+test("on a phone the search icon opens search alone, with searches to try, and the menu is the menu (round six: 25)", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Menu" }).click();
+  const menu = page.getByRole("dialog", { name: "The Endgame Academy" });
+  await expect(menu.getByRole("link", { name: "Learn", exact: true })).toBeVisible();
+  await expect(menu.getByRole("combobox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Search the academy" }).click();
+  const sheet = page.getByRole("dialog", { name: "Search the academy" });
+  await expect(sheet.getByTestId("search-try")).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Learn", exact: true })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "passkey" }).click();
+  await expect(sheet.getByRole("option").first()).toBeVisible();
+  await context.close();
+});
+
+test("the progress page's off buttons look lighter than the one that is on: a faint edge, no fill, muted words (round six: 29)", async ({ page }) => {
+  await page.goto("./#/progress");
+  const look = (name: string) =>
+    page.getByRole(name === "Choose a file" ? "button" : "button", { name }).or(page.getByText(name, { exact: true })).first().evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const lum = (c: string) => { const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number); return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0); };
+      const alpha = (c: string) => { const m = c.match(/[\d.]+/g) ?? []; return m.length > 3 ? Number(m[3]) : 1; };
+      return { bg: cs.backgroundColor, bgAlpha: alpha(cs.backgroundColor), border: lum(cs.borderTopColor), text: lum(cs.color), textAlpha: alpha(cs.color) };
+    });
+  const off = await look("Download a file");
+  const on = await look("Choose a file");
+  // No fill: the ground shows through.
+  expect(off.bgAlpha).toBe(0);
+  // Its edge and its words are lighter than the live control's.
+  expect(off.border).toBeGreaterThan(on.border);
+  expect(off.textAlpha < 1 || off.text > on.text).toBe(true);
+});
+
+test("Learn's card and the path page name the same next flow (round six: 31)", async ({ page }) => {
+  await page.goto("./#/learn");
+  const card = page.locator("main ol > li", { has: page.getByText("Core", { exact: true }) }).first();
+  const named = (await card.locator("span.line-clamp-2 span").first().textContent())?.trim();
+  expect(named).toMatch(/^[A-Z]{2,5}-\d{2}$/);
+  await page.goto("./#/path/Core");
+  await expect(page.getByRole("link", { name: new RegExp(`^(Begin|Continue) with ${named}$`) })).toBeVisible();
+});
+
+test("Learn's card feet and About's two columns start on one line (round six: 33, 34)", async ({ browser }) => {
+  const { page, close } = await at(browser, 768, 1024);
+  await page.goto("./#/learn");
+  const foots = await page.locator("main ol > li > a > span:last-child").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(foots.length).toBe(4);
+  // Two rows of two at 768: each row's feet on one line.
+  expect(Math.abs((foots[0] ?? 0) - (foots[1] ?? 0))).toBeLessThanOrEqual(1);
+  expect(Math.abs((foots[2] ?? 0) - (foots[3] ?? 0))).toBeLessThanOrEqual(1);
+  const rings = await page.locator("main ol > li > a > span:last-child [role=img]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(Math.abs((rings[2] ?? 0) - (rings[3] ?? 0))).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await page.goto("./#/about");
+  const lead = await page.locator("main .grid > div > p").first().boundingBox();
+  const coverage = await page.getByRole("heading", { name: "Coverage" }).boundingBox();
+  expect(Math.abs((lead?.y ?? 0) - (coverage?.y ?? 99))).toBeLessThanOrEqual(6);
+  await close();
+});
+
+test("the cover's columns end close together and its PDF pills are as wide as their words on a very wide screen (round six: 28)", async ({ browser }) => {
+  for (const [w, h] of [[1512, 900], [2560, 1300]] as const) {
+    const { page, close } = await at(browser, w, h);
+    await page.goto("./");
+    const hero = await page.locator("main section > div").first().boundingBox();
+    const paths = await page.locator("main section > div").nth(1).boundingBox();
+    // No band of nothing between the introduction and the paths, nor a column left short by more than a little under the other.
+    expect((paths?.x ?? 0) - ((hero?.x ?? 0) + (hero?.width ?? 0)), `${w}`).toBeLessThanOrEqual(80);
+    const gapTop = Math.abs((hero?.y ?? 0) - (paths?.y ?? 0));
+    const gapFoot = Math.abs((hero?.y ?? 0) + (hero?.height ?? 0) - ((paths?.y ?? 0) + (paths?.height ?? 0)));
+    expect(Math.abs(gapTop - gapFoot), `${w}`).toBeLessThanOrEqual(60);
+    if (w === 2560) for (const pill of await page.locator("[data-testid=pdf-links] a").all()) expect((await pill.boundingBox())?.width ?? 999).toBeLessThanOrEqual(260);
+    await close();
+  }
+});
+
+test("the header's mark is drawn with the page, never an image that can fail on its own (round six: 1)", async ({ page }) => {
+  await page.goto("./#/learn");
+  await expect(page.locator("header").getByTestId("mark")).toBeVisible();
+  expect(await page.locator("header img").count()).toBe(0);
+});
+
+test("a script that fails to load leaves the header and a way to try again, never a blank page (round six: 2)", async ({ page }) => {
+  await page.route("**/assets/academy-data-*.js", (route) => route.abort());
+  // The data script's failure is the point of this test: its console errors are expected.
+  page.removeAllListeners("console");
+  page.removeAllListeners("pageerror");
+  await page.goto("./#/flow/TREE-03");
+  await expect(page.locator("header")).toContainText("Endgame");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("did not finish loading", { timeout: 15_000 });
+  await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+  errors = [];
+});
+
+test("on a touch screen an id in running text has a 44 px hit area, and a placeholder is a monospace token (round six: 14, 19)", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto("./#/flow/ID-02");
+  const link = page.locator("main a.font-mono.underline").first();
+  await expect(link).toBeVisible();
+  const hit = await link.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const at = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("a") === el;
+    return { up: at(cx, cy - 20), down: at(cx, cy + 20), left: at(cx - 21, cy), right: at(cx + 21, cy) };
+  });
+  expect(hit).toEqual({ up: true, down: true, left: true, right: true });
+  const v = page.locator("main var").first();
+  if (await v.count()) expect(await v.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas|Courier/i);
   await context.close();
 });

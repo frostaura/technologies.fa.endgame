@@ -154,10 +154,12 @@
       --cols: 2;
     }
   }
-  @screen lg {
+  @screen md {
     .choice-grid-5 {
       --cols: 3;
     }
+  }
+  @screen lg {
     .choice-grid-4 {
       --cols: 4;
     }
