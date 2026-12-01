@@ -326,11 +326,13 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
               className={cn(
                 "min-w-0 items-center gap-2",
                 i < firstShownOnPhone ? "hidden sm:flex" : "flex",
-                // Off a phone the row is one line: the first and last steps keep their words, and the
-                // steps between take what room is left, each up to its own width, cut short only when
-                // there is not enough.
+                // Off a phone the row is one line. The organisation keeps its words. Where the row is short, the
+                // current place gives way first (it is the h1 in full), down to a few words; only then do the places
+                // between shorten, each to an ellipsis and never to nothing (console-desktop 5 #6: at 1280 a middle
+                // step drawn at basis 0 took no room at all beside a long last one, "Northwind / / A spoiler-safe…").
                 i === 0 && !last && "sm:shrink-0",
-                middle && "sm:max-w-fit sm:shrink sm:grow sm:basis-0",
+                middle && "sm:min-w-12 sm:shrink-[0.01]",
+                last && i > 0 && "sm:min-w-24 sm:shrink-[100]",
                 // The steps hidden on a phone leave an ellipsis, drawn by CSS with empty alternative text so it is never read out.
                 i === firstShownOnPhone && i > 0 && "before:shrink-0 before:[content:'…_/'_/_''] sm:before:[content:none]",
               )}

@@ -290,3 +290,35 @@ test.describe("round five on a phone (375 × 812)", () => {
     expect(new Set(first.map((b) => b.size)).size, "one size on a line").toBe(1);
   });
 });
+
+/**
+ * Round six, console-desktop 5 #6 (HIGH): at 1280 the verdict's trail read "Northwind / / A spoiler-safe…" — the division's
+ * step drawn at a flex basis of 0 took no room beside a long current place. The rule: the current place gives way first,
+ * and no step of the trail is ever narrower than a few characters or cut while the current place still has room to give.
+ */
+test.describe("round six: every step of the trail keeps its words", () => {
+  for (const [width, height] of [
+    [1024, 768],
+    [1280, 800],
+    [1512, 900],
+  ] as const) {
+    test(`at ${width}, the organisation and the division read whole beside a long verdict`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const scenario of ["verdict-long", "verdict-long-red-line"]) {
+        await open(page, scenario);
+        const steps = await page.locator('nav[aria-label="Where you are"]').first().locator("li").evaluateAll((lis) =>
+          lis.map((li) => {
+            const words = li.querySelector("a, button, span[aria-current]") as HTMLElement;
+            return { text: words.textContent ?? "", width: words.getBoundingClientRect().width, cut: words.scrollWidth > words.clientWidth + 1 };
+          }),
+        );
+        expect(steps.length, `${scenario}: the trail has the organisation, the division and the idea`).toBeGreaterThanOrEqual(3);
+        for (const step of steps.slice(0, -1)) {
+          expect(step.width, `${scenario}: "${step.text}" takes room`).toBeGreaterThan(24);
+          expect(step.cut, `${scenario}: "${step.text}" is not cut while the current place can give way`).toBe(false);
+        }
+        expect(steps.at(-1)!.width, `${scenario}: the current place keeps a few words`).toBeGreaterThanOrEqual(90);
+      }
+    });
+  }
+});
