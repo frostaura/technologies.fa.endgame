@@ -300,7 +300,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 ### ASK-01 See what a question will cost before asking it
 - **Who:** Viewer or above
 - **Starts at:** the "Ask about this app" panel on the app page
-- **Needs:** APP-01
+- **Needs:** an app's page open (as in APP-01)
 - **Level:** Core
 - **Learn first:** APP-02
 - **What you learn:** the most a piece of work can cost is shown before it starts.
