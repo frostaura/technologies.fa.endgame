@@ -59,7 +59,8 @@ describe("the work card's reading of a build", () => {
     log.push(e("task.failed", { taskId: "t3", reason: "Still did not work after 3 rounds." }));
     w = deriveWork(log);
     expect(w.parts.map((p) => p.state)).toEqual(["passed", "needs-look", "failed"]);
-    expect(w.done).toBe(2);
+    // A part that needs a look is not done: the count never contradicts the part's own tag (conversation 6).
+    expect(w.done).toBe(1);
     expect(w.parts[0]?.outcome).toBe("Checked and working: members can join a waitlist.");
   });
 
@@ -171,5 +172,7 @@ describe("a check that needs a look (conversation 29)", () => {
     log.push(e("run.finished", { status: "failed" }));
     const w = deriveWork(log, "normal");
     expect(w.parts[0]?.state).toBe("needs-look");
+    // "1 of 1 part done" beside "Needs a look" said two things at once (conversation 6).
+    expect(w.done).toBe(0);
   });
 });

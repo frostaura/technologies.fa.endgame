@@ -197,8 +197,31 @@ describe("the plan's track and a card cancelled part-way (conversation 30, 31, 3
     const segments = [...document.querySelectorAll("[data-plan-track] [data-segment]")].map((s) => s.getAttribute("data-segment"));
     expect(segments).toEqual(["passed", "stopped"]);
     expect(document.querySelector("[data-segment=stopped]")?.className).not.toMatch(/bg-attention/);
-    expect(document.querySelector("[data-credit-meter] [data-estimate-tick]")).toBeTruthy();
+    // Ended work says its cost in words, never a bar a few percent full that reads as work barely begun (conversation 8).
+    expect(document.querySelector("[data-credit-meter] [role=meter]")).toBeNull();
+    expect(document.querySelector("[data-credit-meter] [data-cost]")?.textContent).toMatch(/^Cost [0-9.]+ · estimate about 10 credits$/);
     expect(document.querySelector("[data-overrun]")).toBeNull();
+  });
+
+  it("says a part whose check needs a look in one voice: not counted done, its task and its tag agreeing (conversation 6, 7)", async () => {
+    renderWithStore(<WorkCard runId="w1" kind="change" />);
+    await screen.findByText("Let members join a waitlist");
+    const send = stream();
+    act(() => {
+      FakeEventSource.latest().open();
+      send("run.started");
+      send("estimate.made", { credits: 10 });
+      send("plan.proposed", { items: [{ id: "r1", text: "Members can join a waitlist", detail: "" }] });
+      send("plan.accepted");
+      send("task.created", { taskId: "t1", item: "r1", summary: "Build it" });
+      send("evaluation.failed", { item: "r1", round: 1, final: true, needsLook: true, summary: "Not sent back for repair: the check needs a look." });
+      send("task.failed", { taskId: "t1", reason: "The check needs a look." });
+      send("run.finished", { outcome: "failed" });
+      flushRunStreams();
+    });
+    expect(document.querySelector("[data-parts-done]")?.textContent).toBe("0 of 1 part done · 1 needs a look");
+    // One part is one segment of the track too, amber (conversation 7).
+    expect([...document.querySelectorAll("[data-plan-track] [data-segment]")].map((s) => s.getAttribute("data-segment"))).toEqual(["needs-look"]);
   });
 });
 
