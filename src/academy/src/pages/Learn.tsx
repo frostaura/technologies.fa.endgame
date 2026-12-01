@@ -39,8 +39,8 @@ export function PathPage({ level, operator = false }: { level: Level; operator?:
     <ListLayout
       crumbs={operator ? [{ label: "Operator handbook", to: "/operator" }, { label: t?.title ?? level }] : [{ label: "Learn", to: "/learn" }, { label: `${t?.title ?? level} path` }]}
       title={t?.title ?? level}
-      // The README's own words for the path, once: its lede, never repeated under the progress.
-      lede={t?.summary?.replace(/^FrostAura only:\s*/, "") || LEVEL_BLURB[level]}
+      // One description of a path wherever it is named — the cover, Learn, Progress and here — once: never repeated under the progress.
+      lede={LEVEL_BLURB[level].replace(/^FrostAura only:\s*/, "")}
       aside={
         <>
           {s && (
@@ -50,7 +50,7 @@ export function PathPage({ level, operator = false }: { level: Level; operator?:
                 <p className="font-display text-2xl font-semibold tabular-nums text-ink">{s.done} of {s.total}</p>
                 <p className="text-sm text-ink-muted">{s.complete ? "flows done: path complete" : `flows done${s.started ? ` · ${s.started} started` : ""}`}</p>
               </div>
-              {s.complete && <Medal earned mark={level.slice(0, 1)} label={`${level} badge, earned ${s.completedAt ? shortDate(s.completedAt) : ""}`.trim()} />}
+              {s.complete && <Medal earned emblem="path-1" label={`${level} badge, earned ${s.completedAt ? shortDate(s.completedAt) : ""}`.trim()} />}
             </div>
           )}
           {next ? (

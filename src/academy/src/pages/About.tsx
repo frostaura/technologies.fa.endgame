@@ -52,13 +52,15 @@ export function About() {
           <dl className="grid gap-4 sm:grid-cols-2" data-testid="coverage">
             <div className={`${ui.card} p-5`}>
               <dt className="text-sm text-ink-muted">Flows with a step script</dt>
-              <dd className={`mt-1 text-figure ${ui.figure}`}>{c.flowsWithScript}<span className="text-2xl font-semibold text-ink-muted"> of {c.flows}</span></dd>
-              <dd className="mt-1 text-xs tabular-nums text-ink-muted">{pct(c.flowsWithScript, c.flows)}</dd>
+              {/* The figure alone on its line, what it is out of under it: the two cards read alike, and neither breaks inside its number. */}
+              <dd className={`mt-1 whitespace-nowrap text-figure ${ui.figure}`}>{c.flowsWithScript}</dd>
+              <dd className="mt-1 whitespace-nowrap text-sm tabular-nums text-ink-muted">of {c.flows} · {pct(c.flowsWithScript, c.flows)}</dd>
             </div>
             <div className={`${ui.card} p-5`}>
               <dt className="text-sm text-ink-muted">Steps with media</dt>
-              <dd className={`mt-1 text-figure ${ui.figure}`}>{c.stepsWithMedia}<span className="text-2xl font-semibold text-ink-muted"> of {c.steps}</span></dd>
-              <dd className="mt-1 text-xs tabular-nums text-ink-muted">{pct(c.stepsWithMedia, c.steps)}</dd>
+              {/* The figure alone on its line, what it is out of under it: the two cards read alike, and neither breaks inside its number. */}
+              <dd className={`mt-1 whitespace-nowrap text-figure ${ui.figure}`}>{c.stepsWithMedia}</dd>
+              <dd className="mt-1 whitespace-nowrap text-sm tabular-nums text-ink-muted">of {c.steps} · {pct(c.stepsWithMedia, c.steps)}</dd>
             </div>
           </dl>
           <p className="text-sm text-ink-muted">By kind: {Object.entries(c.byKind).map(([k, n]) => `${k} ${n}`).join(" · ")}. Branches that play under “What else can happen”: {c.variations}.</p>

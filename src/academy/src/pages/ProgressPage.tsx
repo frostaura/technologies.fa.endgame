@@ -95,14 +95,15 @@ export function ProgressPage() {
 
       <h2 className="mt-14 font-display text-2xl font-semibold text-ink">Your paths</h2>
       <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {CLIENT_LEVELS.map((level, i) => <PathProgress key={level} level={level} index={i} />)}
+        {CLIENT_LEVELS.map((level) => <PathProgress key={level} level={level} />)}
       </ul>
 
       <h2 className="mt-14 font-display text-2xl font-semibold text-ink">Milestones</h2>
       {/* Every badge its own emblem: earned in colour, still to come in grey with an arc of how far there is to go. */}
-      <ul className={`mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 ${marks.length === 7 ? "lg:grid-cols-7" : "lg:grid-cols-4"}`} data-testid="milestones">
-        {marks.map((m, i) => (
-          <li key={m.id} className={`${ui.card} ${i === marks.length - 1 && marks.length % 2 ? "col-span-2 sm:col-span-1" : ""} flex min-w-0 flex-col items-center gap-3 p-4 text-center ${m.earned ? "border-success" : "shadow-none"}`} data-testid="milestone">
+      {/* On a phone one list of rows, the emblem beside its words, so an odd count never leaves one card stretched alone; wider, a row of cards. */}
+      <ul className={`mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3 ${marks.length === 7 ? "lg:grid-cols-7" : "lg:grid-cols-4"}`} data-testid="milestones">
+        {marks.map((m) => (
+          <li key={m.id} className={`${ui.card} flex min-w-0 items-center gap-4 p-3 text-left sm:flex-col sm:gap-3 sm:p-4 sm:text-center ${m.earned ? "border-success" : "shadow-none"}`} data-testid="milestone">
             <Medal earned={m.earned} emblem={m.id} progress={m.progress} label={m.earned ? `${m.title}: earned` : `${m.title}: not yet, ${m.toGo || m.detail}`} />
             <span className="min-w-0">
               <span className={`block font-semibold ${m.earned ? "text-ink" : "text-ink-body"}`}>{m.title}</span>
@@ -135,7 +136,7 @@ export function ProgressPage() {
   );
 }
 
-function PathProgress({ level, index }: { level: Level; index: number }) {
+function PathProgress({ level }: { level: Level }) {
   const { progress } = useProgressSnapshot();
   const t = track(level);
   if (!t) return null;
@@ -145,10 +146,11 @@ function PathProgress({ level, index }: { level: Level; index: number }) {
     <li className={`${ui.card} flex flex-col p-5`}>
       <div className="flex items-center gap-4">
         {/* A badge once it is earned; until then the path's own count, so an empty circle never reads as a disabled avatar. */}
-        {s.complete ? <Medal earned mark={`0${index + 1}`} label={`${level} badge: earned`} /> : <ProgressRing done={s.done} total={s.total} label={`${level} badge: not yet. ${s.done} of ${s.total} flows done`} />}
+        {/* The same ring as on the cover and the Learn page, done or not: a whole path reads 100 %, never a path number. */}
+        <ProgressRing done={s.done} total={s.total} label={s.complete ? `${level}: path complete, badge earned` : `${level} badge: not yet. ${s.done} of ${s.total} flows done`} />
         <div className="min-w-0">
           <a href={href(`/path/${level}`)} className="-my-2 inline-flex min-h-touch items-center font-display text-xl font-semibold text-ink hover:text-primary-link">{level}</a>
-          <p className="text-sm tabular-nums text-ink-muted">{s.done} of {s.total} done{s.complete && s.completedAt ? ` · badge ${shortDate(s.completedAt)}` : ""}</p>
+          <p className="whitespace-nowrap text-sm tabular-nums text-ink-muted">{s.done} of {s.total} done</p>
         </div>
       </div>
       <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-quiet" aria-hidden="true">
@@ -161,7 +163,10 @@ function PathProgress({ level, index }: { level: Level; index: number }) {
           Next up: {next.id} <span aria-hidden="true" className="ml-1">→</span>
         </a>
       ) : (
-        <p className="mt-4 inline-flex min-h-touch items-center text-sm font-semibold text-success-text">Path complete</p>
+        <p className="mt-4 inline-flex min-h-touch items-center gap-2 text-sm font-semibold text-success-text">
+          <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          Path complete{s.completedAt ? <span className="font-normal text-ink-muted">· badge earned {shortDate(s.completedAt)}</span> : null}
+        </p>
       )}
     </li>
   );
@@ -196,7 +201,7 @@ function MoveControls() {
   };
 
   const card = `${ui.card} flex flex-col p-5`;
-  // A control that cannot act yet reads as such: a dashed edge and muted words, plainly unlike one that can, and still legible.
+  // A control that cannot act yet reads as such — a flat grey pill, its words muted — with a line under it saying why.
   const quiet = ui.quietOff;
   return (
     // Three cards, each ending with its content: the buttons right under what they do.
@@ -230,6 +235,7 @@ function MoveControls() {
             {code ? (copied ? "Copied" : "Copy the code") : "Copy a code"}
           </button>
         </div>
+        {!flows && <p className="mt-2 text-xs text-ink-muted" data-testid="off-reason">Nothing to export yet: open a flow first.</p>}
       </div>
       <div className={card}>
         <h3 className="font-semibold text-ink">Import</h3>
@@ -265,6 +271,7 @@ function MoveControls() {
             />
           </label>
         </div>
+        {!paste.trim() && <p className="mt-2 text-xs text-ink-muted" data-testid="off-reason">Paste a code to bring it in.</p>}
       </div>
       <div className={card}>
         <h3 className="font-semibold text-ink">Reset</h3>
@@ -272,6 +279,7 @@ function MoveControls() {
         <div className="mt-auto pt-4" data-testid="card-actions">
           <button type="button" className={quiet} disabled={!flows && !progress.last} onClick={() => setConfirm(true)}>Reset progress…</button>
         </div>
+        {!flows && !progress.last && <p className="mt-2 text-xs text-ink-muted" data-testid="off-reason">Nothing to reset yet.</p>}
       </div>
       <Sheet open={confirm} onClose={() => setConfirm(false)} title="Reset your progress?">
         <p className="mt-3 text-sm text-ink-body">This forgets {count(flows, "flow")}, your badges and where you left off, on this device. It cannot be undone — export first if you may want it back.</p>
@@ -294,7 +302,11 @@ function MoveControls() {
   );
 }
 
-/** A milestone's "to go" on one line in its narrow card: "31 flows to go on Developer" reads "31 to go on Developer". */
+/**
+ * A milestone's "to go" on one line in its narrow card: "31 flows to go on Developer" reads
+ * "31 flows to go" (the path it is nearest on is in the badge's accessible name), so no card's words
+ * run to three lines while its siblings' take two.
+ */
 function shortToGo(toGo: string): string {
-  return toGo.replace(/ flows? to go on /, " to go on ");
+  return toGo.replace(/ to go on .+$/, " to go");
 }

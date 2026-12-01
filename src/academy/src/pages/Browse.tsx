@@ -35,11 +35,11 @@ function ChoiceCard({ to, count, title, blurb, tag }: { to: string; count: numbe
 }
 
 /**
- * A row of choice cards whose columns fit how many there are — five areas in five columns, eight
- * kinds of person in two rows of four — so no column stands empty, and the cards of a row are one height.
+ * Every section's cards on one grid — as many columns of one width as the page holds — so a card's
+ * edges line up with the cards of the sections above and below it, and a short row leaves its
+ * columns empty rather than stretching a card across them.
  */
-const COLS: Record<number, string> = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-2 xl:grid-cols-4", 5: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", 6: "sm:grid-cols-2 lg:grid-cols-3", 7: "sm:grid-cols-2 lg:grid-cols-4", 8: "sm:grid-cols-2 lg:grid-cols-4" };
-const grid = (n: number) => `mt-5 grid grid-cols-1 gap-4 ${COLS[n] ?? "sm:grid-cols-2 lg:grid-cols-4"}`;
+const grid = () => "mt-5 grid grid-cols-1 gap-4 sm:grid-cols-cards";
 
 export function Browse({ operator = false }: { operator?: boolean }) {
   const pool = operator ? operatorFlows : clientFlows;
@@ -58,7 +58,7 @@ export function Browse({ operator = false }: { operator?: boolean }) {
       />
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By area</h2>
-      <ul className={grid(areas.length)}>
+      <ul className={grid()}>
         {areas.map((a) => (
           <li key={a.id} className="min-w-0">
             <ChoiceCard to={`${prefix}/area/${a.id}`} count={pool.filter((f) => f.area === a.id).length} title={a.title} blurb={a.summary} />
@@ -67,7 +67,7 @@ export function Browse({ operator = false }: { operator?: boolean }) {
       </ul>
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By who you are</h2>
-      <ul className={grid(roles.length + (operator ? 0 : 1))}>
+      <ul className={grid()}>
         {roles.map((r) => (
           <li key={r} className="min-w-0">
             <ChoiceCard to={`${prefix}/who/${r}`} count={flowsForRole(r, operator).length} title={ROLE_LABEL[r]} blurb={ROLE_BLURB[r]} />
@@ -82,7 +82,7 @@ export function Browse({ operator = false }: { operator?: boolean }) {
       </ul>
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By how it is reached</h2>
-      <ul className={grid(reaches.length)}>
+      <ul className={grid()}>
         {reaches.map((r) => (
           <li key={r} className="min-w-0">
             <ChoiceCard to={`${prefix}/reach/${r}`} count={flowsForReach(r, operator).length} title={REACH_LABEL[r]} blurb={REACH_BLURB[r]} />
@@ -163,7 +163,9 @@ function SectionChips({ sections, current }: { sections: Section[]; current?: st
   }, [current]);
   return (
     <nav aria-label="Sections, small screens" className="sticky top-header-sm z-20 -mx-4 mb-6 border-b bg-surface/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 md:top-header short:top-header-short lg:hidden">
-      <ul ref={row} className="flex gap-2 overflow-x-auto">
+      {/* A row that scrolls sideways says so: its far end fades into the bar, and the last chip can scroll clear of the fade. */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-surface" />
+      <ul ref={row} className="flex gap-2 overflow-x-auto pr-10">
         {sections.map((s) => (
           <li key={s.id} className="shrink-0">
             <button

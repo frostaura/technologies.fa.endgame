@@ -3,7 +3,7 @@ import { figures, flow, track } from "../lib/data.ts";
 import { LEVEL_BLURB } from "../lib/labels.ts";
 import { href } from "../lib/router.ts";
 import { PDFS } from "../lib/site.ts";
-import { catalogue, useProgress } from "../lib/progress.ts";
+import { catalogue, useProgress, useResumeShown } from "../lib/progress.ts";
 import { nextOwn, overallNext, trackStats } from "../progress/derive.ts";
 import { plain, sentence } from "../content/text.ts";
 import { ShareCard } from "../components/ShareCard.tsx";
@@ -25,6 +25,17 @@ export function PdfLinks({ className = "" }: { className?: string }) {
       <a className={`${ui.small} w-full whitespace-nowrap`} href="./academy.pdf" download><PdfIcon />The academy (PDF)</a>
       <a className={`${ui.small} w-full whitespace-nowrap`} href="./operator-handbook.pdf" download><PdfIcon />Operator handbook (PDF)</a>
     </p>
+  );
+}
+
+/** The downloads as a block of a card: what they are, then the two links. */
+export function Downloads() {
+  return (
+    <div data-testid="downloads">
+      <p className="text-sm font-medium text-ink">Read it offline</p>
+      <p className="mt-1 text-sm text-ink-muted">Every flow, step by step, as a document to keep. The operator handbook is for FrostAura alone.</p>
+      <PdfLinks className="mt-3" />
+    </div>
   );
 }
 
@@ -51,12 +62,15 @@ export function Figures({ className = "" }: { className?: string }) {
 
 export function Cover() {
   const wide = useMedia("(min-width: 1024px)", true);
+  // One primary action: once there is somewhere to pick up from, that card's button is it, and the way to the paths steps back.
+  const resuming = useResumeShown();
   return (
-    // Two columns on a wide screen: on the left the introduction, the way in, and the card to hand the
-    // academy on (its QR code and address); on the right the four paths, the figures and the PDFs. Each column ends where its content does, so nothing hangs between anchors.
+    // Two columns on a wide screen: on the left the introduction, the way in and the figures; on the
+    // right the four paths. Under both, as wide as the page, the card to hand the academy on — its QR
+    // code, its address and the downloads side by side — so no column runs on alone past the other.
     // On a phone the paths come straight after the introduction, in the first screen.
     <>
-    <section className={`${ui.container} grid gap-10 py-8 sm:py-12 lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-20`}>
+    <section className={`${ui.container} grid gap-10 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-20`}>
       <div className="min-w-0 animate-rise lg:col-span-7">
         <h1 className="wrap-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 2xl:text-cover">The Endgame Academy</h1>
         <p className="mt-4 max-w-read text-pretty text-lead-sm text-ink-body sm:mt-5 sm:text-lead">
@@ -64,25 +78,21 @@ export function Cover() {
         </p>
         <ResumeCard className="mt-6 max-w-read" />
         <div className="mt-6 flex flex-wrap gap-3">
-          <a href={href("/learn")} className={`${ui.primary} px-6 text-base`}>Start learning</a>
+          <a href={href("/learn")} className={`${resuming ? ui.outline : ui.primary} px-6 text-base`}>{resuming ? "Choose a path" : "Start learning"}</a>
           <a href={href("/demo")} className={`${ui.outline} px-6 text-base`}>Open the live demo</a>
         </div>
-        {/* The card to hand it on, then the downloads under it; the figures sit under the paths, so the two columns end together. */}
-        {/* As wide as their column, so on a very wide screen no channel opens between them and the paths. */}
-        {wide && <ShareCard className="mt-10" />}
-        {wide && <PdfLinks className="mt-4" />}
+        {wide && <Figures className="mt-10 max-w-read" />}
       </div>
-      {/* The figures sit at the column's foot, level with the downloads, so the two columns end together. */}
-      <div className="min-w-0 lg:col-span-5 lg:col-start-8 lg:flex lg:flex-col lg:self-stretch">
+      <div className="min-w-0 lg:col-span-5 lg:col-start-8">
         <h2 className="font-display text-xl font-semibold text-ink">Four paths, in order</h2>
         <p className="mt-1 text-sm text-ink-muted">Each puts every “learn first” ahead of the flow that needs it.</p>
         <PathRows className="mt-4" />
-        <Figures className="mt-8 lg:mt-auto lg:pt-8" />
-        {!wide && <PdfLinks className="mt-6" />}
+        {!wide && <Figures className="mt-8" />}
       </div>
-      {/* Below a wide screen the card to hand the academy on comes after the paths: one card, in one place. */}
-      {!wide && <ShareCard />}
     </section>
+    <div className={`${ui.container} pb-10 pt-10`}>
+      <ShareCard band>{PDFS ? <Downloads /> : null}</ShareCard>
+    </div>
     <StartHere />
     </>
   );
@@ -178,7 +188,7 @@ export function PathCards() {
             <a href={href(`/path/${level}`)} className={`${ui.cardLink} row-span-6 grid grid-rows-subgrid gap-0`}>
               <span className="flex items-start justify-between gap-3">
                 <span className="text-sm font-semibold tabular-nums text-ink-muted">0{i + 1}</span>
-                {s.complete && <Medal earned mark={`0${i + 1}`} label={`${level} badge, earned`} />}
+                {s.complete && <Medal earned emblem="path-1" label={`${level} badge, earned`} />}
               </span>
               <span className="mt-2 font-display text-2xl font-semibold text-ink group-hover:text-primary-link">{level}</span>
               <span className="mt-2 text-pretty text-sm text-ink-body">{LEVEL_BLURB[level]}</span>
@@ -192,11 +202,12 @@ export function PathCards() {
                 {more(8) > 0 && more(8) !== more(4) && <li className={`hidden pl-16 text-xs text-ink-muted tall:block ${more(13) !== more(8) ? "taller:hidden" : ""}`}>and {more(8)} more</li>}
                 {more(13) > 0 && more(13) !== more(8) && <li className="hidden pl-16 text-xs text-ink-muted taller:block">and {more(13)} more</li>}
               </ul>
-              <span className="mt-5 flex items-center gap-3 self-end border-t pt-4">
+              {/* The foot starts on one line across the row (its rule level with its siblings'), and "Next" never runs past two lines. */}
+              <span className="mt-5 flex items-center gap-3 self-start border-t pt-4">
                 <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} />
                 <span className="min-w-0 text-sm">
                   <span className="block font-semibold tabular-nums text-ink">{s.done} of {s.total} done</span>
-                  <span className="block text-xs text-ink-muted">{s.complete ? "Path complete" : next ? <>Next: <span className="font-mono font-semibold text-primary-link">{next.id}</span> {next.title}</> : ""}</span>
+                  <span className="line-clamp-2 block text-xs text-ink-muted">{s.complete ? "Path complete" : next ? <>Next: <span className="font-mono font-semibold text-primary-link">{next.id}</span> {next.title}</> : ""}</span>
                 </span>
               </span>
             </a>

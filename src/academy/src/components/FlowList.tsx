@@ -25,12 +25,13 @@ export function FlowList({ flows, numbered = false, next, first, hideReach = fal
             <ProgressDot state={stateOf(progress, first.id)} className="mt-0.5" />
             <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:gap-3">
               <span className="whitespace-nowrap font-mono text-xs font-semibold leading-6 text-primary-link sm:w-16 sm:shrink-0">{first.id}</span>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="text-eyebrow font-semibold uppercase text-primary-link">Learn first</span>
-                  <span className="min-w-0 break-words text-base font-medium leading-6 text-ink group-hover:text-primary-link">{first.title}</span>
+              {/* The same two columns as every row under it on a very wide screen: the title, and beside it what it is. */}
+              <span className="min-w-0 flex-1 3xl:grid 3xl:grid-cols-2 3xl:gap-x-8">
+                <span className="block 3xl:self-start">
+                  <span className="mr-3 text-eyebrow font-semibold uppercase text-primary-link">Learn first</span>
+                  <span className="break-words text-base font-medium leading-6 text-ink group-hover:text-primary-link">{first.title}</span>
                 </span>
-                <span className="mt-1 block text-sm text-ink-muted">From the {first.level} path; the flows below build on it.</span>
+                <span className="mt-1 block text-sm text-ink-muted 3xl:mt-0.5">From the {first.level} path; the flows below build on it.</span>
               </span>
             </span>
           </a>
@@ -50,10 +51,11 @@ export function FlowList({ flows, numbered = false, next, first, hideReach = fal
                 <span className="whitespace-nowrap font-mono text-xs font-semibold leading-6 text-primary-link sm:w-16 sm:shrink-0">{f.id}</span>
                 {/* On a very wide screen what it teaches sits beside the title, so the row uses its width. */}
                 <span className="min-w-0 flex-1 3xl:grid 3xl:grid-cols-2 3xl:gap-x-8">
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 3xl:self-start">
-                    <span className="min-w-0 break-words text-base font-medium leading-6 text-ink group-hover:text-primary-link">{f.title}</span>
-                    {isNext && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-ink">Next up</span>}
-                    {!hideReach && f.reach !== "screen" && <ReachChip reach={f.reach} />}
+                  {/* The chips follow the title's last word like one more word, so every row places them alike: never on a line of their own while a sibling's sits inline. */}
+                  <span className="block 3xl:self-start">
+                    <span className="break-words text-base font-medium leading-6 text-ink group-hover:text-primary-link">{f.title}</span>
+                    {isNext && <span className="ml-3 inline-flex whitespace-nowrap rounded-full bg-primary px-2 py-0.5 align-middle text-xs font-semibold text-primary-ink">Next up</span>}
+                    {!hideReach && f.reach !== "screen" && <span className="ml-3 inline-flex align-middle"><ReachChip reach={f.reach} /></span>}
                   </span>
                   {f.whatYouLearn ? <span className="mt-1 block text-sm text-ink-muted 3xl:mt-0.5">{sentence(plain(f.whatYouLearn))}</span> : f.stepsNote ? <span className="mt-1 block text-sm text-ink-muted 3xl:mt-0.5">{sentence(plain(f.stepsNote))}</span> : null}
                   {p && !p.done && f.steps.length > 0 && <span className="mt-1 block text-xs font-medium tabular-nums text-primary-link">Step {p.step} of {f.steps.length}</span>}
