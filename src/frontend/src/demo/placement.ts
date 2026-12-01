@@ -227,31 +227,42 @@ export function chooseSubject(named: Box, chain: Rung[], view: Size, share = 0.6
 }
 
 /**
- * How far to scroll a view so a subject shows whole: not at all when it already does, with the
- * margin; one below the fold that fits is moved up just enough to show whole, a margin above the
- * view's foot; one cut by the view's top has its top set a margin under it, so a card is read from
- * its beginning and nothing above it is sliced; and a subject taller than the view is set so that
- * what was named inside it is in view too.
+ * Where, down the view, a subject that fits may rest without being moved: in its upper part, so
+ * what it introduces (the versions under a "History" heading, a card's buttons) shows under it.
  */
-export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MARGIN): number {
+export const REST_ABOVE = 0.4;
+
+/**
+ * How far to scroll a view so a subject is shown with what it introduces: not at all when it
+ * already shows whole in the view's upper part (`REST_ABOVE`), with the margin; otherwise its top is
+ * set a margin under the view's top — a subject is never parked at the foot of the view with what
+ * follows it hidden below (visual review 5, frame #8: 48 of 168 phone steps, CHG-04's "History" with
+ * no versions). A subject taller than the view is set so that what was named inside it is in view.
+ * The page clamps the scroll where it has nothing more below: a subject at the end of a page may
+ * then rest lower, with nothing under it to show.
+ */
+export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MARGIN, rest = REST_ABOVE): number {
   const roomy = { left: view.left, right: view.right, top: view.top + margin, bottom: view.bottom - margin };
-  if (subject.top >= roomy.top && subject.bottom <= roomy.bottom) return 0;
   const by = subject.top - roomy.top;
-  // Below the fold and short enough to show whole: moved up only as far as it needs, so the page
-  // moves as little as it can (HIRE-04's console header scrolled away for a form 58 px down).
-  if (height(subject) <= height(roomy) && subject.top >= roomy.top) return subject.bottom - roomy.bottom;
-  if (height(subject) <= height(roomy)) return by;
+  if (height(subject) <= height(roomy)) {
+    const upper = view.top + rest * (view.bottom - view.top);
+    if (subject.top >= roomy.top && subject.bottom <= roomy.bottom && subject.top <= upper) return 0;
+    return by;
+  }
   // Taller than the view: its top, unless what was named would then be below the fold.
   return named.bottom - by > roomy.bottom ? named.top - roomy.top : by;
 }
 
 /**
  * The step's number, hung outside the ring's top-left corner — or, where that would leave the view
- * or sit on words (`avoid`: the words and controls on the page), outside another corner or edge —
- * so it never covers the first letter of what the ring surrounds. Where every place is taken it
- * goes where it covers least.
+ * or sit on anything (`avoid`: the words and controls on the page, with a little room round them;
+ * `free`: the page's own test that the place is clear ground, not a neighbouring row or tile) —
+ * outside another corner, or anywhere along the ring's edges, touching it. A number never sits on
+ * words, a control or another card, where it reads as part of them (visual review 5, frame #12: a
+ * count badge on "Operator access", over an "Open" button, on "Remove"): where no clear place
+ * touches the ring, there is no number on the ring (the caption under the frame carries it).
  */
-export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER): { left: number; top: number } {
+export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true): { left: number; top: number } | null {
   const hang = size - 8;
   const candidates = [
     { left: ring.left - hang, top: ring.top - hang },
@@ -265,23 +276,17 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER)
     { left: ring.left + 6, top: ring.bottom + 2 },
     { left: ring.right - size - 6, top: ring.bottom + 2 },
   ];
+  // Then along each edge, outside the ring and touching it, from its start.
+  for (let x = ring.left + 6; x <= ring.right - size - 6; x += 8) candidates.push({ left: x, top: ring.top - size - 2 }, { left: x, top: ring.bottom + 2 });
+  for (let y = ring.top + 6; y <= ring.bottom - size - 6; y += 8) candidates.push({ left: ring.left - size - 2, top: y }, { left: ring.right + 2, top: y });
+  const room = 2;
   const inView = (c: { left: number; top: number }) => c.left >= view.left + 2 && c.top >= view.top + 2 && c.left + size <= view.right - 2 && c.top + size <= view.bottom - 2;
-  const covers = (c: { left: number; top: number }) => avoid.reduce((sum, b) => sum + overlap(b, { left: c.left, top: c.top, right: c.left + size, bottom: c.top + size }), 0);
-  let best: { left: number; top: number } | null = null;
-  let least = Infinity;
-  for (const c of candidates) {
-    if (!inView(c)) continue;
-    const cost = covers(c);
-    if (cost === 0) return c;
-    if (cost < least) {
-      least = cost;
-      best = c;
-    }
-  }
-  if (best) return best;
-  // No corner fits in the view (a ring as large as it): on the corner, inside the view.
-  return {
-    left: Math.min(Math.max(ring.left - size / 2, view.left + 2), view.right - size - 2),
-    top: Math.min(Math.max(ring.top - size / 2, view.top + 2), view.bottom - size - 2),
+  const boxAt = (c: { left: number; top: number }): Box => ({ left: c.left, top: c.top, right: c.left + size, bottom: c.top + size });
+  const clear = (c: { left: number; top: number }) => {
+    const b = boxAt(c);
+    const around = { left: b.left - room, top: b.top - room, right: b.right + room, bottom: b.bottom + room };
+    return avoid.every((a) => overlap(a, around) === 0) && free(b);
   };
+  for (const c of candidates) if (inView(c) && clear(c)) return c;
+  return null;
 }

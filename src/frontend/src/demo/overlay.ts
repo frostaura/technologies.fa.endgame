@@ -117,6 +117,30 @@ function contentBoxes(): Content[] {
   return out;
 }
 
+/** Every control's whole box (a link's padding included), in the demo's page coordinates: the step's number keeps off all of it. */
+function controlBoxes(): Box[] {
+  const out: Box[] = [];
+  const visit = (doc: Document, dx: number, dy: number) => {
+    for (const el of doc.querySelectorAll(CONTROL)) {
+      if (el.closest("[data-demo-chrome]")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width * r.height < 4) continue;
+      out.push({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy });
+    }
+    for (const f of doc.querySelectorAll("iframe")) {
+      try {
+        const inner = f.contentDocument;
+        const r = f.getBoundingClientRect();
+        if (inner) visit(inner, dx + r.left + f.clientLeft, dy + r.top + f.clientTop);
+      } catch {
+        // Another origin's frame: its contents are its own.
+      }
+    }
+  };
+  visit(document, 0, 0);
+  return out;
+}
+
 /**
  * What a ring's line must not run through: words, and a field, picture or icon the size of one. A
  * button is judged by its words (they are words on the page too): its box is mostly padding, and a
@@ -352,10 +376,68 @@ export function coveringLayer(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/**
+ * Shows or hides one of the marks. `hidden` alone is not enough: the number's own `flex` class
+ * outranks the browser's `[hidden]` rule, so a hidden number stayed drawn with no ring round it
+ * (visual review 5, frame #13: HOST-01's "1" on "Back to Endgame" once the waking page it rang had gone).
+ */
+function setShown(el: HTMLElement | null, on: boolean) {
+  if (!el) return;
+  el.hidden = !on;
+  el.style.display = on ? "" : "none";
+}
+
 function hide() {
-  if (ring) ring.hidden = true;
-  if (marker) marker.hidden = true;
+  setShown(ring, false);
+  setShown(marker, false);
   last = { ...last, shown: false, visible: null, marker: null };
+}
+
+/** The element drawn at a point of the demo's page, looked for inside an Edge page's frame too. */
+function hitAt(x: number, y: number): Element | null {
+  let doc: Document = document;
+  let px = x;
+  let py = y;
+  for (let i = 0; i < 3; i++) {
+    const hit = doc.elementFromPoint(px, py);
+    if (!(hit instanceof (doc.defaultView ?? window).HTMLIFrameElement)) return hit;
+    const inner = (() => {
+      try {
+        return hit.contentDocument;
+      } catch {
+        return null;
+      }
+    })();
+    if (!inner) return hit;
+    const r = hit.getBoundingClientRect();
+    px -= r.left + hit.clientLeft;
+    py -= r.top + hit.clientTop;
+    doc = inner;
+  }
+  return null;
+}
+
+/**
+ * Whether a place for the step's number is the page's own clear ground: at its middle and its
+ * corners there is nothing but the page (or the ringed thing's own card) — no row, tile, card or
+ * control beside it, where a number reads as that thing's count badge.
+ */
+function clearGround(b: Box): boolean {
+  const own = subjectEl && onPage(subjectEl) ? subjectEl : tracked;
+  if (!own) return true;
+  const points: [number, number][] = [[(b.left + b.right) / 2, (b.top + b.bottom) / 2], [b.left + 3, b.top + 3], [b.right - 3, b.top + 3], [b.left + 3, b.bottom - 3], [b.right - 3, b.bottom - 3]];
+  for (const [x, y] of points) {
+    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+    const hit = hitAt(x, y);
+    if (!hit || hit.closest("[data-demo-chrome]")) continue;
+    for (let p: Element | null = hit; p && p !== p.ownerDocument.body && p !== p.ownerDocument.documentElement; p = p.parentElement) {
+      // The page the ringed thing sits on (or its own card): ground.
+      if (p.contains(own) || own.contains(p)) break;
+      if (!(p instanceof (p.ownerDocument.defaultView ?? window).HTMLElement)) continue;
+      if (p.matches(CONTROL) || isCard(p)) return false;
+    }
+  }
+  return true;
 }
 
 function place() {
@@ -470,7 +552,7 @@ function place() {
     const drawn = whole || bigger ? keepInside(bigger ? intersect(around, clip) : around, clip, EDGE_MIN, bigger ? undefined : subject) : keepInside(around, { left: 0, top: -Infinity, right: view.width, bottom: Infinity });
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
-    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, content);
+    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, [...content, ...controlBoxes()], MARKER, clearGround);
     placed = { key, at: now, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
       // page sets against its own edge (a bottom bar's labels) are where that ring has to run.
@@ -528,7 +610,7 @@ function place() {
     kept = { times: kept.times + 1, at: now };
     keep(undefined, tracked ?? undefined);
   }
-  ring.hidden = false;
+  setShown(ring, true);
   // The light outline is drawn outside the element's own box: the box is set one pixel inside the ring's.
   Object.assign(ring.style, {
     left: `${box.left + 1}px`,
@@ -540,7 +622,7 @@ function place() {
   });
   const at = placed.marker;
   if (marker) {
-    marker.hidden = !at;
+    setShown(marker, !!at);
     if (at) Object.assign(marker.style, { left: `${at.left}px`, top: `${at.top}px` });
   }
   last = { shown: true, ring: box, visible, clip, named, crossed: placed.crossed, marker: at ? { left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER } : null };
@@ -566,12 +648,12 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
   ring = layer("pointer-events-none fixed z-50 rounded-md border-2 border-primary outline outline-1 outline-surface motion-safe:transition-[left,top,width,height] motion-safe:duration-200");
   ring.setAttribute("data-demo-spotlight", "");
-  ring.hidden = true;
+  setShown(ring, false);
   if (number !== null) {
     marker = layer("pointer-events-none fixed z-50 flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-ink shadow-raised outline outline-2 outline-surface");
     marker.setAttribute("data-demo-marker", "");
     marker.textContent = String(number);
-    marker.hidden = true;
+    setShown(marker, false);
   }
   place();
 }
@@ -636,9 +718,43 @@ function barsUnder(): string[] {
   return [...found];
 }
 
+/** Whether a mark is drawn for the eye now: in the page, not hidden, and with a size. */
+function drawnNow(el: HTMLElement | null): boolean {
+  if (!el || !el.isConnected) return false;
+  const s = getComputedStyle(el);
+  if (s.display === "none" || s.visibility === "hidden" || el.hidden) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 4 && r.height > 4;
+}
+
+/**
+ * Whether the view the ringed thing scrolls in has more below it: its nearest scroll area, else
+ * the page (not a layer stuck to the window, which the page's scroll does not move). Where it has,
+ * the ring is owed a place in the view's upper part, with what follows it showing under it.
+ */
+function moreBelow(el: Element): boolean {
+  for (let box = el.parentElement; box && box !== el.ownerDocument.body && box !== el.ownerDocument.documentElement; box = box.parentElement) {
+    const st = (box.ownerDocument.defaultView ?? window).getComputedStyle(box);
+    if (/(auto|scroll)/.test(st.overflowY) && box.scrollHeight > box.clientHeight + 2) return box.scrollTop + box.clientHeight < box.scrollHeight - 2;
+    if (st.position === "fixed" || st.position === "sticky") return false;
+  }
+  const page = el.ownerDocument.scrollingElement;
+  const win = el.ownerDocument.defaultView;
+  return !!page && !!win && page.scrollTop + win.innerHeight < page.scrollHeight - 2;
+}
+
 /** What the ring shows now, in the demo's page coordinates: for the academy's checks of every step. */
 export function ringState() {
-  return { ...last, number, region: asRegion, tracking: tracked !== null, under: barsUnder() };
+  return {
+    ...last,
+    number,
+    region: asRegion,
+    tracking: tracked !== null,
+    under: barsUnder(),
+    // What is actually drawn, read from the page rather than from what was meant: a number never shows without its ring.
+    drawn: { ring: drawnNow(ring), marker: drawnNow(marker) },
+    more: tracked ? moreBelow(tracked) : false,
+  };
 }
 
 /** A small pointer, its tip on the point it names: an arrow outlined in white so it reads on any ground. */
