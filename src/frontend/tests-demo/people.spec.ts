@@ -306,13 +306,17 @@ test.describe("round six: a memory reads as a person wrote it (real-stack 5 #1)"
   test("one lesson sent back four times is one entry, counted, in plain words with no code", async ({ page }) => {
     await open(page, "s4-memory-as-written");
     const entries = page.getByRole("list", { name: "Memory entries" });
-    const lessons = entries.locator("li", { hasText: "Sent back" });
+    // Normal mode: one plain line per entry (real-stack 6 #10), never a requirement id, a call's name, a path or a tool.
+    const lessons = entries.locator("li", { hasText: "4 times" });
     await expect(lessons).toHaveCount(1);
     const text = (await lessons.first().textContent()) ?? "";
-    expect(text).toContain("Sent back: The booking page shows the minutes…");
-    expect(text).toContain("4 times");
-    expect(text).not.toMatch(/`|call_app|api\/bookings|docs\/app\.md|le … e|characters cut/);
+    expect(text).toContain("Show proof that each requirement is met before marking it done");
+    expect(text).not.toMatch(/`|call_app|call app|api\/bookings|docs\/app\.md|le … e|characters cut|\br\d\b/);
+    expect((await entries.textContent()) ?? "").not.toMatch(/\b(?:HEAD|git log|xUnit|Vitest|\/tmp)\b/);
     await expect(lessons.first().getByRole("button", { name: "Show the evidence" })).toHaveCount(0);
+    // Technical mode: the note as written.
+    await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Technical" }).first().click();
+    await expect(entries.locator("li", { hasText: "Sent back: The booking page shows the minutes…" })).toHaveCount(1);
   });
 });
 
