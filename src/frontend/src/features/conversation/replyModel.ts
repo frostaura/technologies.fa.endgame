@@ -90,10 +90,10 @@ export function readableReply(text: string, names: PlaceNames): string {
       let out = line.replace(CODE_SPAN, (_, inner: string) => {
         const name = names.get(inner.trim().replace(/^\/+|\/+$/g, ""));
         spans.push(name ?? `\`${inner.replace(/([/._])(?=\S)/g, "$1​")}\``);
-        return `\u0000${spans.length - 1}\u0000`;
+        return `\uE000${spans.length - 1}\uE000`;
       });
       if (bare) out = out.replace(bare, (_, lead: string, path: string) => `${lead}${names.get(path) ?? path}`);
-      return out.replace(/\u0000(\d+)\u0000/g, (_, i: string) => spans[Number(i)] ?? "");
+      return out.replace(/\uE000(\d+)\uE000/g, (_, i: string) => spans[Number(i)] ?? "");
     })
     .join("\n");
 }

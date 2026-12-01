@@ -92,7 +92,14 @@ describe("AssistantsView", () => {
     const org = await screen.findByText(address(`${window.location.origin}/mcp`));
     expect(org.querySelectorAll("wbr")).toHaveLength(`${window.location.origin}/mcp`.split("/").length - 1);
     expect(org.className).toContain("break-normal");
-    expect(within(await screen.findByRole("list", { name: "App addresses" })).getByText(address(`${window.location.origin}/mcp/apps/a1`))).toBeTruthy();
+    // An app's address is its name and Copy; the address itself is shown on demand, never cut to the same text as every
+    // other app's (real-stack 12).
+    const apps = await screen.findByRole("list", { name: "App addresses" });
+    expect(within(apps).queryByText(address(`${window.location.origin}/mcp/apps/a1`))).toBeNull();
+    const show = within(apps).getAllByRole("button", { name: /^Show the address for / })[0] as HTMLElement;
+    expect(within(apps).getAllByRole("button", { name: /^Copy the address for / }).length).toBeGreaterThan(0);
+    fireEvent.click(show);
+    expect(within(apps).getByText(address(`${window.location.origin}/mcp/apps/a1`))).toBeTruthy();
   });
 
   it("makes a key no higher than the person's role and shows it once, never in the store", async () => {

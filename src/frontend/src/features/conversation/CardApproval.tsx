@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import { Hand } from "lucide-react";
+import { Hand, MessageCircleQuestion } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
@@ -149,7 +149,7 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
       {/* Headed like a work card: its mark in the same tile, what it is, and its one status (conversation 3). */}
       <header className="flex items-center gap-3 px-4 pb-3 pt-3.5">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-xs bg-ground text-ink-muted">
-          <Hand aria-hidden className="size-4" />
+          <MessageCircleQuestion aria-hidden className="size-4" />
         </span>
         <span className="flex min-h-6 min-w-0 flex-1 items-center justify-between gap-2">
           <span className="min-w-0 truncate text-eyebrow font-semibold uppercase text-ink-muted">A question</span>

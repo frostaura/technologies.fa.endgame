@@ -80,7 +80,7 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
             {/* The status, once, on the eyebrow's line: the title below it has the card's whole width (conversation 33, 34). */}
             <div className="flex min-h-6 items-center justify-between gap-2">
               <span className="min-w-0 truncate text-eyebrow font-semibold uppercase text-ink-muted">{heading(what, research, done)}</span>
-              <StatusChip status={status} waiting={waiting} />
+              <StatusChip status={status} waiting={waiting} needsLook={status === "failed" && work.parts.some((p) => p.state === "needs-look") && !work.parts.some((p) => p.state === "failed")} />
             </div>
             <Title title={title} asked={asked} />
             {/* Who, how long and what it cost share the title's left edge: one edge for all of the card's words (conversation 10). */}
@@ -204,8 +204,9 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-function StatusChip({ status, waiting }: { status: RunStatus | null; waiting: boolean }) {
-  const s = STATUS[waiting && !isTerminal(status) ? "waiting" : (status ?? "queued")] ?? STATUS.queued;
+function StatusChip({ status, waiting, needsLook = false }: { status: RunStatus | null; waiting: boolean; needsLook?: boolean }) {
+  // Stopped because a part's check needs a person's look: said in amber, as its part and its outcome say it — never the failure red (conversation 6).
+  const s = needsLook ? { label: "Needs a look", tone: "warn" as const } : (STATUS[waiting && !isTerminal(status) ? "waiting" : (status ?? "queued")] ?? STATUS.queued);
   return (
     <Badge tone={s?.tone ?? "neutral"} data-status-chip="" className="shrink-0">
       {status === "running" && !waiting && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />}

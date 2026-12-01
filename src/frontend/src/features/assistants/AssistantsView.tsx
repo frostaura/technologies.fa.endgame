@@ -154,9 +154,14 @@ function TokenRow({ token, technical, organisation }: { token: AccessToken; tech
   return (
     // The row, then — directly under it, in the same item — the confirmation its Revoke opened, anchored to it.
     <li data-token={token.id} className={cn("flex flex-col gap-3 border-b px-5 py-3.5 last:border-b-0", !live(token) && "bg-ground")}>
-      <div className="grid grid-cols-grow-end items-center gap-x-4 gap-y-2">
+      {/* The tag sits beside the name; on a phone Revoke goes under the words, so the words keep the row's width
+          (console-small 43). */}
+      <div className="flex flex-col gap-2 sm:grid sm:grid-cols-grow-end sm:items-center sm:gap-x-4">
         <div className="flex min-w-0 flex-col">
-          <span className={cn("break-words font-semibold", !live(token) && "font-medium text-ink-muted")}>{token.name}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={cn("min-w-0 break-words font-semibold", !live(token) && "font-medium text-ink-muted")}>{token.name}</span>
+            <Badge tone={s.tone}>{s.label}</Badge>
+          </span>
           <span className={cn("text-sm", live(token) ? "text-ink-body" : "text-ink-muted")}>
             {ROLE_NAME[token.role]} in {organisation} · made {formatDate(token.createdAt)}
             {lifetime(token)}
@@ -164,8 +169,7 @@ function TokenRow({ token, technical, organisation }: { token: AccessToken; tech
           <span className="text-sm text-ink-muted">{lastUse(token)}</span>
           {technical && <code className="font-mono text-xs text-ink-muted">{token.prefix}… · {token.id}</code>}
         </div>
-        <div className="flex items-center justify-end gap-2">
-          <Badge tone={s.tone}>{s.label}</Badge>
+        <div className="flex items-center gap-2 empty:hidden sm:justify-end">
           {token.active && !confirm && (
             // The house's one control that asks to remove, as Secrets' "Remove" is (console-desktop 17).
             <Button size="sm" variant="danger-outline" disabled={revoking.isLoading} onClick={() => setConfirm(true)}>
@@ -278,7 +282,9 @@ function NewToken({ organisation, highest, technical }: { organisation: string; 
 
 /** The two addresses an assistant needs: one for the whole organisation, one for each app. */
 function Addresses({ tree, technical }: { tree: Tree | undefined; technical: boolean }) {
-  const apps = (tree?.divisions ?? []).flatMap((d) => d.projects.flatMap((p) => p.apps.map((a) => ({ id: a.id, name: a.name }))));
+  const all = (tree?.divisions ?? []).flatMap((d) => d.projects.flatMap((p) => p.apps.map((a) => ({ id: a.id, name: a.name, project: p.name }))));
+  // Each app by its name — and its project's beside it where two share a name — so no two rows read alike (real-stack 12).
+  const apps = all.map((a) => ({ ...a, name: all.filter((b) => b.name === a.name).length > 1 ? `${a.name} · ${a.project}` : a.name }));
   return (
     <section aria-labelledby="addresses-title" className="flex flex-col gap-3">
       <h2 id="addresses-title" className={SIDE_TITLE}>
@@ -309,15 +315,24 @@ function Addresses({ tree, technical }: { tree: Tree | undefined; technical: boo
  */
 function Address({ label, value, whole = true }: { label: string; value: string; whole?: boolean }) {
   const [copied, setCopied] = useState(false);
+  // An app's address is its name and Copy; the address itself — the same up to an id nobody reads — is shown on demand,
+  // never six lines cut to the same "http://…/mcp…" (real-stack 12).
+  const [shown, setShown] = useState(whole);
   const parts = value.split("/");
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1" data-address-of={label}>
       <div className="flex min-w-0 items-center justify-between gap-2">
         <span className="min-w-0 truncate text-sm font-medium text-ink-body">{label}</span>
+        <span className="-mr-2 flex shrink-0 items-center">
+        {!whole && (
+          <Button size="sm" variant="quiet" aria-expanded={shown} aria-label={`${shown ? "Hide" : "Show"} the address for ${label}`} onClick={() => setShown((v) => !v)}>
+            {shown ? "Hide" : "Show"}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="quiet"
-          className="-mr-2 shrink-0"
+          className="shrink-0"
           aria-label={`Copy the address for ${label}`}
           onClick={() =>
             void navigator.clipboard.writeText(value).then(
@@ -329,13 +344,10 @@ function Address({ label, value, whole = true }: { label: string; value: string;
           {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
           {copied ? "Copied" : "Copy"}
         </Button>
+        </span>
       </div>
       {/* Each segment is kept whole — an app's id never splits at its hyphens (real-stack 55) — and the address breaks only after a "/". */}
-      {!whole ? (
-        <code title={value} data-address="short" className="truncate rounded-xs bg-ground px-2 py-1.5 font-mono text-xs text-ink-muted">
-          {value}
-        </code>
-      ) : (
+      {!shown ? null : (
       <code className="overflow-x-auto rounded-xs bg-ground px-2 py-2 font-mono text-xs leading-relaxed break-normal">
         {parts.map((part, i) => (
           <Fragment key={i}>

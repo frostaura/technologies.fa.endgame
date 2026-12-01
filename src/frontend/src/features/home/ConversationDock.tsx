@@ -543,7 +543,7 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
       : selection.kind === "app"
         ? `Ask about ${name}, or for a change to it.`
         : selection.kind === "employee"
-          ? `Only ${name} hears this; it answers from its job and memory.`
+          ? `Only ${name} hears and answers this.`
           : `About ${name} and everything in it.`;
   const level = <LevelLine selection={selection} onGo={onGo} className={inSheet ? "short:hidden" : "low:hidden"} />;
   // An employee talked to away from their own page: their record, one press from the header.
@@ -584,7 +584,7 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
           <h2 className="wrap-balance line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal low:line-clamp-1 low:min-w-0 low:flex-1 low:text-sm" title={`Talking to ${name}`}>
             Talking to {name}
           </h2>
-          <span className="line-clamp-2 text-xs text-ink-muted low:hidden" title={hint}>
+          <span className="wrap-balance line-clamp-2 text-xs text-ink-muted low:hidden" title={hint}>
             {hint}
           </span>
         </div>
@@ -821,7 +821,7 @@ function Suggestions({ suggestions, onPick }: { suggestions: string[]; onPick: (
 const NONE: ChatMessage[] = [];
 
 /** Full width: the one column the header, thread and composer share — reading width, wider on a very wide screen (conversation 1). */
-const FULL_COLUMN = "max-w-prose 3xl:max-w-5xl";
+const FULL_COLUMN = "max-w-prose xl:max-w-4xl 3xl:max-w-5xl";
 
 /** Every bubble and everything in it: never wider than its column, a long link or word broken anywhere (conversation 15). */
 const BREAKS = "min-w-0 [overflow-wrap:anywhere]";

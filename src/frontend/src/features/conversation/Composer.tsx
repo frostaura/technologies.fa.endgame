@@ -3,6 +3,7 @@ import { ArrowUp, AtSign, LayoutGrid, Lightbulb, Paperclip, RotateCcw, SearchX, 
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { navigate, paths } from "@/lib/router";
+import { layout } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 import type { ViewState } from "@/lib/queryState";
 import type { ConversationCapabilities, ConversationEstimate, MessageNarrowing } from "@/store/types";
@@ -304,6 +305,18 @@ export function Composer(p: ComposerProps) {
   }, [open, panel]);
 
   const layer = open || (panel && !!caps);
+  // A menu or the panel never rises past the thread's top into the pane's header (conversation 33): its height is
+  // capped at the room between the thread's top and the composer, as well as by its own token.
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = form.current;
+    const thread = el?.closest("section")?.querySelector("[data-thread]");
+    if (!layer || !el || !thread || p.inSheet) return;
+    const measure = () => setRoom(Math.max(160, Math.floor(el.getBoundingClientRect().top - thread.getBoundingClientRect().top - 8)));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [layer, p.inSheet]);
   const sheetLike = p.inSheet;
   const costShort = p.estimate.kind === "loaded" ? messageCostShort(p.estimate.data.credits, p.estimate.data.ceiling) : null;
   const costFull = p.estimate.kind === "loaded" ? messageCostLine(p.estimate.data.credits, p.estimate.data.ceiling) : null;
@@ -322,6 +335,7 @@ export function Composer(p: ComposerProps) {
             sheetLike ? "inset-x-0 max-h-sheet-menu rounded-t-lg p-2 pb-3" : cn("max-h-popover rounded-md p-1.5", p.flush ? "inset-x-0" : "inset-x-4"),
           )}
           data-composer-popover={panel && !open ? "can-use" : menu?.kind}
+          style={room !== null && !sheetLike ? { maxHeight: `min(${room}px, ${layout.height.popover})` } : undefined}
         >
           {panel && !open && caps ? (
             <div className="flex min-h-0 flex-col">

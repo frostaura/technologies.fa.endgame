@@ -1,11 +1,13 @@
 import { useMemo } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { shortTitle } from "@/lib/plain";
+import { describeError } from "@/lib/queryState";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
 import type { Selection } from "@/store/uiSlice";
 import { ConversationDock } from "../home/ConversationDock";
 import { namesFor } from "../home/treeModel";
 import type { ShellConversation } from "../shell/AppShell";
+import { PaneFailed } from "./PaneFailed";
 
 /** The level a scope path names, by its depth: organisation, division, project, app. */
 export function levelOf(scope: string): Exclude<Selection["kind"], "employee"> {
@@ -19,11 +21,16 @@ export function levelOf(scope: string): Exclude<Selection["kind"], "employee"> {
  * or the idea belongs to. Null `subject` (still loading, or a subject nobody talks to) gives the page none.
  */
 export function usePageConversation(subject: { scope: string; employeeId?: string; name?: string } | null): ShellConversation | undefined {
-  const tree = useActiveTree().data;
+  const treeQuery = useActiveTree();
+  const tree = treeQuery.data;
+  const failed = treeQuery.isError && !tree ? describeError(treeQuery.error as never) : null;
+  const refetch = treeQuery.refetch;
   const scope = subject?.scope ?? null;
   const employeeId = subject?.employeeId;
   const name = subject?.name;
   return useMemo(() => {
+    // The tree could not be read: the pane says so in its own column, never a skeleton left for good (console-desktop 6).
+    if (failed) return { label: "Talk", content: <PaneFailed reason={failed} onRetry={() => void refetch()} /> };
     if (!tree?.organisation || !scope) return undefined;
     const names = namesFor(tree, scope);
     const selection: Selection = employeeId
@@ -38,5 +45,5 @@ export function usePageConversation(subject: { scope: string; employeeId?: strin
         </ErrorBoundary>
       ),
     };
-  }, [tree, scope, employeeId, name]);
+  }, [tree, scope, employeeId, name, failed, refetch]);
 }
