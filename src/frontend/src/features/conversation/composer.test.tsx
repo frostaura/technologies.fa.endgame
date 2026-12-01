@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationCapabilities, Tree } from "@/store/types";
-import { FakeEventSource, ME, json, renderWithStore, stubApi } from "@/test/harness";
+import { FakeEventSource, ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { ConversationDock } from "../home/ConversationDock";
 import { formatBytes, limitsSentence, refusalFor } from "./attachments";
 import { contentsOf, suggestedPrompts, targetsOf } from "./scopeModel";
@@ -159,6 +159,53 @@ describe("the composer", () => {
     expect(reachedDocument).not.toHaveBeenCalled();
   });
 
+  it("holds a send made while a file is still being added, says so, and sends it the moment the file is in (conversation 35)", async () => {
+    let land: (() => void) | null = null;
+    stub = stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/tree": json(TREE),
+      "GET /api/conversations": json({ scope: "acme", conversationId: null, employeeId: null, messages: [], turns: [] }),
+      "GET /api/conversations/capabilities": json(CAPS),
+      "POST /api/conversations/estimate": json({ credits: 0.5, ceiling: 1.4, basis: "" }),
+      "POST /api/conversations": json(RUN, 201),
+      "POST /api/conversations/attachments": () => new Promise<Response>((resolve) => (land = () => resolve(json({ id: "f1", name: "rules.md", contentType: "text/plain", kind: "text", bytes: 12, pages: null, characters: 12, runId: null }, 201)))),
+    });
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    const input = await box();
+    const picker = document.querySelector("input[type=file]") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(picker, { target: { files: [new File(["# Rules"], "rules.md", { type: "text/markdown" })] } });
+    });
+    fireEvent.change(input, { target: { value: "Read this" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    // Never swallowed in silence: it says it is held.
+    expect(await screen.findByText("It sends as soon as the files are added…")).toBeTruthy();
+    expect(stub.calls.find((c) => c.path === "/api/conversations" && c.method === "POST")).toBeUndefined();
+    await act(async () => land?.());
+    await waitFor(() => expect(stub.calls.find((c) => c.path === "/api/conversations" && c.method === "POST")?.body).toMatchObject({ message: "Read this", attachmentIds: ["f1"] }));
+  });
+
+  it("sends a message that was not sent again IN PLACE: one bubble, its notice gone, never a copy below (conversation 23)", async () => {
+    let tries = 0;
+    stub = stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/tree": json(TREE),
+      "GET /api/conversations": json({ scope: "acme", conversationId: null, employeeId: null, messages: [], turns: [] }),
+      "GET /api/conversations/capabilities": json(CAPS),
+      "POST /api/conversations/estimate": json({ credits: 0.5, ceiling: 1.4, basis: "" }),
+      "POST /api/conversations": () => ((tries += 1), tries === 1 ? problem(503, "Busy") : json(RUN, 201)),
+    });
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    const input = await box();
+    fireEvent.change(input, { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send again" }));
+    await waitFor(() => expect(tries).toBe(2));
+    await waitFor(() => expect(screen.queryByText(/Not sent/)).toBeNull());
+    expect(document.querySelectorAll("[data-own-message]")).toHaveLength(1);
+    expect(screen.getAllByText("Hello")).toHaveLength(1);
+  });
+
   it("keeps a refused file as a chip in its error state, its reason on it, beside the others (findings 16–18)", async () => {
     renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
     await box();
@@ -169,7 +216,7 @@ describe("the composer", () => {
     const refused = document.querySelectorAll("[data-attachment-chip=failed]");
     expect(refused).toHaveLength(2);
     expect(screen.getAllByRole("alert").map((a) => a.textContent).join(" ")).toMatch(/not accepted/);
-    expect(screen.queryByText("Wait for the files to be added.")).toBeNull();
+    expect(screen.queryByText("It sends as soon as the files are added…")).toBeNull();
   });
 
   it("says before sending that an image cannot go to an answerer that reads text only, and never offers a PDF instead", async () => {
