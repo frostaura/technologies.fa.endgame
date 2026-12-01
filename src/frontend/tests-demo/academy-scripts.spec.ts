@@ -393,6 +393,9 @@ async function markerProblem(page: Page): Promise<string | null> {
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const el = n.parentElement;
         if (!n.nodeValue?.trim() || !el || el.closest("[data-demo-chrome], script, style") || !el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
+        // Words for a screen reader only (clipped to a pixel, as `sr-only` does) are not seen.
+        const box = el.getBoundingClientRect();
+        if (box.width <= 1 || box.height <= 1 || (getComputedStyle(el).clip || "auto") !== "auto") continue;
         range.selectNodeContents(n);
         for (const r of range.getClientRects()) if (meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy })) hits.push(`the words “${n.nodeValue.trim().slice(0, 40)}”`);
       }

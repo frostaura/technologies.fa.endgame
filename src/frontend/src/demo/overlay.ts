@@ -610,6 +610,14 @@ function place() {
     kept = { times: kept.times + 1, at: now };
     keep(undefined, tracked ?? undefined);
   }
+  // Shown, but resting in the view's lower part with more of the page under it (the page grew under
+  // it after it was scrolled to: a run's steps filling in): brought up again, so what it introduces
+  // shows under it (frame #8). A few times at most.
+  const upper = clip.top + 0.5 * (clip.bottom - clip.top);
+  if (!cut && box.top > upper && clip.bottom - clip.top >= 320 && keep && kept.times < 3 && now - kept.at > 500 && moreBelow(tracked) > 8) {
+    kept = { times: kept.times + 1, at: now };
+    keep(undefined, tracked ?? undefined);
+  }
   setShown(ring, true);
   // The light outline is drawn outside the element's own box: the box is set one pixel inside the ring's.
   Object.assign(ring.style, {

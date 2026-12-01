@@ -334,6 +334,18 @@ async function closeOpenedSheet() {
 }
 /** The sheet's own Close, by its name: found again when the sheet is drawn anew. */
 let openedSheetClose: string | null = null;
+/** The Close of a sheet opened to ring what a step named in it: closed when the next step starts. */
+let ringedSheet: string | null = null;
+
+async function closeRingedSheet() {
+  const label = ringedSheet;
+  ringedSheet = null;
+  if (!label) return;
+  const close = [...document.querySelectorAll<HTMLElement>("[role=dialog] [aria-label]")].find((b) => b.getAttribute("aria-label") === label && visible(b));
+  if (!close) return;
+  close.click();
+  await sleep(instantNow ? 60 : 300);
+}
 
 /** Opens each sheet in turn and finds what the words name outright in it; closes it again when it holds nothing. */
 async function lookInSheets(target: Target | string, field: boolean, show: boolean): Promise<HTMLElement | null> {
@@ -736,6 +748,7 @@ export const endgameDemo = {
     clearSpotlight();
     forgetSteps();
     openedSheet = null;
+    ringedSheet = null;
     keepFocusOut(performance.now() + 2000);
     goto(args);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -749,6 +762,9 @@ export const endgameDemo = {
   async highlight(args: Target & { note?: string; marker?: number; region?: boolean; none?: string }) {
     // The ring of the step before names what that step showed; it goes while this one is found.
     clearSpotlight();
+    // A sheet the step before opened to show what it rang (a phone's More, for the mode) is closed
+    // again, as a person would, before this step looks at the page (SHL-01 step 2: it stayed over the heading).
+    await closeRingedSheet();
     openedSheet = null;
     if (args.none) return true;
     const target: Target = { selector: args.selector, testId: args.testId, text: args.text, label: args.label };
@@ -762,6 +778,9 @@ export const endgameDemo = {
     if (!holdingAnswers()) await settled(4000, () => find(target, false, false, true));
     // A spotlight looks in a phone's sheets only once what it names has had time to appear on the page.
     const el = await waitFor(target, false, 5000, false, true, 2500).catch(() => null);
+    // Found in a sheet opened for it: closed by the next step.
+    const sheet = openedSheet as HTMLElement | null;
+    ringedSheet = el && sheet?.contains(el) ? openedSheetClose : null;
     if (!el) {
       clearSpotlight();
       return false;
@@ -771,13 +790,18 @@ export const endgameDemo = {
     // that asks something (the device, a confirmation) is never closed for it.
     // The sheet may stand over only the card round it (the More sheet over the foot of a list).
     const around = subjectOf(el, !!args.region);
-    const layer = coveringLayer(el) ?? (around !== el ? coveringLayer(around) : null);
-    const close = layer?.querySelector<HTMLElement>("[aria-label^='Close: ']");
-    if (close) {
+    // Every sheet standing over it, one after another: the More sheet a step before opened can be
+    // drawn twice while it settles, and closing one left the other over the page (SHL-01 step 2).
+    let closed = false;
+    for (let i = 0; i < 3; i++) {
+      const layer = coveringLayer(el) ?? (around !== el ? coveringLayer(around) : null);
+      const close = layer?.querySelector<HTMLElement>("[aria-label^='Close: ']");
+      if (!close) break;
       close.click();
+      closed = true;
       await sleep(300);
     }
-    const subject = close ? subjectOf(el, !!args.region) : around;
+    const subject = closed ? subjectOf(el, !!args.region) : around;
     reveal(el, !reduced(), subject);
     showSpotlight(el, { marker: typeof args.marker === "number" ? args.marker : null, region: !!args.region, keep: (want, current) => (current && current !== el && current.isConnected ? reveal(current, false, current, want) : reveal(el, false, subject, want)) }, () => find(target, false, false, true));
     await scrolledToRest(el);
@@ -788,6 +812,7 @@ export const endgameDemo = {
     // state, and answers the step before held go first.
     holdAnswers(false);
     clearSpotlight();
+    await closeRingedSheet();
     instantNow = instant;
     keepFocusOut(Infinity);
     try {
