@@ -187,21 +187,24 @@ function OrganisationCard({ org }: { org: OperatorOrganisation }) {
           </Link>
         </div>
       )}
-      {/* On a phone the actions are a grid, never a row that wraps two and one (console-small 46): entering across the top. */}
+      {/*
+        On a phone entering runs across the top and the other two share the row under it, each growing to half; where two
+        do not fit side by side (320), each takes the whole row rather than cutting its words (console-small 5 #37).
+      */}
       {/*
         Where the page column is wide (page-split) the actions sit under the name, beside the figures, so a wide card
         has no empty foot to its right (console-desktop 33); narrower, along the card's foot.
       */}
-      <div className="flex flex-wrap content-start gap-2 max-sm:grid max-sm:grid-cols-2 lg:col-span-2 page-split:col-span-1 page-split:col-start-1">
+      <div className="flex flex-wrap content-start gap-2 lg:col-span-2 page-split:col-span-1 page-split:col-start-1">
         {!entry && (
-          <Button size="sm" variant="secondary" className="max-sm:col-span-2" onClick={() => void go()} disabled={entering.isLoading}>
+          <Button size="sm" variant="secondary" className="max-sm:basis-full" onClick={() => void go()} disabled={entering.isLoading}>
             {entering.isLoading ? "Entering…" : `Enter ${org.name}`}
           </Button>
         )}
-        <Button size="sm" variant="secondary" aria-expanded={action === "top-up"} onClick={() => open("top-up")}>
+        <Button size="sm" variant="secondary" className="max-sm:grow max-sm:basis-0" aria-expanded={action === "top-up"} onClick={() => open("top-up")}>
           Top up
         </Button>
-        <Button size="sm" variant="secondary" aria-expanded={action === "overdraft"} onClick={() => open("overdraft")}>
+        <Button size="sm" variant="secondary" className="max-sm:grow max-sm:basis-0" aria-expanded={action === "overdraft"} onClick={() => open("overdraft")}>
           Overdraft limit
         </Button>
       </div>
