@@ -445,8 +445,10 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
     await settle(page);
     const demo = play.steps.filter((s): s is DemoStep => s.kind === "demo");
     let previous: { hash: string; file: string; print: PrintCopy; paper?: Buffer } | null = null;
-    // The step before's print copy as captured: its rectangle, what it pictured alone, its ring and its pixels.
-    let lastCopy: { box: Box; alone?: "dialog" | number; ring: Box | null; paper: Buffer; print: PrintCopy } | null = null;
+    // Every print copy this play has printed, as captured: its rectangle, what it pictured alone, its ring and its pixels.
+    // Round six (academy 36): a step is held against every one of them, not the step before's alone, so
+    // a screen the lesson comes back to (step 2, then step 5) prints once.
+    const copies: { box: Box; alone?: "dialog" | number; ring: Box | null; paper: Buffer; print: PrintCopy }[] = [];
     // Every print copy this play has made: a later step that pictures the same thing again names it, rather than another file.
     const papers: { paper: Buffer; print: PrintCopy }[] = [];
     for (const [i, step] of demo.entries()) {
@@ -506,26 +508,33 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
             break;
           }
         }
-        // Round five (40): a step that only moves the ring within the step before's picture shows nothing new:
-        // its words point at that picture rather than print it again.
-        const repeat = !print && lastCopy && !/\/v\d+$/.test(key) && lastCopy.alone === crop.alone ? repeatOf(lastCopy.box, crop.box as Box) : null;
-        if (repeat && lastCopy) {
+        // Round five (40): a step that only moves the ring within an earlier step's picture shows nothing new:
+        // its words point at that picture rather than print it again. The most recent such picture is named.
+        if (!print && !/\/v\d+$/.test(key)) {
           const scale = (await page.evaluate(() => window.devicePixelRatio)) || 1;
-          let mine = paper;
-          if (repeat === "inside") {
-            // The step before's rectangle on this screen, set aside for paper the same way.
-            const again = await page.addStyleTag({ content: PAPER_HIDES });
-            await page.evaluate(isolate, crop.alone ?? null);
-            mine = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip: lastCopy.box });
-            await page.evaluate(() => {
-              for (const el of document.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
-                el.removeAttribute("data-paper-out");
-                el.removeAttribute("data-paper-ancestor");
-              }
-            });
-            await again.evaluate((el) => (el as Element).remove());
+          for (const copy of [...copies].reverse()) {
+            if (copy.alone !== crop.alone) continue;
+            const repeat = repeatOf(copy.box, crop.box as Box);
+            if (!repeat) continue;
+            let mine = paper;
+            if (repeat === "inside") {
+              // That step's rectangle on this screen, set aside for paper the same way.
+              const again = await page.addStyleTag({ content: PAPER_HIDES });
+              await page.evaluate(isolate, crop.alone ?? null);
+              mine = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip: copy.box });
+              await page.evaluate(() => {
+                for (const el of document.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
+                  el.removeAttribute("data-paper-out");
+                  el.removeAttribute("data-paper-ancestor");
+                }
+              });
+              await again.evaluate((el) => (el as Element).remove());
+            }
+            if (await sameBesideRings(encoder, copy.paper, mine, ringBands([copy.ring, scene.ring], copy.box), scale)) {
+              print = copy.print;
+              break;
+            }
           }
-          if (await sameBesideRings(encoder, lastCopy.paper, mine, ringBands([lastCopy.ring, scene.ring], lastCopy.box), scale)) print = lastCopy.print;
         }
         if (!print) {
           const jpeg = await encode(encoder, paper, "image/jpeg", PRINT_QUALITY, Math.round(crop.box.width * printScale(crop.font) * (/\/v\d+$/.test(key) ? VARIATION_PRINT : 1)), crop.cut ?? "");
@@ -534,7 +543,7 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
           if (!existsSync(path.join(out, name))) writeFileSync(path.join(out, name), jpeg);
           print = { file: name, whole: crop.box.width * printMmPerPx(crop.box.width, crop.font) > PRINT_SHOT.besideMm, width: crop.box.width, height: crop.box.height, font: crop.font, ...(crop.cut ? { cut: crop.cut } : {}) };
           papers.push({ paper, print });
-          lastCopy = { box: crop.box as Box, ...(crop.alone !== undefined ? { alone: crop.alone } : {}), ring: scene.ring, paper, print };
+          copies.push({ box: crop.box as Box, ...(crop.alone !== undefined ? { alone: crop.alone } : {}), ring: scene.ring, paper, print });
         }
       }
       index.shots[key] = file;
