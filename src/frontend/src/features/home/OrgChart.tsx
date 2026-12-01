@@ -460,7 +460,9 @@ function AppRow({ app, merged, saidAbove }: { app: TreeApp; merged: boolean; sai
   // Why it is paused is said once: by its project, when the project says it (console-desktop 59).
   const note = archived || saidAbove ? null : appNote(app);
   return (
-    <li data-app-tile="" className="flex flex-col gap-2.5 rounded-sm bg-ground px-4 py-3 max-sm:px-3">
+    // On a phone the app sits in its project's card under a rule, not in a grey panel of its own: four containers deep left a
+    // project's words a sliver of the screen (small 15).
+    <li data-app-tile="" className="flex flex-col gap-2.5 rounded-sm bg-ground px-4 py-3 max-sm:rounded-none max-sm:border-t max-sm:bg-transparent max-sm:px-0 max-sm:pb-0">
       {!merged && (
         // Several apps in one project: each says its name, which is the way to its own page.
         <Link href={paths.app(app.id)} className="relative z-10 flex min-h-touch min-w-0 items-center gap-2 self-start rounded-xs font-semibold text-ink hover:text-primary-hover">

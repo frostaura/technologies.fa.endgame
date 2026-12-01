@@ -3,7 +3,8 @@ import { ChevronDown, CircleAlert } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
-import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
+import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
+import { namesFor } from "../home/treeModel";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Markdown } from "@/components/Markdown";
@@ -112,6 +113,17 @@ export function RunView({ runId }: { runId: string }) {
   // tasks are drawn in the page instead.
   const beside = useMinWidth(breakpoints.xl);
   const name = view.kind === "loaded" ? shortRunName(view.data.title) : "Work";
+  // The trail runs through the division and project the work is in, as a verdict's does, never "Northwind / Build: …" beside a
+  // pane that says "Northwind › Learning" (desktop 19).
+  const tree = useActiveTree();
+  const crumbs: { label: string; href?: string }[] = org ? [{ label: org.name, href: paths.home() }] : [];
+  if (view.kind === "loaded" && view.data.scope) {
+    const parts = view.data.scope.split("/");
+    namesFor(tree.data, view.data.scope)
+      .slice(1)
+      .forEach((label, i) => crumbs.push({ label, href: paths.manage(parts.slice(0, i + 2).join("/")) }));
+  }
+  crumbs.push({ label: name });
   // The conversation at the level the work belongs to (its app, project or division), docked beside it (ARCH-012).
   const talk = usePageConversation(view.kind === "loaded" && view.data.scope ? { scope: view.data.scope } : null);
   // Beside the page: the tasks the plan does not show, when there are any; otherwise the page has the width to itself.
@@ -119,7 +131,7 @@ export function RunView({ runId }: { runId: string }) {
   const asideDerived = useMemo(() => deriveRun(events ?? []), [events]);
   const aside = view.kind === "loaded" && beside && hasLooseTasks(asideDerived) ? <TasksCard derived={asideDerived} /> : undefined;
   return (
-    <AppShell crumbs={[...(org ? [{ label: org.name, href: paths.home() }] : []), { label: name }]} aside={aside} talk={talk}>
+    <AppShell crumbs={crumbs} aside={aside} talk={talk}>
       {view.kind === "loading" && <RunSkeleton />}
       {view.kind === "failed" && (
         <Failed title={view.status === 404 ? "This work could not be found" : "This work could not be loaded"} reason={view.reason} status={view.status} onRetry={() => void query.refetch()} />
@@ -501,9 +513,11 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
   return (
     // Where the page column has the room, what it said and how to start again sit side by side, so a wide card never holds a
     // paragraph in its left half and white beside it; a third part (the way to the idea) runs under both.
-    <section aria-label="How it ended" data-tone={tone} className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", shown.length > 1 && "page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8", tone === "bad" && "border-l-4 border-attention-line")}>
+    <section aria-label="How it ended" data-tone={tone} className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", outcome && shown.length > 1 && "page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8", tone === "bad" && "border-l-4 border-attention-line")}>
       {shown.map(([key, part], i) => (
-        <div key={key} className={cn("flex min-w-0 flex-col", i > 0 && "border-t pt-4", i === 1 && "page-wide:h-full page-wide:border-l page-wide:border-t-0 page-wide:pl-8 page-wide:pt-0", i > 1 && "page-wide:col-span-2")}>
+        <div key={key} className={cn("flex min-w-0 flex-col", i > 0 && "border-t pt-4", // With nothing said beside it (a cancel says itself by the offer to start again), the way to the idea runs under
+          // the offer as a line of its own, never a half-empty second column (real-stack 27).
+          outcome && i === 1 && "page-wide:h-full page-wide:border-l page-wide:border-t-0 page-wide:pl-8 page-wide:pt-0", i > 1 && "page-wide:col-span-2")}>
           {part}
         </div>
       ))}
@@ -973,8 +987,8 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
         {empty ? <Icon name="plan" className="size-4" /> : <ChevronDown className={cn("size-5 transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />}
       </span>
       <span className="flex min-w-0 flex-col gap-1">
-        {/* The part's own words wrap to two lines beside its number, never cut to one (desktop old 22). */}
-        <span title={section.label ?? undefined} className="line-clamp-2 min-w-0 break-words text-ink-body">
+        {/* The part's own words in full beside its number, never cut (desktop old 22, r6 18). */}
+        <span className="min-w-0 break-words text-ink-body">
           <span className="font-semibold text-ink">{section.heading}</span>
           {section.label && <> {section.label}</>}
         </span>
@@ -1050,8 +1064,8 @@ function IndexLine({ section }: { section: Section }) {
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm font-semibold text-ink">{section.heading}</span>
         {section.label && (
-          // Two lines: one cut a part's words short with room still beside them (desktop 18).
-          <span title={section.label} className="line-clamp-2 break-words text-sm text-ink-body">
+          // Whole: a part's words cut with "…" came back from every review (desktop 18, r5 18); the index is a list of a few parts.
+          <span className="break-words text-sm text-ink-body">
             {section.label}
           </span>
         )}

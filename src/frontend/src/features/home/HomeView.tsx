@@ -437,7 +437,7 @@ function NeedCard({ item, technical, redLine }: { item: NeedsYou; technical: boo
 type ChartView = "chart" | "org-chart" | "data-flow";
 
 const VIEWS: { value: ChartView; label: string; short: string }[] = [
-  { value: "chart", label: "The organisation", short: "Organisation" },
+  { value: "chart", label: "The organisation", short: "Divisions" },
   { value: "org-chart", label: "Who works on what", short: "Who works" },
   { value: "data-flow", label: "How data flows", short: "Data flow" },
 ];

@@ -723,7 +723,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 
 ### ONT-04 Read either view on a phone or with a screen reader
 - **Who:** any member.
-- **Starts at:** as ONT-02 / ONT-03, on a phone (or any width, for a screen reader). On a phone the three view tabs read "Organisation", "Who works" and "Data flow" (their full names are read out).
+- **Starts at:** as ONT-02 / ONT-03, on a phone (or any width, for a screen reader). On a phone the three view tabs read "Divisions", "Who works" and "Data flow" (their full names are read out).
 - **Needs:** —
 - **Level:** Foundation · **Learn first:** ONT-01 · **What you learn:** both views are made for a phone too, and read aloud as they are seen.
 - **Steps:**
