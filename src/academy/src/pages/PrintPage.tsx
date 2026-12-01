@@ -17,18 +17,12 @@ interface Paper {
   whole: boolean;
   width?: number;
   font?: number;
-  /** The edges its crop cuts something on: the picture fades out there, so it reads as running on, never as sliced. */
+  /** The edges its crop cuts something on: the picture fades out there (in its pixels), so it reads as running on, never as sliced. */
   cut?: string;
 }
 
-/** The fade over each cut edge of a picture: into the paper, a band wide enough to read as "it goes on". */
-const FADE: Record<string, string> = {
-  t: "inset-x-0 top-0 h-8 bg-gradient-to-b",
-  r: "inset-y-0 right-0 w-12 bg-gradient-to-l",
-  b: "inset-x-0 bottom-0 h-8 bg-gradient-to-t",
-  l: "inset-y-0 left-0 w-12 bg-gradient-to-r",
-};
-
+/** A cut edge has no border: the picture fades into the paper there (drawn into it by `make academy-shots`), and a line would close it again. */
+const OPEN: Record<string, string> = { t: "border-t-0", r: "border-r-0", b: "border-b-0", l: "border-l-0" };
 /** The page numbers each flow landed on, set by `tools/render-pdf.ts` on its second pass (`window.__pages`). */
 function pagesOf(): Record<string, number> {
   return (window as unknown as { __pages?: Record<string, number> }).__pages ?? {};
@@ -51,14 +45,8 @@ function paperImage(flowId: string, key: number | string, own?: string): Paper |
 const printedMm = (pic: Paper) => (pic.width ? pic.width * printMmPerPx(pic.width, pic.font ?? 0) : undefined);
 function Shot({ pic, alt }: { pic: Paper; alt: string }) {
   const mm = printedMm(pic);
-  const img = <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} block rounded-xs border`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" />;
-  if (!pic.cut) return img;
-  return (
-    <span className="relative inline-block max-w-full align-top" data-cut={pic.cut}>
-      {img}
-      {[...pic.cut].map((e) => <span key={e} aria-hidden="true" className={`pointer-events-none absolute from-surface to-transparent ${FADE[e] ?? ""}`} />)}
-    </span>
-  );
+  const open = [...(pic.cut ?? "")].map((e) => OPEN[e] ?? "").join(" ");
+  return <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} rounded-xs border ${open}`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" data-cut={pic.cut} />;
 }
 
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
