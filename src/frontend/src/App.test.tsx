@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { App } from "./App";
@@ -18,7 +18,11 @@ describe("App — the session decides what renders", () => {
   it("shows the opening skeleton while the session is checked", () => {
     stubApi({ "GET /api/me": "pending" });
     renderWithStore(<App />);
-    expect(screen.getByRole("status").dataset.state).toBe("loading");
+    // Inside the shell, so the conversation pane's column is held beside it from the first paint (conversation #42).
+    const opening = within(screen.getByRole("main")).getByRole("status");
+    expect(opening.dataset.state).toBe("loading");
+    expect(opening.textContent).toContain("Opening Endgame");
+    expect(screen.getByRole("complementary", { name: "Conversation pane" }).dataset.dock).toBe("reserved");
   });
 
   it("sends a signed-out visitor to sign-in, with no development sign-in unless advertised", async () => {
