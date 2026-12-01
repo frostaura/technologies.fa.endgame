@@ -54,7 +54,16 @@ export function App() {
       </main>
     );
   }
-  if (!me.data) return <Opening label="Opening Endgame" />;
+  // At the sign-in address the visitor is most likely signed out: no console frame to flash before the sign-in screen.
+  if (!me.data)
+    return route.name === "sign-in" ? (
+      <Loading label="Opening Endgame" className="flex min-h-screen flex-col gap-6 px-4 py-8 sm:px-8">
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-64 rounded-md" />
+      </Loading>
+    ) : (
+      <Opening label="Opening Endgame" />
+    );
 
   // A crash anywhere inside a screen is caught here at worst, never a blank page.
   return (
