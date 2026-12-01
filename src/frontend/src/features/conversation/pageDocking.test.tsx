@@ -89,10 +89,10 @@ describe("an app's page", () => {
       "GET /api/apps/a1": json(APP),
     });
     renderWithStore(<AppView appId="a1" />);
-    await screen.findByText("The conversation could not be opened", {}, { timeout: 4000 });
+    await screen.findByText("The conversation could not be opened.", {}, { timeout: 4000 });
     const pane = screen.getByRole("complementary", { name: "Conversation pane" });
-    expect(within(pane).getByText("The conversation could not be opened")).toBeTruthy();
-    expect(within(pane).getByRole("button", { name: /Try again/ })).toBeTruthy();
+    expect(within(pane).getByText("The conversation could not be opened.")).toBeTruthy();
+    expect(within(pane).getByRole("button", { name: "Open the conversation again" })).toBeTruthy();
     expect(pane.getAttribute("aria-busy")).not.toBe("true");
   });
 });

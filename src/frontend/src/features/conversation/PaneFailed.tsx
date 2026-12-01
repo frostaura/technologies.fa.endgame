@@ -1,9 +1,10 @@
-import { MessageCircle } from "lucide-react";
-import { Failed } from "@/components/states";
+import { MessageCircle, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * The conversation pane when what it needs — the organisation's tree — could not be read (console-desktop 6): the pane
- * says so in its own column with the way to try again, rather than leaving its loading placeholders there for good.
+ * says so in its own column with the way to try again, rather than leaving its loading placeholders there for good. It is
+ * a status of the pane, not an alert of the page: a page that failed too says so itself, once.
  */
 export function PaneFailed({ reason, onRetry }: { reason: string; onRetry?: () => void }) {
   return (
@@ -14,8 +15,20 @@ export function PaneFailed({ reason, onRetry }: { reason: string; onRetry?: () =
         </span>
         <h2 className="font-sans text-base font-semibold leading-snug tracking-normal">The conversation</h2>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto p-4" data-state="failed">
-        <Failed title="The conversation could not be opened" reason={reason} onRetry={onRetry} back={false} unknown="What was said here shows again once the organisation can be read." />
+      <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto p-4">
+        <div role="status" data-state="failed" className="flex gap-2.5 rounded-md border border-attention-line bg-attention-wash px-3.5 py-3 text-sm text-ink-body">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-attention-text" />
+          <div className="flex min-w-0 flex-col items-start gap-2.5 break-words">
+            <p>
+              <span className="font-semibold text-attention-text">The conversation could not be opened.</span> {reason}
+            </p>
+            {onRetry && (
+              <Button size="sm" onClick={onRetry}>
+                Open the conversation again
+              </Button>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
