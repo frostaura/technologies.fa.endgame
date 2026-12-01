@@ -399,4 +399,83 @@ test.describe("round six", () => {
     await expect(page.getByRole("listbox", { name: "Actions" })).toBeVisible();
     await expect(box).toHaveValue("Make the kitchen app faster");
   });
+
+  /** The visible thread's box and the top of a selector's last match inside it. */
+  async function topIn(page: Page, selector: string) {
+    return page.evaluate((sel) => {
+      const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
+      const all = log.querySelectorAll<HTMLElement>(sel);
+      const el = all[all.length - 1] as HTMLElement;
+      return { rel: el.getBoundingClientRect().top - log.getBoundingClientRect().top, logH: log.clientHeight };
+    }, selector);
+  }
+
+  for (const [w, h] of [
+    [375, 812],
+    [1512, 900],
+  ] as const)
+    test(`a long reply opens on its question, never on its tail (${w}, conversation 12)`, async ({ page }) => {
+      await open(page, "talk-rich-replies", w, h);
+      if (w < 640) await talk(page);
+      await page.waitForTimeout(600);
+      const head = await topIn(page, "[data-own-message]");
+      expect(head.rel, "the newest question is above the view").toBeGreaterThanOrEqual(0);
+      expect(head.rel).toBeLessThan(head.logH / 2);
+    });
+
+  test("switching to full width lands on the newest card's head, not mid-card (conversation 2)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1512, 900);
+    await page.waitForTimeout(4500);
+    await page.getByRole("button", { name: "Open full width" }).click();
+    await page.waitForTimeout(800);
+    const card = await topIn(page, "[data-work-card]");
+    expect(card.rel, "the card's head is under the header").toBeGreaterThanOrEqual(0);
+    expect(card.rel).toBeLessThanOrEqual(40);
+  });
+
+  for (const [w, h] of [
+    [1920, 1080],
+    [2560, 1300],
+  ] as const)
+    test(`full width uses the room at ${w}: a wide column beside the panel (conversation 1)`, async ({ page }) => {
+      await open(page, "talk-plan-approval", w, h);
+      await page.getByRole("button", { name: "Open full width" }).click();
+      const column = await page.locator("[data-full-column]").boundingBox();
+      const side = await page.locator("[data-full-side]").boundingBox();
+      expect(column?.width ?? 0).toBeGreaterThanOrEqual(860);
+      // The gap either side of the column is no more than the column itself: never a narrow column in a sea of white.
+      const left = (column?.x ?? 0);
+      const right = (side?.x ?? w) - ((column?.x ?? 0) + (column?.width ?? 0));
+      expect(Math.max(left, right)).toBeLessThan(column?.width ?? 0);
+      await noSideways(page);
+    });
+
+  test("a card waiting for you: its title and Approve on screen together at 1280×800, and no stuck clock (conversation 14, 31)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1280, 800);
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => {
+      const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
+      const card = [...log.querySelectorAll<HTMLElement>("[data-work-card]")].pop() as HTMLElement;
+      const title = card.querySelector("h3") as HTMLElement;
+      const approve = [...card.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Approve") as HTMLElement;
+      const box = log.getBoundingClientRect();
+      const inView = (e: HTMLElement) => e.getBoundingClientRect().top >= box.top && e.getBoundingClientRect().bottom <= box.bottom;
+      return { title: inView(title), approve: inView(approve), timing: card.querySelector("[data-timing]")?.textContent ?? "" };
+    });
+    expect(r.title).toBe(true);
+    expect(r.approve).toBe(true);
+    expect(r.timing).not.toMatch(/Working 0 s/);
+  });
+
+  test("researchers are rows like the plan's, never boxed options (conversation 28)", async ({ page }) => {
+    await open(page, "talk-web-search-approval", 1512, 1300);
+    const boxed = await page.locator("[data-researcher]").evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopWidth !== "0px").length);
+    expect(boxed).toBe(0);
+  });
+
+  test("a part whose check needs a look is amber, never a failure (conversation 29)", async ({ page }) => {
+    await open(page, "talk-part-states", 1512, 1300);
+    await expect(page.locator("[data-needs-look]")).toHaveCount(1);
+    await expect(page.locator("[data-failure]")).toHaveCount(1);
+  });
 });

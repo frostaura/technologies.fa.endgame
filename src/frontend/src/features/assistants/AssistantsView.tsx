@@ -8,7 +8,8 @@ import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, filled, Input, Select } from "@/components/ui/field";
-import { formatDate, timeAgo } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { lastUse } from "./assistantsModel";
 import { RISE } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
 import { ROLE_MAY, ROLE_NAME, highestIn, roleRank } from "@/lib/roles";
@@ -160,7 +161,7 @@ function TokenRow({ token, technical, organisation }: { token: AccessToken; tech
             {ROLE_NAME[token.role]} in {organisation} · made {formatDate(token.createdAt)}
             {lifetime(token)}
           </span>
-          <span className="text-sm text-ink-muted">{token.lastUsedAt ? `Last used ${timeAgo(token.lastUsedAt)}` : "Never used"}</span>
+          <span className="text-sm text-ink-muted">{lastUse(token)}</span>
           {technical && <code className="font-mono text-xs text-ink-muted">{token.prefix}… · {token.id}</code>}
         </div>
         <div className="flex items-center justify-end gap-2">
@@ -290,7 +291,7 @@ function Addresses({ tree, technical }: { tree: Tree | undefined; technical: boo
         <ul aria-label="App addresses" className="flex flex-col gap-3">
           {apps.map((a) => (
             <li key={a.id}>
-              <Address label={a.name} value={`${origin()}/mcp/apps/${a.id}`} />
+              <Address label={a.name} value={`${origin()}/mcp/apps/${a.id}`} whole={technical} />
             </li>
           ))}
         </ul>
@@ -302,8 +303,11 @@ function Addresses({ tree, technical }: { tree: Tree | undefined; technical: boo
   );
 }
 
-/** An address shown whole, breaking only after a "/", with a copy button beside its name. */
-function Address({ label, value }: { label: string; value: string }) {
+/**
+ * An address with a copy button beside its name: shown whole, breaking only after a "/" — or, for an app's address in
+ * Normal mode, one line cut at its end, the whole of it in its tooltip and the copy (real-stack 18).
+ */
+function Address({ label, value, whole = true }: { label: string; value: string; whole?: boolean }) {
   const [copied, setCopied] = useState(false);
   const parts = value.split("/");
   return (
@@ -327,6 +331,11 @@ function Address({ label, value }: { label: string; value: string }) {
         </Button>
       </div>
       {/* Each segment is kept whole — an app's id never splits at its hyphens (real-stack 55) — and the address breaks only after a "/". */}
+      {!whole ? (
+        <code title={value} data-address="short" className="truncate rounded-xs bg-ground px-2 py-1.5 font-mono text-xs text-ink-muted">
+          {value}
+        </code>
+      ) : (
       <code className="overflow-x-auto rounded-xs bg-ground px-2 py-2 font-mono text-xs leading-relaxed break-normal">
         {parts.map((part, i) => (
           <Fragment key={i}>
@@ -338,6 +347,7 @@ function Address({ label, value }: { label: string; value: string }) {
           </Fragment>
         ))}
       </code>
+      )}
     </div>
   );
 }

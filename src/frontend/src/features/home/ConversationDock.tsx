@@ -762,7 +762,7 @@ function EmptyThread({ selection, name, suggestions, canStart, canAddress, onPic
 const NONE: ChatMessage[] = [];
 
 /** Full width: the one column the header, thread and composer share — reading width, wider on a very wide screen (conversation 1). */
-const FULL_COLUMN = "max-w-prose 4xl:max-w-4xl";
+const FULL_COLUMN = "max-w-prose 3xl:max-w-4xl";
 
 /** Every bubble and everything in it: never wider than its column, a long link or word broken anywhere (conversation 15). */
 const BREAKS = "min-w-0 [overflow-wrap:anywhere]";
@@ -995,7 +995,7 @@ function Steps({ steps, runId, toolCalls }: { steps: string[]; runId: string; to
     <div data-steps="" className="flex max-w-reply flex-col items-start text-sm">
       {/* The steps and the way to the whole run on one row, so the link belongs to it (conversation 25). */}
       <div className="flex w-full min-w-0 items-start gap-x-3">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-touch min-w-0 flex-1 items-start gap-2 rounded-xs py-1 text-left text-ink-muted hover:text-ink">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-touch min-w-0 items-start gap-2 rounded-xs py-1 text-left text-ink-muted hover:text-ink">
         <Icon name="plan" className="mt-0.5 size-4 shrink-0" />
         <span className="min-w-0">
           <span className="font-semibold text-ink-body">{count === 1 ? "1 step" : `${count} steps`}</span>

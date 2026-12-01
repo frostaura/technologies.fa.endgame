@@ -1090,7 +1090,7 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 - **What you learn:** the conversation asks for the change on your word, and the change then runs as in CHG-01.
 - **Steps:**
   1. Describe the change, for example "Let members reset a counter back to zero."
-  2. The assistant calls `change_app`. In the conversation a card asks **"Change {app name}: {your words}?"** with **"Approve"** / **"Decline"** and **"Add a note (optional)"** (TALK-17).
+  2. The assistant calls `change_app`. In the conversation a card asks **"Change {app name}: {your words}?"** with **"Approve"** / **"Decline"** and **"Add a note"** (TALK-17).
   3. Approve. The change's run starts with its estimate first; the assistant replies that it has started.
 - **You know it worked when:** a "Change: …" run appears and the reply says so.
 - **Variations and refusals:** declined: "Declined. It was not done; the work continues without it." and the assistant says it was not done. An app outside the conversation's scope is refused by the tool. The refusals of CHG-01 come back as "The change could not be started (409): …".

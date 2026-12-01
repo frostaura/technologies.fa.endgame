@@ -138,3 +138,13 @@ describe("AssistantsView", () => {
     await waitFor(() => expect(within(row).getByText("Active")).toBeTruthy());
   });
 });
+
+describe("a revoked key's last use (real-stack 9)", () => {
+  it("never reads as used after it was revoked", async () => {
+    const { lastUse } = await import("./assistantsModel");
+    expect(lastUse({ lastUsedAt: null, revokedAt: null })).toBe("Never used");
+    expect(lastUse({ lastUsedAt: "2026-11-27T10:00:00Z", revokedAt: "2026-11-26T10:00:00Z" })).toMatch(/^Last tried .*, refused$/);
+    expect(lastUse({ lastUsedAt: "2026-11-25T10:00:00Z", revokedAt: "2026-11-26T10:00:00Z" })).toMatch(/^Last used /);
+    expect(lastUse({ lastUsedAt: "2026-11-25T10:00:00Z", revokedAt: "2026-11-26T10:00:00Z" })).not.toMatch(/ago/);
+  });
+});
