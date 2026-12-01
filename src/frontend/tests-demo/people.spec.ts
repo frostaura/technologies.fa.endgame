@@ -205,11 +205,15 @@ test.describe("the people pages on a portrait tablet", () => {
 });
 
 test.describe("round four", () => {
-  test("a memory reads as words: no harness marker, three lines at most, the evidence whole behind a press (real-stack 50)", async ({ page }) => {
+  test("a memory reads as words: no harness marker, three lines at most, the evidence whole behind a press in technical mode (real-stack 50, real-stack 5 #1)", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 900 });
     await open(page, "s4-employee-long-record");
     const memory = page.getByRole("list", { name: "Memory entries" });
     await expect(memory).not.toContainText("characters cut");
+    // Normal mode reads sentences only; the evidence behind them is technical mode's.
+    await expect(memory.getByRole("button", { name: "Show the evidence" })).toHaveCount(0);
+    await expect(memory).not.toContainText("api/bookings");
+    await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Technical" }).click();
     const first = memory.getByRole("listitem").first();
     await expect(first.getByRole("button", { name: "Show the evidence" })).toBeVisible();
     await first.getByRole("button", { name: "Show the evidence" }).click();
@@ -333,7 +337,10 @@ test.describe("round six: Talk sits in the employee's header on a phone and a ta
         await page.waitForTimeout(400);
         const menu = await popover.boundingBox();
         if (!menu) throw new Error("the menu is on the page");
-        const overlap = Math.max(0, Math.min(t.y + t.height, menu.y + menu.height) - Math.max(t.y, menu.y));
+        // Read again now: opening the menu may have scrolled the page.
+        const now = await talk.boundingBox();
+        if (!now) throw new Error("Talk is on the page");
+        const overlap = Math.max(0, Math.min(now.y + now.height, menu.y + menu.height) - Math.max(now.y, menu.y));
         expect(overlap, "the menu opens below Talk").toBe(0);
       }
       await context.close();
