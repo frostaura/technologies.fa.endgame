@@ -159,7 +159,7 @@ describe("EmployeeView", () => {
     const row = rows[0] as HTMLElement;
     expect(row.textContent).toContain("Sent back: The home page shows a line…");
     expect(row.textContent).toContain("Requirement r2 is marked met, but its evidence names no call app call that was made.");
-    expect(row.textContent).toContain("Learned 4 times");
+    expect(row.textContent).toContain("· 4 times");
     expect(row.textContent).not.toMatch(/`|ab … e|api\/books|call_app|docs\/app\.md/);
     // The code behind it is technical mode's alone.
     expect(within(row).queryByRole("button", { name: "Show the evidence" })).toBeNull();

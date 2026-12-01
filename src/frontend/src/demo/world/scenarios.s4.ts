@@ -383,6 +383,25 @@ function memoryToTidy(w: World) {
   w.memoryChanges.push({ id: uuidFor("change:s4:court-four"), memoryId: gone, action: "removed", by: "person", userId: PEOPLE.owner.id, runId: null, detail: { title: "Court 4 is closed on Mondays", body: "Court 4 is closed every Monday for repairs.", why: "Court 4 reopened after the repairs." }, at: ago(12 * day) });
 }
 
+/**
+ * Kasper's memory as the real stack once wrote it (real-stack review 5, #1): the same "Sent back" lesson four times, its
+ * title cut mid-word by the harness, the evaluator's calls and a file name in its words. The page shows it once, counted,
+ * in plain words; technical mode keeps the evidence.
+ */
+function memoryAsWritten(w: World) {
+  quiet(w);
+  const kasper = emp(w, id.kasper);
+  const run = w.runs.find((r) => r.run.scope.startsWith(COURT) && r.run.status === "finished") ?? w.runs.find((r) => r.run.status === "finished");
+  const title = "Sent back: The booking page shows the minutes le ... [862 characters cut] ... e loaded. Update `docs/app.md` booking feature row to mention the minutes.";
+  ["GET api/bookings, POST api/bookings", "POST api/bookings, GET api/bookings", "GET api/bookings, POST api/bookings", "POST api/bookings, GET api/bookings"].forEach((calls, i) => {
+    const at = ago((i + 1) * 90);
+    const m: MemoryEntry = { id: uuidFor(`memory:s4:sent-back:${i}`), employeeId: kasper.id, scope: COURT, title, body: `Requirement r2 ("the minutes left show above the list") is marked met, but its evidence names no call_app call that was made (calls made: ${calls}).`, kind: "lesson", sourceRunId: run?.run.id ?? null, createdAt: at, updatedAt: at, lastReviewedAt: null, archived: false };
+    w.memory.unshift(m);
+    w.memoryChanges.unshift({ id: uuidFor(`change:s4:sent-back:${i}`), memoryId: m.id, action: "added", by: "employee", userId: null, runId: run?.run.id ?? null, detail: { title }, at });
+  });
+  kasper.memoryEntries = w.memory.filter((x) => x.employeeId === kasper.id && !x.archived).length;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Credits
 // ---------------------------------------------------------------------------------------------
@@ -565,6 +584,7 @@ const SCENARIOS_S4: [Scenario, ...string[]][] = [
   [{ name: "s4-released-with-memory", title: "Tomas, let go with his memory archived", apply: releasedWithMemory, route: "/employees/{employee}", featured: { ...FEATURED, employee: id.tomas } }],
   [{ name: "s4-employee-long-record", title: "Kasper after a long season: sixty memories and forty pieces of work", apply: longRecord, route: "/employees/{employee}", featured: FEATURED }],
   [{ name: "s4-memory-to-tidy", title: "Kasper's memory, with a note learned twice", apply: memoryToTidy, route: "/employees/{employee}", featured: FEATURED }],
+  [{ name: "s4-memory-as-written", title: "Kasper's memory as the Runner wrote it: one lesson sent back four times", apply: memoryAsWritten, route: "/employees/{employee}", featured: FEATURED }],
   [{ name: "s4-credits-at-zero", title: "The balance at exactly zero", apply: (w) => balance(w, 0), route: "/credits", featured: FEATURED }],
   [{ name: "s4-below-zero", title: "Below zero, inside the overdraft", apply: (w) => balance(w, -120), route: "/credits", featured: FEATURED }],
   [{ name: "s4-top-ups-waiting", title: "Five top-up requests already waiting", apply: topUpsWaiting, route: "/credits", featured: FEATURED }],

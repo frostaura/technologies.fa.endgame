@@ -1135,7 +1135,7 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           <MemoryWords body={entry.body} />
           <span className="text-xs text-ink-muted">
             {MEMORY_KIND[entry.kind]} · About {scopeName(tree, entry.scope || employee.scope)} · {pending ? "Saving…" : entryOrigin(entry, changes)}
-            {entry.times > 1 && <span data-memory-times={entry.times}>{` · Learned ${formatNumber(entry.times)} times`}</span>}
+            {entry.times > 1 && <span data-memory-times={entry.times}>{` · ${formatNumber(entry.times)} times`}</span>}
             {entry.sourceRunId && (
               <>
                 {" · "}
