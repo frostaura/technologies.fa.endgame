@@ -1,4 +1,3 @@
-import { timeAgo } from "@/lib/format";
 import { paths } from "@/lib/router";
 import { plainDetail } from "@/lib/plain";
 import type { NotificationItem } from "@/store/types";
@@ -223,6 +222,8 @@ export function byDay<T extends { createdAt: string }>(items: readonly T[], now:
 export function noticeTime(iso: string, now: Date = new Date()): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return iso;
-  const sameDay = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
-  return sameDay ? timeAgo(iso, now) : at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  // One way on every row: the clock, under its day's heading — "12 minutes ago" beside "08:36" read as two kinds of time
+  // (desktop 35). The bell's popover, which has no day headings, says how long ago.
+  void now;
+  return at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }

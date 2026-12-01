@@ -2,9 +2,9 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Failed, Loading, Skeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
-import { Stat, StatRow } from "@/components/ui/stat";
-import { formatNumber, formatTime } from "@/lib/format";
+import { PageHeader, SECTION, SIDE_TITLE, Updated } from "@/components/ui/page";
+import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
+import { formatNumber } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -68,11 +68,15 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
               : "FrostAura is told when a part stops answering. Until it is back, some work may wait."}
           {stale ? " The latest check failed, so this is the last answer that came." : ""}
         </p>
-        <StatRow cols={3} className="max-sm:grid-cols-1">
-          <Stat plain label="Parts answering" value={`${formatNumber(answering)} of ${formatNumber(total)}`} />
-          <Stat plain label="Not answering" value={formatNumber(total - answering)} tone={working ? "ink" : "bad"} />
-          <Stat plain label="Last checked" value={formatTime(status.checkedAt)} />
-        </StatRow>
+        {/* Two figures side by side at every width, and when it was asked as a line under them — never a clock set as the page's
+            biggest figure (small 47); red only for parts really not answering, never a red "0" (desktop 34). */}
+        <div className="flex flex-col gap-3">
+          <StatRow cols={2} className="max-w-xl">
+            <Stat plain label="Parts answering" value={total === 0 ? NO_VALUE : `${formatNumber(answering)} of ${formatNumber(total)}`} tone={total === 0 ? "muted" : "ink"} />
+            <Stat plain label="Not answering" value={total === 0 ? NO_VALUE : formatNumber(total - answering)} tone={total === 0 ? "muted" : total - answering > 0 ? "bad" : "ink"} />
+          </StatRow>
+          <Updated at={status.checkedAt} verb="Checked" className="text-sm text-ink-muted" />
+        </div>
       </section>
       {total > 0 && (
         // Each part by what it does for you, so the page answers "what is affected" and uses its width rather than ending on

@@ -293,7 +293,7 @@ describe("a notice's title and line as the house writes them (real-stack 19)", (
 describe("round four (real-stack 19–20)", () => {
   it("says a notice's time so its day group agrees: how long ago today, the time of day before", () => {
     const now = new Date(2026, 10, 28, 15, 0);
-    expect(noticeTime(new Date(2026, 10, 28, 12, 0).toISOString(), now)).toBe("3 hours ago");
+    expect(noticeTime(new Date(2026, 10, 28, 12, 0).toISOString(), now)).toBe("12:00");
     expect(noticeTime(new Date(2026, 10, 27, 9, 5).toISOString(), now)).toBe("09:05");
     expect(noticeTime(new Date(2026, 10, 26, 23, 40).toISOString(), now)).toBe("23:40");
   });
