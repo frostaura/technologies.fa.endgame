@@ -341,7 +341,7 @@ export function creditsView(world: World, scope: string): Credits {
     paceDays: 30,
     dailyAtPace: daily !== null ? Math.round(daily * 100) / 100 : null,
     budgets: lines,
-    estimates: { pieces: 23, withinPercent: 39, under: 17, over: 6, largestMissPercent: 64, typicalGapPercent: -38, typically: "under" },
+    estimates: estimatesIn(world, scope),
     notCharged: nc,
     overdraft: o
       ? {
@@ -356,6 +356,30 @@ export function creditsView(world: World, scope: string): Credits {
     heldCredits: round(held),
     available: round(balance + limit),
     neverToppedUp: neverToppedUp(world, org),
+  };
+}
+
+/**
+ * The estimates scored in a scope, from the work of the employees in it (`ReadModels.EstimatesAsync` reads the scored
+ * pieces of the scope's own runs): never another organisation's record (console-desktop 6 #31). Null before any.
+ */
+export function estimatesIn(world: World, scope: string): Credits["estimates"] {
+  const records = world.employees
+    .filter((e) => within(e.scope, scope))
+    .map((e) => world.trackRecords.find((t) => t.employeeId === e.id)?.estimates)
+    .filter((x): x is NonNullable<typeof x> => !!x && x.pieces > 0);
+  const pieces = records.reduce((n, r) => n + r.pieces, 0);
+  if (pieces === 0) return null;
+  const weighted = (f: (r: (typeof records)[number]) => number) => Math.round((records.reduce((n, r) => n + f(r) * r.pieces, 0) / pieces) * 10) / 10;
+  const gap = weighted((r) => r.typicalGapPercent ?? 0);
+  return {
+    pieces,
+    withinPercent: weighted((r) => r.withinPercent),
+    under: records.reduce((n, r) => n + r.under, 0),
+    over: records.reduce((n, r) => n + r.over, 0),
+    largestMissPercent: Math.max(...records.map((r) => r.largestMissPercent)),
+    typicalGapPercent: gap,
+    typically: Math.abs(gap) <= 10 ? "within" : gap < 0 ? "under" : "over",
   };
 }
 

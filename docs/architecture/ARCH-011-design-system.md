@@ -60,9 +60,9 @@ Text runs at a readable measure (`max-w-prose`) wherever it is a paragraph. `tou
 worked by touch (a coarse pointer, or the phone layouts): every control there is at least 44 px, on a
 tablet as on a phone (the demo suite walks every main screen at 375, 768, 834 and 1024 with touch).
 
-The header's balance is a neutral chip — "Credits", the figure, a small dot: green with room to spend, amber
-below zero, red only at a real limit (nothing left to spend, the overdraft included), grey for an organisation
-never topped up. Never a coloured pill. God mode is one slim bar (32 px; 44 where worked by touch) — "God mode",
+The header's balance is a neutral chip — "Credits", the figure, a small dot: green with room to spend, amber when at
+the last 30 days' pace it runs out within the month, red at or below zero, grey for an organisation never topped up
+(`balanceState`, `lib/balance.ts` — the one rule the dot and the Credits hero's figure both read). Never a coloured pill. God mode is one slim bar (32 px; 44 where worked by touch) — "God mode",
 the way out, and a chevron that expands what it means.
 
 ## Primitives
