@@ -260,6 +260,8 @@ test("a build waiting on its plan at 2560: the question and its answer side by s
 for (const width of [1280, 1920]) {
   test(`at ${width} asking to cancel moves nothing on the page: the request stays under the title (desktop 1)`, async ({ page }) => {
     await open(page, "build-running", width, 1000);
+    // Measure where the header settles, not where its rise-in catches it.
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => undefined))));
     const before = await page.getByTestId("run-request").boundingBox();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByText("Stop this work for good?")).toBeVisible();
