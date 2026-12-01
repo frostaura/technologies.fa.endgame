@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Hand, MessageSquarePlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/field";
 import { describeError } from "@/lib/queryState";
 import { TAP } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,8 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
   const [optimistic, setOptimistic] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Standing alone, the note is offered open (the thread has room for it); inside a card it is a press away, so the card stays short.
-  const [noting, setNoting] = useState(standalone);
+  // One design everywhere (conversation 24): the note is a press away, standing alone or in a card.
+  const [noting, setNoting] = useState(false);
   const [note, setNote] = useState("");
   const [whole, setWhole] = useState(false);
   const noteId = useId();
@@ -59,7 +60,9 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
       data-testid="approval-card"
       data-card-approval={standalone ? "standalone" : "in-card"}
       data-state={expired ? "expired" : undefined}
-      className="flex flex-col gap-2.5 border-t bg-ground px-4 pb-3.5 pt-3"
+      // In a card, the question stays in sight at the thread's foot while the card above it is read, so its title and
+      // Approve are on screen together even in a short pane (conversation 14).
+      className={cn("flex flex-col gap-2.5 border-t bg-ground px-4 pb-3.5 pt-3", !standalone && "sticky bottom-0 z-10")}
     >
       <h4 className={cn("flex items-start gap-2 font-sans text-base font-semibold leading-snug text-ink")} title={approval.question}>
         <Hand aria-hidden className="mt-0.5 size-4 shrink-0 text-warn-text" />
@@ -93,9 +96,10 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
               {noting && (
                 <div className="flex flex-col gap-1">
                   <label htmlFor={noteId} className="text-sm text-ink-body">
-                    {standalone ? "Add a note (optional)" : "A note that goes back with your answer"}
+                    A note that goes back with your answer
                   </label>
-                  <Input id={noteId} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} autoComplete="off" autoFocus={!standalone} />
+                  {/* Two lines to start, growing as it is typed: a note never scrolls sideways out of sight (conversation 25). */}
+                  <Textarea id={noteId} value={note} maxLength={2000} rows={2} onChange={(e) => setNote(e.target.value)} autoComplete="off" autoFocus className="max-h-32 resize-none [field-sizing:content]" />
                 </div>
               )}
               {/* On a phone the answer stays in reach above the bottom bar while the card is on screen. */}
@@ -111,7 +115,7 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
                   </Button>
                 )}
               </div>
-              <p className="text-xs text-ink-muted" data-declining="">
+              <p className="text-xs text-ink-muted [text-wrap:pretty]" data-declining="">
                 {words.declining}
               </p>
             </>

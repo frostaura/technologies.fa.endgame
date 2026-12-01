@@ -375,7 +375,8 @@ export function deriveWork(events: readonly RunEvent[], mode: Mode = "normal"): 
         part.tasks.push({ id: `${t.id}:${i}`, summary: t.summary, role: i === 0 ? "build" : "check", status: last ? t.status : "done", holder, holderKind: holderKinds.get(t.id) ?? "employee", note: last ? t.note : null });
       });
     } else part.tasks.push({ id: t.id, summary: t.summary, role, status: t.status, holder: t.holder, holderKind: t.holder ? (holderKinds.get(t.id) ?? "employee") : null, note: t.note });
-    if (t.status === "failed" && part.state !== "passed") part.state = "failed";
+    // A check that needs a person's look is not a failure, even where its task ended unsuccessfully (conversation 29).
+    if (t.status === "failed" && part.state !== "passed" && part.state !== "needs-look") part.state = "failed";
   }
   // A part whose builder holds its task and nothing else has said where it is: being worked on.
   for (const part of parts.values()) {

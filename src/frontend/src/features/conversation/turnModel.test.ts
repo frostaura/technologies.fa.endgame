@@ -71,3 +71,15 @@ describe("the card's figures (C-3, C-4, finding 39)", () => {
     expect(w.waitingSince).toBeNull();
   });
 });
+
+describe("when an answer was given (conversation 21)", () => {
+  it("is said in one style, today or any other day", async () => {
+    const { answeredAt } = await import("./turnModel");
+    const today = new Date();
+    today.setHours(14, 28, 0, 0);
+    const earlier = new Date(2026, 10, 27, 2, 28);
+    expect(answeredAt(today.toISOString())).toMatch(/^\d{1,2} \w{3,4}, 14:28$/);
+    expect(answeredAt(earlier.toISOString())).toBe("27 Nov, 02:28");
+    expect(answeredAt(null)).toBeNull();
+  });
+});

@@ -99,13 +99,13 @@ export function segmentsOf(replies: readonly SaidLine[], receipts: readonly Rece
   return out;
 }
 
-/** How long ago an answer was given, as a time of day for today and a date before. */
-export function answeredAt(at: string | null, now: Date = new Date()): string | null {
+/** When an answer was given, in one style whatever the day (conversation 21). */
+export function answeredAt(at: string | null): string | null {
   if (!at) return null;
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return null;
-  const sameDay = d.toDateString() === now.toDateString();
-  return sameDay ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  // One style everywhere (conversation 21): the day and month, then the time on the 24-hour clock — "27 Nov, 14:28".
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 /** A turn's run ended with nothing said for it — no reply and no notice — so the thread says so and offers to ask again. */

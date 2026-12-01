@@ -2,11 +2,10 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 /**
- * A picture sent in the conversation, seen large (real-stack 13): laid over the conversation pane itself — never over the
- * page beside it — on a dimmed ground, the picture whole at its own shape, its name above it, a way to open it in a new
+ * A picture in the conversation, seen large (real-stack 13): laid over the whole window on a dimmed ground — never
+ * squeezed into the pane's width (conversation 41) — the picture whole at its own shape, its name above it, a way to open it in a new
  * tab and one close. Escape, a press on the ground or the close shuts it; Escape goes no further, so the drawer or
  * the sheet the pane is in stays open. The focus is on the close while it is open and goes back to the picture after.
  */
@@ -32,9 +31,9 @@ export function Lightbox({ url, name, from, onClose }: { url: string; name: stri
       opener?.focus();
     };
   }, []);
-  const host = from?.closest<HTMLElement>("section[aria-label='Conversation']") ?? document.body;
+  void from;
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={name} data-lightbox="" className={cn("inset-0 z-40 flex flex-col bg-ink/80 motion-safe:animate-fade", host === document.body ? "fixed" : "absolute")} onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={name} data-lightbox="" className="fixed inset-0 z-50 flex flex-col bg-ink/80 motion-safe:animate-fade" onClick={onClose}>
       <div className="flex shrink-0 items-center gap-2 bg-surface px-4 py-2" onClick={(e) => e.stopPropagation()}>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={name}>
           {name}
@@ -51,6 +50,6 @@ export function Lightbox({ url, name, from, onClose }: { url: string; name: stri
         <img src={url} alt={name} className="max-h-full max-w-full rounded-xs bg-surface object-contain shadow-raised" onClick={(e) => e.stopPropagation()} />
       </div>
     </div>,
-    host,
+    document.body,
   );
 }

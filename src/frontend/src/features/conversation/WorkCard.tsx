@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowUpRight, Check, ChevronDown, Clock, Eye, History, LockKeyhole, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Clock, Eye, History, LockKeyhole, Pause, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Chip, PersonChip } from "@/components/ui/chip";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
@@ -14,12 +14,13 @@ import { paths } from "@/lib/router";
 import { TAP } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
-import { useGetAppQuery, useGetRunQuery } from "@/store/api";
+import { useGetAppQuery, useGetMeQuery, useGetRunQuery } from "@/store/api";
 import type { RunStatus } from "@/store/types";
 import { TryAgain } from "../runs/TryAgain";
 import { isTerminal } from "../runs/runModel";
 import { useRunStream } from "../runs/useRunStream";
 import { CardApproval } from "./CardApproval";
+import { answeredAt, receiptsOf, type Receipt } from "./turnModel";
 import { deriveWork, partStateLabel, sentenceCase, tallySentence, TASK_ROLE_LABEL, type PartState, type Researcher, type WorkPart, type WorkTask, type WorkView } from "./workModel";
 
 /**
@@ -51,6 +52,8 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
   const waiting = work.pending.length > 0 && !done;
   // Finished: the plan folds to its track, its toggle in the same place whether it is open or not (conversation 37).
   const toggle = done ? <PlanToggle open={planShown} onToggle={() => setPlanShown((s) => !s)} /> : null;
+  const receipts = useMemo(() => receiptsOf(log.events).filter((r) => r.answer === "approved" || r.answer === "rejected"), [log.events]);
+  const me = useGetMeQuery(undefined).data?.user.displayName ?? null;
 
   return (
     <article
@@ -59,7 +62,7 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
       data-work-card=""
       data-run={runId}
       data-status={status ?? "queued"}
-      className="flex w-full min-w-0 max-w-prose flex-col overflow-hidden rounded-md border bg-surface shadow-card"
+      className="flex w-full min-w-0 max-w-prose flex-col overflow-clip rounded-md border bg-surface shadow-card"
     >
       <header className="flex flex-col gap-2 border-b px-4 pb-3 pt-3.5">
         <div className="flex items-start gap-3">
@@ -96,6 +99,14 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
         {done && <Outcome work={work} runId={runId} status={status} research={research} />}
       </div>
 
+      {/* What was answered here stays said on the card: who answered, how, and the note (conversation 33). */}
+      {receipts.length > 0 && (
+        <ul aria-label="Answers given" className="flex flex-col gap-1.5 border-t px-4 py-2.5" data-card-receipts="">
+          {receipts.map((r) => (
+            <CardReceipt key={r.id} receipt={r} me={me} />
+          ))}
+        </ul>
+      )}
       {/* The question the work waits on is the card's own section, under the plan it is about. */}
       {!done &&
         work.pending.map((a) => (
@@ -108,6 +119,26 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
         </footer>
       )}
     </article>
+  );
+}
+
+/** An answer given on the card: Approved or Declined, by whom (you, when it was you), when, and the note. */
+function CardReceipt({ receipt, me }: { receipt: Receipt; me: string | null }) {
+  const approved = receipt.answer === "approved";
+  const by = receipt.by && receipt.by === me ? "you" : receipt.by;
+  const when = answeredAt(receipt.at);
+  return (
+    <li data-card-receipt={receipt.answer} className="flex items-start gap-2 text-xs text-ink-muted">
+      <span aria-hidden className={cn("mt-px flex size-4 shrink-0 items-center justify-center rounded-full", approved ? "bg-success-tint text-success-text" : "bg-quiet text-ink-muted")}>
+        {approved ? <Check className="size-3" strokeWidth={3} /> : <X className="size-3" strokeWidth={3} />}
+      </span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="font-semibold text-ink">{approved ? "Approved" : "Declined"}</span>
+        {by && ` by ${by}`}
+        {when && ` · ${when}`}
+        {receipt.note && <span className="italic"> · “{receipt.note}”</span>}
+      </span>
+    </li>
   );
 }
 
@@ -219,6 +250,14 @@ function Timing({ from, to, waitedMs, waitingSince }: { from: string | null; to:
   const worked = Math.max(0, end - Date.parse(from) - waited);
   // A figure that says nothing (a card restored with every step at one moment) is left out.
   if (!Number.isFinite(worked) || (to && worked < 1000 && waited < 1000)) return null;
+  // Nothing worked yet while it waits for you: only the wait is said, never a "Working 0 s" that reads as a stuck clock (conversation 31).
+  if (!to && worked < 1000)
+    return waited >= 1000 ? (
+      <span className="flex items-center gap-1 tabular-nums" data-timing="">
+        <Clock aria-hidden className="size-3.5 shrink-0" />
+        Waiting for you {span(waited)}
+      </span>
+    ) : null;
   return (
     <span className="flex items-center gap-1 tabular-nums" data-timing="">
       <Clock aria-hidden className="size-3.5 shrink-0" />
@@ -405,7 +444,7 @@ function Title({ title, asked }: { title: string; asked: string | null }) {
   const [all, setAll] = useState(false);
   return (
     <>
-      <h3 className="line-clamp-2 font-sans text-sm font-semibold leading-snug text-ink" title={title}>
+      <h3 className="line-clamp-3 font-sans text-sm font-semibold leading-snug text-ink" title={title}>
         {title}
       </h3>
       {asked && (
@@ -457,7 +496,7 @@ const StepperRow = memo(function StepperRow({ part, index, total, open, onOpen, 
       <div className={cn("flex min-w-0 flex-1 flex-col pb-1", open && "pb-3")}>
         {/* The part's name, then its state at the end of the same row: six parts stand as six rows (conversation 35). */}
         <button type="button" onClick={onOpen} aria-expanded={open} className="flex min-h-touch w-full items-start gap-2 py-1.5 text-left">
-          <span className={cn("line-clamp-2 min-w-0 flex-1 pt-0.5 text-sm", open ? "font-semibold text-ink" : "text-ink-body")} title={part.label}>
+          <span className={cn("min-w-0 flex-1 break-words pt-0.5 text-sm", open ? "font-semibold text-ink" : "text-ink-body")}>
             <span className="sr-only">
               Part {index + 1} of {total}:{" "}
             </span>
@@ -597,14 +636,15 @@ function Researchers({ researchers, stacked, paused, toggle }: { researchers: Re
           {toggle}
         </span>
       </div>
-      <ul className={cn("grid gap-2", columns)} data-researchers={stacked ? "rows" : "tiles"}>
+      <ul className={cn("grid gap-x-4 gap-y-1", columns)} data-researchers={stacked ? "rows" : "tiles"}>
         {researchers.map((r) => {
           // While the work waits for an answer nobody is searching: the ring stands still (conversation 39a).
           const spinning = r.state === "working" && !paused;
           return (
-            <li key={r.id} data-researcher={r.state} className={cn("flex min-w-0 gap-2 rounded-xs border bg-surface px-3 py-2", stacked ? "flex-row items-start" : "flex-col", spinning && "border-primary-line")}>
-              <span aria-hidden className={cn("relative flex size-5 shrink-0 items-center justify-center rounded-full border-2", r.state === "working" ? (spinning ? "border-primary-line text-primary" : "border-border-strong") : r.state === "done" ? "border-success bg-success text-primary-ink" : "border-attention bg-attention text-primary-ink")}>
-                {spinning ? <StateIcon state="working" /> : r.state === "done" ? <Check className="size-3" strokeWidth={3} /> : r.state === "stopped" ? <X className="size-3" strokeWidth={3} /> : null}
+            // A row like the plan's steps — a node and its words, no box of its own — so nothing reads as an option to pick (conversation 28).
+            <li key={r.id} data-researcher={r.state} className="flex min-w-0 items-start gap-3 py-1">
+              <span aria-hidden className={cn("relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2", r.state === "working" ? (spinning ? "border-primary-line bg-surface text-primary" : "border-border-strong bg-quiet text-ink-muted") : r.state === "done" ? "border-success bg-success text-primary-ink" : "border-attention bg-attention text-primary-ink")}>
+                {spinning ? <StateIcon state="working" /> : r.state === "working" ? <Pause className="size-3" strokeWidth={3} /> : r.state === "done" ? <Check className="size-3.5" strokeWidth={3} /> : r.state === "stopped" ? <X className="size-3.5" strokeWidth={3} /> : null}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 {/* Never cut to a fragment: two lines in a row, three in a tile (conversation 39j). */}
@@ -653,11 +693,22 @@ function Outcome({ work, runId, status, research }: { work: WorkView; runId: str
   const retry = (failed || cancelled) && run?.canTryAgain;
   const failedAt = work.parts.findIndex((p) => p.state === "failed");
   const failedPart = failedAt >= 0 ? work.parts[failedAt] : undefined;
+  // A part stopped because its check needs a person's look did not fail: it is said in amber, apart from a failure (conversation 29).
+  const lookAt = failedPart ? -1 : work.parts.findIndex((p) => p.state === "needs-look");
+  const lookPart = lookAt >= 0 ? work.parts[lookAt] : undefined;
   // "Cancelled." said again under a card whose tag already says Cancelled says nothing.
   const restates = cancelled && !!outcome && /^(?:this work was )?cancelled\.?$/i.test(outcome.trim());
   return (
     <section aria-label="How it ended" data-result={status ?? ""} className="flex flex-col gap-2.5">
-      {failed ? (
+      {failed && lookPart ? (
+        <div role="note" data-needs-look="" className="flex gap-2.5 rounded-xs border border-warn bg-warn-tint px-3 py-2.5">
+          <Eye aria-hidden className="mt-0.5 size-4 shrink-0 text-warn-text" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="text-sm font-semibold text-warn-text">{`Part ${lookAt + 1} of ${work.parts.length} needs a look: ${lookPart.label}`}</p>
+            {outcome && <p className="text-sm text-ink-body">{outcome}</p>}
+          </div>
+        </div>
+      ) : failed ? (
         <div role="note" data-failure="" className="flex gap-2.5 rounded-xs border border-attention-line bg-attention-wash px-3 py-2.5">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-attention-text" />
           <div className="flex min-w-0 flex-col gap-1">
