@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
  * and the value is "—" or the bare figure. Values are set in the body face with tabular lining
  * figures, so columns of numbers line up and the display face's hooked "1" never reaches a figure.
  *
- * In a {@link StatRow} every tile has the same slots in the same places: label, value, caption, meter (reserved
- * in every tile when any tile in the row has one). Captions therefore start on one line, directly under their figures.
+ * In a {@link StatRow} every tile has the same slots in the same places: label, value, caption, then a meter where the
+ * tile has one, held to the tile's foot. Captions therefore start on one line, directly under their figures, and meters
+ * side by side stand on one line; nothing is reserved in a tile with no meter, so it leaves no hole.
  *
  * Two looks only: boxed (a tile of its own) and `plain` (in a hero or a card already drawn). A value is
  * NEVER cut with an ellipsis: when its slot is too narrow its type steps down until it fits. A label wraps
@@ -32,7 +33,7 @@ export const STAT_VALUE = {
   xl: "text-5xl max-sm:text-4xl",
 } as const;
 
-const RowContext = createContext<{ meters: boolean; harmonise: () => void } | null>(null);
+const RowContext = createContext<{ harmonise: () => void } | null>(null);
 
 /** "—": what a figure slot shows when there is nothing measured to show. */
 export const NO_VALUE = "—";
@@ -66,7 +67,6 @@ export function Stat({
   testId?: string;
 }) {
   const row = useContext(RowContext);
-  const reserve = meter != null || row?.meters;
   const valueRef = useFitValue(row?.harmonise);
   const labelRef = useFitWords();
   return (
@@ -97,9 +97,9 @@ export function Stat({
           {caption}
         </span>
       )}
-      {reserve && (
-        <span data-stat-meter="" aria-hidden={meter == null} className="mt-auto flex h-4 items-center">
-          {meter != null && <Meter {...meter} />}
+      {meter != null && (
+        <span data-stat-meter="" className="mt-auto flex h-4 items-center">
+          <Meter {...meter} />
         </span>
       )}
     </div>
@@ -202,12 +202,11 @@ function balanced(cols: keyof typeof COLS, n: number): string | null {
 }
 
 /**
- * A row of figure tiles with a fixed number of equal slots. `meters`: some tile in the row has a meter,
- * so every tile keeps its place and the captions stay aligned. Tiles side by side keep their labels the same height —
+ * A row of figure tiles with a fixed number of equal slots. Tiles side by side keep their labels the same height —
  * the label that wraps to two lines makes room on the others — so their figures stand on one line. An odd number of
  * tiles never leaves one alone on a line (see {@link balanced}); a page that sets its own columns keeps them.
  */
-export function StatRow({ cols, meters = false, label, className, children }: { cols: keyof typeof COLS; meters?: boolean; label?: string; className?: string; children: ReactNode }) {
+export function StatRow({ cols, label, className, children }: { cols: keyof typeof COLS; label?: string; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   useLevelLabels(ref);
   const harmonise = useCallback(() => harmoniseValues(ref.current), []);
@@ -216,7 +215,7 @@ export function StatRow({ cols, meters = false, label, className, children }: { 
   const n = Children.toArray(children).filter((c) => !(isValidElement<{ className?: string }>(c) && /\bcol-span-full\b/.test(c.props.className ?? ""))).length;
   const own = className && /\bgrid-cols-/.test(className) ? null : balanced(cols, n);
   return (
-    <RowContext.Provider value={{ meters, harmonise }}>
+    <RowContext.Provider value={{ harmonise }}>
       <section ref={ref} data-stat-row="" aria-label={label} className={cn("grid items-stretch gap-3 sm:gap-4", COLS[cols], own, className)}>
         {children}
       </section>

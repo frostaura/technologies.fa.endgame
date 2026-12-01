@@ -18,22 +18,23 @@ describe("a figure's caption", () => {
 
   it("sits directly under its figure, the meter last at the tile's foot, so a caption that wraps moves nothing above it", () => {
     render(
-      <StatRow cols={2} meters>
+      <StatRow cols={2}>
         <Stat label="Spent" value="188" caption="188 of 1,500 this month, a long line" meter={{ value: 12.5, label: "12.5% of the budget" }} />
         <Stat label="Left" value="1,312" caption="Short" />
       </StatRow>,
     );
-    for (const tile of screen.getAllByText(/^(Spent|Left)$/).map((l) => l.parentElement as HTMLElement)) {
-      const slots = [...tile.children];
-      // Label, value, caption, the meter's reserved place: the same slots in the same order in every tile, and no hole
-      // between a figure and its caption (console-small #33).
-      expect(slots).toHaveLength(4);
-      expect(slots[1]?.hasAttribute("data-stat-value")).toBe(true);
-      expect(slots[2]?.hasAttribute("data-stat-caption")).toBe(true);
-      expect(slots[3]?.hasAttribute("data-stat-meter")).toBe(true);
-      // Held to the tile's foot, so meters side by side stand on one line whatever their captions wrap to.
-      expect(slots[3]?.className).toContain("mt-auto");
+    const [spent, left] = screen.getAllByText(/^(Spent|Left)$/).map((l) => [...(l.parentElement as HTMLElement).children]);
+    // Label, value, caption in every tile, the caption straight under the figure — no hole between them (console-small #33).
+    for (const slots of [spent, left]) {
+      expect(slots?.[1]?.hasAttribute("data-stat-value")).toBe(true);
+      expect(slots?.[2]?.hasAttribute("data-stat-caption")).toBe(true);
     }
+    // The meter last, held to the tile's foot so meters side by side stand on one line whatever their captions wrap to;
+    // a tile with no meter reserves nothing for one, so it leaves no hole either.
+    expect(spent).toHaveLength(4);
+    expect(spent?.[3]?.hasAttribute("data-stat-meter")).toBe(true);
+    expect(spent?.[3]?.className).toContain("mt-auto");
+    expect(left).toHaveLength(3);
   });
 });
 
