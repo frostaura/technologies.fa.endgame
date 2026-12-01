@@ -564,20 +564,20 @@ Shared vocabulary used below:
 - **Who:** any member (Viewer and above) at organisation level.
 - **Level:** Foundation
 - **Learn first:** sign-in.
-- **What you learn:** everything is paid in credits, split into AI work and hosting, and the balance says how long it lasts at this month's pace.
+- **What you learn:** everything is paid in credits, split into AI work and hosting, and the balance says how long it lasts at the last 30 days' pace.
 - **Starts at:** the balance in the header — a neutral chip reading "Credits", the figure and a small dot (green with room to spend, amber below zero, red only when nothing is left to spend, overdraft included, grey if never topped up), read out as "<n> credits left" — which opens `/credits`; on a phone, **Credits** in the bottom bar, with the balance as a badge on its icon. Also "See credits" on a run, or a budget, credits or overdraft notification.
 - **Needs:** a named organisation.
 - **Steps:**
   1. While the organisation has never been topped up (`neverToppedUp`), a note above the banner reads "This organisation has not been given credits yet: FrostAura adds them when you ask. Until then, work starts and then waits before it spends anything." with **"Ask for a top-up"**, which goes to "Asking for more".
   2. The banner reads "Credits left" (or "Below zero"), with the balance and a pace line:
-     - "At this month’s pace, about <n> months."
-     - "At this month’s pace, it runs out within the month."
-     - "Nothing spent yet this month, so there is no pace to project."
+     - "At the last <d> days’ pace (<c> credits a day), about <n> months." — the balance ÷ the average daily spend over the last 30 days (or the days since the first spend, with at least 7), in 30-day months.
+     - "At the last <d> days’ pace (<c> credits a day), it runs out within the month."
+     - "Not enough spending yet to say how long it lasts." (less than 7 days of spending, or nothing spent in the last 30 days)
      - at exactly 0, with an overdraft: "Nothing is left above zero. Work carries on into the overdraft, down to <n> credits below zero; the next top-up settles it."
      - at exactly 0, with none: "Nothing is left to spend, and there is no overdraft, so work waits for a top-up."
      - "You are below zero. <n> credits more can be spent before work stops; the next top-up settles the debt first."
      - "You are below zero, at your limit. Work is paused until a top-up settles the debt."
-  3. Three figures follow: "Spent this month", "On AI work", "On hosting" (on a phone, three across as "This month", "AI work", "Hosting").
+  3. Three figures follow: "Spent this month" (its caption names the days it covers: "1 Dec so far", "1–15 Dec"), "On AI work", "On hosting" (on a phone, three across as "This month", "AI work", "Hosting"). Every figure labelled "this month" — these, the budgets, the repairs not charged and the estimates scored — is read from the first of the calendar month (UTC).
   4. Below the budgets (CRED-02) — beside them, on a screen 1,600 wide or more — the month's two figures (CRED-04) and "Top-ups": every top-up made, with its note, its date and the amount signed, "+3,000".
 - **You know it worked when:** the balance and the three figures are shown.
 - **Variations and refusals:**

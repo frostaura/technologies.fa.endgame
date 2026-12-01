@@ -28,7 +28,7 @@
       "kind": "demo",
       "highlight": {
         "selector": "section[aria-label='Balance']",
-        "note": "The balance, and how long it lasts at this month’s pace."
+        "note": "The balance, and how long it lasts at the last 30 days’ pace."
       }
     },
     {
@@ -59,8 +59,8 @@
           "step": 1,
           "kind": "demo",
           "highlight": {
-            "text": "At this month’s pace, it runs out within the month.",
-            "note": "38 credits left at this month's pace: less than a month, said as such."
+            "text": "it runs out within the month.",
+            "note": "38 credits left at the last 30 days' pace: less than a month, said as such."
           }
         }
       ]
