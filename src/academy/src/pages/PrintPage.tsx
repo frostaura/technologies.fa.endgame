@@ -17,7 +17,17 @@ interface Paper {
   whole: boolean;
   width?: number;
   font?: number;
+  /** The edges its crop cuts something on: the picture fades out there, so it reads as running on, never as sliced. */
+  cut?: string;
 }
+
+/** The fade over each cut edge of a picture: into the paper, a band wide enough to read as "it goes on". */
+const FADE: Record<string, string> = {
+  t: "inset-x-0 top-0 h-8 bg-gradient-to-b",
+  r: "inset-y-0 right-0 w-12 bg-gradient-to-l",
+  b: "inset-x-0 bottom-0 h-8 bg-gradient-to-t",
+  l: "inset-y-0 left-0 w-12 bg-gradient-to-r",
+};
 
 /** The page numbers each flow landed on, set by `tools/render-pdf.ts` on its second pass (`window.__pages`). */
 function pagesOf(): Record<string, number> {
@@ -41,7 +51,14 @@ function paperImage(flowId: string, key: number | string, own?: string): Paper |
 const printedMm = (pic: Paper) => (pic.width ? pic.width * printMmPerPx(pic.width, pic.font ?? 0) : undefined);
 function Shot({ pic, alt }: { pic: Paper; alt: string }) {
   const mm = printedMm(pic);
-  return <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} rounded-xs border`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" />;
+  const img = <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} block rounded-xs border`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" />;
+  if (!pic.cut) return img;
+  return (
+    <span className="relative inline-block max-w-full align-top" data-cut={pic.cut}>
+      {img}
+      {[...pic.cut].map((e) => <span key={e} aria-hidden="true" className={`pointer-events-none absolute from-surface to-transparent ${FADE[e] ?? ""}`} />)}
+    </span>
+  );
 }
 
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
@@ -66,12 +83,20 @@ function Words({ line }: { line: string }) {
  */
 function Code({ text }: { text: string }) {
   const lines = text.split("\n");
-  // A block whose every line fits the column needs no hanging indents: one run of text, as the
-  // tagged PDF carries it most cheaply. (About 90 characters of this type fit across the column.)
-  if (lines.every((l) => l.length <= 88)) return <pre className="mt-2 whitespace-pre-wrap break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">{text}</pre>;
+  // A block whose every line fits the column needs no hanging indents: each line as written.
+  // (About 90 characters of this type fit across the column.) A block that fits on a page is never
+  // split: it moves whole to the next page. One longer than a page is cut between two of its lines,
+  // its box closed and opened again on each side of the cut (src/index.css), and says so first
+  // (`tools/render-pdf.ts`).
+  if (lines.every((l) => l.length <= 88))
+    return (
+      <pre className="mt-2 break-inside-avoid break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code" data-pack="code">
+        {lines.map((line, i) => <span key={i} className="block whitespace-pre-wrap">{line || "\u00a0"}</span>)}
+      </pre>
+    );
   // Longer lines hang under their own indent and wrap only between words.
   return (
-    <pre className="mt-2 break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code">
+    <pre className="mt-2 break-inside-avoid break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code" data-pack="code">
       {lines.map((line, i) => {
         const indent = line.length - line.trimStart().length;
         return (
@@ -182,15 +207,24 @@ export function PrintPage({ operator }: { operator: boolean }) {
                   <div className="min-w-0 flex-1 text-sm">
                     <Inline text={st.text} plainIds />
                     {st.children.length > 0 && <Blocks blocks={st.children} />}
-                    {caption && found && <p className="mt-2 text-xs text-ink-muted"><Inline text={caption} plainIds /></p>}
+                    {/* The picture's own caption goes with the picture (below); with no picture printed here (the step before's already shows it), it closes the words. */}
+                    {caption && found && !pic && <p className="mt-2 text-xs text-ink-muted"><Inline text={caption} plainIds /></p>}
                   </div>
                 </div>
               );
               // What the step shows, always under its words and set in from the step's number, so
               // every step reads the same way: its picture, or its terminal, request, code or e-mail.
               const media = pic ? <Shot pic={pic} alt={alt} /> : sc && !found ? <PrintMedia step={sc} /> : null;
-              // A picture never splits; a long block of code may run on between its lines.
-              const under = media ? <div className={`pl-9 ${pic ? "break-inside-avoid" : ""}`}>{media}</div> : null;
+              // A picture never splits, and its caption travels with it: the line that says what it shows sits
+              // over it in the same block, so the two never part across a page. The step's own words may end a
+              // page with the picture opening the next; `tools/print-pack.ts` draws a picture a little smaller
+              // where that keeps it on the page it would leave a hole on.
+              const under = media ? (
+                <div className={`pl-9 ${pic ? "break-inside-avoid" : ""}`}>
+                  {pic && caption && <p className="mb-2 text-xs text-ink-muted"><Inline text={caption} plainIds /></p>}
+                  {media}
+                </div>
+              ) : null;
               return {
                 item: (
                   <li key={st.n} className="space-y-2">
@@ -241,9 +275,10 @@ export function PrintPage({ operator }: { operator: boolean }) {
                     {variations.length > 1 && <ul className="mt-3 space-y-3">{variations.slice(1)}</ul>}
                   </div>
                 )}
-                {/* As on the site: a light card, a hairline, the one accent for its eyebrow; never alone at the top of a page. */}
+                {/* As on the site: a light card, a hairline, the one accent for its eyebrow. It may open a page — its eyebrow says what it is —
+                    rather than drag the step before it over and leave that page half empty. */}
                 {f.workedWhen && (
-                  <div className="mt-5 break-before-avoid break-inside-avoid rounded-md border bg-surface p-4">
+                  <div className="mt-5 break-inside-avoid rounded-md border bg-surface p-4">
                     <p className="text-eyebrow font-semibold uppercase text-primary">You know it worked when</p>
                     <p className="mt-1 text-sm text-ink-body"><Inline text={f.workedWhen} plainIds /></p>
                   </div>

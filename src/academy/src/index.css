@@ -169,6 +169,11 @@
   .print-doc [class~="font-display"] {
     font-family: "Space Grotesk Print", "Inter Print", "Helvetica Neue", Arial, sans-serif;
   }
+  /* A block of code cut by a page keeps its ground, padding and corners on both sides of the cut: never a flat edge. */
+  .print-doc pre {
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
   .print-doc var {
     @apply border-0 bg-transparent p-0 not-italic text-ink-body;
     font-family: "Inter Print", "Helvetica Neue", Arial, sans-serif;

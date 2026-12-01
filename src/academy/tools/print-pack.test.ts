@@ -1,0 +1,42 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { BIG_HOLE_FLOOR, fill, SHRINK_FLOOR, SLACK, type Placed } from "./print-pack.ts";
+
+const box = { top: 53, bottom: 1070 };
+
+describe("filling the print version's pages (round five: 42)", () => {
+  it("draws a moved block's picture a little smaller so it stays on the page it left a hole on", () => {
+    // The block before ends at 700: a hole of 370 (less the 16 between them). The block is 380 tall with a 360 picture.
+    const blocks: Placed[] = [{ page: 3, top: 300, height: 400, after: 0 }, { page: 4, top: 53, height: 380, picture: 360, after: 16 }];
+    const scale = fill(blocks, box).shrink[1];
+    expect(scale).toBeDefined();
+    expect(scale).toBeGreaterThanOrEqual(SHRINK_FLOOR);
+    // Drawn small enough to fit the hole with the slack to spare.
+    expect(380 - 360 * (1 - (scale ?? 1))).toBeLessThanOrEqual(1070 - 700 - 16 - SLACK + 1);
+  });
+
+  it("leaves a block whole on the next page when its picture would have to shrink past the floor", () => {
+    const blocks: Placed[] = [{ page: 3, top: 300, height: 500, after: 0 }, { page: 4, top: 53, height: 500, picture: 300, after: 16 }];
+    expect(fill(blocks, box).shrink).toEqual({});
+  });
+
+  it("judges only a block moved straight after the one before: not one that starts lower, one with content between, or one without a picture", () => {
+    const prev: Placed = { page: 3, top: 300, height: 450, after: 0 };
+    expect(fill([prev, { page: 4, top: 200, height: 360, picture: 300, after: 16 }], box).shrink).toEqual({});
+    expect(fill([prev, { page: 4, top: 53, height: 360, picture: 300, after: 200 }], box).shrink).toEqual({});
+    expect(fill([prev, { page: 4, top: 53, height: 360, after: 16 }], box).shrink).toEqual({});
+  });
+
+  it("lets a block of code run on across a page rather than leave a big hole, and moves it whole when the hole is small (43)", () => {
+    const code = (after: number): Placed => ({ page: 4, top: 53, height: 600, code: true, after });
+    expect(fill([{ page: 3, top: 300, height: 300, after: 0 }, code(16)], box).runOn).toEqual([1]);
+    expect(fill([{ page: 3, top: 300, height: 600, after: 0 }, code(16)], box).runOn).toEqual([]);
+  });
+
+  it("draws a picture down to the big-hole floor rather than leave a third of a page empty, and no further", () => {
+    // The block before ends at 600: a hole of 454, over a third of the page. A 520-tall block with a 500 picture needs 0.84… fine; one that needs 0.70 is not.
+    const prev: Placed = { page: 3, top: 300, height: 300, after: 0 };
+    expect(fill([prev, { page: 4, top: 53, height: 540, picture: 500, after: 16 }], box).shrink[1]).toBeGreaterThanOrEqual(BIG_HOLE_FLOOR);
+    expect(fill([prev, { page: 4, top: 53, height: 620, picture: 500, after: 16 }], box).shrink).toEqual({});
+  });
+});

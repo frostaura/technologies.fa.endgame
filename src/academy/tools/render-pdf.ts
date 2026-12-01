@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { chromium, type Page } from "@playwright/test";
 import { serve } from "./serve.ts";
 import { pack } from "./pdf-pack.ts";
+import { fill, type Filling, type Placed } from "./print-pack.ts";
 import { roles } from "../../frontend/src/lib/tokens.ts";
 
 /**
@@ -129,7 +130,103 @@ const FACE = `<style>@font-face{font-family:"Inter Print";src:url(${face}) forma
 const HEADER = (title: string) => `${FACE}<div style="width:100%;font:11px 'Inter Print','Helvetica Neue',Arial,sans-serif;color:${muted};padding:0 12mm">${title}</div>`;
 const FOOTER = `${FACE}<div style="width:100%;font:11px 'Inter Print','Helvetica Neue',Arial,sans-serif;color:${muted};padding:0 12mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`;
 
-async function render(page: Page, route: string, title: string): Promise<Buffer> {
+/** A4's height and width in CSS pixels, and its content box: the `@page` margins of src/index.css (14 mm top and bottom), which Chromium honours over the PDF's own. */
+const PAGE = { width: Math.round((210 * 96) / 25.4), height: (297 * 96) / 25.4 };
+export const CONTENT = { top: (14 * 96) / 25.4, bottom: ((297 - 14) * 96) / 25.4 };
+
+/**
+ * Where Chromium put each target of a link: `pk-<n>` → its page (1-based) and its top on that page,
+ * in CSS pixels from the page's top edge, read from the named destinations it writes
+ * (`/pk-12 [40 0 R /XYZ 0 812.5 0]`, the height in points from the page's foot).
+ */
+export function targets(pdf: Buffer): Record<string, { page: number; top: number }> {
+  const objs = objects(pdf);
+  const index = new Map(pageList(objs).map((p, i) => [p, i + 1]));
+  const out: Record<string, { page: number; top: number }> = {};
+  const pageHeightPt = 841.89;
+  for (const body of objs.values()) {
+    for (const m of body.matchAll(/(?:\/|\()(pk-\d+)\)?\s*(?:\[\s*(\d+) 0 R\s*\/XYZ\s+[-\d.]+\s+([-\d.]+)|(\d+) 0 R)/g)) {
+      let ref = m[2];
+      let y = m[3];
+      if (!ref && m[4]) {
+        const arr = /\[\s*(\d+) 0 R\s*\/XYZ\s+[-\d.]+\s+([-\d.]+)/.exec(objs.get(Number(m[4])) ?? "");
+        ref = arr?.[1];
+        y = arr?.[2];
+      }
+      const page = ref ? index.get(Number(ref)) : undefined;
+      if (page && m[1] && y !== undefined) out[m[1]] = { page, top: ((pageHeightPt - Number(y)) * 96) / 72 };
+    }
+  }
+  return out;
+}
+
+/**
+ * Prepares the print version for paper, the same way on every render so the page numbers read on
+ * one are the pages of the next: names every block that must not split `pk-<n>` (and, with
+ * `links`, adds a link to each, out of sight, so Chromium writes where each landed), draws the
+ * pictures `shrink` says smaller, and puts the cue on a block of code too tall for any page.
+ * Returns each block's height, its picture's height and its gap after the one before.
+ */
+async function prepare(page: Page, filling: Filling, links: boolean): Promise<{ height: number; picture?: number; code?: boolean; after: number }[]> {
+  return page.evaluate(
+    ([shrinkBy, runOn, withLinks, pageContent]) => {
+      const doc = document.querySelector(".print-doc");
+      if (!doc) return [];
+      const avoid = (el: Element) => getComputedStyle(el).breakInside === "avoid";
+      const els = [...doc.querySelectorAll<HTMLElement>("*")].filter((el) => {
+        if (!avoid(el)) return false;
+        for (let up = el.parentElement; up && up !== doc; up = up.parentElement) if (avoid(up)) return false;
+        return true;
+      });
+      for (const [i, scale] of Object.entries(shrinkBy)) {
+        const img = els[Number(i)]?.querySelector("img");
+        if (img) img.style.width = `${(img.getBoundingClientRect().width * scale).toFixed(2)}px`;
+      }
+      // A block of code longer than a page, or one let run on rather than leave a hole, is cut by the printer between its lines: it says so first.
+      for (const i of runOn) {
+        const pre = els[i];
+        if (pre?.matches("pre[data-pack=code]")) pre.setAttribute("data-run-on", "");
+      }
+      for (const pre of doc.querySelectorAll<HTMLElement>("pre[data-pack=code]")) {
+        if (pre.hasAttribute("data-run-on") || pre.getBoundingClientRect().height > pageContent) pre.style.breakInside = "auto";
+        if (pre.style.breakInside === "auto" && !pre.previousElementSibling?.matches("[data-cue]")) {
+          const cue = document.createElement("p");
+          cue.setAttribute("data-cue", "");
+          cue.className = "mt-2 text-xs italic text-ink-muted";
+          cue.textContent = "This block runs on to the next page.";
+          pre.before(cue);
+        }
+      }
+      const list = withLinks ? document.createElement("div") : null;
+      const out = els.map((el, i) => {
+        el.setAttribute("data-pk", String(i));
+        if (!el.id) el.id = `pk-${i}`;
+        if (list) {
+          const a = document.createElement("a");
+          a.href = `#${el.id}`;
+          a.textContent = ".";
+          list.appendChild(a);
+        }
+        const r = el.getBoundingClientRect();
+        const prev = els[i - 1]?.getBoundingClientRect();
+        const imgs = el.querySelectorAll("img");
+        const img = imgs[0];
+        return { height: r.height, ...(imgs.length === 1 && img ? { picture: img.getBoundingClientRect().height } : {}), ...(el.matches("pre[data-pack=code]") ? { code: true } : {}), after: prev ? r.top - prev.bottom : 0 };
+      });
+      if (list) {
+        // On the first page, under everything else and too faint to see: only the throwaway first render carries it.
+        list.setAttribute("style", "position:absolute;left:0;top:0;width:4px;height:4px;overflow:hidden;opacity:0.01;font-size:1px");
+        doc.appendChild(list);
+      }
+      return out;
+    },
+    [filling.shrink, filling.runOn, links, CONTENT.bottom - CONTENT.top] as const,
+  );
+}
+
+async function render(page: Page, route: string, title: string, filling: Filling, links: boolean): Promise<{ pdf: Buffer; blocks: { id: string; height: number; picture?: number; code?: boolean; after: number }[] }> {
+  // The page's width and height, so the print layout is measured as it prints and a block sized to the screen (the cover) as the page it fills.
+  await page.setViewportSize({ width: PAGE.width, height: Math.floor(CONTENT.bottom - CONTENT.top) });
   await page.goto(`http://127.0.0.1:${port}/academy/${route}`);
   await page.waitForSelector("html[data-print=ready]");
   await page.emulateMedia({ media: "print" });
@@ -138,8 +235,11 @@ async function render(page: Page, route: string, title: string): Promise<Buffer>
   await page.evaluate(async () => {
     await Promise.all([...document.fonts].filter((f) => f.family.replace(/"/g, "").endsWith(" Print")).map((f) => f.load()));
     await document.fonts.ready;
+    await Promise.all([...document.images].map((i) => (i.complete ? undefined : i.decode().catch(() => undefined))));
   });
-  return page.pdf({
+  const measured = await prepare(page, filling, links);
+  const ids = await page.evaluate(() => [...document.querySelectorAll("[data-pk]")].map((el) => el.id));
+  const pdf = await page.pdf({
     format: "A4",
     printBackground: true,
     margin: { top: "16mm", bottom: "16mm" },
@@ -149,6 +249,7 @@ async function render(page: Page, route: string, title: string): Promise<Buffer>
     outline: true,
     tagged: true,
   });
+  return { pdf, blocks: measured.map((m, i) => ({ id: ids[i] ?? "", ...m })) };
 }
 
 async function main() {
@@ -159,19 +260,35 @@ async function main() {
       ["#/print", "academy.pdf", "The Endgame Academy"],
       ["#/print/operator", "operator-handbook.pdf", "The Endgame operator handbook · FrostAura only"],
     ] as const) {
-      const page = await browser.newPage();
       const errors: string[] = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      // The numbers are known only once laid out: render, read where each flow landed, render again with them.
-      const first = await render(page, route, title);
-      const pages = flowPages(first);
-      // A fresh page for the second pass: the numbers are in place before the print version first renders.
-      const second = await browser.newPage();
-      second.on("pageerror", (e) => errors.push(e.message));
-      await second.addInitScript((p) => ((window as unknown as { __pages?: Record<string, number> }).__pages = p), pages);
-      // Its small objects packed into compressed object streams: the structure a screen reader reads costs a fraction of the bytes (tools/pdf-pack.ts).
-      const pdf = pack(await render(second, route, title));
-      await second.close();
+      const fresh = async (pages?: Record<string, number>) => {
+        const p = await browser.newPage();
+        p.on("pageerror", (e) => errors.push(e.message));
+        if (pages) await p.addInitScript((n) => ((window as unknown as { __pages?: Record<string, number> }).__pages = n), pages);
+        return p;
+      };
+      // 1. Where every block lands as it stands: each is a link target, so the PDF says its page and place.
+      const one = await fresh();
+      const first = await render(one, route, title, { shrink: {}, runOn: [] }, true);
+      await one.close();
+      const at = targets(first.pdf);
+      const placed: Placed[] = first.blocks.map((b) => ({ ...b, page: at[b.id]?.page ?? 0, top: at[b.id]?.top ?? 0 }));
+      // The foot of a page's content as this printer sets it (its footer takes a little of the margin): the lowest
+      // a block ended on any page, among the five lowest so one odd block cannot move it.
+      const ends = placed.filter((p) => p.page > 0).map((p) => p.top + p.height).sort((x, y) => y - x);
+      const box = { top: CONTENT.top, bottom: Math.min(CONTENT.bottom, (ends[4] ?? CONTENT.bottom) + 2) };
+      const filling = fill(placed, box);
+      // 2. The pictures that leave a hole drawn smaller; where each flow now starts.
+      const two = await fresh();
+      const second = await render(two, route, title, filling, false);
+      await two.close();
+      const pages = flowPages(second.pdf);
+      // 3. The same, with the contents' page numbers in place. Its small objects packed into compressed
+      // object streams: the structure a screen reader reads costs a fraction of the bytes (tools/pdf-pack.ts).
+      const three = await fresh(pages);
+      const final = await render(three, route, title, filling, false);
+      await three.close();
+      const pdf = pack(final.pdf);
       writeFileSync(path.join(dir, file), pdf);
       if (errors.length) throw new Error(`${file}: ${errors.join("; ")}`);
       // A download, not a payload: the academy holds itself to its budget rather than creeping past it.
@@ -180,8 +297,7 @@ async function main() {
       const { type3, embedded } = fonts(pdf);
       if (type3) throw new Error(`${file} draws ${type3} font${type3 === 1 ? "" : "s"} as Type 3 pictures, so its text reads back in fragments: set that text in a static print face (src/index.css, tools/print-fonts.py)`);
       const { pages: count, bookmarks } = summary(pdf);
-      process.stdout.write(`Rendered ${path.join(path.relative(process.cwd(), dir), file)}: ${(pdf.length / 1e6).toFixed(1)} MB, ${count} pages, ${bookmarks} bookmarks, ${Object.keys(pages).length} flows with page numbers, fonts ${embedded.join(", ")}\n`);
-      await page.close();
+      process.stdout.write(`Rendered ${path.join(path.relative(process.cwd(), dir), file)}: ${(pdf.length / 1e6).toFixed(1)} MB, ${count} pages (${summary(first.pdf).pages} before filling), ${bookmarks} bookmarks, ${Object.keys(pages).length} flows with page numbers; ${Object.keys(filling.shrink).length} pictures drawn smaller to fill a page, ${filling.runOn.length} blocks of code run on rather than leave a hole; fonts ${embedded.join(", ")}\n`);
     }
   } finally {
     await browser.close();
