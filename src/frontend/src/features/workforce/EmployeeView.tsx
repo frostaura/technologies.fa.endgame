@@ -51,7 +51,7 @@ import { namesFor } from "../home/treeModel";
 import { useAppDispatch } from "@/store";
 import { JobFields } from "./JobFields";
 import { GROWING } from "./layout";
-import { foldRepeats, memoryBody, memoryTitle, splitMemory } from "./memoryText";
+import { foldRepeats, isEngineering, memoryBody, memoryGist, memoryTitle, splitMemory } from "./memoryText";
 import {
   MEMORY_KIND,
   MEMORY_KINDS,
@@ -993,7 +993,7 @@ function MemoryPanel({ employee, tree }: { employee: Employee; tree: Tree | unde
   // A lesson learned again shows once, counted, whether the server counted it or it was written before it did.
   const all = useMemo(() => (view.kind === "loaded" ? foldRepeats(view.data) : []), [view]);
   const words = search.trim().toLowerCase();
-  const found = all.filter((e) => (!kind || e.kind === kind) && (!words || `${e.title} ${e.body}`.toLowerCase().includes(words)));
+  const found = all.filter((e) => (!kind || e.kind === kind) && (!words || `${e.title} ${e.body} ${memoryGist(e.title, e.body, e.gist)}`.toLowerCase().includes(words)));
   // A long memory shows its newest entries and "Show all", so the page never runs to a wall of cards.
   const entries = useShowAll(found, 10, "entries");
   const kinds = MEMORY_KINDS.filter((k) => all.some((e) => e.kind === k));
@@ -1140,10 +1140,7 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           from the row's own edge, never a box offset under the button that opened it. */}
       <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-1", editing && "hidden")}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
-          <span className="font-semibold" title={memoryTitle(entry.title) !== entry.title ? entry.title : undefined}>
-            {memoryTitle(entry.title)}
-          </span>
-          <MemoryWords body={entry.body} />
+          <MemoryHeadline entry={entry} />
           <span className="text-xs text-ink-muted">
             {MEMORY_KIND[entry.kind]} · About {scopeName(tree, entry.scope || employee.scope)} · {pending ? "Saving…" : entryOrigin(entry, changes)}
             {entry.times > 1 && <span data-memory-times={entry.times}>{` · ${formatNumber(entry.times)} times`}</span>}
@@ -1158,8 +1155,8 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           </span>
         </div>
         {editable && !pending && !removing && !editing && (
-          <span className="-my-1 flex shrink-0 gap-1">
-            <Button size="sm" variant="quiet" data-memory-action="correct" onClick={() => setEditing(true)}>
+          <span className="-my-1 flex shrink-0 gap-2">
+            <Button size="sm" variant="secondary" data-memory-action="correct" onClick={() => setEditing(true)}>
               Correct
             </Button>
             <Button size="sm" variant="danger-outline" onClick={() => setRemoving(true)}>
@@ -1192,6 +1189,38 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * What an entry says (real-stack review 6, #10). Normal mode is one plain line a person who is not an engineer
+ * understands — the gist the server stored, or worked out on read for an entry kept from before — with the entry's
+ * words under it only when they are plain too; the note as written (its title, its words and any evidence) is
+ * Technical mode's.
+ */
+function MemoryHeadline({ entry }: { entry: MemoryEntry }) {
+  const technical = useAppSelector((s) => s.ui.mode) === "technical";
+  const gist = useMemo(() => memoryGist(entry.title, entry.body, entry.gist), [entry.title, entry.body, entry.gist]);
+  const plainBody = useMemo(() => {
+    const words = memoryBody(entry.body);
+    return words && !isEngineering(entry.body) && words.replace(/\.$/, "") !== gist ? words : null;
+  }, [entry.body, gist]);
+  if (technical)
+    return (
+      <>
+        <span data-memory-title className="font-semibold" title={memoryTitle(entry.title) !== entry.title ? entry.title : undefined}>
+          {memoryTitle(entry.title)}
+        </span>
+        <MemoryWords body={entry.body} />
+      </>
+    );
+  return (
+    <>
+      <span data-memory-gist className="font-semibold">
+        {gist}
+      </span>
+      {plainBody && <MemoryWords body={entry.body} />}
+    </>
   );
 }
 

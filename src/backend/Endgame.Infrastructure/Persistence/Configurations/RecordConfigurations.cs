@@ -212,6 +212,7 @@ internal sealed class EmployeeMemoryConfiguration : IEntityTypeConfiguration<Emp
         builder.Property(m => m.EmployeeId).HasColumnName("employee_id");
         builder.Property(m => m.Title).HasColumnName("title").HasMaxLength(WorkforceLimits.MaxMemoryTitle);
         builder.Property(m => m.Body).HasColumnName("body");
+        builder.Property(m => m.Gist).HasColumnName("gist").HasMaxLength(WorkforceLimits.MaxMemoryTitle);
         builder.Property(m => m.Kind).HasColumnName("kind").HasMaxLength(20);
         builder.Property(m => m.SourceRunId).HasColumnName("source_run_id");
         builder.Property(m => m.CreatedAt).HasColumnName("created_at");

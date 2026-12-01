@@ -23,7 +23,8 @@ public sealed record MemoryEntryView(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? LastReviewedAt,
     bool Archived,
-    int Times = 1);
+    int Times = 1,
+    string Gist = "");
 
 /// <summary>One line of the memory's change log.</summary>
 public sealed record MemoryChangeView(Guid Id, Guid? MemoryId, string Action, string By, Guid? UserId, Guid? RunId, JsonNode? Detail, DateTimeOffset At);
@@ -156,6 +157,7 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
                 EmployeeId = employeeId,
                 Title = title,
                 Body = body,
+                Gist = MemoryText.Gist(title, body),
                 Kind = kind,
                 SourceRunId = runId,
                 CreatedAt = now,
@@ -278,6 +280,7 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
                 EmployeeId = employeeId,
                 Title = title,
                 Body = body,
+                Gist = MemoryText.Gist(title, body),
                 Kind = kind,
                 SourceRunId = runId,
                 CreatedAt = now,
@@ -409,6 +412,7 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
         };
         row.Title = t;
         row.Body = b;
+        row.Gist = MemoryText.Gist(t, b);
         row.Kind = k;
         row.UpdatedAt = now;
         return detail;
@@ -457,7 +461,11 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
         At = at,
     };
 
-    /// <summary>Served as a person reads it (MemoryText) — entries kept from before that rule too.</summary>
+    /// <summary>
+    /// Served as a person reads it (MemoryText) — entries kept from before that rule too: the note as written (Technical
+    /// mode) and its one plain line (Normal mode), worked out here for an entry stored before the gist was.
+    /// </summary>
     public static MemoryEntryView View(EmployeeMemoryRecord m, string scope) => new(
-        m.Id, m.EmployeeId, scope, MemoryText.Readable(m.Title), MemoryText.Readable(m.Body), m.Kind, m.SourceRunId, m.CreatedAt, m.UpdatedAt, m.LastReviewedAt, m.ArchivedAt is not null, Math.Max(1, m.Times));
+        m.Id, m.EmployeeId, scope, MemoryText.Readable(m.Title), MemoryText.Readable(m.Body), m.Kind, m.SourceRunId, m.CreatedAt, m.UpdatedAt, m.LastReviewedAt, m.ArchivedAt is not null, Math.Max(1, m.Times),
+        m.Gist is { Length: > 0 } gist ? gist : MemoryText.Gist(m.Title, m.Body));
 }

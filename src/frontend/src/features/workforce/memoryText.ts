@@ -191,3 +191,53 @@ export function foldRepeats<T extends { kind: string; scope: string; title: stri
   }
   return out;
 }
+
+/** The most characters a gist keeps: one line on the employee page (as `MemoryText.GistRoom`). */
+const GIST_ROOM = 120;
+
+/** Words a person outside the work would not follow: tools, commands, code names, paths (as `MemoryText.Engineering`). */
+const JARGON =
+  /\b(?:git|commits?|rebase|repo(?:sitory)?|branch(?:es)?|x?unit|vitest|jest|playwright|npm|npx|dotnet|csproj|stdout|stderr|tmp|api|apis|endpoints?|json|sql|http|https|localhost|docker|containers?|workspaces?|front-end|back-end|frontend|backend|ui|css|regex|null|async|r\d+|call app|stack trace|env)\b/i;
+const CODE_NAME = /\b[A-Z][a-z]+[A-Z]\w*|\b[a-z]+[A-Z]\w*|\w\(|[\w.-]+@[\w-]+\.\w+|(?:^|\s)--?[a-z]|\+/;
+const PATHISH = /(?<![\w/])\/?[\w.-]+(?:\/[\w.{}-]+){2,}\/?|(?<![\w/<])\/[\w.-]+\/[\w.{}-]+|\b(?:GET|POST|PUT|PATCH|DELETE)\s+\/?[\w.{}-]+/;
+
+/** Whether words carry engineering a person outside the work would not follow. */
+export function isEngineering(text: string): boolean {
+  return JARGON.test(text) || /\bHEAD\b/.test(text) || CODE_NAME.test(text) || PATHISH.test(text);
+}
+
+/** What a note is about, by the words it uses, said as a person would; the most mentioned wins, ties in this order. */
+const TOPICS: [RegExp[], string][] = [
+  [[/\b(?:x?unit tests?|tests?|vitest|playwright|jest|assert\w*|drivers?|fixtures?|proofs?|prove[sd]?|checker)\b/gi], "Prove a change works in the running app before calling it done"],
+  [[/\b(?:requirements?|evidence|r\d+|marked met)\b/gi], "Show proof that each requirement is met before marking it done"],
+  [[/\b(?:git|commits?|branch(?:es)?|merge[sd]?|rebase[sd]?|repo(?:sitory)?|send-back|sent back)\b/gi, /\bHEAD\b/g], "Check what is already done before redoing work that was sent back"],
+  [[/\b(?:progress notes|notes|bullets|PROGRESS)\b/gi], "Keep the working notes short and tidy"],
+  [[/\b(?:npm|dotnet|builds?|compiles?|packages?|dependency|dependencies|lint)\b/gi], "Make sure the app builds cleanly before handing it over"],
+  [[/\b(?:api|endpoints?|database|sql|migrations?|seed|seeded|schema)\b/gi], "Check how the app keeps and serves its data"],
+];
+
+const firstSentence = (text: string) => {
+  const m = /[.!?](?=\s|$)/.exec(text);
+  return m ? text.slice(0, m.index + 1) : text;
+};
+
+/**
+ * What a memory says in one plain line a person who is not an engineer understands (real-stack review 6, #10): Normal
+ * mode shows this, Technical mode the note as written. The server stores it (`MemoryText.Gist`); an entry stored before
+ * that, or the demo's, has it worked out here the same way — its title when plain and whole, else its body's first
+ * sentence when plain, else what the note is about, said in words.
+ */
+export function memoryGist(title: string, body: string, gist?: string | null): string {
+  if (gist && gist.trim()) return gist.trim();
+  const t = sentences(plainWords(title), GIST_ROOM, 1).replace(/\.$/, "");
+  if (t && !t.endsWith("…") && !isEngineering(t) && !isEngineering(readable(title))) return t;
+  const b = sentences(plainWords(body), GIST_ROOM, 1);
+  if (b && !isEngineering(b) && !isEngineering(firstSentence(readable(body)))) return b.replace(/\.$/, "");
+  const text = `${title} ${body}`;
+  let best: { gist: string; hits: number } | null = null;
+  for (const [words, said] of TOPICS) {
+    const hits = words.reduce((n, w) => n + (text.match(w)?.length ?? 0), 0);
+    if (hits > (best?.hits ?? 0)) best = { gist: said, hits };
+  }
+  return best?.gist ?? "A technical note on how the work is done here";
+}

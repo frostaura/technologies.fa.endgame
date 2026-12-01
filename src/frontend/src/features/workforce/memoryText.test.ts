@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evidenceText, foldRepeats, isMachineText, joinCut, memoryBody, memoryTitle, readable, splitMemory } from "./memoryText";
+import { evidenceText, foldRepeats, isEngineering, isMachineText, joinCut, memoryBody, memoryGist, memoryTitle, readable, splitMemory } from "./memoryText";
 
 // The shape the real stack wrote (real-stack 50): BuildWorkflow's "Sent back" lesson, cut by the harness.
 const TITLE = "Sent back: The trip leader sees a readin ... [862 characters cut] ... rst responsive layout with large tap targets and full-width cards for phone use.";
@@ -86,5 +86,41 @@ describe("a memory that reads like a person wrote it (real-stack review 5, #1)",
     const fact = { ...theo("GET api/books", "f"), kind: "fact" };
     const folded = foldRepeats([theo("GET api/books, POST api/books", "1"), theo("POST api/books, GET api/books", "2"), other, theo("POST api/books, GET api/books", "3"), { ...theo("GET api/books", "4"), times: 2 }, fact]);
     expect(folded.map((e) => [e.id, e.times])).toEqual([["1", 5], ["o", 1], ["f", 1]]);
+  });
+});
+
+describe("a memory's one plain line (real-stack review 6, #10)", () => {
+  // Theo's four entries as the real stack served them; the same inputs as MemoryDistilTests' gist theory.
+  const cases: [string, string, string][] = [
+    [
+      "Recreated workspace may already contain the feature",
+      "When the workspace is recreated from the last commit after a send-back, the feature (and its repair commits) may already be at HEAD: check git log and the files before rebuilding.",
+      "Check what is already done before redoing work that was sent back",
+    ],
+    ["Sent back: The home page shows a line…", 'Requirement r2 ("as a line above the list") is marked met, but its evidence names no call app call that was made.', "Show proof that each requirement is met before marking it done"],
+    ["The progress notes accumulates truncated bullets", 'The progress notes keeps accumulating truncated bullets under "Next" from summarised sessions.', "The progress notes accumulates truncated bullets"],
+    [
+      "Proving a front-end-only change in the running app",
+      'For a UI-only plan item, the running-app proof that lands is two throwaway drivers, both removed before the commit: an xUnit test using EndgameAppFactory + CreateClientFor("ada@example.test") that drives every API part and writes its report to /tmp, and a temporary Vitest file that mounts the real page over the exact running data.',
+      "Prove a change works in the running app before calling it done",
+    ],
+  ];
+
+  it.each(cases)("says %s plainly", (title, body, gist) => {
+    const said = memoryGist(title, body);
+    expect(said).toBe(gist);
+    expect(isEngineering(said)).toBe(false);
+    expect(said.length).toBeLessThanOrEqual(120);
+  });
+
+  it("prefers the gist the server stored", () => {
+    expect(memoryGist("x", "y", "Courts are sold in minutes")).toBe("Courts are sold in minutes");
+  });
+
+  it("keeps a plain entry's own title, gives a cut title way to a plain body, and names a note it cannot say plainly", () => {
+    expect(memoryGist("Bookings are in minutes", "Courts are sold by playing minutes, never credits.")).toBe("Bookings are in minutes");
+    expect(memoryGist("Sent back: The home page shows a line…", "The count line was missing above the list.")).toBe("The count line was missing above the list");
+    expect(memoryGist("Use AsNoTracking", "Call AsNoTracking() on every read-only query.")).toBe("A technical note on how the work is done here");
+    expect(memoryGist("The head of the club signs off each trip", "Ask them first.")).toBe("The head of the club signs off each trip");
   });
 });

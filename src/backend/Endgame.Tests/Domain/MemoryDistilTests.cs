@@ -113,4 +113,63 @@ public sealed class MemoryDistilTests
         var row = new EmployeeMemoryRecord { Id = Guid.NewGuid(), Kind = MemoryKinds.Lesson, Title = "t", Body = "b", Times = 4 };
         Assert.Equal(4, MemoryService.View(row, "frostaura").Times);
     }
+
+    // Theo's four entries as the real stack served them (real-stack review 6, #10 — engineering text in Normal mode).
+    private const string WorkspaceTitle = "Recreated workspace may already contain the feature";
+    private const string WorkspaceBody = "When the workspace is recreated from the last commit after a send-back, the feature (and its repair commits) may already be at HEAD: check git log and the files before rebuilding.";
+    private const string SentBackCut = "Sent back: The home page shows a line…";
+    private const string SentBackBody = "Requirement r2 (\"as a line above the list\") is marked met, but its evidence names no call app call that was made.";
+    private const string ProgressTitle = "The progress notes accumulates truncated bullets";
+    private const string ProgressBody = "The progress notes keeps accumulating truncated bullets under \"Next\" from summarised sessions.";
+    private const string ProvingTitle = "Proving a front-end-only change in the running app";
+    private const string ProvingBody = "For a UI-only plan item, the running-app proof that lands is two throwaway drivers, both removed before the commit: an xUnit test using EndgameAppFactory + CreateClientFor(\"ada@example.test\") that drives every API part and writes its report to /tmp, and a temporary Vitest file that mounts the real page over the exact running data.";
+
+    [Theory]
+    [InlineData(WorkspaceTitle, WorkspaceBody, "Check what is already done before redoing work that was sent back")]
+    [InlineData(SentBackCut, SentBackBody, "Show proof that each requirement is met before marking it done")]
+    [InlineData(ProgressTitle, ProgressBody, "The progress notes accumulates truncated bullets")]
+    [InlineData(ProvingTitle, ProvingBody, "Prove a change works in the running app before calling it done")]
+    public void A_gist_is_one_plain_line_with_no_engineering_in_it(string title, string body, string gist)
+    {
+        var said = MemoryText.Gist(title, body);
+        Assert.Equal(gist, said);
+        Assert.True(said.Length <= MemoryText.GistRoom);
+        foreach (var word in new[] { "HEAD", "git", "xUnit", "Vitest", "/tmp", "EndgameAppFactory", "CreateClientFor", "r2", "commit", "workspace", "UI" })
+        {
+            Assert.DoesNotContain(word, said.Split(' ', ':', '.', ','), StringComparer.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_plain_entry_is_its_own_gist() =>
+        Assert.Equal("Bookings are in minutes", MemoryText.Gist("Bookings are in minutes", "Courts are sold by playing minutes, never credits."));
+
+    [Fact]
+    public void A_cut_title_gives_way_to_a_plain_body() =>
+        Assert.Equal("The count line was missing above the list", MemoryText.Gist(SentBackCut, "The count line was missing above the list."));
+
+    [Fact]
+    public void A_note_with_nothing_plain_and_no_known_subject_says_what_kind_of_note_it_is() =>
+        Assert.Equal("A technical note on how the work is done here", MemoryText.Gist("Use AsNoTracking", "Call AsNoTracking() on every read-only query."));
+
+    [Fact]
+    public void Head_in_a_sentence_is_a_word_not_the_branch() =>
+        Assert.Equal("The head of the club signs off each trip", MemoryText.Gist("The head of the club signs off each trip", "Ask them first."));
+
+    [Fact]
+    public void An_entry_stored_before_the_gist_is_served_with_one_worked_out_on_read()
+    {
+        var row = new EmployeeMemoryRecord { Id = Guid.NewGuid(), Kind = MemoryKinds.Lesson, Title = WorkspaceTitle, Body = WorkspaceBody, Gist = null };
+        var view = MemoryService.View(row, "frostaura");
+        Assert.Equal("Check what is already done before redoing work that was sent back", view.Gist);
+        // The note as written stays whole for Technical mode.
+        Assert.Equal(WorkspaceBody, view.Body);
+    }
+
+    [Fact]
+    public void A_stored_gist_is_served_as_stored()
+    {
+        var row = new EmployeeMemoryRecord { Id = Guid.NewGuid(), Kind = MemoryKinds.Fact, Title = "t", Body = "b", Gist = "Courts are sold in minutes" };
+        Assert.Equal("Courts are sold in minutes", MemoryService.View(row, "frostaura").Gist);
+    }
 }

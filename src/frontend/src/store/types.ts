@@ -810,6 +810,8 @@ export interface MemoryEntry {
   archived: boolean;
   /** How many times it was learned: a lesson learned again is counted here, not written twice. Absent from older servers. */
   times?: number;
+  /** What it says in one plain line, for Normal mode (`MemoryText.Gist`). Absent from older servers: worked out on read. */
+  gist?: string;
 }
 
 export type MemoryAction = "added" | "corrected" | "merged" | "removed" | "archived" | "restored" | "reviewed" | "repeated";
