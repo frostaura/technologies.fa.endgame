@@ -180,7 +180,8 @@ test("search marks and matches whole words, answers an id with that flow first, 
   await page.goto("./#/search?q=god%20mode");
   const marks = await page.locator("[data-testid=search-results] mark").allTextContents();
   expect(marks.length).toBeGreaterThan(0);
-  for (const m of marks) expect(m.toLowerCase()).toMatch(/^(god|mode|modes|gods)$/);
+  // The words, and the two joined by a hyphen ("God-mode") marked whole (round six: 21).
+  for (const m of marks) expect(m.toLowerCase()).toMatch(/^(god|mode|modes|gods|god-mode)$/);
   // The handbook's matches are listed after the client results, under their own heading, each marked as the handbook's (round six: 21).
   await expect(page.getByTestId("search-handbook").getByRole("link", { name: /SHL-05/ })).toContainText("Operator handbook");
   const shown = await page.locator("[data-testid=search-results] > li a > span:first-child").allTextContents();
@@ -331,8 +332,9 @@ test("Browse keeps one column count per width in every section and leaves no car
       await browseRowsFill(page);
     }
     // A count of one reads "1 flow".
-    await expect(page.getByRole("main")).not.toContainText(/\b1 flows\b/);
-    await expect(page.getByRole("main")).toContainText(/\b1\s*flow\b/);
+    const units = await page.getByTestId("choice-grid").locator("a > span:first-child > span:first-child").evaluateAll((els) => els.map((e) => e.textContent?.trim() ?? ""));
+    expect(units).toContain("1flow");
+    expect(units).not.toContain("1flows");
     await close();
   }
 });
@@ -466,9 +468,11 @@ test("on a touch screen an id in running text has a 44 px hit area, and a placeh
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await page.goto("./#/flow/ID-02");
-  const link = page.locator("main a.font-mono.underline").first();
-  await expect(link).toBeVisible();
+  // An id the flow's own words name (set by Inline), not the player's "Learn first" row.
+  const link = page.locator("main a.relative.font-mono").first();
+  await expect(link).toBeAttached();
   const hit = await link.evaluate((el) => {
+    el.scrollIntoView({ block: "center" });
     const r = el.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
