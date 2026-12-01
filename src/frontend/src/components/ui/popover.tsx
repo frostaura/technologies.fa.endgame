@@ -147,7 +147,8 @@ function place(trigger: HTMLElement | null, el: HTMLElement | null, align: "star
   const room = Math.max(96, up ? above : below);
   const style: CSSProperties = {
     left,
-    ...(natural > room ? { maxHeight: Math.round(room) } : {}),
+    // The room it has is its cap, set here over the menu's own half-a-screen, so a menu that fits is never cut short.
+    maxHeight: Math.round(room),
     ...(up ? { bottom: Math.round(vh - r.top + gap) } : { top: Math.round(r.bottom + gap) }),
   };
   return { side: up ? "above" : "below", style };
