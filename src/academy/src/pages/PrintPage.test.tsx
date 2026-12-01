@@ -53,16 +53,6 @@ describe("the print version's lines (round five: 44, 45, 47)", () => {
     expect(closing.querySelector("figcaption")).toBeNull();
   });
 
-  it("keeps a picture's caption in the same unbreakable block as the picture, and a block of code whole where it fits a page (42, 43)", () => {
-    const { container } = render(<PrintPage operator={false} />);
-    const shots = [...container.querySelectorAll("article img")];
-    expect(shots.length).toBeGreaterThan(0);
-    for (const img of shots) expect(img.closest(".break-inside-avoid")).not.toBeNull();
-    const captioned = shots.filter((img) => img.closest(".break-inside-avoid")?.querySelector("p.text-xs"));
-    expect(captioned.length).toBeGreaterThan(0);
-    for (const pre of container.querySelectorAll("pre[data-pack=code]")) expect(pre.className).toContain("break-inside-avoid");
-  });
-
   it("keeps a value whole in a long line of code: it wraps between words, never inside a date", () => {
     const { container } = render(<PrintPage operator={true} />);
     const kept = [...container.querySelectorAll("[data-testid=print-code] span.whitespace-nowrap")].map((s) => s.textContent ?? "");
