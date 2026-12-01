@@ -218,7 +218,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
         <Stat
           label="Repairs not charged"
           value={headlineCredits(trackRecord.repairsNotCharged.credits)}
-          caption={trackRecord.repairsNotCharged.calls > 0 ? plural(trackRecord.repairsNotCharged.calls, "repair") : "No repairs of its own work"}
+          caption={trackRecord.repairsNotCharged.calls > 0 ? plural(trackRecord.repairsNotCharged.calls, "repair") : "None needed"}
         />
         <Stat label="Cost so far" value={headlineCredits(costs.toDate)} caption={costLine(costs, job.monthlyCreditLimit)} />
         {estimates ? (
