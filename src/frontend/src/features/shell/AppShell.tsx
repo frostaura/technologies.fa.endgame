@@ -163,7 +163,11 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
   // Read only for a page that names its scope: the pages that do already read the tree, so this is the same cached read.
   const tree = useActiveTree({ skip: !scope });
-  const orgCrumb = org ? { label: org.name, href: home } : null;
+  // A scope in another organisation the person belongs to (an app of their second organisation) starts the trail at THAT
+  // organisation, by its name, never at the one the switcher is on.
+  const scopeOrg = scope?.split("/")[0];
+  const otherOrg = scopeOrg && org && scopeOrg !== org.slug ? me?.memberships.find((m) => m.organisationSlug === scopeOrg) : undefined;
+  const orgCrumb = otherOrg && scopeOrg ? { label: otherOrg.organisationName, href: paths.homeOf(scopeOrg) } : org ? { label: org.name, href: home } : null;
   const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, (p) => paths.manage(p, active.entered ? org?.slug : undefined)), crumbs) : crumbs;
   const trail = normaliseCrumbs(given, orgCrumb);
   const pageTrail = normaliseCrumbs(given, orgCrumb, true);
