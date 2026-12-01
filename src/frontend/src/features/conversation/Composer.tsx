@@ -328,7 +328,9 @@ export function Composer(p: ComposerProps) {
         <div
           className={cn(
             // Opaque, its own shadow and edge say it is above the thread: nothing behind it is dimmed or shows through (conversation 34, 35).
-            "absolute bottom-full z-30 mb-2 flex flex-col border bg-surface shadow-raised",
+            // Docked, 8 px off the composer; a phone's or a tablet's sheet sits flush on it, so no thread shows between (conversation 33).
+            "absolute bottom-full z-30 flex flex-col border bg-surface shadow-raised",
+            sheetLike ? "mb-0" : "mb-2",
             // Clipped, never a scroll box itself: focusing a switch inside must scroll only the list (TALK-20).
             panel && !open ? "overflow-clip" : "overflow-y-auto",
             // On a phone or a tablet: a sheet the conversation's width, rising from the composer.

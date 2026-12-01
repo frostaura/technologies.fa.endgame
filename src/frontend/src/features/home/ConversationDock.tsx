@@ -749,7 +749,8 @@ function CollapsedRail({ selection, name, live, busy, runIds, onOpen }: { select
         onClick={onOpen}
         aria-label={`Open the conversation with ${name}${waiting ? ": an answer is waiting for you" : unread ? ": a new reply" : ""}${busy > 0 ? `, ${busy} at work here` : ""}`}
         title={`Talk to ${name}`}
-        className="flex h-full w-full flex-col items-center gap-3 py-4 text-ink-muted hover:bg-ground hover:text-ink"
+        // Pressable all over: a hover tint that reads against the white rail, as the thread's suggestion rows do (conversation 32).
+        className="flex h-full w-full flex-col items-center gap-3 py-4 text-ink-muted transition-colors hover:bg-primary-tint hover:text-ink motion-reduce:transition-none"
       >
         <span className="relative">
           <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="sm" shape={selection.kind === "employee" ? "round" : "square"} />
