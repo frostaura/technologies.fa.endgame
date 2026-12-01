@@ -168,8 +168,8 @@ export function DemoFrame({
           data-testid="frame-shield"
           data-offer={offer || undefined}
         >
-          <span className={`pointer-events-none absolute inset-0 transition-colors duration-200 group-focus-visible:bg-ink/25 ${offer ? "bg-ink/25" : "bg-ink/0"}`} aria-hidden="true" />
-          <span className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-primary-ink shadow-raised transition-opacity duration-200 group-focus-visible:opacity-100 ${offer ? "opacity-100" : "opacity-0"}`} aria-hidden="true">
+          {/* The offer is a small pill at the frame's foot: no veil over the console, so nothing the step shows is covered (frame #32). */}
+          <span className={`pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-primary-ink shadow-raised transition-opacity duration-200 group-focus-visible:opacity-100 ${offer ? "opacity-100" : "opacity-0"}`} aria-hidden="true">
             Try it yourself
           </span>
         </button>

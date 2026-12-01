@@ -22,7 +22,7 @@ import { sentence } from "../content/text.ts";
 import { variationScript } from "../content/scripts.ts";
 import { stepOf } from "../bridge/player.ts";
 import { Stage, type PlayerMode, type StageStatus } from "../stage/Stage.tsx";
-import { DESK_MOST, fitFrame, PLAYER } from "../stage/geometry.ts";
+import { BESIDE_GAP, DESK_MOST, fitFrame, PHONE_MOST, PLAYER } from "../stage/geometry.ts";
 import type { StepScript } from "../content/scripts.ts";
 import { Sheet } from "../components/Sheet.tsx";
 import { DoneTick, DoneToggle } from "../components/DoneToggle.tsx";
@@ -32,6 +32,8 @@ import { NotFound } from "./NotFound.tsx";
 
 /** How long a step must be on screen to count as seen: long enough to read that it is there, not a flick past. */
 const SEEN_AFTER_MS = 800;
+/** The caption card's width beside a phone's console in the side-by-side player. */
+const PHONE_CAPTION = 320;
 /** The height of the controls fixed to the foot of a phone or tablet held upright (a 44 px row, its padding and edge). */
 const PHONE_BAR = 64;
 
@@ -310,15 +312,19 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
-    // A phone's console beside the steps (a window under 1,100 px, a flow about the phone) sits beside its caption: the grid's own columns.
-    if (!desk || !grid || !total || device !== "desk") {
+    if (!desk || !grid || !total) {
       setFrameW(null);
       return;
     }
     const measure = () => {
       const column = grid.querySelector<HTMLElement>('[data-testid="frame-column"]');
       const h = (column?.getBoundingClientRect().height ?? 0) - PLAYER.bar - PLAYER.barGap;
-      if (h > 0) setFrameW(fitFrame({ width: 100_000, height: h }, device, DESK_MOST).width);
+      if (h <= 0) return;
+      // A phone's console beside the steps (a window under 1,100 px, a flow about the phone): the
+      // column is the phone and its caption card, and the steps column takes the rest — never a
+      // wide empty middle with the caption floating at its top (frame #3).
+      if (device === "phone") setFrameW(fitFrame({ width: 100_000, height: h }, "phone", PHONE_MOST).width + BESIDE_GAP + PHONE_CAPTION);
+      else setFrameW(fitFrame({ width: 100_000, height: h }, device, DESK_MOST).width);
     };
     measure();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
@@ -384,7 +390,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   // The next flow is always another flow: never the one being read, done or not.
   const next = nextInPath(progress, f.level ? track(f.level) : undefined, catalogue, f.id);
 
-  const endClass = `${ui.primary} w-full min-w-0 px-3`;
+  const endClass = `${ui.primary} w-full min-w-0 !px-3`;
   // The last step's button says the same at every size: "Finish" (which brings in "You know it
   // worked when"), then — once pressed — "Next flow", which names the flow in its accessible name.
   const end = finishedHere && next ? (
@@ -686,7 +692,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
           </header>
           {resumeLine}
           <div className="grid gap-10 lg:grid-cols-2">
-            <div className="min-w-0">{noSteps}{branchList ?? steps}{finish}</div>
+            {/* The rail beside the frame holds every step in full: they are not set out a second time here, unless a step carries more (a list, a table) than its words (academy #5). */}
+            <div className="min-w-0">{noSteps}{rail && !f.steps.some((s) => s.children.length > 0) ? null : branchList ?? steps}{finish}</div>
             <div className="min-w-0 space-y-6">{variations}{about}</div>
           </div>
         </div>
@@ -833,7 +840,8 @@ function AboutFlow({ flow: f }: { flow: Flow }) {
   const rows: [string, ReactNode][] = [];
   // A flow with nothing to say about itself here (no who, no start, no introduction) shows no empty card.
   const empty = !f.who && !f.startsAt && !f.needs && !f.whatYouLearn && f.intro.length === 0 && !f.where;
-  if (f.who) rows.push(["Who can do it", <><Inline text={f.who} self={f.id} />{f.roles.length > 0 && <span className="text-ink-muted"> · {f.roles.map((r) => ROLE_LABEL[r]).join(", ")}</span>}</>]);
+  // Who can do it, said once: the roles it names, or — where it names none ("any visitor allowed in") — its own words (academy #13).
+  if (f.who) rows.push(["Who can do it", f.roles.length > 0 ? <span className="flex flex-wrap gap-1.5">{f.roles.map((r) => <span key={r} className={ui.chip}>{ROLE_LABEL[r]}</span>)}</span> : <Inline text={f.who} self={f.id} />]);
   if (f.startsAt) rows.push(["Starts at", <Inline text={f.startsAt} self={f.id} />]);
   if (f.needs) rows.push(["Needs", <Inline text={f.needs} self={f.id} />]);
   if (empty) return null;
@@ -1021,9 +1029,10 @@ function MissingFirst({ next, className = "" }: { next: WayOn; className?: strin
   if (!next.missing) return null;
   return (
     <p className={`text-sm text-ink-muted ${className}`} data-print="hide">
-      Before {next.flow.id}, learn{" "}
+      {/* Said of the next flow, by name, so it is never read as a need of this one (frame #22). */}
+      The next flow, {next.flow.id}, needs{" "}
       <a href={href(`/flow/${next.missing.id}`)} className={ui.textLink}><span className="font-mono text-xs font-semibold">{next.missing.id}</span> {next.missing.title}</a>
-      {" "}— not done yet.
+      {" "}first — not done yet.
     </p>
   );
 }
@@ -1033,7 +1042,7 @@ function Variations({ flow: f, branches, playing, onShow }: { flow: Flow; branch
   return (
     <section>
       <details className="group rounded-lg border bg-surface" open={f.steps.length === 0}>
-        <summary className="flex min-h-touch cursor-pointer list-none flex-col justify-center gap-0.5 px-5 py-3">
+        <summary className="flex min-h-touch cursor-pointer list-none flex-col justify-center gap-0.5 rounded-lg px-5 py-3 focus-visible:outline-offset-0">
           <span className="font-display text-lg font-semibold text-ink">What else can happen</span>
           <span className="text-sm text-ink-muted group-open:hidden">Refusals, limits and other branches</span>
         </summary>

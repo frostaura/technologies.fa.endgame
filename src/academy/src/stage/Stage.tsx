@@ -105,6 +105,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   const [route, setRoute] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  /** The caption under a laptop's console is cut at two lines: where it is, "More" opens it in full. */
+  const captionRef = useRef<HTMLParagraphElement>(null);
+  const [clipped, setClipped] = useState(false);
   const media = mediaOf(flow, script, active);
   const usesFrame = useMemo(() => flow.steps.some((s) => mediaOf(flow, script, s.n) === "demo"), [flow, script]);
   const played = useRef(0);
@@ -316,7 +319,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         </div>
       )}
       {step?.kind === "terminal" && <Terminal key={`${active}-${run}`} step={step} />}
-      {step?.kind === "request" && <RequestPanel step={step} />}
+      {step?.kind === "request" && <RequestPanel step={step} wide={fit.device === "desk"} />}
       {step?.kind === "email" && <EmailCard step={step} />}
       {step?.kind === "code" && <CodePanel key={`${active}-${run}`} step={step} />}
       {shot && (media === "image" || (media === "demo" && unavailable)) && (
@@ -341,6 +344,29 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       <Icon d={full ? SHRINK : EXPAND} />
     </button>
   ) : null;
+
+  // The step's words in full, from "More": the branch it belongs to, the caption, then — once, and only
+  // where the caption is the ring's note rather than the step's own words — the flow's words for the step.
+  const captionSheet = (
+    <Sheet open={expanded} onClose={() => setExpanded(false)} title={branch ? branch.title : `Step ${marker}`}>
+      {expanded && (
+        <div className="mt-3 space-y-3 text-base leading-relaxed text-ink" data-testid="caption-more">
+          {branch && <p className="text-sm font-semibold text-ink-muted">What else can happen</p>}
+          {lead && <p>{lead}</p>}
+          {note && stepText && !branch && <p className="border-t pt-3 text-ink-body">{stepText}</p>}
+        </div>
+      )}
+    </Sheet>
+  );
+  useLayoutEffect(() => {
+    const el = captionRef.current;
+    if (!el) return;
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
 
   // Laptop only: the step's subject is a laptop's control the phone's console does not have.
   const laptopChip = elsewhere ? <span className={`${ui.chip} mr-1.5 align-middle`} data-testid="laptop-only">On a laptop</span> : null;
@@ -376,7 +402,13 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {leave}
             {markerDot}
-            <p className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{branchTag}{lead}</p>
+            <p ref={captionRef} className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{branchTag}{lead}</p>
+            {/* Cut at two lines: the rest is a press away, never lost (academy review 5, #2). */}
+            {clipped && (
+              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center px-1 text-sm font-medium text-primary-link" data-testid="caption-more-button">
+                More
+              </button>
+            )}
           </div>
         )}
         {fullButton}
@@ -387,6 +419,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
             <div className="shrink-0">{nav(room >= 1100)}</div>
           </>
         )}
+        {captionSheet}
       </div>
     );
     // Beside the steps and with the steps under it alike, the frame starts at the page's left edge.
@@ -472,17 +505,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
 
         </>
       )}
-      {phoneWords && (
-        <Sheet open={expanded} onClose={() => setExpanded(false)} title={`Step ${marker}`}>
-          {expanded && (
-            <div className="mt-3 space-y-3 text-base leading-relaxed text-ink" data-testid="caption-more">
-              {more && <p className="text-sm">{more}</p>}
-              {lead && <p>{lead}</p>}
-              {stepText && lead !== stepText && <p className="text-ink-body">{stepText}</p>}
-            </div>
-          )}
-        </Sheet>
-      )}
+      {phoneWords && captionSheet}
     </div>
   );
 

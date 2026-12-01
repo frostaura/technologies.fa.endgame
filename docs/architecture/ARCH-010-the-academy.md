@@ -55,7 +55,8 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
   each played in the live console from its own start, as its own persona and world. Their steps are
   numbered 1, 2, … within the variation and each carries a `note` (there is no flow text beside
   them). The flow page lists them as "Watch it in the live console"; choosing one plays it in the
-  stage. Nothing is added over or around the frame (it keeps its size and place): the caption names
+  stage, and while it plays every list of steps (the side column, the rail, the sheet, a phone's
+  list) is the branch's own, its playing step outlined, with "Back to the steps". Nothing is added over or around the frame (it keeps its size and place): the caption names
   the branch before the step's words, with a close ("Back to the steps") beside it, and the one row
   of controls walks the branch — its own "Step n of m", Previous and Next (and the arrow keys and a
   swipe), and on its last step "Back to the steps" in Next's place. A branch never moves, or marks as
@@ -89,8 +90,9 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
   `geometry.ts` `sideScale`, `stackScale`, `laptopLayout`, held to the queries by a unit test). The
   rule is that a desktop learner always gets the laptop's console, readable, and the page changes
   shape around it — never the console:
-  - **1,100 px wide and more: the laptop's console, always**, drawn at 0.8 or more (its 14 px body
-    text at 11.2 px, its 12 px small text at 9.6 px) and as large as the window allows up to
+  - **1,100 px wide and more: the laptop's console, always**, drawn at 0.8 or more beside the steps
+    (its 14 px body text at 11.2 px, its 12 px small text at 9.6 px), 0.7 at the least with the steps
+    under it (the site's header kept in view), and as large as the window allows up to
     `DESK_MOST` (1.25). Pointer and touch do not matter: an iPad Pro on its side (1,366) gets it too.
   - **Beside the steps (`desk`) from 1,490 × 930.** Across: the page's gutters (80), the frame
     (1,024 + 2 at 0.8), the gap (32) and the steps column's least width (22 rem, 352) — the frame's
@@ -98,25 +100,30 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
     steps column takes the rest. Down: the header (72), a one-line title band (90; the lede heads the
     side column), the frame (640 + 38), the bar (10 + 64) and the foot (16). Measured: 0.99 at
     1920 × 1080, 1.25 at 2560 × 1300.
-  - **Under 1,490 wide or 930 tall: the steps under the frame (`stack`).** The frame starts at the
-    page's left edge (24 px gutters, the same edge as everything under it); the site's header scrolls
-    away (the page opens scrolled to the flow's one-line title row, 40 px); the caption and the step
-    controls are one bar under the frame and as wide as it (64 px), held at the window's foot while
-    the player is in view and gone with it once it is scrolled away (`sticky`, never `fixed`). The
-    width the frame's height leaves at its right (`geometry.ts` `railRoom`, at least `RAIL_MIN` 176
-    px: from about 1,280 × 800) is a rail of the steps (`components/StepRail.tsx`) — each step's
-    number and first words, the one being read outlined, scrolling on its own; with no such room
-    (a window about as wide as the frame) "Steps" in the bar opens the step list, in full, as a
-    sheet. The steps, "You know it worked when", what else can happen and the flow's details follow
-    under the player.
-    The frame is the largest that fits the width and the window's height less the title row, two
-    8 px gaps and the bar: 0.80 at 1280 × 800, 0.93 at 1512 × 900, 0.82 at 1100 × 900. 768 px tall
-    cannot hold 0.8 (1366 × 768 gives 0.76), so the floor there is `FLOOR_SCALE` 0.75, never lower;
-    a shorter window keeps 0.75 and scrolls.
+  - **Under 1,490 wide or 930 tall: the steps under the frame (`stack`).** The player never
+    scrolls the window: the site's header stays, and the frame, its bar and the title fit under it
+    (`geometry.ts` `stackPlan`, chosen from the window alone). The frame starts at the header's own
+    edge (40 px gutters, the same edge as everything under it); the caption and the step controls
+    are one bar under the frame and as wide as it (64 px), held at the window's foot while the
+    player is in view and gone with it once it is scrolled away (`sticky`, never `fixed`). The
+    width the frame's height leaves at its right (at least `RAIL_MIN` 200 px: from about
+    1,280 × 800) is a rail (`components/StepRail.tsx`): the flow's id and title at its head, then
+    every step's number and words in full, the one being read outlined, scrolling on its own — so
+    the steps are not set out a second time under the player unless a step carries a list or a
+    table. With no such room (a window about as wide as the frame) the title is a one-line row over
+    the frame and "Steps" in the bar opens the step list, in full, as a sheet. "You know it worked
+    when", what else can happen and the flow's details follow under the player.
+    The frame is the largest that fits the width and the window's height less the header, two 8 px
+    gaps, the bar and an 8 px foot (and the title row, where it is over the frame): 0.75 at
+    1280 × 800, 0.88 at 1512 × 900, 0.80 at 1100 × 900, 0.71 at 1366 × 768. Its floor is
+    `FLOOR_SCALE` 0.7; a shorter window keeps 0.7 and the bar holds at its foot.
   - **Under 1,100 wide: the phone's console.** A phone held upright (the phone frame as the hero), a
-    tablet held upright (768 × 1024: the phone's at 1.15, beside its caption) and a tablet or narrow
-    window on its side (1024 × 768: the phone's at 0.81, beside its caption, the steps in their own
-    column) — the laptop's could not reach 0.8 there (1,024 less its gutters is 0.78 at most).
+    tablet held upright (768 × 1024: the phone's beside its caption, and under the caption a rail of
+    the steps, so the column is never an empty strip) and a tablet or narrow window on its side
+    (1024 × 768: the phone's beside its caption card, the steps in their own column taking the rest)
+    — the laptop's could not reach 0.8 there (1,024 less its gutters is 0.78 at most). Beside or
+    under its caption is chosen from the stage's own width and the window's height, never the
+    frame's slot (measuring the slot flipped the layout by lesson and on every branch).
   When the console drawn changes (a window resized past 1,100, full screen) the lesson is replayed on
   it from its start. A step whose subject only the laptop's console has (its highlight finds nothing,
   or an action cannot be done, on the phone's) says "On a laptop" in its caption on a phone or
@@ -136,7 +143,8 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
 - **One caption, never over the console.** A step's caption starts with the step's number — the
   number the ring in the console carries on its corner (ARCH-009) — and is the highlight's note (or
   the step's own `note`). Under a laptop's console it is the bar: the caption on two balanced lines
-  (16 px from 2,000 px wide) beside the step controls. Under a phone's console it is a fixed-height
+  (16 px from 2,000 px wide) beside the step controls, and "More" where two lines cut it, opening it
+  in full. Under a phone's console it is a fixed-height
   strip of two lines, "More" opening the step's own words; beside a phone's console, a card in the
   column next to it. The academy sends a spotlight its number and never its words. The frame is
   named with `aria-label`, never `title`. A hosted app draws its own address bar (with its way back
@@ -149,7 +157,7 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
   frame, a tablet's bar) and are icons with their accessible names elsewhere. The last step's Next
   reads "Finish", which brings in "You know it worked when", then "Next flow", at every size. "Try it
   yourself" clears the ring, gives the frame an accent edge and the caption "You're driving — Back to
-  the lesson"; the frame offers it on hover and focus, over a 25 % shade of the console. "Full
+  the lesson"; the frame offers it on hover and focus, as a small pill at its foot with no veil over the console. "Full
   screen" (in the bar or the strip, or a labelled button under a caption beside the frame) puts the
   stage — frame, caption and controls — in the browser's full screen; Escape leaves it. On a phone,
   "Larger console" is a full-screen sheet with Close and the controls; Escape closes it too. Either
@@ -340,9 +348,14 @@ The browser keeps `endgame-academy:progress:v2` in `localStorage`:
 - Progress never leaves the device, and the model's rules (seen, done, resume, clamp, merge, reset,
   import and export, storage unavailable) are held by `src/progress/*.test.ts`.
 - Every step of every script, on both consoles, rings what it names whole: the ring holds it, its
-  line runs through no words or controls, no bar of the console stands over it, and its number hangs
-  on it; and a step's ring never names words that the flow's step before or after quotes while its
-  own does not (a caption off by one) — `src/frontend/tests-demo/academy-scripts.spec.ts`.
+  line runs through no words or controls, no bar of the console stands over it, it is not parked at
+  the foot of its view with more below, and its number hangs on it on clear ground (measured on the
+  page: on no words and no control) and never shows without it; every phrase its caption quotes is
+  on the console's screen; and a step's ring never names words that the flow's step before or after
+  quotes while its own does not (a caption off by one) — `src/frontend/tests-demo/academy-scripts.spec.ts`.
+- The player never scrolls the window by itself, at any size; at 768 the frame's place and size are
+  the same on every lesson and through a branch; while a branch plays the outlined step in view is
+  the branch's — `tests-e2e/academy.spec.ts`.
 
 ## Decisions
 
@@ -356,7 +369,7 @@ The browser keeps `endgame-academy:progress:v2` in `localStorage`:
 | PDFs rendered from the site's own print route | One source; the print version is a page like any other | A second, PDF-only template |
 | Progress per device, in `localStorage`, moved between devices by a file or a code | The site is static with no server, and makes no request beyond its own files; accounts would add a service and personal data for a learning aid | Accounts and a sync service; a URL that carries the progress (it would leak into history and shared links) |
 | On a wide screen the player is one view with the steps in a column that scrolls beside the console, rather than a long page with a sticky console | The console, the title and every control are in view on arrival at any size, the console never slides under the header, and on a 2560 screen the console gets the width | A long page with the console sticky beside the steps (controls fell below the fold; the console was capped at about 850 px) |
-| A laptop window always gets the laptop's console at 0.8 or more (0.75 on a 768 px tall laptop); where the side-by-side player cannot give that, the page changes shape — the steps go under a full-width frame and the caption and controls into a bar fixed to the window's foot | At 0.575 its text was 6.9–8 px: a lesson nobody can read teaches nothing. A desktop learner learns the desktop's console: the docked pane, the wider controls and every lesson about them | Drawing the phone's console on a laptop (rejected on sight: a phone beside an empty column, and a lesson about the docked pane showing a full-screen sheet); a third, smaller laptop console (1024 × 640: every script re-checked at it); letting the frame overflow the window (the controls fall below the fold) |
+| A laptop window always gets the laptop's console at 0.8 or more beside the steps; where the side-by-side player cannot give that, the page changes shape — the steps go under a full-width frame, the title and the steps into a rail beside it, and the caption and controls into a bar under it — and the console is drawn under the site's header, never with the page scrolled to make room (0.75 at 1280 × 800, 0.7 at the least) | At 0.575 its text was 6.9–8 px: a lesson nobody can read teaches nothing. A desktop learner learns the desktop's console: the docked pane, the wider controls and every lesson about them | Drawing the phone's console on a laptop (rejected on sight: a phone beside an empty column, and a lesson about the docked pane showing a full-screen sheet); a third, smaller laptop console (1024 × 640: every script re-checked at it); letting the frame overflow the window (the controls fall below the fold) |
 | The console is drawn at one fixed size per device — a laptop's 1280 × 800, a phone's 390 × 640 — and scaled to a frame whose size depends only on the window | Every lesson plays on the layout its script was written and checked against, at every window size; the console never reflows, rewraps or changes zoom between steps; a phone learner sees the phone's real console, bottom bar and all | Drawing the console at whatever width the frame had (774–982 px on a laptop: the conversation stacked, desktop controls missing; a 341 × 449 phone frame showed the rail layout no phone shows) |
 | One caption strip under the frame, and the step's number on the ring | A caption never covers what it explains, never jumps between inside and outside the frame, and never changes the frame's height | A bubble placed beside the ring inside the console (it covered neighbouring content, drifted from its ring, and resized the frame when it moved out) |
 | `svh` for the stage, `dvh` only for the full-screen demo | The stage must not resize as the address bar collapses mid-scroll (the frame would reflow under the learner) | `vh` (too tall with the bar shown on iOS); `dvh` (jumps) |

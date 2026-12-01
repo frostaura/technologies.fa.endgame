@@ -74,7 +74,7 @@ export function StepRail({ steps, self, active, furthest, onSelect, head, branch
                       {s.n}
                       {seen && !here && <span className="sr-only">, seen</span>}
                     </span>
-                    <span className="min-w-0 flex-1 break-words pt-0.5 [&_code]:whitespace-normal [&_code]:break-all">
+                    <span className="min-w-0 flex-1 break-words pt-0.5 [&_code]:whitespace-normal [&_code]:break-words">
                       <Inline text={s.text} self={self} />
                     </span>
                   </button>

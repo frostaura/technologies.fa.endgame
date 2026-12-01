@@ -560,10 +560,12 @@ test("on arrival at every desktop size, the title, the whole console and every s
         const [header, f] = [await page.getByRole("banner").boundingBox(), await frame.boundingBox()];
         expect(header && f && f.y >= header.y + header.height).toBe(true);
       } else {
-        // The steps under the frame: the page rests on the title row, the header scrolled away, the bar fixed under the frame.
+        // The steps under the frame: the page is never scrolled to make room — the site's header, the title, the frame and its bar all fit (frame #2).
         expect(layout).toBe("stack");
-        expect(Math.round((await page.getByTestId("title-row").boundingBox())?.y ?? -1)).toBe(0);
-        const [f, bar] = [await page.getByTestId("frame").boundingBox(), await page.getByTestId("stage-bar").boundingBox()];
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        const [header, title, f, bar] = [await page.getByRole("banner").boundingBox(), await page.getByTestId("title-row").boundingBox(), await page.getByTestId("frame").boundingBox(), await page.getByTestId("stage-bar").boundingBox()];
+        expect(header && header.y === 0 && f && f.y >= header.y + header.height).toBe(true);
+        expect(title && title.y >= (header?.height ?? 0)).toBe(true);
         expect(f && bar && bar.y >= f.y + f.height && bar.y + bar.height <= viewport.height + 0.5).toBe(true);
       }
       expect(await fitsWidth(page)).toBe(true);
@@ -575,9 +577,9 @@ test("on arrival at every desktop size, the title, the whole console and every s
 });
 
 test("a laptop window always gets the laptop's console, readable; the page changes shape around it", async ({ browser }) => {
-  // [window, layout, least scale]: beside the steps from 1,490 × 930, else the steps under the frame; 0.75 only 768 px tall.
+  // [window, layout, least scale]: beside the steps from 1,490 × 930, else the steps under the frame, under the site's header (never scrolled away); 0.7 only 768 px tall.
   const cases: [number, number, "desk" | "stack", number][] = [
-    [1280, 800, "stack", 0.8], [1366, 768, "stack", 0.75], [1512, 900, "stack", 0.9], [1100, 900, "stack", 0.8],
+    [1280, 800, "stack", 0.75], [1366, 768, "stack", 0.7], [1512, 900, "stack", 0.85], [1100, 900, "stack", 0.79],
     [1920, 1080, "desk", 0.95], [2560, 1300, "desk", 1.2], [1490, 930, "desk", 0.8],
   ];
   for (const [width, height, layout, least] of cases) {
@@ -595,8 +597,8 @@ test("a laptop window always gets the laptop's console, readable; the page chang
     const [f, bar] = [await page.getByTestId("frame").boundingBox(), await page.getByTestId("stage-bar").boundingBox()];
     expect(f && bar && bar.y - (f.y + f.height) >= 0 && bar.y - (f.y + f.height) <= 24, `${width}×${height}`).toBe(true);
     if (layout === "stack") {
-      // The frame starts at the page's left edge — never centred between empty gutters (academy round 4, #1).
-      expect(f && f.x <= 25, `${width}×${height}: the frame starts at x ${f?.x}`).toBe(true);
+      // The frame starts at the page's left edge, the header's own (40 px) — never centred between empty gutters (academy round 4, #1).
+      expect(f && f.x <= 41, `${width}×${height}: the frame starts at x ${f?.x}`).toBe(true);
       if (width >= 1280) {
         // The width the frame's height leaves holds the steps, beside it, as tall as it.
         const rail = page.getByTestId("step-rail");
@@ -911,6 +913,80 @@ test("a branch from “What else can happen” plays in the same frame, walks it
   const flow = await page.evaluate(() => (JSON.parse(localStorage.getItem("endgame-academy:progress:v2") ?? "{}") as { flows?: Record<string, { done: boolean; furthest: number }> }).flows?.["ID-02"]);
   expect(flow?.done ?? false).toBe(false);
   expect(flow?.furthest ?? 1).toBe(1);
+  await context.close();
+});
+
+test("while a branch plays, the steps list beside the console is the branch's, its playing step outlined (frame #15)", async ({ browser }) => {
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 800 }, { width: 768, height: 1024 }]) {
+    const context = await browser.newContext({ viewport, hasTouch: viewport.width < 1024 });
+    const page = await context.newPage();
+    await withDemo(page);
+    await page.goto("./#/flow/ID-02/step/3");
+    await expect(page.getByTestId("demo-frame")).toBeVisible();
+    await page.locator("summary", { hasText: "What else can happen" }).first().click();
+    await page.getByRole("list", { name: "Branches you can watch" }).getByRole("button").first().click();
+    const controls = page.getByRole("group", { name: "Step controls" });
+    await expect(controls.getByText("Step 1 of 2")).toBeVisible();
+    // Every step outlined in view is the branch's first: no step of the flow (its third) stays outlined.
+    const current = async () => page.locator('[aria-current="step"]').evaluateAll((els) => els.filter((e) => (e as HTMLElement).checkVisibility()).map((e) => (e.textContent ?? "").trim().slice(0, 1)));
+    await expect.poll(current, `${viewport.width}: the outlined step`).toEqual(expect.arrayContaining(["1"]));
+    expect((await current()).every((n) => n === "1"), `${viewport.width}: ${await current()}`).toBe(true);
+    await controls.getByRole("button", { name: "Next step" }).click();
+    await expect.poll(async () => (await current()).every((n) => n === "2") && (await current()).length > 0).toBe(true);
+    // Back: the flow's own step is outlined again.
+    await controls.getByRole("button", { name: "Done: back to the steps" }).click();
+    await expect.poll(async () => (await current()).every((n) => n === "3") && (await current()).length > 0).toBe(true);
+    await context.close();
+  }
+});
+
+test("the window is never scrolled by the player: on arrival and after “Try it yourself”, at 1280 and 1512 (frame #2)", async ({ browser }) => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 1512, height: 900 }, { width: 1366, height: 768 }]) {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    await withDemo(page);
+    for (const address of ["./#/flow/ID-02", "./#/flow/TALK-01/step/3"]) {
+      await page.goto(address);
+      await expect(page.getByTestId("demo-frame")).toBeVisible();
+      await page.waitForTimeout(800);
+      expect(await page.evaluate(() => window.scrollY), `${address} at ${viewport.width}`).toBe(0);
+      await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+      await page.getByRole("group", { name: "Step controls" }).getByRole("button", { name: "Try it yourself" }).click();
+      await expect(page.getByRole("button", { name: "Back to the lesson" })).toBeVisible();
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => window.scrollY), `${address} at ${viewport.width}, trying`).toBe(0);
+      await page.getByRole("group", { name: "Step controls" }).getByRole("button", { name: "Next step" }).click();
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => window.scrollY), `${address} at ${viewport.width}, next`).toBe(0);
+    }
+    await context.close();
+  }
+});
+
+test("at 768 the frame has one place and size, chosen by the window alone: the same on every lesson and before, during and after a branch (frame #1)", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true });
+  const page = await context.newPage();
+  await withDemo(page);
+  const frame = async () => {
+    await expect(page.getByTestId("demo-frame")).toBeVisible();
+    await page.waitForTimeout(400);
+    const b = await page.getByTestId("frame").boundingBox();
+    return b && [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
+  };
+  const seen: (number[] | null)[] = [];
+  for (const address of ["./#/flow/ID-02/step/1", "./#/flow/IDEA-02/step/1", "./#/flow/TALK-01/step/2", "./#/flow/ID-02/step/3"]) {
+    await page.goto(address);
+    seen.push(await frame());
+  }
+  await page.locator("summary", { hasText: "What else can happen" }).first().click();
+  await page.getByRole("list", { name: "Branches you can watch" }).getByRole("button").first().click();
+  await expect(page.getByTestId("caption")).toContainText("Arrive at Credits signed out");
+  seen.push(await frame());
+  await page.getByTestId("branch-close").click();
+  seen.push(await frame());
+  for (const b of seen) expect(b, JSON.stringify(seen)).toEqual(seen[0]);
+  // Beside the phone's console, the caption and under it the steps: the column is never an empty strip.
+  await expect(page.getByTestId("beside-column").getByTestId("step-rail")).toBeVisible();
   await context.close();
 });
 
