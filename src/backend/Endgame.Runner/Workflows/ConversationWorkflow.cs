@@ -107,7 +107,8 @@ public sealed class ConversationWorkflow : IWorkflow
             : "I could not finish answering that. Please ask again.";
         if (!run.Journal.Done("answered"))
         {
-            var said = new JsonObject { ["from"] = "assistant", ["text"] = answer };
+            // A place's path the model wrote despite its prompt is said as the place's name (real-stack 5 #19).
+            var said = new JsonObject { ["from"] = "assistant", ["text"] = result.Completed ? PlaceNames.Of(run).Spoken(answer) : answer };
             if (speaker is not null)
             {
                 said["by"] = speaker;
