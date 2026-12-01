@@ -258,15 +258,27 @@ test("a build waiting on its plan at 2560: the question and its answer side by s
 
 // Round six: what the fifth review found on the run page stays fixed.
 for (const width of [1280, 1920]) {
-  test(`at ${width} asking to cancel moves nothing on the page: the request stays under the title (desktop 1)`, async ({ page }) => {
+  test(`at ${width} asking to cancel moves nothing above the confirmation, which opens in the flow under the controls (ARCH-011, desktop 1 by design)`, async ({ page }) => {
     await open(page, "build-running", width, 1000);
     // Measure where the header settles, not where its rise-in catches it.
     await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => undefined))));
-    const before = await page.getByTestId("run-request").boundingBox();
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(page.getByText("Stop this work for good?")).toBeVisible();
-    const after = await page.getByTestId("run-request").boundingBox();
-    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0)), "the request moved when the confirmation opened").toBeLessThanOrEqual(1);
+    const cancel = page.getByRole("main").getByRole("button", { name: "Cancel", exact: true });
+    const h1 = page.getByRole("heading", { level: 1 });
+    const [titleBefore, cancelBefore] = [await h1.boundingBox(), await cancel.boundingBox()];
+    await cancel.click();
+    const card = page.locator("[data-confirm]").first();
+    await expect(card).toBeVisible();
+    const [titleAfter, cancelAfter, box] = [await h1.boundingBox(), await cancel.boundingBox(), await card.boundingBox()];
+    expect(Math.abs((titleAfter?.y ?? 0) - (titleBefore?.y ?? 0)), "the title moved").toBeLessThanOrEqual(1);
+    expect(Math.abs((titleAfter?.height ?? 0) - (titleBefore?.height ?? 0)), "the title rewrapped").toBeLessThanOrEqual(1);
+    expect(Math.abs((cancelAfter?.y ?? 0) - (cancelBefore?.y ?? 0)), "Cancel moved").toBeLessThanOrEqual(1);
+    // In the flow, directly under the control row, never over the page.
+    expect(await card.evaluate((el) => getComputedStyle(el).position)).not.toBe("absolute");
+    const under = (box?.y ?? 0) - ((cancelAfter?.y ?? 0) + (cancelAfter?.height ?? 0));
+    expect(under, "the confirmation is not directly under the controls").toBeGreaterThanOrEqual(0);
+    expect(under).toBeLessThanOrEqual(24);
+    const request = await page.getByTestId("run-request").boundingBox();
+    expect((request?.y ?? 0), "the request is not under the confirmation").toBeGreaterThanOrEqual((box?.y ?? 0) + (box?.height ?? 0));
   });
 }
 

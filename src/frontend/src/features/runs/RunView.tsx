@@ -241,6 +241,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         busy={controlState.isLoading}
         onConfirm={() => void act("cancel")}
         onCancel={() => setConfirmCancel(false)}
+        className="max-sm:-order-1"
       />
     ) : null;
 
@@ -291,56 +292,48 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
 
   return (
     <>
-      {/* The status and the title, with the controls on the title's row; the request and the times under them. A phone puts
-          the heading first, what waits for an answer straight under it, then the controls (the order classes: the header lets
-          go of its box there, so its parts take their own places in the page). */}
-      {/* Two columns from a page column of 48 rem: the status, the title, the request and the times on the left; the controls on
-          the right, with the cancel's confirmation opening under them in that column, so asking never pushes the request down
-          and leaves a band of white under the title (desktop 1). Narrower, the controls go under the title rather than squeezing
-          it (small 33). A phone puts the heading first, what waits for an answer straight under it, then the controls (the
-          order classes: the header lets go of its box there, so its parts take their own places in the page). */}
-      <header className={cn("flex flex-col gap-x-6 gap-y-3 max-sm:contents page-medium:flex-row page-medium:items-start page-medium:justify-between", RISE)}>
-        <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 page-medium:flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {/* Followed live: the breathing dot sits inside the status it belongs to, never loose beside it (desktop 6, small 17). */}
-            {live ? (
-              <Badge tone={badge.tone} title={`${badge.label}, followed live`} className="gap-1.5">
-                <span aria-hidden data-live="" className="size-1.5 shrink-0 animate-pulse rounded-full bg-current motion-reduce:animate-none" />
-                <span className="truncate">{badge.label}</span>
-                <span className="sr-only">, followed live</span>
-              </Badge>
-            ) : (
-              <Badge tone={badge.tone}>{badge.label}</Badge>
-            )}
-            {kind && <span className="text-sm text-ink-muted">{kind}</span>}
-            <StreamBadge stream={log.stream} status={status} />
+      {/* The status and the title, with the controls on the title's row from a page column of 48 rem (narrower they come under
+          the title rather than squeeze it, small 33). Cancel's confirmation is the one ConfirmCard, in the flow directly under
+          that row (ARCH-011): nothing above it moves; the request and what follows make room. A phone puts the heading first,
+          what waits for an answer straight under it, then the controls (the order classes: the header lets go of its box there,
+          so its parts take their own places in the page). */}
+      <header className={cn("flex flex-col gap-2 max-sm:contents", RISE)}>
+        <div data-run-heading="" className="flex flex-col gap-x-6 gap-y-3 max-sm:contents page-medium:flex-row page-medium:items-end page-medium:justify-between">
+          <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 page-medium:flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {/* Followed live: the breathing dot sits inside the status it belongs to, never loose beside it (desktop 6, small 17). */}
+              {live ? (
+                <Badge tone={badge.tone} title={`${badge.label}, followed live`} className="gap-1.5">
+                  <span aria-hidden data-live="" className="size-1.5 shrink-0 animate-pulse rounded-full bg-current motion-reduce:animate-none" />
+                  <span className="truncate">{badge.label}</span>
+                  <span className="sr-only">, followed live</span>
+                </Badge>
+              ) : (
+                <Badge tone={badge.tone}>{badge.label}</Badge>
+              )}
+              {kind && <span className="text-sm text-ink-muted">{kind}</span>}
+              <StreamBadge stream={log.stream} status={status} />
+            </div>
+            <h1 className={cn(TITLE, "break-words [text-wrap:balance] max-sm:[text-wrap:pretty]")} title={run.title}>
+              {curlyQuotes(shortRunName(run.title))}
+            </h1>
           </div>
-          <h1 className={cn(TITLE, "break-words [text-wrap:balance] max-sm:[text-wrap:pretty]")} title={run.title}>
-            {curlyQuotes(shortRunName(run.title))}
-          </h1>
-          <div data-run-request="" className="flex min-w-0 max-w-prose flex-col gap-2">
-            {request && <Request text={curlyQuotes(request)} />}
-            <p className="text-sm text-ink-muted">
-              Started {formatDate(run.startedAt)}, {formatTime(run.startedAt)}
-              {terminal && run.finishedAt && ` · ended ${sameDay(run.startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
-            </p>
-            {mode === "technical" && (
-              <code className="break-words font-mono text-xs text-ink-muted">
-                {run.kind} run {run.id} · scope {run.scope}
-                {run.employeeId ? ` · employee ${run.employeeId}` : ""} · last event #{run.lastSeq}
-              </code>
-            )}
-          </div>
+          {actions && <div data-run-controls="" className="shrink-0 max-sm:-order-1">{actions}</div>}
         </div>
-        {(actions || cancelCard) && (
-          <div data-run-controls="" className="flex min-w-0 flex-col gap-2 max-sm:contents page-medium:relative page-medium:shrink-0 page-medium:items-end">
-            {actions && <div className="max-sm:-order-1">{actions}</div>}
-            {/* Beside the title the confirmation opens over the page under "Cancel", ending at its right edge: in the flow it
-                widened the controls' column and squeezed the title, or pushed the request down (desktop 1). On a phone it is
-                in the flow, under the controls. */}
-            {cancelCard && <div data-cancel-confirm="" className="max-sm:-order-1 page-medium:absolute page-medium:right-0 page-medium:top-full page-medium:z-20 page-medium:mt-2 page-medium:w-max">{cancelCard}</div>}
-          </div>
-        )}
+        {cancelCard}
+        <div data-run-request="" className="flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
+          {request && <Request text={curlyQuotes(request)} />}
+          <p className="text-sm text-ink-muted">
+            Started {formatDate(run.startedAt)}, {formatTime(run.startedAt)}
+            {terminal && run.finishedAt && ` · ended ${sameDay(run.startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
+          </p>
+          {mode === "technical" && (
+            <code className="break-words font-mono text-xs text-ink-muted">
+              {run.kind} run {run.id} · scope {run.scope}
+              {run.employeeId ? ` · employee ${run.employeeId}` : ""} · last event #{run.lastSeq}
+            </code>
+          )}
+        </div>
       </header>
 
       {controlError && (
