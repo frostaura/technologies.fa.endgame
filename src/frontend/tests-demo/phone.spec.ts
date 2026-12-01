@@ -213,6 +213,31 @@ test.describe("the console on a phone", () => {
     expect(found).toEqual([]);
   });
 
+  test("a link among a sentence's words still takes a thumb: its tap area is at least 44 px tall (console-small #22)", async ({ page }) => {
+    const found: { where: string; text: string; tall: number; side: number }[] = [];
+    for (const s of SCREENS) {
+      await open(page, s.scenario, s.route, s.persona);
+      await openFolds(page);
+      const links = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("a[data-in-text]")]
+          .filter((el) => el.offsetParent !== null && !el.closest("[data-demo-chrome]"))
+          .map((el) => {
+            // The tap area is the link's first line box grown by its invisible `::after` (the token layer's inset).
+            const line = el.getClientRects()[0];
+            const after = getComputedStyle(el, "::after");
+            const top = -parseFloat(after.top);
+            const bottom = -parseFloat(after.bottom);
+            const left = -parseFloat(after.left);
+            const right = -parseFloat(after.right);
+            return { text: (el.textContent ?? "").trim().slice(0, 40), tall: (line?.height ?? 0) + top + bottom, side: Math.min(left, right) };
+          }),
+      );
+      for (const l of links) found.push({ where: s.name, ...l });
+    }
+    expect(found.length, "no link in running text on the main screens to measure").toBeGreaterThan(0);
+    expect(found.filter((l) => l.tall < 44 || l.side < 10).map((l) => `${l.where}: "${l.text}" taps ${Math.round(l.tall)} px tall, ${Math.round(l.side)} px either side`)).toEqual([]);
+  });
+
   test("the conversation opens at its latest message, follows the reply, and says it is working on it", async ({ page }) => {
     await open(page, "default", "/");
     const bar = page.getByRole("navigation", { name: "Main" });
