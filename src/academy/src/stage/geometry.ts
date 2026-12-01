@@ -38,8 +38,11 @@ export function fitFrame(space: { width: number; height: number }, device: Conso
  * leaning in. At 0.575 (a 1280 × 800 window, before this rule) they were 8 and 6.9 px.
  */
 export const MIN_SCALE = 0.8;
-/** The least it is drawn at anywhere: on a laptop only 768 px tall (1366 × 768) the steps-under layout gives 0.76. */
-export const FLOOR_SCALE = 0.75;
+/**
+ * The least it is drawn at anywhere: with the site's header kept in view (the player never scrolls
+ * the page), a 1366 × 768 laptop gives 0.71 and a 1280 × 800 one 0.75.
+ */
+export const FLOOR_SCALE = 0.7;
 /** The most the laptop's console is enlarged: past it, on a 4K screen, it stops being a laptop's screen. */
 export const DESK_MOST = 1.25;
 /** The most the phone's console is enlarged: past it, a phone on a big screen is a poster, not a phone. */
@@ -63,15 +66,18 @@ export const PLAYER = {
   barGap: 10,
   /** The player's foot (`pb-4`). */
   foot: 16,
-  /** The page's gutters at `lg:px-10`, and at `px-6` when the steps are under the frame. */
+  /** The page's gutters at `lg:px-10`, the header's own edge: beside the steps and with the steps under the frame alike. */
   gutters: 80,
-  stackGutters: 48,
+  stackGutters: 80,
   /** The gap between the frame's column and the steps column (`xl:gap-8`), and that column's least width (22 rem). */
   gap: 32,
   side: 352,
-  /** Over the frame when the steps are under it: the one-line title row (`h-title-row`) and the gaps around the frame. */
+  /** Over the frame when the steps are under it and the rail has no room for the title: the one-line title row (`h-title-row`). */
   titleRow: 40,
+  /** With the steps under the frame: the gap under the header (`pt-2`) and the gap over the bar (`gap-2`). */
   stackGaps: 16,
+  /** With the steps under the frame: the room kept under the bar, at the window's foot. */
+  stackFoot: 8,
 } as const;
 
 /** The scale the laptop's console gets beside the steps column in a window this size. */
@@ -82,30 +88,47 @@ export function sideScale(win: { width: number; height: number }): number {
   return Math.min(width / c.width, height / c.height);
 }
 
-/** The scale the laptop's console gets with the steps under it: the page's width, the window's height less the title row and the bar. */
+/** The scale the laptop's console gets with the steps under it (`stackPlan`). */
 export function stackScale(win: { width: number; height: number }): number {
-  return fitFrame(stackSpace(win), "desk", DESK_MOST, FLOOR_SCALE).scale;
+  return stackPlan(win).fit.scale;
 }
 
-/** The box the frame has with the steps under it. */
-export function stackSpace(win: { width: number; height: number }): { width: number; height: number } {
-  return { width: win.width - PLAYER.stackGutters, height: win.height - PLAYER.titleRow - PLAYER.stackGaps - PLAYER.bar };
-}
-
-/** The least width of the steps rail beside a laptop's console with the steps under it: a step's number and a few words a line. */
-export const RAIL_MIN = 176;
+/** The least width of the steps rail beside a laptop's console with the steps under it: the flow's title and its steps, a few words a line. */
+export const RAIL_MIN = 200;
 /** The gap between the frame and the rail (`gap-5`). */
 export const RAIL_GAP = 20;
 
+/** How the page is laid out with the steps under the laptop's console: the frame, where the title goes, and the rail's width. */
+export interface StackPlan {
+  fit: FrameFit;
+  /** The flow's title heads the rail beside the frame; else it is a one-line row over the frame. */
+  titleBeside: boolean;
+  /** The rail's width beside the frame (0: no rail, "Steps" in the bar opens them). */
+  rail: number;
+}
+
 /**
- * The width a window leaves beside the laptop's console when the steps are under it (`stack`): the
- * console is as large as the window's height allows, so a window wider than that leaves a strip at
- * its right. 0 where the strip is narrower than `RAIL_MIN` (the frame then has the width alone).
+ * The steps-under layout (`stack`), chosen from the window alone, never by a flow or a step. The
+ * page is never scrolled by the player (visual review 5, frame #2): the site's header stays, and the
+ * frame, its bar and the title all fit under it. The frame is as large as the window's height
+ * allows under the header and over the bar; where that leaves room at its right, the title and the
+ * steps rail stand there, the title heading the rail; where it does not (a window about as wide as
+ * the frame), the title is a one-line row over the frame and the frame takes the height left.
  */
+export function stackPlan(win: { width: number; height: number }): StackPlan {
+  const width = win.width - PLAYER.stackGutters;
+  const height = win.height - PLAYER.header - PLAYER.stackGaps - PLAYER.bar - PLAYER.stackFoot;
+  const beside = fitFrame({ width, height }, "desk", DESK_MOST, FLOOR_SCALE);
+  const room = width - beside.width - RAIL_GAP;
+  if (room >= RAIL_MIN) return { fit: beside, titleBeside: true, rail: Math.floor(room) };
+  const over = fitFrame({ width, height: height - PLAYER.titleRow - PLAYER.stackGaps / 2 }, "desk", DESK_MOST, FLOOR_SCALE);
+  const left = width - over.width - RAIL_GAP;
+  return { fit: over, titleBeside: false, rail: left >= RAIL_MIN ? Math.floor(left) : 0 };
+}
+
+/** The width a window leaves beside the laptop's console with the steps under it for the rail (0: none). */
 export function railRoom(win: { width: number; height: number }): number {
-  const frame = fitFrame(stackSpace(win), "desk", DESK_MOST, FLOOR_SCALE).width;
-  const room = win.width - PLAYER.stackGutters - frame - RAIL_GAP;
-  return room >= RAIL_MIN ? Math.floor(room) : 0;
+  return stackPlan(win).rail;
 }
 
 /**

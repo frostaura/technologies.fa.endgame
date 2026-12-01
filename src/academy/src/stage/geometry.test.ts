@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BESIDE_GAP, BESIDE_MIN, chooseConsole, DESK_MOST, fitFrame, FLOOR_SCALE, laptopLayout, MIN_SCALE, PHONE_MOST, RAIL_MIN, railRoom, shortAddress, sideScale, stackScale } from "./geometry.ts";
+import { BESIDE_GAP, BESIDE_MIN, chooseConsole, DESK_MOST, fitFrame, FLOOR_SCALE, laptopLayout, MIN_SCALE, PHONE_MOST, PLAYER, RAIL_MIN, railRoom, shortAddress, sideScale, stackPlan, stackScale } from "./geometry.ts";
 import { CONSOLE, LAPTOP_QUERY, SIDE_QUERY, STACK_QUERY } from "../theme/tokens.ts";
 
 describe("the frame", () => {
@@ -49,14 +49,27 @@ describe("a laptop window always gets the laptop's console; the page changes sha
     expect(sideScale({ width: 3000, height: 929 })).toBeLessThan(MIN_SCALE);
   });
 
-  it("with the steps under it, draws the console at 0.8 or more on a laptop, and never under 0.75 (1366 × 768)", () => {
-    expect(stackScale({ width: 1280, height: 800 })).toBeGreaterThanOrEqual(MIN_SCALE);
-    expect(stackScale({ width: 1512, height: 900 })).toBeGreaterThan(0.9);
-    expect(stackScale({ width: 1100, height: 900 })).toBeGreaterThanOrEqual(MIN_SCALE);
-    const s = stackScale({ width: 1366, height: 768 });
-    expect(s).toBeGreaterThanOrEqual(FLOOR_SCALE);
-    expect(s).toBeLessThan(MIN_SCALE);
+  it("with the steps under it, fits the frame and its bar under the site's header, so the page is never scrolled to make room", () => {
+    for (const win of [{ width: 1280, height: 800 }, { width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1512, height: 900 }, { width: 1100, height: 900 }, { width: 1600, height: 880 }]) {
+      const plan = stackPlan(win);
+      const over = plan.titleBeside ? 0 : PLAYER.titleRow + PLAYER.stackGaps / 2;
+      // Header, gap, (title row), frame, gap, bar, foot: all inside the window's height.
+      expect(PLAYER.header + over + plan.fit.height + PLAYER.stackGaps + PLAYER.bar + PLAYER.stackFoot, `${win.width} × ${win.height}`).toBeLessThanOrEqual(win.height);
+      expect(plan.fit.width + PLAYER.stackGutters + (plan.rail ? RAIL_MIN : 0)).toBeLessThanOrEqual(win.width);
+      expect(plan.fit.scale).toBeGreaterThanOrEqual(FLOOR_SCALE);
+    }
+    expect(stackScale({ width: 1280, height: 800 })).toBeGreaterThan(0.75);
+    expect(stackScale({ width: 1512, height: 900 })).toBeGreaterThan(0.85);
+    expect(stackScale({ width: 1100, height: 900 })).toBeGreaterThanOrEqual(0.79);
+    expect(stackScale({ width: 1366, height: 768 })).toBeGreaterThanOrEqual(FLOOR_SCALE);
     expect(stackScale({ width: 1200, height: 600 })).toBe(FLOOR_SCALE);
+  });
+
+  it("is chosen by the window alone: the same window always gets the same plan", () => {
+    expect(stackPlan({ width: 1280, height: 800 })).toEqual(stackPlan({ width: 1280, height: 800 }));
+    // Where the frame leaves room beside it the title heads the rail; where it does not, the title is a row over the frame.
+    expect(stackPlan({ width: 1280, height: 800 }).titleBeside).toBe(true);
+    expect(stackPlan({ width: 1100, height: 900 }).titleBeside).toBe(false);
   });
 
   it("draws the laptop's console over its bar whatever the box", () => {
