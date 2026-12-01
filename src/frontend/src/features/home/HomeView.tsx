@@ -25,6 +25,7 @@ import { useGetIdeaQuery, useGetMeQuery } from "@/store/api";
 import type { NeedsYou, Tree } from "@/store/types";
 import { selected, type Selection } from "@/store/uiSlice";
 import { OperatorHome } from "../operator/OperatorHome";
+import { PaneFailed } from "../conversation/PaneFailed";
 import { AppShell, type Crumb } from "../shell/AppShell";
 import { ConversationDock } from "./ConversationDock";
 import { AddDivision, OrgChart } from "./OrgChart";
@@ -100,7 +101,11 @@ export function HomeView() {
                 </ErrorBoundary>
               ),
             }
-          : undefined
+          : view.kind === "failed"
+            ? // When the tree cannot be read the pane says so, with the way to try again, rather than placeholders that never
+              // resolve (desktop 6).
+              { label: "Talk", content: <PaneFailed reason={view.reason} onRetry={() => void query.refetch()} /> }
+            : undefined
       }
     >
       {view.kind === "loading" && <HomeSkeleton />}

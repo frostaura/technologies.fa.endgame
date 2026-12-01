@@ -44,32 +44,26 @@ import { usePageConversation } from "../conversation/pageConversation";
 export function AppView({ appId }: { appId: string }) {
   const query = useGetAppQuery(appId, { pollingInterval: 20_000, skipPollingIfUnfocused: true });
   const view = viewOf(query);
-  const tree = useActiveTree();
   const active = useActiveOrganisation();
   const me = useGetMeQuery(undefined);
   const app = view.kind === "loaded" ? view.data : null;
 
-  const crumbs: Crumb[] = [];
+  // The trail from the app's own scope (its organisation, which may not be the person's first, then its division and project):
+  // the shell builds it from the scope above the app, and the page adds only the app (desktop 9, 19).
+  const crumbs: Crumb[] = [{ label: app?.name ?? "App" }];
   // The app's own organisation, from its scope: the person's first organisation may be another one.
   const first = active.organisation ?? me.data?.organisation;
   const appOrg = app?.scope.split("/")[0];
   const member = me.data?.memberships.find((m) => m.organisationSlug === appOrg);
   const org = first && (!appOrg || first.slug === appOrg) ? first : appOrg ? { name: member?.organisationName ?? appOrg, slug: appOrg } : null;
-  if (org) crumbs.push({ label: org.name, href: active.entered ? paths.homeOf(org.slug) : paths.home() });
-  if (app) {
-    const names = namesFor(tree.data, app.scope);
-    const parts = app.scope.split("/");
-    // Every level above the app is a place to go: its own page under Manage.
-    names.slice(1, -1).forEach((n, i) => crumbs.push({ label: n, href: paths.manage(parts.slice(0, i + 2).join("/")) }));
-    crumbs.push({ label: app.name });
-  } else crumbs.push({ label: "App" });
+  const above = app ? app.scope.split("/").slice(0, -1).join("/") : undefined;
   // The conversation about this app, docked beside its page (ARCH-012).
   const talk = usePageConversation(app ? { scope: app.scope } : null);
 
   // One note at a time across the page's cards, the side column's included (D37): what the last card did.
   return (
     <CardNotesProvider>
-    <AppShell crumbs={crumbs} talk={talk}>
+    <AppShell scope={above} crumbs={crumbs} talk={talk}>
       {view.kind === "loading" && (
         <Loading label="Loading the app" className="flex flex-col gap-6">
           <Skeleton className="h-12 w-1/2" />

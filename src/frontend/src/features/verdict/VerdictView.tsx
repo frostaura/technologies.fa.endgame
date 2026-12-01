@@ -1,6 +1,6 @@
 import { Children, cloneElement, Fragment, isValidElement, type ReactElement, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
+import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Fold } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
@@ -29,7 +29,6 @@ import { usePageConversation } from "../conversation/pageConversation";
 import { useDockState } from "../conversation/dockLayout";
 import { TryAgain } from "../runs/TryAgain";
 import { ResearchTrace } from "./ResearchTrace";
-import { namesFor } from "../home/treeModel";
 import { decidedSentence, decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs, plainProductName, redLineBreached, sameText, searchTotal, shortSummary, shownStrands, sourceCount, sourceLabel, sourceSites, titleCase } from "./verdictModel";
 
 const OUTCOME: Record<VerdictOutcome, string> = { build: "Build", change: "Change", "do-not-build": "Do not build" };
@@ -57,7 +56,6 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   const researching = !cached.data || cached.data.status === "researching";
   const query = useGetIdeaQuery(ideaId, { pollingInterval: researching ? RESEARCH_POLL_MS : 0 });
   const view = viewOf(query);
-  const tree = useActiveTree();
   const active = useActiveOrganisation();
   const idea = view.kind === "loaded" ? view.data : null;
   // The conversation at the level the idea belongs to, docked beside its verdict (ARCH-012) — the organisation's for an
@@ -69,14 +67,9 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   // with the pane collapsed); anywhere else it falls under the page, so the decision is drawn under the verdict.
   const desktop = useSideBeside(!!talk);
 
-  const crumbs: Crumb[] = [];
-  const org = active.organisation;
-  if (org) crumbs.push({ label: org.name, href: paths.home() });
-  if (idea?.scope) {
-    const parts = idea.scope.split("/");
-    namesFor(tree.data, idea.scope).slice(1).forEach((name, i) => crumbs.push({ label: name, href: paths.manage(parts.slice(0, i + 2).join("/")) }));
-  }
-  crumbs.push({ label: idea?.title ?? "Idea" });
+  // The shell builds the trail from the idea's place (or its organisation before it is placed); the page adds only the idea.
+  const crumbs: Crumb[] = [{ label: idea?.title ?? "Idea" }];
+  const scope = idea?.scope || active.organisation?.slug || undefined;
 
   // Beside a verdict: the decision, in view all the way down, and how research reached it. Before there is
   // a verdict there is nothing to decide: research's record sits beside the page instead.
@@ -101,7 +94,7 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
         ];
 
   return (
-    <AppShell crumbs={crumbs} aside={aside} talk={talk}>
+    <AppShell scope={scope} crumbs={crumbs} aside={aside} talk={talk}>
       {view.kind === "loading" && (
         <Loading label="Loading the verdict" className="flex flex-col gap-6">
           <Skeleton className="h-56 rounded-lg" />

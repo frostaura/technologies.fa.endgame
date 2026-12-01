@@ -3,8 +3,7 @@ import { ChevronDown, CircleAlert } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
-import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
-import { namesFor } from "../home/treeModel";
+import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Markdown } from "@/components/Markdown";
@@ -113,17 +112,10 @@ export function RunView({ runId }: { runId: string }) {
   // tasks are drawn in the page instead.
   const beside = useMinWidth(breakpoints.xl);
   const name = view.kind === "loaded" ? shortRunName(view.data.title) : "Work";
-  // The trail runs through the division and project the work is in, as a verdict's does, never the organisation straight to
-  // the work beside a pane that names its division (desktop 19).
-  const tree = useActiveTree();
-  const crumbs: { label: string; href?: string }[] = org ? [{ label: org.name, href: paths.home() }] : [];
-  if (view.kind === "loaded" && view.data.scope) {
-    const parts = view.data.scope.split("/");
-    namesFor(tree.data, view.data.scope)
-      .slice(1)
-      .forEach((label, i) => crumbs.push({ label, href: paths.manage(parts.slice(0, i + 2).join("/")) }));
-  }
-  crumbs.push({ label: name });
+  // The trail runs through the division and project the work is in (desktop 19): the shell builds it from the work's scope
+  // (organisation / division / project), and the page adds only its own tail.
+  const crumbs: { label: string; href?: string }[] = [{ label: name }];
+  const scope = view.kind === "loaded" ? view.data.scope : (org?.slug ?? null);
   // The conversation at the level the work belongs to (its app, project or division), docked beside it (ARCH-012).
   const talk = usePageConversation(view.kind === "loaded" && view.data.scope ? { scope: view.data.scope } : null);
   // Beside the page: the tasks the plan does not show, when there are any; otherwise the page has the width to itself.
@@ -131,7 +123,7 @@ export function RunView({ runId }: { runId: string }) {
   const asideDerived = useMemo(() => deriveRun(events ?? []), [events]);
   const aside = view.kind === "loaded" && beside && hasLooseTasks(asideDerived) ? <TasksCard derived={asideDerived} /> : undefined;
   return (
-    <AppShell crumbs={crumbs} aside={aside} talk={talk}>
+    <AppShell scope={scope ?? undefined} crumbs={crumbs} aside={aside} talk={talk}>
       {view.kind === "loading" && <RunSkeleton />}
       {view.kind === "failed" && (
         <Failed title={view.status === 404 ? "This work could not be found" : "This work could not be loaded"} reason={view.reason} status={view.status} onRetry={() => void query.refetch()} />
