@@ -150,6 +150,7 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
   // Every page's trail starts at the organisation and never names the same place twice in a row.
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
   const trail = normaliseCrumbs(crumbs, org ? { label: org.name, href: home } : null);
+  const linkedTrail = normaliseCrumbs(crumbs, org ? { label: org.name, href: home } : null, true);
   // Beside the docked pane the page's side cards sit beside the page only from 3xl; collapsed to its rail, from lg.
   const besideFrom = !docked || dock.collapsed ? "lg" : "3xl";
 
@@ -184,7 +185,7 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
               </Link>
               {trail.length > 0 && trailInRow && (
                 <div className="flex min-w-0 flex-1">
-                  <Breadcrumb crumbs={trail} />
+                  <Breadcrumb crumbs={linkedTrail} />
                 </div>
               )}
               <div className="ml-auto flex min-w-0 shrink items-center justify-end gap-2 xl:gap-3">
@@ -209,7 +210,7 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
             </div>
             {trail.length > 0 && !trailInRow && (
               <div className="flex w-full px-4 pb-2.5 sm:px-8">
-                <Breadcrumb crumbs={trail} />
+                <Breadcrumb crumbs={linkedTrail} />
               </div>
             )}
           </header>
