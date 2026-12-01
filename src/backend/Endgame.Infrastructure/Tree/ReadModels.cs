@@ -26,6 +26,9 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
 {
     public const decimal EstimateTolerance = 0.10m;
 
+    /// <summary>A worker's activity while the run it works in waits on a person's approval (its status reads paused).</summary>
+    public const string WaitingForYou = "Waiting for you";
+
     // ---------------------------------------------------------------- runs
 
     public static string RunStatus(string status) => status switch
@@ -205,9 +208,17 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             .Where(e => e.OrganisationId == organisationId && e.Kind == "setting" && e.Key == AgentSettings.WorkforceIdleDays).ToListAsync(cancellationToken);
         var now = clock.GetUtcNow();
         var idle = employees.ToDictionary(e => e.Id, e => Work.WorkforceRules.Idle(e, idleDays, now));
+        // A worker whose run waits on a person's approval is waiting, not working: the strip says so rather than "is researching"
+        // (conversation #28). Their own pause (an owner's) still reads "Paused".
+        var waitingRuns = liveRuns.Where(r => r.Status == RunStatuses.WaitingApproval).Select(r => r.Id).ToHashSet();
+        Guid? RunOf(EmployeeRecord e) => e.CurrentRunId is { } run && runTitles.ContainsKey(run) ? run : working.TryGetValue(e.Id, out var worked) ? worked : null;
+        bool Waiting(EmployeeRecord e) => e.Status != EmployeeStatuses.Paused && RunOf(e) is { } run && waitingRuns.Contains(run);
+        string Status(EmployeeRecord e) => Waiting(e) ? EmployeeStatuses.Paused
+            : e.Status == EmployeeStatuses.Idle && working.ContainsKey(e.Id) ? EmployeeStatuses.Working : e.Status;
         string? Activity(EmployeeRecord e) => e.Status switch
         {
             EmployeeStatuses.Paused => "Paused",
+            _ when Waiting(e) => WaitingForYou,
             _ when e.CurrentRunId is { } run && runTitles.TryGetValue(run, out var title) => title,
             _ when working.TryGetValue(e.Id, out var worked) => runTitles[worked],
             _ when e.Kind == Domain.Workforce.EmployeeKinds.Contractor => e.Brief is { Length: > 120 } brief ? brief[..117] + "..." : e.Brief,
@@ -216,7 +227,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
 
         IReadOnlyList<WorkerView> Workers(Guid? division, Guid? project, Guid? app) => employees
             .Where(e => e.DivisionId == division && e.ProjectId == project && e.AppId == app)
-            .Select(e => new WorkerView(e.Id, e.Name, e.Role, e.Kind, Activity(e), e.Status == EmployeeStatuses.Idle && working.ContainsKey(e.Id) ? EmployeeStatuses.Working : e.Status,
+            .Select(e => new WorkerView(e.Id, e.Name, e.Role, e.Kind, Activity(e), Status(e),
                 idle[e.Id].Flagged && !working.ContainsKey(e.Id), e.Standing, e.BriefedById))
             .ToList();
 

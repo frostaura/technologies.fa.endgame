@@ -88,6 +88,8 @@ describe("activity as sentences (D82)", () => {
     expect(activityLine("Iris", "Research: A shared equipment log")).toBe("Iris is researching: A shared equipment log");
     expect(activityLine("Iris", "Looking for competitors")).toBe("Iris is looking for competitors");
     expect(activityLine("Lena", "Paused")).toBe("Lena: Paused");
+    // A run waiting on a person's yes (conversation #28).
+    expect(activityLine("Wren", "Waiting for you")).toBe("Wren is waiting for you");
   });
 
   it("never prints step 0 of 0, and draws no bar until there is a plan", () => {

@@ -9,6 +9,7 @@ import { runView } from "../server/tryAgain";
 import { LONG_RUN_ID } from "./longRun";
 import "./scenarios.s3";
 import type { DemoRun, World } from "../server/world";
+import type { Worker } from "@/store/types";
 
 /** Each conversation state the review could not reach (ARCH-009 "talk-" scenarios), reached from the world's own logs. */
 
@@ -158,6 +159,24 @@ describe("work cards in every state", () => {
     // It names the search it asks about (`WebSearch.QueryTitle`), so the card says which one.
     expect(open?.title).toBe("Let the agent search the web for “Booking Dive Centres alternatives 1”");
     expect(open?.technical).toMatch(/^web_search: /);
+  });
+
+  it("talk-web-search-approval: whoever works the waiting research reads waiting for you on the tree, never researching (conversation #28)", async () => {
+    const w = built("talk-web-search-approval").world;
+    const [research] = cards(w, await history(w));
+    const onIt = w.employees.filter((e) => e.currentRun?.id === research?.run.id).map((e) => e.id);
+    expect(onIt.length).toBeGreaterThan(0);
+    const tree = (await call(w, "GET", "tree")).body as { organisation: { workers: Worker[] } | null; divisions: { workers: Worker[]; projects: { workers: Worker[]; apps: { workers: Worker[] }[] }[] }[] };
+    const all = [...(tree.organisation?.workers ?? []), ...tree.divisions.flatMap((d) => [...d.workers, ...d.projects.flatMap((p) => [...p.workers, ...p.apps.flatMap((a) => a.workers)])])];
+    const waiting = all.filter((x) => onIt.includes(x.id));
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const x of waiting) expect([x.activity, x.status]).toEqual(["Waiting for you", "paused"]);
+    // Answered, the run goes on and so does the work.
+    const open = w.approvals.find((a) => a.runId === research?.run.id && a.answer === null);
+    expect((await call(w, "POST", `runs/${research?.run.id}/approvals/${open?.id}`, { decision: "approve" })).status).toBe(204);
+    const after = (await call(w, "GET", "tree")).body as typeof tree;
+    const again = [...(after.organisation?.workers ?? []), ...after.divisions.flatMap((d) => [...d.workers, ...d.projects.flatMap((p) => [...p.workers, ...p.apps.flatMap((a) => a.workers)])])].filter((x) => onIt.includes(x.id));
+    for (const x of again) expect(x.activity).not.toBe("Waiting for you");
   });
 
   it("talk-plan-approval: the change stops at its plan, the plan's approval in its card; the app and employee variants too", async () => {

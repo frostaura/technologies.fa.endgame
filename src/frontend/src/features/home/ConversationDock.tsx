@@ -418,7 +418,7 @@ function FullWidthSide({ busy, started, files, suggestions, onPick }: { busy: Bu
           <ul className="flex flex-col gap-2">
             {busy.map((w) => (
               <li key={w.id} className="flex items-start gap-2.5 text-sm text-ink-body">
-                <span aria-hidden className="mt-2 size-1.5 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+                <BusyDot waiting={w.waiting} className="mt-2" />
                 {w.line}
               </li>
             ))}
@@ -489,6 +489,19 @@ interface Busy {
   id: string;
   name: string;
   line: string;
+  /** Their run waits on a person's yes: an amber, still dot rather than the pulsing one of work under way (conversation #28). */
+  waiting: boolean;
+}
+
+/** A row's dot in the "at work" lists: pulsing in the accent while at work, still and amber while waiting for you. */
+function BusyDot({ waiting, pulse = true, className }: { waiting: boolean; pulse?: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      data-busy-dot={waiting ? "waiting" : "working"}
+      className={cn("size-1.5 shrink-0 rounded-full", waiting ? "bg-attention" : cn("bg-primary", pulse && "animate-pulse motion-reduce:animate-none"), className)}
+    />
+  );
 }
 
 /** Who is at work at this level, each in a sentence that says what they are doing in the right verb. */
@@ -509,7 +522,7 @@ function busyHere(tree: Tree, selection: Selection): Busy[] {
       // The security reviewer reviews whatever the work is: never "is building" (finding 13).
       const reviewing = roles.get(w.id) === "security-reviewer";
       const subject = w.activity.replace(/^[A-Za-z ]+:\s+/, "");
-      return { id: w.id, name: w.name, line: reviewing ? `${w.name} is reviewing: ${subject}` : activityLine(w.name, w.activity) };
+      return { id: w.id, name: w.name, waiting: w.waiting, line: reviewing && !w.waiting ? `${w.name} is reviewing: ${subject}` : activityLine(w.name, w.activity) };
     });
 }
 
@@ -685,7 +698,7 @@ function BusyCount({ busy, compact = false }: { busy: Busy[]; compact?: boolean 
         <ul className="flex flex-col gap-1.5">
           {busy.map((w) => (
             <li key={w.id} className="flex items-start gap-2">
-              <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
+              <BusyDot waiting={w.waiting} pulse={false} className="mt-2" />
               {w.line}
             </li>
           ))}
@@ -710,7 +723,7 @@ function AlsoHappening({ busy }: { busy: Busy[] }) {
       <ul className="flex flex-col pb-0.5">
         {(open ? busy : [first]).map((w, i) => (
           <li key={w.id} className="flex min-h-touch items-center gap-2.5">
-            <span aria-hidden className="size-1.5 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+            <BusyDot waiting={w.waiting} />
             <span className="min-w-0 flex-1 truncate" title={w.line}>
               {i === 0 && <span className="sr-only">Also happening here: </span>}
               {w.line}

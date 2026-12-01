@@ -28,18 +28,24 @@ export function meView(world: World, u: DemoUser): Me {
   };
 }
 
+/** A worker's activity while the run it works in waits on a person's approval (`ReadModels.WaitingForYou`). */
+export const WAITING_FOR_YOU = "Waiting for you";
+
 function workersAt(world: World, path: string): Worker[] {
   const out: Worker[] = [];
   for (const e of world.employees) {
     if (e.scope !== path || e.status === "released") continue;
     if (e.kind === "contractor" && e.status !== "working") continue;
+    // A worker whose run waits on a person's approval is waiting, not at work: "Waiting for you", paused — as
+    // `ReadModels.TreeAsync` says it (conversation #28). Their own pause (an owner's) still reads "Paused".
+    const waiting = e.status !== "paused" && !!e.currentRun && world.runs.some((x) => x.run.id === e.currentRun?.id && x.run.status === "waiting");
     out.push({
       id: e.id,
       name: e.name,
       role: e.role,
       kind: e.kind,
-      activity: e.currentRun ? activityOf(world, e.currentRun.id, e.kind) : null,
-      status: e.status === "working" ? "working" : e.status === "paused" ? "paused" : "idle",
+      activity: waiting ? WAITING_FOR_YOU : e.currentRun ? activityOf(world, e.currentRun.id, e.kind) : null,
+      status: waiting ? "paused" : e.status === "working" ? "working" : e.status === "paused" ? "paused" : "idle",
       idle: e.idle.flagged,
       standing: e.standing,
       briefedBy: e.briefedBy?.id ?? null,
