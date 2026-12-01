@@ -499,7 +499,7 @@ function BusyDot({ waiting, pulse = true, className }: { waiting: boolean; pulse
     <span
       aria-hidden
       data-busy-dot={waiting ? "waiting" : "working"}
-      className={cn("size-1.5 shrink-0 rounded-full", waiting ? "bg-attention" : cn("bg-primary", pulse && "animate-pulse motion-reduce:animate-none"), className)}
+      className={cn("size-1.5 shrink-0 rounded-full", waiting ? "bg-warn" : cn("bg-primary", pulse && "animate-pulse motion-reduce:animate-none"), className)}
     />
   );
 }
