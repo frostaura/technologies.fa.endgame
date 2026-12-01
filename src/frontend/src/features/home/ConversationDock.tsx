@@ -32,7 +32,7 @@ import { answeredAt, interrupted, receiptsOf, segmentsOf, turnsOf, type HistoryT
 import { useDraftFiles } from "../conversation/useDraftFiles";
 import { useOpenAtLatestCard } from "../conversation/threadOpening";
 import { useKeyboardInset } from "../conversation/useKeyboardInset";
-import { useWaitingAbove } from "../conversation/useWaitingAbove";
+import { scrollToWaiting, useWaitingAbove } from "../conversation/useWaitingAbove";
 import { WorkCard } from "../conversation/WorkCard";
 import { CardApproval } from "../conversation/CardApproval";
 import { ReplyText } from "../conversation/ReplyText";
@@ -97,7 +97,6 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   const [dragging, setDragging] = useState(false);
   // A phone's sheet gives way to the on-screen keyboard: its foot is padded by what the keyboard covers (console-small 3).
   const keyboard = useKeyboardInset(inSheet);
-  const [threadBox, setThreadBox] = useState<HTMLDivElement | null>(null);
   const [said, setSaid] = useState("");
   const announce = useCallback((text: string) => setSaid(text), []);
 
@@ -203,7 +202,7 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
         {!inSheet && !full && <AlsoHappening busy={busy} />}
 
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", full && "mx-auto w-full max-w-prose px-4 3xl:px-0")}>
-        <div ref={setThreadBox} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             ref={logRef}
             role="log"
@@ -259,7 +258,7 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
           // Docked just above the composer, outside the log so it is never over what was said, and not read out as part of it.
           <div className="flex shrink-0 flex-wrap justify-center gap-2 bg-surface pb-1 pt-1.5">
             {waitingAbove && (
-              <Button size="sm" variant="secondary" onClick={() => waitingAbove.closest("[data-standalone-approval], [data-work-card]")?.scrollIntoView({ block: "start", behavior: "smooth" })} className="rounded-full shadow-raised" data-waiting-above="">
+              <Button size="sm" variant="secondary" onClick={() => scrollToWaiting(logRef.current, waitingAbove)} className="rounded-full shadow-raised" data-waiting-above="">
                 <ArrowUp aria-hidden className="size-4" />
                 An answer is waiting
               </Button>
@@ -295,7 +294,6 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
               onStop={() => lastRun && void control({ id: lastRun, action: "cancel" })}
               onSend={submit}
               inSheet={inSheet}
-              scrimTarget={threadBox}
             />
           </div>
         </div>
@@ -758,6 +756,9 @@ function EmptyThread({ selection, name, suggestions, canStart, canAddress, onPic
 
 const NONE: ChatMessage[] = [];
 
+/** Every bubble and everything in it: never wider than its column, a long link or word broken anywhere (conversation 15). */
+const BREAKS = "min-w-0 [overflow-wrap:anywhere]";
+
 let sequence = 0;
 function newMessageId(): string {
   sequence += 1;
@@ -772,11 +773,12 @@ function Sender({ name, mine = false }: { name: string; mine?: boolean }) {
 function OwnBubble({ who, text, attachments, at = null, sending = false, children }: { who: string; text: string; attachments: ConversationAttachment[]; at?: string | null; sending?: boolean; children?: ReactNode }) {
   const time = timeOf(at);
   return (
-    <div className="flex max-w-bubble flex-col gap-1.5 self-end" data-own-message="">
+    // A long link or word breaks anywhere rather than widening the bubble past the pane (conversation 15).
+    <div className={cn("flex max-w-bubble flex-col gap-1.5 self-end", BREAKS)} data-own-message="">
       <Sender name={who} mine />
       <SentAttachments files={attachments} />
       {text && (
-        <p title={time ?? undefined} className={cn("self-end whitespace-pre-line break-words rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", sending && "opacity-70")}>
+        <p title={time ?? undefined} className={cn("self-end whitespace-pre-line rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", sending && "opacity-70")}>
           {text}
         </p>
       )}
@@ -805,7 +807,7 @@ function DayDivider({ day }: { day: string }) {
 
 function Bubble({ lines, live }: { lines: SaidLine[]; live: boolean }) {
   return (
-    <div data-reply={live ? "live" : "earlier"} {...(live ? { [ARRIVAL]: "" } : {})} className="flex max-w-reply flex-col gap-2 self-start rounded-md rounded-bl-xs bg-ground px-4 py-3.5">
+    <div data-reply={live ? "live" : "earlier"} {...(live ? { [ARRIVAL]: "" } : {})} className={cn("flex max-w-reply flex-col gap-2 self-start rounded-md rounded-bl-xs bg-ground px-4 py-3.5", BREAKS)}>
       {lines.map((m) => (
         <ReplyText key={m.seq} text={m.text} />
       ))}

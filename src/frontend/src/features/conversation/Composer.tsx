@@ -1,5 +1,4 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { ArrowUp, AtSign, LayoutGrid, Lightbulb, Paperclip, RotateCcw, SearchX, SlidersHorizontal, Square, SquareSlash, TriangleAlert, UserPlus, Wrench, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
@@ -42,7 +41,8 @@ function actionsFor(caps: ConversationCapabilities | null, scope: string, appNam
   return out;
 }
 
-type Menu = { kind: "slash"; filter: string } | { kind: "mention"; filter: string; start: number } | null;
+/** A menu, and whether a tool opened it (the Actions button puts nothing in the box: conversation 42). */
+type Menu = { kind: "slash"; filter: string; tool?: boolean } | { kind: "mention"; filter: string; start: number } | null;
 
 function menuAt(text: string, caret: number): Menu {
   if (/^\/[^\s]*$/.test(text)) return { kind: "slash", filter: text.slice(1).toLowerCase() };
@@ -71,8 +71,6 @@ export interface ComposerProps {
   onStop: () => void;
   onSend: () => void;
   inSheet: boolean;
-  /** Where the dimmed layer behind an open menu is drawn: over the thread, never over the composer itself. */
-  scrimTarget?: HTMLElement | null;
   /** Full width: no gutter of its own, so its edges are the thread's (conversation 3). */
   flush?: boolean;
 }
@@ -152,7 +150,8 @@ export function Composer(p: ComposerProps) {
               navigate(a.href);
               return;
             }
-            p.onDraft(a.lead ?? "");
+            // Opened from its button, the menu left the words in the box alone: the action's lead goes before them.
+            p.onDraft(menu.tool ? `${a.lead ?? ""}${p.draft.trimStart()}` : (a.lead ?? ""));
             requestAnimationFrame(() => box.current?.focus());
           },
         }));
@@ -214,7 +213,7 @@ export function Composer(p: ComposerProps) {
   const imagesRefused = !!(p.files.images && caps && !caps.attachments.images);
   const blocked = p.files.uploading ? "Wait for the files to be added." : imagesRefused ? imageRefusal(caps, p.name) : null;
   // A "/" or "@" a tool put in the box while its menu is open is not a message: Send stays off (conversation 18).
-  const typed = !open || !menu ? p.draft : menu.kind === "slash" ? "" : `${p.draft.slice(0, menu.start)}${p.draft.slice(menu.start + 1 + menu.filter.length)}`;
+  const typed = !open || !menu ? p.draft : menu.kind === "slash" ? (menu.tool ? p.draft : "") : `${p.draft.slice(0, menu.start)}${p.draft.slice(menu.start + 1 + menu.filter.length)}`;
   const empty = typed.trim().length === 0 && p.files.ready.length === 0;
   const canSend = !empty && !blocked && p.estimate.kind !== "loading";
   // While a reply is being written and nothing new is typed, the send button is the stop button, in the same place.
@@ -296,29 +295,28 @@ export function Composer(p: ComposerProps) {
 
   return (
     <form ref={form} onSubmit={submit} onKeyDown={onFormKeyDown} className={cn("group/composer relative flex shrink-0 flex-col gap-1.5 pb-3 pt-2", p.flush ? "px-0" : "px-4")} data-composer="">
-      {layer && p.scrimTarget && createPortal(<div aria-hidden data-scrim="" className="absolute inset-0 z-20 bg-ink/10 motion-safe:animate-fade" />, p.scrimTarget)}
       {layer && (
         <div
           className={cn(
-            "absolute bottom-full z-30 mb-2 flex flex-col overflow-y-auto border bg-surface shadow-raised",
+            // Opaque, its own shadow and edge say it is above the thread: nothing behind it is dimmed or shows through (conversation 34, 35).
+            "absolute bottom-full z-30 mb-2 flex flex-col border bg-surface shadow-raised",
+            panel && !open ? "overflow-hidden" : "overflow-y-auto",
             // On a phone or a tablet: a sheet the conversation's width, rising from the composer.
             sheetLike ? "inset-x-0 max-h-sheet-menu rounded-t-lg p-2 pb-3" : cn("max-h-popover rounded-md p-1.5", p.flush ? "inset-x-0" : "inset-x-4"),
-            // "What it can use here" scrolls inside: its foot fades so a cut line reads as more below (conversation 19).
-            panel && !open && "fade-b",
           )}
           data-composer-popover={panel && !open ? "can-use" : menu?.kind}
         >
           {panel && !open && caps ? (
             <div className="flex min-h-0 flex-col">
-              <div className="sticky top-0 z-10 flex items-center justify-between bg-surface px-2.5 pt-1">
+              <div className="flex shrink-0 items-center justify-between bg-surface px-2.5 pt-1">
                 <h3 className="font-sans text-sm font-semibold text-ink">What {p.name} can use here</h3>
                 <button type="button" onClick={() => setPanel(false)} aria-label="Close" className="flex min-h-touch min-w-touch items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink">
                   <X aria-hidden className="size-4" />
                 </button>
               </div>
-              <div className="px-2.5 pb-2.5">
+              <PanelBody>
                 <CanUse caps={caps} who={p.name} narrow={p.narrow} onNarrow={p.onNarrow} scope={p.scope} />
-              </div>
+              </PanelBody>
             </div>
           ) : (
             <ul role="listbox" id={listId} aria-label={menu?.kind === "slash" ? "Actions" : "Send it to"} className="flex flex-col">
@@ -361,6 +359,8 @@ export function Composer(p: ComposerProps) {
         </label>
         {/* A phone on its side: the box and its tools on one row, so the thread keeps the height (conversation 10). */}
         <div className="flex flex-col short:flex-row short:items-end">
+        {/* The box's own padding stays put while its words scroll: no line is sliced by the edge or sits on the tools (conversation 36). */}
+        <div className="flex min-w-0 px-4 pb-1.5 pt-3 short:flex-1 short:pb-3">
         <textarea
           ref={box}
           id={p.inputId}
@@ -377,8 +377,9 @@ export function Composer(p: ComposerProps) {
           aria-controls={open ? listId : undefined}
           aria-activedescendant={open && items.length > 0 ? `${listId}-${highlighted}` : undefined}
           aria-describedby={`${p.inputId}-cost`}
-          className={cn("min-h-12 w-full resize-none bg-transparent px-4 pb-1 pt-3 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0 short:min-w-0 short:flex-1 short:pb-3", p.inSheet ? "max-h-composer-sheet" : "max-h-composer")}
+          className={cn("block min-h-8 w-full min-w-0 resize-none bg-transparent p-0 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0", p.inSheet ? "max-h-composer-sheet" : "max-h-composer")}
         />
+        </div>
         <div className="flex items-center gap-0.5 px-2 pb-2 short:shrink-0 short:pb-1.5">
           <input
             ref={fileInput}
@@ -407,7 +408,22 @@ export function Composer(p: ComposerProps) {
           >
             <LayoutGrid aria-hidden className="size-5 shrink-0" />
           </ToolButton>
-          <ToolButton label="Actions" text="Actions" showText={labelled} onClick={() => (open && menu?.kind === "slash" ? dismissMenu() : openWith("/"))} pressed={open && menu?.kind === "slash"} disabled={actions.length === 0}>
+          <ToolButton
+            label="Actions"
+            text="Actions"
+            showText={labelled}
+            onClick={() => {
+              if (open && menu?.kind === "slash") {
+                dismissMenu();
+                return;
+              }
+              // The menu opens over the box; no "/" is typed into the words (conversation 42).
+              before.current = null;
+              setPanel(false);
+              setMenu({ kind: "slash", filter: "", tool: true });
+              setActive(0);
+              box.current?.focus();
+            }} pressed={open && menu?.kind === "slash"} disabled={actions.length === 0}>
             <SquareSlash aria-hidden className="size-5 shrink-0" />
           </ToolButton>
           {/* In every composer, so the toolbar never changes between pages: off where there is nobody beneath to send it to (real-stack 17). */}
@@ -482,7 +498,8 @@ export function Composer(p: ComposerProps) {
         aria-live="polite"
       >
         {p.estimate.kind === "failed" && <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-attention-text" />}
-        <span className="wrap-balance line-clamp-2 min-w-0">
+        {/* The composer's whole width, never balanced into two short lines, and never cut (conversation 37, real-stack 32). */}
+        <span className="min-w-0">
           {p.estimate.kind === "loading" && "Working out what a message costs…"}
           {costShort}
           {filesCounted && " Files counted."}
@@ -490,6 +507,33 @@ export function Composer(p: ComposerProps) {
         </span>
       </p>
     </form>
+  );
+}
+
+/**
+ * The scrolling inside of "What it can use here": the panel round it is opaque, so only its own words fade at its foot,
+ * and only while more of them are below (conversation 34) — nothing behind the panel ever shows through.
+ */
+function PanelBody({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 2);
+    read();
+    el.addEventListener("scroll", read, { passive: true });
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
+    watch?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", read);
+      watch?.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={ref} data-can-use-body="" data-more={more || undefined} className={cn("min-h-0 overflow-y-auto overscroll-contain bg-surface px-2.5 pb-2.5", more && "fade-b")}>
+      {children}
+    </div>
   );
 }
 

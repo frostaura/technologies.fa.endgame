@@ -287,3 +287,116 @@ test.describe("round five", () => {
     }
   });
 });
+
+test.describe("round six", () => {
+  async function talk(page: Page) {
+    await page.getByRole("button", { name: /^Talk/ }).first().click();
+    await page.locator("[data-pane-header=sheet]").waitFor();
+    await page.waitForTimeout(400);
+  }
+
+  /** The thread in view (a sheet, a drawer or the dock), found in the page. */
+  const THREAD = "visible";
+
+  for (const [w, h] of [
+    [1280, 800],
+    [1512, 900],
+  ] as const)
+    test(`"An answer is waiting" moves the THREAD to the question and never the window (${w}, conversation 11)`, async ({ page }) => {
+      await open(page, "talk-long-history", w, h);
+      await page.waitForTimeout(800);
+      const pill = page.locator("[data-waiting-above]");
+      await expect(pill).toBeVisible();
+      await pill.click();
+      await page.waitForTimeout(1200);
+      const r = await page.evaluate((sel) => {
+        const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0 && sel === "visible").pop() as HTMLElement;
+        const q = document.querySelector("[data-approval-actions]") as HTMLElement;
+        const card = q.closest("[data-standalone-approval], [data-work-card]") as HTMLElement;
+        return { scrollY: window.scrollY, docScroll: document.documentElement.scrollTop, cardTop: card.getBoundingClientRect().top - log.getBoundingClientRect().top, actionsBottom: q.getBoundingClientRect().bottom, logBottom: log.getBoundingClientRect().bottom };
+      }, THREAD);
+      expect(r.scrollY, "the window scrolled").toBe(0);
+      expect(r.docScroll).toBe(0);
+      // The card's head sits just under the thread's top, clear of the fade, and its Approve is on screen.
+      expect(r.cardTop).toBeGreaterThanOrEqual(0);
+      expect(r.cardTop).toBeLessThanOrEqual(48);
+      expect(r.actionsBottom).toBeLessThanOrEqual(r.logBottom);
+      await expect(pill).toHaveCount(0);
+    });
+
+  for (const [w, h] of [
+    [375, 812],
+    [1280, 800],
+  ] as const)
+    test(`a 300-character link and a 120-character word stay inside their bubbles (${w}, conversation 15)`, async ({ page }) => {
+      await open(page, "quiet", w, h);
+      if (w < 640) await talk(page);
+      const box = page.getByLabel("Message Northwind");
+      await box.fill(`Look at https://example.com/${"path/".repeat(55)}end please`);
+      await box.press("Enter");
+      await expect(page.locator("[data-own-message]")).toHaveCount(1);
+      await box.fill(`Then ${"W".repeat(120)} end`);
+      await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+      await box.press("Enter");
+      await expect(page.locator("[data-own-message]")).toHaveCount(2);
+      const r = await page.evaluate((sel) => {
+        const log = ([...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0 && sel === "visible").pop() as HTMLElement).getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>("[data-own-message], [data-own-message] *")].filter((e) => e.getBoundingClientRect().width > 0).map((e) => ({ l: e.getBoundingClientRect().left - log.left, r: log.right - e.getBoundingClientRect().right, sw: e.scrollWidth - e.clientWidth }));
+      }, THREAD);
+      for (const b of r) {
+        expect(b.l, "a bubble starts left of the thread").toBeGreaterThanOrEqual(0);
+        expect(b.r, "a bubble ends right of the thread").toBeGreaterThanOrEqual(0);
+        expect(b.sw, "a bubble's words run past it").toBeLessThanOrEqual(1);
+      }
+      await noSideways(page);
+    });
+
+  for (const [w, h] of [
+    [375, 812],
+    [1512, 900],
+  ] as const)
+    test(`"Can use" is opaque: only its own words fade, and nothing behind it shows through (${w}, conversation 34)`, async ({ page }) => {
+      await open(page, "quiet", w, h);
+      await page.getByRole("button", { name: /Learning/ }).first().click();
+      if (w < 640) await talk(page);
+      await page.getByRole("button", { name: "What it can use here" }).click();
+      const panel = page.locator("[data-composer-popover=can-use]");
+      await expect(panel).toBeVisible();
+      const r = await panel.evaluate((el) => {
+        const masked = (e: Element) => {
+          const s = getComputedStyle(e);
+          return (s.maskImage || s.webkitMaskImage || "none") !== "none";
+        };
+        const opaque = (e: Element) => /^rgb\(/.test(getComputedStyle(e).backgroundColor);
+        // A fade may only fade a box's OWN overflow: the box scrolls, and something opaque that does not fade stands behind it.
+        const fades = [el, ...el.querySelectorAll("*")].filter(masked).map((e) => {
+          let up: Element | null = e.parentElement;
+          let backed = false;
+          while (up && up !== el.parentElement) {
+            if (opaque(up) && !masked(up)) backed = true;
+            up = up.parentElement;
+          }
+          return { scrolls: e.scrollHeight > e.clientHeight, backed, self: e === el };
+        });
+        return { panelMasked: masked(el), panelOpaque: opaque(el), fades };
+      });
+      expect(r.panelMasked, "the panel itself fades: what is behind it shows through").toBe(false);
+      expect(r.panelOpaque).toBe(true);
+      for (const f of r.fades) {
+        expect(f.self).toBe(false);
+        expect(f.scrolls, "a fade on something that does not scroll").toBe(true);
+        expect(f.backed, "a fade with nothing opaque behind it").toBe(true);
+      }
+      // Nothing behind the panel is dimmed into a grey band either (conversation 35).
+      await expect(page.locator("[data-scrim]")).toHaveCount(0);
+    });
+
+  test("Actions from its button opens the menu and types nothing into the message (conversation 42)", async ({ page }) => {
+    await open(page, "quiet", 1512, 900);
+    const box = page.getByLabel("Message Northwind");
+    await box.fill("Make the kitchen app faster");
+    await page.getByRole("button", { name: "Actions" }).click();
+    await expect(page.getByRole("listbox", { name: "Actions" })).toBeVisible();
+    await expect(box).toHaveValue("Make the kitchen app faster");
+  });
+});

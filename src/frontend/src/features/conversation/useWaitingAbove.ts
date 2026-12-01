@@ -33,3 +33,66 @@ export function useWaitingAbove(ref: RefObject<HTMLElement | null>, drawn = true
   }, [ref, drawn]);
   return above;
 }
+
+/** The room kept above the question's card when the thread is taken to it: clear of the thread's top fade. */
+const HEAD_ROOM = 24;
+
+/** How long the thread keeps the question in place while the turns around it fill in as they come into view. */
+const HOLD_MS = 2000;
+
+/** What the highlight marks, for a moment, once the thread has been taken to the question. */
+export const SOUGHT_CLASS = "ring-2 ring-primary ring-offset-2";
+
+/** The card the open question sits in: an approval standing alone, or the work card it belongs to. */
+export function cardOf(question: Element): HTMLElement {
+  return question.closest<HTMLElement>("[data-standalone-approval], [data-work-card]") ?? (question as HTMLElement);
+}
+
+/** The scroll position of `log` that puts `el`'s top {@link HEAD_ROOM} under the log's own top edge. */
+export function scrollFor(log: { top: number; scrollTop: number }, elTop: number): number {
+  return Math.max(0, log.scrollTop + (elTop - log.top) - HEAD_ROOM);
+}
+
+/**
+ * Takes the thread to a question waiting above what can be seen (conversation 11): the THREAD's own scroll box moves —
+ * never the window, as `scrollIntoView` did — so the question's card sits just under the thread's top. While the turns
+ * around it fill in (an earlier turn is read from its log as it comes into view and grows), the card is held there, until
+ * the person scrolls or types themselves. The card is marked for a moment so the eye finds it. Returns a stop.
+ */
+export function scrollToWaiting(log: HTMLElement | null, question: Element | null, hold = HOLD_MS): () => void {
+  if (!log || !question?.isConnected) return () => undefined;
+  const card = cardOf(question);
+  const place = () => {
+    if (!card.isConnected) return;
+    const to = scrollFor({ top: log.getBoundingClientRect().top, scrollTop: log.scrollTop }, card.getBoundingClientRect().top);
+    if (Math.abs(log.scrollTop - to) > 1) log.scrollTop = to;
+  };
+  place();
+  let frame = 0;
+  const until = Date.now() + hold;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    log.removeEventListener("wheel", stop);
+    log.removeEventListener("touchstart", stop);
+    log.removeEventListener("keydown", stop);
+  };
+  const tick = () => {
+    place();
+    if (Date.now() < until) frame = requestAnimationFrame(tick);
+    else stop();
+  };
+  frame = requestAnimationFrame(tick);
+  log.addEventListener("wheel", stop, { passive: true });
+  log.addEventListener("touchstart", stop, { passive: true });
+  log.addEventListener("keydown", stop);
+  const marks = SOUGHT_CLASS.split(" ");
+  card.classList.add(...marks);
+  card.dataset.sought = "";
+  setTimeout(() => {
+    card.classList.remove(...marks);
+    delete card.dataset.sought;
+  }, hold);
+  // The question's first control takes the focus, so a keyboard is where the eye is — without moving anything else.
+  question.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  return stop;
+}
