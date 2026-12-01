@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeInColumns, stack } from "./masonry";
+import { balancedCount, placeInColumns, stack } from "./masonry";
 
 describe("placeInColumns", () => {
   it("puts each item under the shortest column so far, so a short division leaves no hole", () => {
@@ -33,5 +33,19 @@ describe("stack", () => {
       { item: "c", column: 0, top: 124, height: 30 },
       { item: "b", column: 1, top: 0, height: 50 },
     ]);
+  });
+});
+
+describe("balancedCount (desktop 1, real-stack 20)", () => {
+  // A short division, a long one and a middling one: on three columns two sit 700+ px short of the long one.
+  const heights: Record<string, number> = { tech: 380, learning: 1150, ops: 750 };
+  const at = (k: string) => heights[k] ?? 0;
+  it("takes fewer columns when they leave far less empty under the short ones", () => {
+    expect(balancedCount(Object.keys(heights), 3, 1200, 24, at)).toBe(2);
+    const cols = placeInColumns(Object.keys(heights), 2, at, 24).map((c) => c.reduce((n, k) => n + at(k) + 24, 0));
+    expect(Math.max(...cols) - Math.min(...cols)).toBeLessThan(100);
+  });
+  it("keeps the width's own count when the columns already end together", () => {
+    expect(balancedCount(["a", "b", "c"], 3, 1200, 24, () => 400)).toBe(3);
   });
 });

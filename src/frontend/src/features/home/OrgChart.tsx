@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ExternalLink, Plus } from "lucide-react";
 import { useViewport } from "@/lib/useViewport";
 import { Icon } from "@/components/Icon";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import type { Tree, TreeApp, TreeDivision, TreeProject, Worker } from "@/store/types";
 import type { Selection } from "@/store/uiSlice";
 import { isArchived } from "../tree/treeManage";
-import { stack, useMasonry } from "./masonry";
+import { balancedCount, placeInColumns, stack, useMasonry } from "./masonry";
 import { activityLine, appChips, appNote, contractorsLabel, progressLine, saysSame, sharedNames, splitWorkers, stageChip, type Chip, workerLabel } from "./treeModel";
 
 /** The names more than one person here goes by: their chips say where they work. */
@@ -62,11 +62,27 @@ export function AddDivision({ tree }: { tree: Tree }) {
   );
 }
 
-/** How tall a division will draw, before it is measured: its header, and a card's worth for each project and app. */
-function estimate(division: TreeDivision): number {
-  let h = 88 + (division.workers.length > 0 ? 54 : 0);
-  for (const p of division.projects.slice(0, PROJECTS_SHOWN)) h += 120 + p.apps.length * 150 + (p.progress ? 70 : 0) + (p.workers.length > 0 ? 54 : 0);
-  return h;
+/** A project card's own least width when a division lays its projects side by side. */
+const PROJECT_MIN = 320;
+/** The wire's indent before a division's projects (`ml-wire` + `pl-6`). */
+const WIRE_INDENT = 56;
+
+/** How many of a division's projects sit side by side in a column `width` wide: one, unless two or more fit. */
+export function projectColumns(width: number): number {
+  return Math.max(1, Math.floor((width - WIRE_INDENT + 14) / (PROJECT_MIN + 14)));
+}
+
+/** How tall a project card will draw, before it is measured. */
+function projectEstimate(p: TreeProject): number {
+  return 120 + p.apps.length * 150 + (p.progress ? 70 : 0) + (p.workers.length > 0 ? 54 : 0);
+}
+
+/** How tall a division will draw, before it is measured: its header, and its projects in `inner` columns side by side. */
+function estimate(division: TreeDivision, inner = 1): number {
+  const shown = division.projects.slice(0, PROJECTS_SHOWN);
+  const cols = placeInColumns(shown, inner, projectEstimate, 14);
+  const projects = Math.max(0, ...cols.map((c) => c.reduce((n, p) => n + projectEstimate(p) + 14, 0)));
+  return 88 + (division.workers.length > 0 ? 54 : 0) + projects;
 }
 
 export function OrgChart({ tree, selection, onSelect }: Props) {
@@ -76,20 +92,20 @@ export function OrgChart({ tree, selection, onSelect }: Props) {
   const archived = tree.divisions.filter((d) => isArchived(d));
   const shared = useMemo(() => sharedNames(tree), [tree]);
   if (!org) return null;
-  const draw = (division: TreeDivision, i: number, lone = false) => (
-    <DivisionColumn key={division.id} division={division} orgSlug={org.slug} orgName={org.name} index={i} wide={lone} selection={selection} onSelect={onSelect} manage={manage} />
+  const draw = (division: TreeDivision, i: number, inner: number) => (
+    <DivisionColumn key={division.id} division={division} orgSlug={org.slug} orgName={org.name} index={i} inner={inner} selection={selection} onSelect={onSelect} manage={manage} />
   );
   return (
     <SharedNames.Provider value={shared}>
     <div className="flex flex-col gap-6">
       <section aria-label="Organisation chart">
         {/* A lone division takes the whole width, its projects side by side, rather than leaving the rest of the page empty. */}
-        {live.length === 1 && live[0] ? draw(live[0], 0, true) : <Masonry divisions={live} draw={draw} />}
+        {live.length === 1 && live[0] ? <Lone division={live[0]} draw={draw} /> : <Masonry divisions={live} draw={draw} />}
       </section>
       {archived.length > 0 && (
         <Disclosure title={`Archived (${archived.length})`} summary={archived.map((d) => d.name).join(", ")}>
           <section aria-label="Archived divisions">
-            <Masonry divisions={archived} draw={(d, i) => draw(d, live.length + i)} />
+            <Masonry divisions={archived} draw={(d, i, inner) => draw(d, live.length + i, inner)} />
           </section>
         </Disclosure>
       )}
@@ -98,20 +114,42 @@ export function OrgChart({ tree, selection, onSelect }: Props) {
   );
 }
 
+/** A lone division takes the whole width, its projects side by side in as many columns as fit. */
+function Lone({ division, draw }: { division: TreeDivision; draw: (d: TreeDivision, i: number, inner: number) => ReactNode }) {
+  const viewport = useViewport();
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const inner = viewport === "phone" ? 1 : Math.max(2, Math.min(3, projectColumns(width)));
+  return <div ref={ref}>{draw(division, 0, inner)}</div>;
+}
+
 /**
  * Divisions as columns: each stacks under whichever column is shortest, so no column leaves a hole and none runs on alone.
  * One grid, every division a direct child in reading order (a screen reader reads them as listed), placed into its column
  * and row; moving one between columns moves it rather than drawing it again.
  */
-function Masonry({ divisions, draw }: { divisions: TreeDivision[]; draw: (d: TreeDivision, i: number) => ReactNode }) {
+function Masonry({ divisions, draw }: { divisions: TreeDivision[]; draw: (d: TreeDivision, i: number, inner: number) => ReactNode }) {
   const viewport = useViewport();
-  const { container, columns, measure, heightOf } = useMasonry(divisions, (d) => d.id, estimate, {
+  const { container, columns, measure, heightOf, width } = useMasonry(divisions, (d) => d.id, estimate, {
     min: viewport === "desktop" ? COLUMN.min : COLUMN.tablet,
     gap: COLUMN.gap,
     max: viewport === "phone" ? 1 : COLUMN.max,
     // What makes a division a different height for good: its projects and apps coming or going, not a line of live work.
     shape: (d) => `${d.workers.length}/${d.projects.map((p) => `${p.apps.length}${p.progress ? "w" : ""}`).join(".")}`,
+    // As many columns as leave the least hole under the short ones: three divisions, one short, end together on two.
+    choose: (most, w) => balancedCount(divisions, most, w, COLUMN.gap, (d, cw) => estimate(d, projectColumns(cw))),
   });
+  const columnWidth = columns.length > 0 && width > 0 ? (width - COLUMN.gap * (columns.length - 1)) / columns.length : 0;
+  const inner = viewport === "phone" ? 1 : projectColumns(columnWidth);
   const placed = new Map(stack(columns, heightOf, COLUMN.gap).map((p) => [p.item.id, p] as const));
   return (
     <div
@@ -131,7 +169,7 @@ function Masonry({ divisions, draw }: { divisions: TreeDivision[]; draw: (d: Tre
             className="min-w-0 self-start"
             style={at ? { gridColumn: at.column + 1, gridRow: `${at.top + 1} / span ${at.height}` } : undefined}
           >
-            {draw(d, i)}
+            {draw(d, i, inner)}
           </div>
         );
       })}
@@ -144,13 +182,14 @@ function DivisionColumn({
   orgSlug,
   orgName,
   index,
-  wide,
+  inner,
   selection,
   onSelect,
   manage,
 }: {
   manage: (scope: string) => string;
-  wide: boolean;
+  /** How many of its projects sit side by side: one hangs them off the wire, two or more lays them out in columns. */
+  inner: number;
   division: TreeDivision;
   orgSlug: string;
   orgName: string;
@@ -239,19 +278,26 @@ function DivisionColumn({
         </div>
       </div>
       <div id={bodyId} ref={body} data-fold-body="" className={folded ? "hidden" : "contents"}>
-        {wide ? (
+        {inner > 1 ? (
           <div className="ml-wire flex flex-col gap-3.5 border-l-2 border-border-strong pl-6 pt-4 max-sm:ml-4 max-sm:pl-3">
             {hasWorkers && <Workers workers={division.workers} scope={scope} trail={trail} selection={selection} onSelect={onSelect} />}
             {projects.length === 0 ? (
               <p data-state="empty" className="px-1 py-2 text-ink-muted">No projects in {division.name} yet.</p>
             ) : (
-              // Two across from a tablet up (real-stack 12), three where the page column holds three, each row one height.
-              <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 page-split:grid-cols-3">
-                {projects.map((project) => (
-                  <ProjectCard key={project.id} project={project} scope={`${scope}/${project.slug}`} trail={[...trail, project.name]} selection={selection} onSelect={onSelect} manage={manage} />
+              // Side by side in columns, each project under the shortest so far and as tall as its own content: never stretched
+              // to its neighbour's height with a dead band at its foot (real-stack 20), never a hole under a short one.
+              // Every division's cards are one width, whatever how many it holds: a lone project is never stretched across the row.
+              <div data-project-columns={inner} className="grid items-start gap-3.5" style={{ gridTemplateColumns: `repeat(${inner}, minmax(0, 1fr))` }}>
+                {placeInColumns(shown, inner, projectEstimate, 14).map((column, c) => (
+                  <div key={c} className="flex min-w-0 flex-col gap-3.5">
+                    {column.map((project) => (
+                      <ProjectCard key={project.id} project={project} scope={`${scope}/${project.slug}`} trail={[...trail, project.name]} selection={selection} onSelect={onSelect} manage={manage} />
+                    ))}
+                  </div>
                 ))}
               </div>
             )}
+            {control}
           </div>
         ) : (
           // One wire per division: every project hangs off it with the same node, and it ends at the last one.
@@ -498,7 +544,7 @@ export function Workers({ workers, scope, trail, selection, onSelect }: { worker
           <WorkerChip key={w.id} worker={w} place={trail[trail.length - 1]} selected={selection?.employeeId === w.id && selection.scope === scope} onSelect={() => onSelect({ scope, kind: "employee", trail: [...trail, w.name], employeeId: w.id })} />
         ))}
         {contractors && (
-          <ChipView className="min-h-touch" icon={<span aria-hidden className="size-3 shrink-0 animate-spin rounded-full border-2 border-border-strong border-t-primary motion-reduce:animate-none" />}>
+          <ChipView className="touch:min-h-touch" icon={<span aria-hidden className="size-3 shrink-0 animate-spin rounded-full border-2 border-border-strong border-t-primary motion-reduce:animate-none" />}>
             {contractorsLabel(contractors)}
           </ChipView>
         )}

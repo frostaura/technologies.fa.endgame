@@ -200,7 +200,7 @@ function Organisation({
           {!empty && summary.figures.length > 0 && (
             // Where the row has the room, the figures share it in equal columns between the name and "New idea", so a wide banner
             // never holds its figures at the left with a screen of white before its button (console-desktop 7, real-stack r4 11).
-            <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:min-w-0 page-wide:flex-1 page-wide:basis-auto page-wide:self-end">
+            <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:min-w-0 page-wide:max-w-3xl page-wide:flex-1 page-wide:basis-auto page-wide:self-end">
               <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className={cn(
                   // On a phone one grid of thirds, so a second row of two starts under the first row's columns, not on halves of
                   // its own (console-small 8).

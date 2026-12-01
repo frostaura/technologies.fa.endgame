@@ -287,13 +287,13 @@ describe("scopeSummary (console-desktop 4)", () => {
   it("says the organisation at the top, with its five figures", () => {
     const s = scopeSummary(tree, null);
     expect(s?.kind).toBe("Organisation");
-    expect(s?.figures.map((f) => f.label)).toEqual(["divisions", "project", "app", "employee", "credit"]);
+    expect(s?.figures.map((f) => f.label)).toEqual(["divisions", "project", "app", "employee", "spent this month"]);
   });
 
   it("says the division selected, with its own figures, counting each person once", () => {
     const s = scopeSummary(tree, { scope: "acme/tools", kind: "division", trail: ["Acme", "Tools"] });
     expect(s).toMatchObject({ kind: "Division in Acme", name: "Tools" });
-    expect(s?.figures.map((f) => `${f.value} ${f.label}`)).toEqual(["1 project", "1 app", "1 employee", "1 credit"]);
+    expect(s?.figures.map((f) => `${f.value} ${f.label}`)).toEqual(["1 project", "1 app", "1 employee", "1 spent this month"]);
   });
 
   it("says a project, and an employee by their role", () => {

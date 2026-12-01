@@ -16,7 +16,20 @@ export function useMasonry<T>(
   items: readonly T[],
   key: (item: T) => string,
   estimate: (item: T) => number,
-  { min, gap, max, shape = () => "" }: { min: number; gap: number; max: number; shape?: (item: T) => string },
+  {
+    min,
+    gap,
+    max,
+    shape = () => "",
+    choose,
+  }: {
+    min: number;
+    gap: number;
+    max: number;
+    shape?: (item: T) => string;
+    /** How many of the columns that fit to use, from the width alone and the items' shape: never a measured height. */
+    choose?: (most: number, width: number) => number;
+  },
 ) {
   const container = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -68,7 +81,8 @@ export function useMasonry<T>(
   );
 
   const fit = width > 0 ? Math.floor((width + gap) / (min + gap)) : 1;
-  const most = Math.max(1, Math.min(max, items.length, fit));
+  const fits = Math.max(1, Math.min(max, items.length, fit));
+  const most = choose && width > 0 ? Math.max(1, Math.min(fits, choose(fits, width))) : fits;
   const height = (item: T) => heights[key(item)] ?? estimate(item);
   // What the layout is decided for: how many columns fit, and the items and their shape.
   const signature = `${most}|${items.map((item) => `${key(item)}:${shape(item)}`).join(",")}`;
@@ -91,7 +105,7 @@ export function useMasonry<T>(
     // The first frame, on estimates: every column that fits, in reading order.
     columns = placeInColumns(items, same ? layout.count : most, height, gap);
   }
-  return { container, columns, measure, heightOf };
+  return { container, columns, measure, heightOf, width };
 }
 
 /**
@@ -125,4 +139,29 @@ export function placeInColumns<T>(items: readonly T[], count: number, height: (i
     tall[at] = (tall[at] ?? 0) + height(item) + gap;
   }
   return columns;
+}
+
+/**
+ * How many columns leave the least empty space under the short ones (desktop 1, real-stack 20): the room left under each
+ * column, times its width, for every count from `most` down to half of it, on estimates at that width — so three divisions on
+ * three columns, one short, become two columns that end together, the wider columns laying their projects side by side.
+ * Ties keep more columns. Decided from the width and the items' estimates alone, so a drifting height never moves anything.
+ */
+export function balancedCount<T>(items: readonly T[], most: number, width: number, gap: number, heightAt: (item: T, columnWidth: number) => number): number {
+  let best = most;
+  let bestHole = Infinity;
+  for (let k = most; k >= Math.max(1, Math.ceil(most / 2)); k -= 1) {
+    const columnWidth = (width - gap * (k - 1)) / k;
+    const h = (item: T) => heightAt(item, columnWidth);
+    const columns = placeInColumns(items, k, h, gap);
+    const tall = columns.map((c) => c.reduce((n, item) => n + h(item) + gap, 0));
+    const top = Math.max(...tall);
+    const hole = tall.reduce((n, t) => n + (top - t) * columnWidth, 0);
+    // A fewer-column layout must save a real share of the hole to win: a near tie keeps the width's own count.
+    if (hole < bestHole * 0.8 || bestHole === Infinity) {
+      best = k;
+      bestHole = hole;
+    }
+  }
+  return best;
 }
