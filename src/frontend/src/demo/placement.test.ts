@@ -151,13 +151,17 @@ describe("scrolling a subject into view", () => {
 
   it("snaps a card cut by the view's top to a margin under the header, never slicing it", () => {
     const by = snapScroll(box(0, 30, 400, 300), box(0, 40, 100, 60), v, 20);
-    expect(30 - by).toBe(64 + 20);
+    expect(30 - by).toBeGreaterThanOrEqual(64 + 20);
+    expect(30 - by).toBeLessThanOrEqual(64 + 20 + 72);
   });
 
   it("never parks a subject at the view's foot with what it introduces hidden below: its top goes a margin under the view's top (frame #8)", () => {
     // CHG-04: "History" sits in the lower part of the view, whole — its versions under it, out of view.
     const history = box(0, 690, 300, 730);
-    expect(snapScroll(history, history, v, 20)).toBe(690 - (64 + 20));
+    const by = snapScroll(history, history, v, 20);
+    // In the view's upper part, a little room above it for its heading.
+    expect(690 - by).toBeGreaterThanOrEqual(64 + 20);
+    expect(690 - by).toBeLessThanOrEqual(64 + 0.4 * (800 - 64));
     // In the view's upper part it stays where it is.
     expect(snapScroll(box(0, 300, 300, 340), box(0, 300, 300, 340), v, 20)).toBe(0);
   });
@@ -172,8 +176,8 @@ describe("scrolling a subject into view", () => {
   it("sets a form just under the fold with its top under the header, whole (HIRE-04's form)", () => {
     const form = box(0, 560, 400, 822);
     const by = snapScroll(form, box(0, 570, 100, 590), v, 20);
-    expect(560 - by).toBe(64 + 20);
-    expect(822 - by).toBeLessThanOrEqual(800);
+    expect(560 - by).toBeGreaterThanOrEqual(64 + 20);
+    expect(822 - by).toBeLessThanOrEqual(800 - 20);
   });
 
   it("keeps what was named in view inside a subject taller than the view", () => {

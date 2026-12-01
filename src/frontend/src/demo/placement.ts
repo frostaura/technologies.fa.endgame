@@ -231,6 +231,8 @@ export function chooseSubject(named: Box, chain: Rung[], view: Size, share = 0.6
  * what it introduces (the versions under a "History" heading, a card's buttons) shows under it.
  */
 export const REST_ABOVE = 0.4;
+/** The room left above a subject scrolled up into view, for the heading it belongs to. */
+export const CONTEXT = 72;
 
 /**
  * How far to scroll a view so a subject is shown with what it introduces: not at all when it
@@ -247,7 +249,10 @@ export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MA
   if (height(subject) <= height(roomy)) {
     const upper = view.top + rest * (view.bottom - view.top);
     if (subject.top >= roomy.top && subject.bottom <= roomy.bottom && subject.top <= upper) return 0;
-    return by;
+    // Its top a little under the view's top: room for the heading it belongs to above it (a ring
+    // takes in words set tight over its subject), and what it introduces still in view below.
+    const context = Math.max(0, Math.min(CONTEXT, 0.15 * height(roomy), height(roomy) - height(subject)));
+    return by - context;
   }
   // Taller than the view: its top, unless what was named would then be below the fold.
   return named.bottom - by > roomy.bottom ? named.top - roomy.top : by;

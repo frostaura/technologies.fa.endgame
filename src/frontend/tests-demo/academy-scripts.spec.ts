@@ -363,6 +363,8 @@ function parked(ring: Box, view: Box): boolean {
   const h = view.bottom - view.top;
   // A subject too tall to leave room under it is judged by its top alone.
   const tall = ring.bottom - ring.top > 0.6 * h;
+  // A short scroll area (a list over a phone's composer, a menu) holds the subject and little else: judged only where it is a real view.
+  if (h < 320) return false;
   return ring.top > view.top + 0.6 * h || (!tall && ring.bottom > view.bottom - 24);
 }
 
@@ -411,7 +413,8 @@ async function markerProblem(page: Page): Promise<string | null> {
 
 /** The phrases a caption quotes (“…” or "…", three characters or more) that cannot be read on the console's screen. */
 async function unseenQuotes(page: Page, note: string): Promise<string[]> {
-  const quotes = [...note.matchAll(/[“"]([^”"]{3,}?)[”"]/g)].map((q) => q[1] ?? "").filter((q) => !/[{}]/.test(q));
+  // A quote the caption says is absent ("offers no “Continue without a passkey”", "There is no “waking up” page") is not owed to the screen.
+  const quotes = [...note.matchAll(/[“"]([^”"]{3,}?)[”"]/g)].filter((q) => !/\b(no|not|never|without)\s+(an?\s+|the\s+)?$/i.test(note.slice(Math.max(0, (q.index ?? 0) - 16), q.index))).map((q) => q[1] ?? "").filter((q) => !/[{}]/.test(q));
   if (!quotes.length) return [];
   const text = await page.evaluate(() => {
     const read = (doc: Document): string => `${doc.body?.innerText ?? ""}\n${[...doc.querySelectorAll("input, textarea")].map((el) => `${(el as HTMLInputElement).value} ${el.getAttribute("placeholder") ?? ""}`).join("\n")}\n${[...doc.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label")).join("\n")}\n${[...doc.querySelectorAll("iframe")].map((f) => (f.contentDocument ? read(f.contentDocument) : "")).join("\n")}`;
