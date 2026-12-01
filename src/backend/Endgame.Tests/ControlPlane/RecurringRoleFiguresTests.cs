@@ -1,9 +1,7 @@
 using System.Net.Http.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Endgame.Domain.Credits;
 using Endgame.Domain.Workforce;
-using Endgame.Infrastructure.Work;
 using Endgame.Tests.Fixtures;
 
 namespace Endgame.Tests.ControlPlane;
