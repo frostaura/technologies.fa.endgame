@@ -210,6 +210,12 @@ const plays = scripts.flatMap((s) => [
 const near = (a: Box | null, b: Box | null, px = 4) => !!a && !!b && Math.abs(a.left - b.left) <= px && Math.abs(a.top - b.top) <= px && Math.abs(a.right - b.right) <= px && Math.abs(a.bottom - b.bottom) <= px;
 const area = (b: Box) => Math.max(0, b.right - b.left) * Math.max(0, b.bottom - b.top);
 const holdsBox = (outer: Box, inner: Box, slack = 2) => outer.left <= inner.left + slack && outer.top <= inner.top + slack && outer.right >= inner.right - slack && outer.bottom >= inner.bottom - slack;
+const intersectBox = (a: Box, b: Box): Box => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+/**
+ * Most of the screen, as the demo's `wholeView` judges it against the console less its bars (about 120 px of a
+ * phone's or a laptop's height): over half the console's area, or taller than most of it.
+ */
+const bigSubject = (named: Box, view: Box) => named.bottom - named.top > 0.62 * (view.bottom - view.top - 120) || area(intersectBox(named, view)) > 0.5 * area(view);
 const touching = (a: Box, b: Box, px = 4) => a.left - px < b.right && a.right + px > b.left && a.top - px < b.bottom && a.bottom + px > b.top;
 
 function caller(page: Page) {
@@ -297,7 +303,9 @@ for (const { script, variation, name } of plays) {
           else if (area(ring.visible) < 0.85 * area(ring.ring)) failed = `only part of the ring shows (${Math.round((100 * area(ring.visible)) / area(ring.ring))}%): what it rings is cut by the edge of its scroll area`;
           // (e) the ring holds what it names, whole, with room: its line never runs through words.
           // (a subject the width of the console is ringed just inside its edge: a few pixels in, never more)
-          else if (ring.named && holdsBox(ring.clip ?? view, ring.named, 0) && !holdsBox(ring.ring, ring.named, 6)) failed = `the ring (${JSON.stringify(ring.ring)}) does not hold what the step names (${JSON.stringify(ring.named)})`;
+          // A subject that is most of the screen is ringed by its first part, inside it (frame #4, #5): the ring is then owed to lie on it, not to hold it.
+          else if (ring.named && bigSubject(ring.named, view) && area(intersectBox(ring.visible, ring.named)) < 0.5 * area(ring.visible)) failed = `the ring (${JSON.stringify(ring.ring)}) is not on the part of what the step names (${JSON.stringify(ring.named)})`;
+          else if (ring.named && !bigSubject(ring.named, view) && holdsBox(ring.clip ?? view, ring.named, 0) && !holdsBox(ring.ring, ring.named, 6)) failed = `the ring (${JSON.stringify(ring.ring)}) does not hold what the step names (${JSON.stringify(ring.named)})`;
           else if (ring.crossed.length) failed = `the ring's line runs through ${ring.crossed.length} line(s) of words or controls, first at ${JSON.stringify(ring.crossed[0])}`;
           // (f) no bar of the console stands over the ring, and its number hangs on it.
           else if (ring.under.length) failed = `the ring is drawn over the console's ${ring.under.join(", ")}`;
