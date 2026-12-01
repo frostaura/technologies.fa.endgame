@@ -123,7 +123,8 @@ test.describe("the frame never moves between pages (round four)", () => {
     await expect(page.getByRole("complementary", { name: "Conversation pane" })).toBeVisible();
     const withPane = await box();
     await open(page, "default", "/credits");
-    expect(await page.getByRole("complementary", { name: "Conversation pane" }).count()).toBe(0);
+    // A page with no conversation keeps the pane's collapsed rail (console-desktop 6 #37), and the header its box.
+    await expect(page.locator("aside[data-dock=rail-only]")).toBeVisible();
     expect(await box()).toEqual(withPane);
   });
 });

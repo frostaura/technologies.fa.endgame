@@ -24,7 +24,8 @@ export function GodModeBand() {
   const action = "inline-flex h-8 shrink-0 items-center rounded-xs px-1 font-semibold text-primary-ink underline underline-offset-2 touch:min-h-touch";
   // One 32px bar (44 where it is worked by touch): God mode, where you are, the way out, and the rest on a tap.
   return (
-    <div role="note" aria-label="God mode" data-god-mode className="bg-attention-text text-sm text-primary-ink">
+    // A phone on its side has no height to spare: the header carries God mode as a chip there instead (console-small 6 #6).
+    <div role="note" aria-label="God mode" data-god-mode className="bg-attention-text text-sm text-primary-ink rail:hidden">
       <div className="flex min-h-8 items-center gap-x-3 px-4 sm:px-8">
         <span className="flex shrink-0 items-center gap-2 font-semibold uppercase tracking-wide">
           <Icon name="god-mode" className="size-4" />

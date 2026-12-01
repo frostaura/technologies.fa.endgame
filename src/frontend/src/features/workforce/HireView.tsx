@@ -17,7 +17,7 @@ import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/useViewport";
 import { effectiveRole, roleRank } from "@/lib/roles";
-import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
+import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { api, useDecideHireMutation, useEditHireMutation, useGetEmployeesQuery, useGetHireQuery, useGetMeQuery } from "@/store/api";
 import type { Hire, Tree } from "@/store/types";
@@ -30,7 +30,6 @@ import { TRIGGER, againLine, draftOf, draftProblem, expectedMonthly, hireBadge, 
 export function HireView({ hireId }: { hireId: string }) {
   const query = useGetHireQuery(hireId);
   const view = viewOf(query);
-  const active = useActiveOrganisation();
   const tree = useActiveTree();
   const hire = view.kind === "loaded" ? view.data : null;
   const org = tree.data?.organisation;
@@ -40,13 +39,15 @@ export function HireView({ hireId }: { hireId: string }) {
   // drawn straight under the proposal's header card, before the job description — as a verdict's decision is.
   const desktop = useViewport() === "desktop";
   const decision = hire ? <DecisionCard hire={hire} tree={tree.data} editing={editing} onEdit={() => setEditing(true)} /> : null;
+  // The shell builds the places from the hire's scope (console-desktop 6 #28: the trail dropped the division); the page adds
+  // Hiring at that place and the proposal, named as the title names it (real-stack 33).
   const crumbs: Crumb[] = [
-    ...(org ? [{ label: org.name, href: active.entered ? paths.homeOf(org.slug) : paths.home() }, { label: "Hiring", href: paths.hires(hire?.scope ?? org.slug) }] : []),
-    // The trail names it as the title does (real-stack 33).
+    ...(org ? [{ label: "Hiring", href: paths.hires(hire?.scope ?? org.slug) }] : []),
     { label: hire ? nameWithRole(hire.name, hire.role) : "Hire proposal" },
   ];
   return (
     <AppShell
+      scope={hire?.scope ?? null}
       crumbs={crumbs}
       aside={
         hire ? (

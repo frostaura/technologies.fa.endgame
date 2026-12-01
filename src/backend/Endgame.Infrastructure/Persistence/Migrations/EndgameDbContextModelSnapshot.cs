@@ -1414,6 +1414,11 @@ namespace Endgame.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("employee_id");
 
+                    b.Property<string>("Gist")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("gist");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)

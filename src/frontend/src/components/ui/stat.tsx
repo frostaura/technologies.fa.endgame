@@ -58,7 +58,7 @@ export function Stat({
   meter?: { value: number; label: string; tone?: "primary" | "bad" } | null;
   size?: keyof typeof STAT_VALUE;
   /** `good` and `bad` colour the value; used sparingly, for money not charged or a balance below zero. */
-  tone?: "ink" | "muted" | "good" | "bad";
+  tone?: "ink" | "muted" | "good" | "warn" | "bad";
   /** No card of its own: a figure inside a hero or a card that is already drawn. */
   plain?: boolean;
   className?: string;
@@ -86,7 +86,7 @@ export function Stat({
         className={cn(
           "block overflow-hidden whitespace-nowrap font-sans font-semibold leading-tight tracking-tight tabular-nums",
           STAT_VALUE[size],
-          { ink: "text-ink", muted: "text-ink-muted", good: "text-success-text", bad: "text-attention-text" }[tone],
+          { ink: "text-ink", muted: "text-ink-muted", good: "text-success-text", warn: "text-warn-text", bad: "text-attention-text" }[tone],
         )}
       >
         {value}

@@ -4,6 +4,7 @@ import { MENU_ITEM } from "@/components/ui/layout";
 import { Popover } from "@/components/ui/popover";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
+import { BALANCE_DOT, BALANCE_SAID, balanceState } from "@/lib/balance";
 import { formatNumber } from "@/lib/format";
 import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -72,8 +73,9 @@ export function CreditsPill({ scope }: { scope: string }) {
   const base = "flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xs border bg-surface px-3 text-sm text-ink transition-colors hover:bg-ground sm:px-3.5";
   if (query.data) {
     const c = query.data;
-    const dot = c.neverToppedUp ? "bg-ink-muted" : c.available <= 0 ? "bg-attention-text" : c.balance < 0 ? "bg-warn" : "bg-success";
-    const state = c.neverToppedUp ? "never topped up" : c.available <= 0 ? "at its limit" : c.balance < 0 ? "below zero" : null;
+    const tone = balanceState(c);
+    const dot = BALANCE_DOT[tone];
+    const state = BALANCE_SAID[tone];
     return (
       <Link href={paths.credits()} data-credits-chip="" className={base}>
         <span aria-hidden className="text-ink-muted">
@@ -82,7 +84,7 @@ export function CreditsPill({ scope }: { scope: string }) {
         <span aria-hidden className="font-semibold tabular-nums">
           {formatNumber(c.balance)}
         </span>
-        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot)} />
+        <span aria-hidden data-balance={tone} className={cn("size-2 shrink-0 rounded-full", dot)} />
         <span className="sr-only">
           {formatNumber(c.balance)} credits left{state ? `, ${state}` : ""}
         </span>

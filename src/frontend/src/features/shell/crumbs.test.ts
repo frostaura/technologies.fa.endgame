@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normaliseCrumbs } from "./crumbs";
+import { normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
 
 describe("normaliseCrumbs", () => {
   const org = { label: "Northwind", href: "/" };
@@ -18,5 +18,31 @@ describe("normaliseCrumbs", () => {
     const select = () => undefined;
     expect(normaliseCrumbs([{ label: "Northwind", onSelect: select }, { label: "Learning" }], org)[0]).toEqual({ label: "Northwind", onSelect: select });
     expect(normaliseCrumbs([{ label: "Northwind" }], org)).toEqual([{ label: "Northwind" }]);
+  });
+});
+
+describe("the trail from a scope (console-desktop 6 #9, #19, #28)", () => {
+  const tree = {
+    organisation: { id: "o", slug: "northwind", name: "Northwind" },
+    divisions: [{ slug: "operations", name: "Operations", projects: [{ slug: "gift-cards", name: "Gift Cards", apps: [{ slug: "web", name: "Gift Cards web" }] }] }],
+  } as never;
+  const href = (p: string) => `/tree?scope=${p}`;
+  const org = { label: "Northwind", href: "/" };
+
+  it("names every level down to the scope, each linked to its page", () => {
+    expect(scopeTrail(tree, "northwind/operations/gift-cards", href)).toEqual([
+      { label: "Operations", href: "/tree?scope=northwind/operations" },
+      { label: "Gift Cards", href: "/tree?scope=northwind/operations/gift-cards" },
+    ]);
+  });
+
+  it("shows no address names while the tree is read", () => {
+    expect(scopeTrail(undefined, "northwind/operations/gift-cards", href)).toEqual([]);
+  });
+
+  it("puts what the page adds under the places, and drops ancestors the page still passes itself", () => {
+    const places = scopeTrail(tree, "northwind/operations/gift-cards", href);
+    const trail = trailFromScope(org, places, [{ label: "Northwind", href: "/" }, { label: "Build: a gift card page" }]);
+    expect(trail.map((c) => c.label)).toEqual(["Northwind", "Operations", "Gift Cards", "Build: a gift card page"]);
   });
 });

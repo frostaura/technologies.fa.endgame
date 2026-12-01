@@ -1,4 +1,4 @@
-import { formatCredits, plural } from "@/lib/format";
+import { formatCredits, plural, roundShown, sumShown } from "@/lib/format";
 import type { BudgetLine, Credits } from "@/store/types";
 
 /**
@@ -87,6 +87,27 @@ export type BudgetRowLine = BudgetLine & { asApp?: boolean };
  * project's, which holds the cap — named and linked as the app. An app with a cap of its own, a second app, or a name
  * of its own keeps its row.
  */
+/**
+ * Every level's spending as shown, adding up (real-stack review 6, #4 — Community read 0.53 beside apps summing to
+ * 0.54): a level's figure is its own direct spending, rounded by the one rule, plus its child levels' figures as shown,
+ * so the parts on screen always sum to the line above them. Employees are a view across the levels, not a part of them.
+ */
+export function reconcileSpent(lines: BudgetLine[]): BudgetLine[] {
+  const levels = lines.filter((l) => l.level !== "employee");
+  const parentOf = (scope: string) => scope.split("/").slice(0, -1).join("/");
+  const shown = new Map<BudgetLine, number>();
+  const show = (line: BudgetLine): number => {
+    const known = shown.get(line);
+    if (known !== undefined) return known;
+    const children = levels.filter((l) => l !== line && parentOf(l.scope) === line.scope);
+    const direct = line.spentCredits - children.reduce((n, c) => n + c.spentCredits, 0);
+    const total = children.length ? sumShown(Math.max(0, direct), ...children.map(show)) : roundShown(line.spentCredits);
+    shown.set(line, total);
+    return total;
+  };
+  return lines.map((l) => (l.level === "employee" ? l : { ...l, spentCredits: show(l) }));
+}
+
 export function foldLoneApps(lines: BudgetLine[]): BudgetRowLine[] {
   const dropped = new Set<BudgetLine>();
   const out: BudgetRowLine[] = [];
@@ -104,4 +125,16 @@ export function foldLoneApps(lines: BudgetLine[]): BudgetRowLine[] {
     out.push(line);
   }
   return out;
+}
+
+/**
+ * The month's three figures as the hero shows them, adding up and agreeing with the tree (real-stack review 6, #4): the
+ * total is the top level's figure as the tree shows it (or AI + hosting as shown, with no tree), AI work is rounded by the
+ * one rule, and hosting is what is left — so "Spent" is always the sum of the two parts beside it, and the tree's top row.
+ */
+export function monthShown(month: { spent: number; ai: number; hosting: number }, top: number | null): { spent: number; ai: number; hosting: number } {
+  const ai = roundShown(month.ai);
+  const spent = top ?? sumShown(month.ai, month.hosting);
+  const hosting = Math.round((spent - ai) * 100) / 100;
+  return hosting >= 0 ? { spent, ai, hosting } : { spent: sumShown(month.ai, month.hosting), ai, hosting: roundShown(month.hosting) };
 }

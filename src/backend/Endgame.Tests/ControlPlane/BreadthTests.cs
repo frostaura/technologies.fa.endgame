@@ -225,7 +225,10 @@ public sealed class BreadthTests(PostgresServer postgres) : IAsyncLifetime
         var frostaura = orgs.Single(o => o!["slug"]!.GetValue<string>() == "frostaura")!;
         Assert.Equal(1, frostaura["openTopUpRequests"]!.GetValue<int>());
         Assert.Equal(2, frostaura["apps"]!.GetValue<int>());
-        Assert.Equal("in-credit", frostaura["standing"]!.GetValue<string>());
+        // In credit only above zero (console-desktop 6 #33): the standing follows the balance and the overdraft it reports.
+        Assert.Equal(
+            Endgame.Infrastructure.Credits.OperatorOverview.Standing(frostaura["balance"]!.GetValue<decimal>(), frostaura["overdraft"]!["effective"]!.GetValue<decimal>()),
+            frostaura["standing"]!.GetValue<string>());
 
         // Fulfilled by a top-up that names it.
         await ControlPlaneApp.Ok(dean.PostAsJsonAsync("/api/credits/top-ups", new { organisation = "frostaura", credits = 250, note = "Launch", requestId = asked["id"]!.GetValue<string>() }));

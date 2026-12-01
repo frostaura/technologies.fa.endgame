@@ -1,6 +1,7 @@
 import { Link } from "@/components/Link";
 import { TAP_LINE } from "@/lib/touch";
 import { Bar, Failed, Loading, Skeleton, Stale } from "@/components/states";
+import { balanceState } from "@/lib/balance";
 import { estimateFigure, estimateHeadline, estimateSpread } from "@/lib/estimates";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { formatCredits, formatDate, formatNumber, percent, plural, signedNumber } from "@/lib/format";
@@ -25,7 +26,7 @@ import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { LINK } from "@/components/ui/layout";
 import { AppShell } from "../shell/AppShell";
 import { CapControl, NarrowerLimit, NarrowerLimits, OwnLimit, TopUpRequests } from "./CreditsActions";
-import { capAbove, foldLoneApps, monthSoFar, noCapLine, paceLine, type BudgetRowLine } from "./creditsModel";
+import { capAbove, foldLoneApps, monthShown, reconcileSpent, monthSoFar, noCapLine, paceLine, type BudgetRowLine } from "./creditsModel";
 
 /**
  * A level's name that opens its page (an app, an employee): in the row's own ink, underlined only on hover, so the tree
@@ -72,6 +73,10 @@ export function CreditsView() {
 /** The page itself: the balance, the budget tree, how the month went and the top-ups made. */
 function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Credits; organisation: string; isAdmin: boolean; branch: string | null }) {
   const negative = credits.balance < 0;
+  // One set of figures for the month (real-stack review 6, #4): the tree's levels as shown add up, the top level is the
+  // hero's total, and the hero's two parts add up to it.
+  const budgets = reconcileSpent(credits.budgets);
+  const month = monthShown(credits.month, budgets.find((l) => l.level !== "employee" && l.scope === credits.scope)?.spentCredits ?? null);
   return (
     <>
       {credits.neverToppedUp && (
@@ -97,14 +102,14 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
       <section aria-label="Balance" className={cn("flex flex-col gap-6 rounded-lg border bg-surface px-6 py-7 shadow-card max-sm:px-5 max-sm:py-5 sm:px-8 rail:!px-5", RISE)}>
         {/* The balance on a row of its own, so it always has the width to show whole. */}
         <div className="flex min-w-0 flex-col gap-1">
-          <Stat plain valueAs="h1" size="xl" tone={negative ? "bad" : "ink"} label={negative ? "Below zero" : "Credits left"} value={formatNumber(credits.balance)} />
+          <Stat plain valueAs="h1" size="xl" tone={{ limit: "bad", "runs-out": "warn", room: "ink", never: "ink" }[balanceState(credits)] as "bad" | "warn" | "ink"} label={negative ? "Below zero" : "Credits left"} value={formatNumber(credits.balance)} />
           <span className="max-w-prose text-ink-body">{paceLine(credits)}</span>
         </div>
         <StatRow cols={3} label="This month" className="max-sm:grid-cols-3 max-sm:gap-x-3">
           {/* Three across a phone, every label one line so the three figures share one (console-small 4, real-stack 24). */}
-          <Stat plain label={<Short phone="This month">Spent this month</Short>} value={formatNumber(credits.month.spent)} caption={monthSoFar(credits.monthFrom) ?? undefined} />
-          <Stat plain label={<Short phone="AI work">On AI work</Short>} value={formatNumber(credits.month.ai)} />
-          <Stat plain label={<Short phone="Hosting">On hosting</Short>} value={formatNumber(credits.month.hosting)} />
+          <Stat plain label={<Short phone="This month">Spent this month</Short>} value={formatNumber(month.spent)} caption={monthSoFar(credits.monthFrom) ?? undefined} />
+          <Stat plain label={<Short phone="AI work">On AI work</Short>} value={formatNumber(month.ai)} />
+          <Stat plain label={<Short phone="Hosting">On hosting</Short>} value={formatNumber(month.hosting)} />
         </StatRow>
       </section>
 
@@ -126,7 +131,7 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           ) : (
             // A phone folds the tree to a line: how many levels, how many carry a cap of their own.
             <Fold title="Every level’s spending and cap" summary={`${plural(credits.budgets.filter((l) => l.level !== "employee").length, "level")}, ${plural(credits.budgets.filter((l) => l.capCredits !== null).length, "cap")} set`}>
-              <BudgetTree lines={foldLoneApps(credits.budgets)} organisation={organisation} isAdmin={isAdmin} />
+              <BudgetTree lines={foldLoneApps(budgets)} organisation={organisation} isAdmin={isAdmin} />
             </Fold>
           )}
         </section>

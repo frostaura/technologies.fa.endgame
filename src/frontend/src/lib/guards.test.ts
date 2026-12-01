@@ -94,3 +94,11 @@ describe("the breadth endpoints' guards", () => {
     expect(check(runGuard, { id: "r", kind: "suggest", title: "Ideas", scope: "acme", status: "queued", startedAt: "t", finishedAt: null, ideaId: null, estimateCredits: 80 })).toMatchObject({ ok: true });
   });
 });
+
+describe("a memory entry's gist (real-stack review 6, #10)", () => {
+  it("reads a gist the control plane sends, and an entry from an older one without it", () => {
+    const withGist = check(memoryGuard, [{ ...MEMORY[0], gist: "Courts are sold in minutes" }]);
+    expect(withGist.ok && withGist.value[0]?.gist).toBe("Courts are sold in minutes");
+    expect(check(memoryGuard, MEMORY)).toMatchObject({ ok: true });
+  });
+});

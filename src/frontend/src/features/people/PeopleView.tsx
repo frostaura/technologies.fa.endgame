@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -246,11 +247,12 @@ function MemberRow({
         </Select>
       </>
     ) : (
-      // A role that is not changed here is the field's own box, quiet and with no chevron: the same height, the same
-      // edge and its words where a field's words start, so every row is as tall as the next and the column reads down
-      // one edge (console-desktop 44, real-stack 37, console-small 42).
-      <span data-role-fixed="" className="flex h-10 w-full touch:h-11 max-w-xs items-center rounded-xs border border-transparent bg-ground px-3 text-sm text-ink touch:text-base">
+      // A role that is not changed here is plain words with a lock, never a grey box the size of a select that reads as a
+      // disabled field (console-small 6 #23): the field's height and its words where a field's words start, so every row
+      // is as tall as the next and the column reads down one edge (console-desktop 44, real-stack 37).
+      <span data-role-fixed="" className="flex h-10 w-full max-w-xs items-center gap-2 px-3 text-sm text-ink touch:h-11 touch:text-base" title={editable ? undefined : "Not changed here"}>
         {ROLE_NAME[member.role]}
+        <Lock aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
       </span>
     );
 
@@ -308,7 +310,8 @@ function MemberRow({
         <span className="text-sm text-ink-body">{inherited ? `Set at ${scopeName(tree, member.scope)}` : "Set here"}</span>
       </Cell>
       <Cell col="since">
-        <span className="text-sm text-ink-muted">{member.hasPasskey ? `Since ${formatDate(member.grantedAt)}` : pendingLine(member.invitationExpiresAt)}</span>
+        {/* The column says "Since"; the cell is the date alone (real-stack 6 #39, console-small 6 #24). */}
+        <span className="text-sm text-ink-muted">{member.hasPasskey ? formatDate(member.grantedAt) : pendingLine(member.invitationExpiresAt)}</span>
       </Cell>
       <Cell col="action">
         {/* It stays while its confirmation is open, so the card's pointer has the control it belongs to (console-desktop 27). */}

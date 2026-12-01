@@ -87,6 +87,7 @@ public static class DependencyInjection
         services.AddScoped<ConversationAttachmentService>();
         services.AddScoped<ConversationCapabilitiesService>();
         services.AddScoped<EmployeeService>();
+        services.AddScoped<RecurringRoleFigures>();
         services.AddScoped<MemoryService>();
         services.AddScoped<HireService>();
         services.AddScoped<OntologyService>();

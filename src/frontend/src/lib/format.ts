@@ -23,6 +23,21 @@ export function formatNumber(n: number): string {
   return n < 0 ? `${MINUS}${text}` : text;
 }
 
+/**
+ * A number as `formatNumber` shows it, as a number: whole from 10, two decimals under. A total shown beside its parts is
+ * the sum of the parts as shown (`sumShown`), so "0.05 + 0.53" never sits beside "0.57" (real-stack review 6, #4).
+ */
+export function roundShown(n: number): number {
+  const abs = Math.abs(n);
+  const r = abs >= 10 ? Math.round(abs) : Math.round(abs * 100) / 100;
+  return n < 0 ? -r : r;
+}
+
+/** The total of parts as they are shown: each rounded by the one rule, then added (and that total shown by the rule). */
+export function sumShown(...parts: number[]): number {
+  return Math.round(parts.reduce((n, p) => n + roundShown(p), 0) * 100) / 100;
+}
+
 /** "1 credit", "7.47 credits", "<0.01 credits": singular only when what is shown is exactly 1. */
 export function formatCredits(n: number): string {
   const shown = formatNumber(n);

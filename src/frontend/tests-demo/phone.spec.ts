@@ -500,3 +500,32 @@ test.describe("round six: the phone header (console-small 5 #1, #2, #3)", () => 
     expect(await page.locator("[data-phone-title]").textContent()).toBe(before);
   });
 });
+
+test.describe("round seven: every page in reach, nothing under a clipped edge (console-small 6)", () => {
+  test("a tablet reaches every page the bar does not name from its header's Menu (#10)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true });
+    const page = await context.newPage();
+    await open(page, "default", "/credits");
+    await page.getByRole("button", { name: "Menu: every page" }).click();
+    const pages = page.getByRole("navigation", { name: "Pages" });
+    for (const name of ["Hiring", "People", "Autonomy", "Secrets", "AI assistants", "Operator access"]) await expect(pages.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+    // Every row one height (#7).
+    const heights = await pages.getByRole("link").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(new Set(heights).size).toBe(1);
+    await context.close();
+  });
+
+  test("on a phone on its side the employee's More shows Let go whole, inside the window (#9)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "quiet", "/employees/b24d9632-c5ed-423d-ac7e-0986003a1fd9");
+    await page.getByRole("main").getByRole("button", { name: "More" }).click();
+    const menu = page.locator("[data-popover]:not([hidden])");
+    const fit = await menu.evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, scrolls: el.scrollHeight > el.clientHeight + 1 }));
+    expect(fit.scrolls).toBe(false);
+    expect(fit.bottom).toBeLessThanOrEqual(390);
+    const letGo = await menu.getByRole("menuitem", { name: "Let go" }).or(menu.getByRole("button", { name: "Let go" })).first().boundingBox();
+    expect((letGo?.y ?? 999) + (letGo?.height ?? 0)).toBeLessThanOrEqual(fit.bottom);
+    await context.close();
+  });
+});

@@ -5,7 +5,7 @@ import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { TITLE } from "@/components/ui/page";
+import { TITLE, useFitsScreen } from "@/components/ui/page";
 import { RISE } from "@/lib/motion";
 import { viewOf } from "@/lib/queryState";
 import { effectiveRole, roleRank } from "@/lib/roles";
@@ -18,6 +18,7 @@ import type { ManagedLevel, MemberRole } from "@/store/types";
 import { CardNotesProvider } from "@/components/CardNotes";
 import { ChevronRight } from "lucide-react";
 import { useViewport } from "@/lib/useViewport";
+import { scopeTrail } from "../shell/crumbs";
 import { AppShell } from "../shell/AppShell";
 import { ContextPanel } from "./ContextPanel";
 import { ArchiveNode, CreateChild, DeleteNode, RenameNode } from "./NodeControls";
@@ -55,6 +56,10 @@ export function ManageView() {
   const phone = useViewport() === "phone";
   const select = (scope: string) => navigate(paths.manage(scope, entered), { replace: !phone });
   const outlineHref = `/tree${entered ? `?organisation=${encodeURIComponent(entered)}` : ""}`;
+  const placesTo = (path: string) => {
+    const places = scopeTrail(view.kind === "loaded" ? view.data : undefined, path, (p) => paths.manage(p, entered));
+    return places.length ? places : [{ label: nameOf(path) }];
+  };
   const step: "both" | "outline" | "part" = !phone ? "both" : asked ? "part" : "outline";
 
   return (
@@ -67,7 +72,8 @@ export function ManageView() {
         ...(selected && step === "part"
           ? [{ label: "Manage", href: outlineHref }, { label: selected.level === "organisation" ? "Whole organisation" : selected.name }]
           : selected && step === "both" && selected.level !== "organisation"
-            ? [{ label: "Manage", href: outlineHref }, { label: selected.name }]
+            ? // Every level down to the part chosen, from its path (console-desktop 6 #9: a project's trail skipped its division).
+              [{ label: "Manage", href: outlineHref }, ...placesTo(selected.scope)]
             : [{ label: "Manage" }]),
       ]}
     >
@@ -125,8 +131,12 @@ export function ManageView() {
 }
 
 function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected: string; onSelect: (scope: string) => void }) {
+  // It stays in view beside a long part while it fits the screen, as a side panel does (console-desktop 6 #8); a tree
+  // taller than the screen scrolls with the page, so no part of it is ever out of reach.
+  const { ref, fits } = useFitsScreen<HTMLDivElement>();
   return (
-    <nav aria-label="Every part of the organisation" className="flex flex-col overflow-hidden rounded-md border bg-surface p-2 shadow-card md:w-72 md:shrink-0 lg:w-aside 3xl:w-aside-wide">
+    <div ref={ref} className={cn("md:w-72 md:shrink-0 lg:w-aside 3xl:w-aside-wide", fits && "md:sticky md:top-chrome md:-mt-6 md:pt-6")}>
+      <nav aria-label="Every part of the organisation" className="flex flex-col overflow-hidden rounded-md border bg-surface p-2 shadow-card">
       <ul className="flex flex-col">
         {nodes.map((n, i) => (
           <li key={n.scope}>
@@ -157,7 +167,8 @@ function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected
           </li>
         ))}
       </ul>
-    </nav>
+      </nav>
+    </div>
   );
 }
 
@@ -269,29 +280,37 @@ function NodePanel({
               </section>
             )}
 
-            {managed && (
-              <section aria-labelledby={`${node.scope}-archive`} className="flex flex-col gap-3 py-6 first:pt-0 last:pb-0">
-                <h3 id={`${node.scope}-archive`} className={SUB}>
-                  Archive or delete
-                </h3>
-                {/* Archive and delete side by side, as on an app's page (real-stack 35); a confirmation takes the row's width. */}
-                <div className="flex flex-wrap items-start gap-x-3 gap-y-3 [&>*:has([data-confirm])]:basis-full">
-                  {may("archive", node.level, role) ? (
-                    <ArchiveNode level={managed} id={node.id} name={node.name} archived={node.archived} published={published} tree={tree} />
-                  ) : (
-                    <p className="text-sm text-ink-muted">{capital(whoMay("archive", node.level))} archives {article(node.level)} {node.level}.</p>
-                  )}
-                  {may("delete", node.level, role) ? (
-                    <DeleteNode level={managed} id={node.id} name={node.name} tree={tree} onDeleted={() => onSelect(node.parent ?? node.scope)} />
-                  ) : (
-                    <p className="text-sm text-ink-muted">{capital(whoMay("delete", node.level))} deletes {article(node.level)} {node.level} with nothing in it.</p>
-                  )}
-                </div>
-              </section>
-            )}
           </div>
           <div className="min-w-0 border-t pt-6 2xl:border-l 2xl:border-t-0 2xl:pl-10 2xl:pt-0">{context}</div>
         </div>
+        {/* Archiving and deleting end the card, after what it is (console-desktop 6 #12), never between its name and its words. */}
+        {managed && (
+          <section aria-labelledby={`${node.scope}-archive`} className="flex flex-col gap-3 border-t pt-6">
+            <h3 id={`${node.scope}-archive`} className={SUB}>
+              Archive or delete
+            </h3>
+            {/* Archive and delete side by side, as on an app's page (real-stack 35); a confirmation takes the row's width. */}
+            <div className="flex flex-wrap items-start gap-x-3 gap-y-3 [&>*:has([data-confirm])]:basis-full">
+              {may("archive", node.level, role) ? (
+                <ArchiveNode level={managed} id={node.id} name={node.name} archived={node.archived} published={published} tree={tree} />
+              ) : (
+                <p className="text-sm text-ink-muted">{capital(whoMay("archive", node.level))} archives {article(node.level)} {node.level}.</p>
+              )}
+              {may("delete", node.level, role) ? (
+                <DeleteNode
+                  level={managed}
+                  id={node.id}
+                  name={node.name}
+                  tree={tree}
+                  holds={child && children.length > 0 ? `${children.length} ${children.length === 1 ? child : plural(child)}` : null}
+                  onDeleted={() => onSelect(node.parent ?? node.scope)}
+                />
+              ) : (
+                <p className="text-sm text-ink-muted">{capital(whoMay("delete", node.level))} deletes {article(node.level)} {node.level} with nothing in it.</p>
+              )}
+            </div>
+          </section>
+        )}
       </section>
     </CardNotesProvider>
   );

@@ -51,6 +51,86 @@ public static partial class MemoryText
 
     private static string Capital(string s) => s.Length > 0 && char.IsLower(s[0]) ? char.ToUpperInvariant(s[0]) + s[1..] : s;
 
+    /// <summary>The most characters a gist keeps: one line on the employee page.</summary>
+    public const int GistRoom = 120;
+
+    /// <summary>
+    /// What a memory says, in one plain line a person who is not an engineer understands (real-stack review 6, #10 —
+    /// Theo's memory showed "HEAD", "git log", "xUnit … EndgameAppFactory … /tmp … Vitest" and "Requirement r2" in
+    /// Normal mode). Normal mode shows this; the note as written is kept whole and shown in Technical mode. The gist is
+    /// the entry's title when that is plain and whole, else its body's first sentence when that is plain, else — when no
+    /// plain words are left — what the note is about, said in words (<see cref="Topics"/>).
+    /// </summary>
+    public static string Gist(string? title, string? body)
+    {
+        var t = Sentence(Plain(title), GistRoom, 1).TrimEnd('.');
+        if (t.Length > 0 && !t.EndsWith('…') && !Engineering(t) && !Engineering(Readable(title)))
+        {
+            return Capital(t);
+        }
+
+        var b = Sentence(Plain(body), GistRoom, 1);
+        if (b.Length > 0 && !Engineering(b) && !Engineering(FirstSentence(Readable(body))))
+        {
+            return Capital(b.TrimEnd('.'));
+        }
+
+        var text = $"{title} {body}";
+        var best = Topics
+            .Select((topic, order) => (topic.Gist, Hits: topic.Words.Matches(text).Count, order))
+            .Where(x => x.Hits > 0)
+            .OrderByDescending(x => x.Hits)
+            .ThenBy(x => x.order)
+            .Select(x => x.Gist)
+            .FirstOrDefault();
+        return best ?? "A technical note on how the work is done here";
+    }
+
+    /// <summary>Whether words carry engineering a person outside the work would not follow: tools, commands, code names, paths.</summary>
+    public static bool Engineering(string text) => Jargon().IsMatch(text) || CodeName().IsMatch(text) || HttpCall().IsMatch(text) || BarePath().IsMatch(text);
+
+    private static string FirstSentence(string text)
+    {
+        var end = SentenceEnd().Match(text);
+        return end.Success ? text[..(end.Index + 1)] : text;
+    }
+
+    /// <summary>What a note is about, by the words it uses, said as a person would; the most mentioned wins, ties in this order.</summary>
+    private static readonly (Regex Words, string Gist)[] Topics =
+    [
+        (TestWords(), "Prove a change works in the running app before calling it done"),
+        (RequirementWords(), "Show proof that each requirement is met before marking it done"),
+        (HistoryWords(), "Check what is already done before redoing work that was sent back"),
+        (NoteWords(), "Keep the working notes short and tidy"),
+        (BuildWords(), "Make sure the app builds cleanly before handing it over"),
+        (DataWords(), "Check how the app keeps and serves its data"),
+    ];
+
+    [GeneratedRegex(@"\b(?:x?unit tests?|tests?|vitest|playwright|jest|assert\w*|drivers?|fixtures?|proofs?|prove[sd]?|checker)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex TestWords();
+
+    [GeneratedRegex(@"\b(?:requirements?|evidence|r\d+|marked met)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RequirementWords();
+
+    [GeneratedRegex(@"\b(?:git|(?-i:HEAD)|commits?|branch(?:es)?|merge[sd]?|rebase[sd]?|repo(?:sitory)?|send-back|sent back)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex HistoryWords();
+
+    [GeneratedRegex(@"\b(?:progress notes|notes|bullets|PROGRESS)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NoteWords();
+
+    [GeneratedRegex(@"\b(?:npm|dotnet|builds?|compiles?|packages?|dependency|dependencies|lint)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex BuildWords();
+
+    [GeneratedRegex(@"\b(?:api|endpoints?|database|sql|migrations?|seed|seeded|schema)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DataWords();
+
+    [GeneratedRegex(@"\b(?:git|(?-i:HEAD)|commits?|rebase|repo(?:sitory)?|branch(?:es)?|x?unit|vitest|jest|playwright|npm|npx|dotnet|csproj|stdout|stderr|tmp|api|apis|endpoints?|json|sql|http|https|localhost|docker|containers?|workspaces?|front-end|back-end|frontend|backend|ui|css|regex|null|async|r\d+|call app|stack trace|env)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Jargon();
+
+    /// <summary>A name written in code: two capitals inside one word ("EndgameAppFactory"), a call ("CreateClientFor("), an address, an option.</summary>
+    [GeneratedRegex(@"\b[A-Z][a-z]+[A-Z]\w*|\b[a-z]+[A-Z]\w*|\w\(|[\w.-]+@[\w-]+\.\w+|(?:^|\s)--?[a-z]|\+")]
+    private static partial Regex CodeName();
+
     /// <summary>
     /// Whether two entries of one kind say the same thing: their words (case, punctuation and order aside) overlap by at
     /// least <paramref name="threshold"/> of their union. "Calls made: GET, POST" and "POST, GET" are one lesson.

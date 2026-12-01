@@ -1,5 +1,6 @@
 import { shortTitle } from "@/lib/plain";
 import type { Crumb } from "./AppShell";
+import type { Tree } from "@/store/types";
 
 /**
  * The trail as every page shows it: from the organisation, down, with the current place last. A page
@@ -23,4 +24,41 @@ export function normaliseCrumbs(crumbs: Crumb[], org: Crumb | null, linkOrganisa
  */
 export function crumbShort(crumb: Crumb, max = 32): string {
   return crumb.short ?? shortTitle(crumb.label, max);
+}
+
+/**
+ * The places between the organisation and the page, read from a scope path (console-desktop 6 #9, #19, #28 — a run, a
+ * project and a hire each built their own trail and skipped the division, the project or both): every level of
+ * `org/division/project/app` below the organisation, by its name in the tree and linked to its own page under Manage.
+ * While the tree is still being read the levels are left out rather than shown as their address names (real-stack #16:
+ * "Hiring for book-club" flashing before "Club Reading List").
+ */
+export function scopeTrail(tree: Tree | undefined | null, scope: string | null | undefined, href: (path: string) => string): Crumb[] {
+  if (!scope || !tree?.organisation) return [];
+  const [orgSlug, divSlug, projSlug, appSlug] = scope.split("/");
+  if (orgSlug !== tree.organisation.slug || !divSlug) return [];
+  const out: Crumb[] = [];
+  const d = tree.divisions.find((x) => x.slug === divSlug);
+  if (!d) return [];
+  out.push({ label: d.name, href: href(`${orgSlug}/${divSlug}`) });
+  if (!projSlug) return out;
+  const p = d.projects.find((x) => x.slug === projSlug);
+  if (!p) return out;
+  out.push({ label: p.name, href: href(`${orgSlug}/${divSlug}/${projSlug}`) });
+  if (!appSlug) return out;
+  const a = p.apps.find((x) => x.slug === appSlug);
+  if (a) out.push({ label: a.name, href: href(`${orgSlug}/${divSlug}/${projSlug}/${appSlug}`) });
+  return out;
+}
+
+/**
+ * A page's whole trail from its scope: the organisation, the places down to the scope (`scopeTrail`), then what the page
+ * adds below it (Hiring, a run, a person). Crumbs the page passes that repeat the organisation or a place on the path
+ * are dropped, so a page still passing its own ancestors is not shown them twice.
+ */
+export function trailFromScope(org: Crumb | null, places: Crumb[], tail: Crumb[]): Crumb[] {
+  const known = new Set([org?.label, ...places.map((p) => p.label)].filter(Boolean));
+  let i = 0;
+  while (i < tail.length - 1 && known.has(tail[i]?.label)) i += 1;
+  return [...(org ? [org] : []), ...places, ...tail.slice(i)];
 }

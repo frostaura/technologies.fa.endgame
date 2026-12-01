@@ -519,6 +519,8 @@ export const memoryEntryGuard: Guard<MemoryEntry> = obj<MemoryEntry>({
   lastReviewedAt: ns,
   archived: withDefault(bool, false),
   times: withDefault(num, 1),
+  // Normal mode's one plain line; an older server sends none and the console works it out (real-stack review 6, #10).
+  gist: optional(s),
 });
 
 export const memoryGuard: Guard<MemoryEntry[]> = arr(memoryEntryGuard);
@@ -783,7 +785,7 @@ export const operatorOrganisationGuard: Guard<OperatorOrganisation> = obj<Operat
   status: s,
   createdAt: s,
   balance: num,
-  standing: oneOf(["in-credit", "overdrawn", "at-limit"] as const),
+  standing: oneOf(["in-credit", "at-zero", "overdrawn", "at-limit"] as const),
   overdraft: obj<OperatorOrganisation["overdraft"]>({ frostauraLimit: num, ownLimit: nn, effective: num }),
   apps: num,
   lastActivityAt: ns,

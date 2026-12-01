@@ -157,12 +157,40 @@ describe("EmployeeView", () => {
     const rows = within(entries).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
     const row = rows[0] as HTMLElement;
-    expect(row.textContent).toContain("Sent back: The home page shows a line…");
-    expect(row.textContent).toContain("Requirement r2 is marked met, but its evidence names no call app call that was made.");
+    // Normal mode: one plain line (real-stack review 6, #10), never the requirement's id or the call's name.
+    expect(row.textContent).toContain("Show proof that each requirement is met before marking it done");
     expect(row.textContent).toContain("· 4 times");
-    expect(row.textContent).not.toMatch(/`|ab … e|api\/books|call_app|docs\/app\.md/);
+    expect(row.textContent).not.toMatch(/`|ab … e|api\/books|call_app|call app|docs\/app\.md|r2/);
     // The code behind it is technical mode's alone.
     expect(within(row).queryByRole("button", { name: "Show the evidence" })).toBeNull();
+    store.dispatch(modeSet("technical"));
+    await waitFor(() => expect(row.textContent).toContain("Sent back: The home page shows a line…"));
+    expect(row.textContent).toContain("Requirement r2 is marked met");
+  });
+
+  it("shows Theo's memory in Normal mode as plain lines, and the notes as written only in Technical mode (real-stack review 6, #10)", async () => {
+    const entry = (id: string, kind: string, title: string, body: string, gist?: string) => ({ ...MEMORY[0], id, kind, title, body, ...(gist ? { gist } : {}) });
+    const memory = [
+      entry("w", "lesson", "Recreated workspace may already contain the feature", "When the workspace is recreated from the last commit after a send-back, the feature (and its repair commits) may already be at HEAD: check git log and the files before rebuilding."),
+      entry("p", "practice", "Proving a front-end-only change in the running app", 'For a UI-only plan item, the running-app proof that lands is two throwaway drivers, both removed before the commit: an xUnit test using EndgameAppFactory + CreateClientFor("ada@example.test") that drives every API part and writes its report to /tmp, and a temporary Vitest file.'),
+      // Stored with its gist by the server: shown as stored.
+      entry("s", "fact", "Courts", "Courts are sold by playing minutes, never credits.", "Courts are sold in playing minutes"),
+    ];
+    stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory": json(memory) });
+    const { store } = renderWithStore(<EmployeeView employeeId="e1" />);
+    store.dispatch(modeSet("normal"));
+    const entries = await screen.findByRole("list", { name: "Memory entries" });
+    const text = entries.textContent ?? "";
+    expect(text).toContain("Check what is already done before redoing work that was sent back");
+    expect(text).toContain("Prove a change works in the running app before calling it done");
+    expect(text).toContain("Courts are sold in playing minutes");
+    // A plain entry keeps its words under the line.
+    expect(text).toContain("Courts are sold by playing minutes, never credits.");
+    for (const jargon of ["HEAD", "git log", "xUnit", "EndgameAppFactory", "CreateClientFor", "/tmp", "Vitest", "workspace", "commit", "UI-only"]) expect(text).not.toContain(jargon);
+    store.dispatch(modeSet("technical"));
+    await waitFor(() => expect(entries.textContent).toContain("Recreated workspace may already contain the feature"));
+    expect(entries.textContent).toContain("check git log");
+    expect(entries.textContent).toContain("xUnit test using EndgameAppFactory");
   });
 
   it("says every figure of recent work with its unit (console-small 5 #27)", async () => {
@@ -301,5 +329,14 @@ describe("EmployeeView", () => {
     fireEvent.click(within(menu).getByRole("button", { name: "Reassign" }));
     expect(group.contains(screen.getByRole("form", { name: "Reassign" }))).toBe(false);
     expect(more.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("says a capped change log is the latest 100, never all of it, and ties the contractors' cost to its own (real-stack review 6, #6)", async () => {
+    const many = Array.from({ length: 100 }, (_, i) => ({ ...MEMORY_CHANGES[3], id: `c${i}` }));
+    stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory/changes": json(many) });
+    renderWithStore(<EmployeeView employeeId="e1" />);
+    expect(await screen.findByRole("button", { name: "Show the latest 100 changes" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Show all 100/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/scored across \d+ pieces? of work/);
   });
 });

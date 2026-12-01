@@ -126,7 +126,11 @@ test.describe("the people pages on a wide desktop", () => {
     const heading = await page.getByText("Set at", { exact: true }).first().boundingBox();
     const cell = await list.locator("li[data-member='ada@northwind.example']").getByText("Set here", { exact: true }).boundingBox();
     expect(Math.abs((heading?.x ?? 0) - (cell?.x ?? 99))).toBeLessThanOrEqual(1);
-    for (const since of await list.getByText(/^Since /).all()) expect((await since.boundingBox())?.height ?? 99).toBeLessThan(26);
+    // The column says "Since"; each cell is the date alone, on one line (real-stack 6 #39).
+    await expect(list.getByText(/^Since /)).toHaveCount(0);
+    const dates = await list.getByText(/^\d{1,2} \w+ \d{4}$/).all();
+    expect(dates.length).toBeGreaterThan(0);
+    for (const since of dates) expect((await since.boundingBox())?.height ?? 99).toBeLessThan(26);
     const roles = await list.locator("li[data-member] select, li[data-member] span.min-h-touch").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     expect(new Set(roles).size).toBe(1);
     // A role that is not changed here starts its word where a field's word starts (console-desktop 44).
@@ -302,13 +306,17 @@ test.describe("round six: a memory reads as a person wrote it (real-stack 5 #1)"
   test("one lesson sent back four times is one entry, counted, in plain words with no code", async ({ page }) => {
     await open(page, "s4-memory-as-written");
     const entries = page.getByRole("list", { name: "Memory entries" });
-    const lessons = entries.locator("li", { hasText: "Sent back" });
+    // Normal mode: one plain line per entry (real-stack 6 #10), never a requirement id, a call's name, a path or a tool.
+    const lessons = entries.locator("li", { hasText: "4 times" });
     await expect(lessons).toHaveCount(1);
     const text = (await lessons.first().textContent()) ?? "";
-    expect(text).toContain("Sent back: The booking page shows the minutes…");
-    expect(text).toContain("4 times");
-    expect(text).not.toMatch(/`|call_app|api\/bookings|docs\/app\.md|le … e|characters cut/);
+    expect(text).toContain("Show proof that each requirement is met before marking it done");
+    expect(text).not.toMatch(/`|call_app|call app|api\/bookings|docs\/app\.md|le … e|characters cut|\br\d\b/);
+    expect((await entries.textContent()) ?? "").not.toMatch(/\b(?:HEAD|git log|xUnit|Vitest|\/tmp)\b/);
     await expect(lessons.first().getByRole("button", { name: "Show the evidence" })).toHaveCount(0);
+    // Technical mode: the note as written.
+    await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Technical" }).first().click();
+    await expect(entries.locator("li", { hasText: "Sent back: The booking page shows the minutes…" })).toHaveCount(1);
   });
 });
 

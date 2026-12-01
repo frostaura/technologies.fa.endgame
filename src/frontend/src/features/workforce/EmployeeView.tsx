@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { TAP } from "@/lib/touch";
 import { useAppSelector } from "@/store";
 import { effectiveRole, roleRank } from "@/lib/roles";
-import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
+import { useActiveTree } from "@/lib/useActiveOrganisation";
 import {
   api,
   useGetEmployeesQuery,
@@ -47,11 +47,10 @@ import { usePageConversation } from "../conversation/pageConversation";
 import { TalkLauncher } from "../shell/talk";
 import { Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
-import { namesFor } from "../home/treeModel";
 import { useAppDispatch } from "@/store";
 import { JobFields } from "./JobFields";
 import { GROWING } from "./layout";
-import { foldRepeats, memoryBody, memoryTitle, splitMemory } from "./memoryText";
+import { foldRepeats, isEngineering, memoryBody, memoryGist, memoryTitle, splitMemory } from "./memoryText";
 import {
   MEMORY_KIND,
   MEMORY_KINDS,
@@ -86,35 +85,17 @@ import {
 export function EmployeeView({ employeeId }: { employeeId: string }) {
   const query = useGetEmployeeQuery(employeeId);
   const view = viewOf(query);
-  const active = useActiveOrganisation();
   const tree = useActiveTree();
   const detail = view.kind === "loaded" ? view.data : null;
 
-  const crumbs: Crumb[] = [];
-  if (tree.data?.organisation)
-    crumbs.push({
-      label: tree.data.organisation.name,
-      href: active.entered ? paths.homeOf(tree.data.organisation.slug) : paths.home(),
-    });
-  // Every level above is a place to go: its own page under Manage.
-  if (detail) {
-    const parts = detail.employee.scope.split("/");
-    namesFor(tree.data, detail.employee.scope)
-      .slice(1)
-      .forEach((name, i) =>
-        crumbs.push({
-          label: name,
-          href: paths.manage(parts.slice(0, i + 2).join("/")),
-        }),
-      );
-  }
-  crumbs.push({ label: detail?.employee.name ?? "Employee" });
+  // The shell builds the trail from where it works: the organisation and every level down to it, then its name.
+  const crumbs: Crumb[] = [{ label: detail?.employee.name ?? "Employee" }];
   // Only this employee hears it, docked beside its page (ARCH-012); a contractor or someone let go is not talked to.
   const talkable = detail && detail.employee.kind === "employee" && detail.employee.status !== "released" ? detail.employee : null;
   const talk = usePageConversation(talkable ? { scope: talkable.scope, employeeId: talkable.id, name: talkable.name } : null);
 
   return (
-    <AppShell crumbs={crumbs} aside={detail ? <EmployeeAside detail={detail} tree={tree.data} /> : undefined} talk={talk}>
+    <AppShell scope={detail?.employee.scope ?? null} crumbs={crumbs} aside={detail ? <EmployeeAside detail={detail} tree={tree.data} /> : undefined} talk={talk}>
       {view.kind === "loading" && (
         <Loading label="Loading the employee" className="flex flex-col gap-6">
           <div className="flex items-center gap-4">
@@ -170,7 +151,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
     trackRecord.work.judged > 0 ? `It also made ${plural(trackRecord.work.judged, "judgement")} of others’ work.` : null,
     costNote(costs),
     estimates
-      ? `${estimateHeadline(estimates)}, scored across ${plural(estimates.pieces, "piece")} of work; the largest miss was ${formatNumber(estimates.largestMissPercent)}%.`
+      ? `${estimateHeadline(estimates)}, across ${plural(estimates.pieces, "scored estimate")}; the largest miss was ${formatNumber(estimates.largestMissPercent)}%.`
       : "Estimates are scored once its first estimated work finishes.",
   ].filter((n): n is string => n !== null);
 
@@ -237,7 +218,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
         <Stat
           label="Repairs not charged"
           value={headlineCredits(trackRecord.repairsNotCharged.credits)}
-          caption={trackRecord.repairsNotCharged.calls > 0 ? plural(trackRecord.repairsNotCharged.calls, "repair") : "No repairs of its own work"}
+          caption={trackRecord.repairsNotCharged.calls > 0 ? plural(trackRecord.repairsNotCharged.calls, "repair") : "None needed"}
         />
         <Stat label="Cost so far" value={headlineCredits(costs.toDate)} caption={costLine(costs, job.monthlyCreditLimit)} />
         {estimates ? (
@@ -903,6 +884,9 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
   );
 }
 
+/** How many of a memory's changes are read (`memory/changes?limit=100`). */
+const MEMORY_CHANGES_READ = 100;
+
 function ContractorsBriefed({ detail }: { detail: EmployeeDetail }) {
   const c = detail.trackRecord.contractors;
   if (detail.employee.kind === "contractor") {
@@ -928,7 +912,7 @@ function ContractorsBriefed({ detail }: { detail: EmployeeDetail }) {
       <p className="text-ink-body">
         {c.engaged === 0
           ? `${detail.employee.name} has not briefed a contractor yet.`
-          : `${plural(c.engaged, "contractor")} so far, ${formatNumber(c.working)} working now. They cost ${formatCredits(c.toDateCredits)} in all, ${formatNumber(c.monthCredits)} this month.`}
+          : `${plural(c.engaged, "contractor")} so far, ${formatNumber(c.working)} working now. They cost ${formatCredits(c.toDateCredits)} in all, ${formatNumber(c.monthCredits)} this month — part of ${possessive(detail.employee.name)} ${formatNumber(employeeCosts(detail.trackRecord).toDate)} so far.`}
       </p>
       {detail.contractors.length > 0 && (
         <ul aria-label="Contractors working now" className="flex flex-col divide-y rounded-sm border">
@@ -993,7 +977,7 @@ function MemoryPanel({ employee, tree }: { employee: Employee; tree: Tree | unde
   // A lesson learned again shows once, counted, whether the server counted it or it was written before it did.
   const all = useMemo(() => (view.kind === "loaded" ? foldRepeats(view.data) : []), [view]);
   const words = search.trim().toLowerCase();
-  const found = all.filter((e) => (!kind || e.kind === kind) && (!words || `${e.title} ${e.body}`.toLowerCase().includes(words)));
+  const found = all.filter((e) => (!kind || e.kind === kind) && (!words || `${e.title} ${e.body} ${memoryGist(e.title, e.body, e.gist)}`.toLowerCase().includes(words)));
   // A long memory shows its newest entries and "Show all", so the page never runs to a wall of cards.
   const entries = useShowAll(found, 10, "entries");
   const kinds = MEMORY_KINDS.filter((k) => all.some((e) => e.kind === k));
@@ -1140,10 +1124,7 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           from the row's own edge, never a box offset under the button that opened it. */}
       <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-1", editing && "hidden")}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
-          <span className="font-semibold" title={memoryTitle(entry.title) !== entry.title ? entry.title : undefined}>
-            {memoryTitle(entry.title)}
-          </span>
-          <MemoryWords body={entry.body} />
+          <MemoryHeadline entry={entry} />
           <span className="text-xs text-ink-muted">
             {MEMORY_KIND[entry.kind]} · About {scopeName(tree, entry.scope || employee.scope)} · {pending ? "Saving…" : entryOrigin(entry, changes)}
             {entry.times > 1 && <span data-memory-times={entry.times}>{` · ${formatNumber(entry.times)} times`}</span>}
@@ -1158,8 +1139,8 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
           </span>
         </div>
         {editable && !pending && !removing && !editing && (
-          <span className="-my-1 flex shrink-0 gap-1">
-            <Button size="sm" variant="quiet" data-memory-action="correct" onClick={() => setEditing(true)}>
+          <span className="-my-1 flex shrink-0 gap-2">
+            <Button size="sm" variant="secondary" data-memory-action="correct" onClick={() => setEditing(true)}>
               Correct
             </Button>
             <Button size="sm" variant="danger-outline" onClick={() => setRemoving(true)}>
@@ -1192,6 +1173,38 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * What an entry says (real-stack review 6, #10). Normal mode is one plain line a person who is not an engineer
+ * understands — the gist the server stored, or worked out on read for an entry kept from before — with the entry's
+ * words under it only when they are plain too; the note as written (its title, its words and any evidence) is
+ * Technical mode's.
+ */
+function MemoryHeadline({ entry }: { entry: MemoryEntry }) {
+  const technical = useAppSelector((s) => s.ui.mode) === "technical";
+  const gist = useMemo(() => memoryGist(entry.title, entry.body, entry.gist), [entry.title, entry.body, entry.gist]);
+  const plainBody = useMemo(() => {
+    const words = memoryBody(entry.body);
+    return words && !isEngineering(entry.body) && words.replace(/\.$/, "") !== gist ? words : null;
+  }, [entry.body, gist]);
+  if (technical)
+    return (
+      <>
+        <span data-memory-title className="font-semibold" title={memoryTitle(entry.title) !== entry.title ? entry.title : undefined}>
+          {memoryTitle(entry.title)}
+        </span>
+        <MemoryWords body={entry.body} />
+      </>
+    );
+  return (
+    <>
+      <span data-memory-gist className="font-semibold">
+        {gist}
+      </span>
+      {plainBody && <MemoryWords body={entry.body} />}
+    </>
   );
 }
 
@@ -1371,7 +1384,8 @@ function MemoryHistory({ changes, entries, onRetry }: { changes: ViewState<Memor
             </ol>
             {changes.data.length > 8 && (
               <Button size="sm" variant="quiet" className="self-start" onClick={() => setAll((x) => !x)}>
-                {all ? "Show the latest only" : `Show all ${formatNumber(changes.data.length)}`}
+                {/* The log is read up to its cap: at the cap it says so, never "all" of more than it holds (real-stack review 6, #6). */}
+                {all ? "Show the latest only" : changes.data.length >= MEMORY_CHANGES_READ ? `Show the latest ${formatNumber(changes.data.length)} changes` : `Show all ${plural(changes.data.length, "change")}`}
               </Button>
             )}
           </>

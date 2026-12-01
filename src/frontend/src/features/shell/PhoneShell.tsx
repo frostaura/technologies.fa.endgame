@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { nowhereStore } from "@/lib/nowhere";
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, House, MessageCircle } from "lucide-react";
 import { BottomNav, type NavItem } from "@/components/BottomNav";
 import { Icon } from "@/components/Icon";
@@ -29,6 +30,8 @@ import { askToOpenTalkOnArrival } from "./talkContext";
  */
 export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: boolean }) {
   const [trail, setTrail] = useState(false);
+  const me = useGetMeQuery(undefined);
+  const active = useActiveOrganisation();
   const { pathname } = useLocation();
   const scrolledAway = useTuckOnScroll();
   const typing = useTyping();
@@ -58,7 +61,13 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
       data-tucked={tucked || undefined}
       // Tucked, it slides up AND fades out, so wherever the bar sits (under the demo's strip, a notch) no slice of its
       // title is ever left showing at the top while a field is typed into (console-small 5 #1).
-      className={cn("sticky top-0 z-30 border-b bg-surface pl-safe-l pr-safe-r pt-safe-t transition duration-200 motion-reduce:transition-none", tucked && "pointer-events-none -translate-y-full opacity-0")}
+      // Typed into, it gives its room back too (console-small 6 #1: tucked by a transform, it left a 60 px empty band over
+      // the field); scrolled away, it slides off and returns on any scroll up.
+      className={cn(
+        "sticky top-0 z-30 border-b bg-surface pl-safe-l pr-safe-r pt-safe-t transition duration-200 motion-reduce:transition-none",
+        tucked && "pointer-events-none -translate-y-full opacity-0",
+        typing && "hidden",
+      )}
     >
       <div className="flex min-h-bar items-center gap-1 px-1.5 py-1 short:min-h-touch short:py-0">
         {up ? (
@@ -88,6 +97,21 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
           <div aria-current="page" className="flex min-h-touch min-w-0 flex-1 flex-col items-start justify-center px-1">
             {titleBody}
           </div>
+        )}
+        {/*
+          A phone on its side folds God mode into this row as a chip (console-small 6 #6: the band and the header took 135 of
+          390 px): the same red, the crown, and a tap to every organisation. Upright, the band above says it in full.
+        */}
+        {me.data?.isOperator && (
+          <Link
+            href={paths.operator()}
+            aria-label={active.entered && active.organisation ? `God mode: inside ${active.organisation.name}, logged for its Owner. Every organisation` : "God mode: every organisation"}
+            data-god-mode-chip=""
+            className="hidden min-h-touch shrink-0 items-center gap-1.5 rounded-xs bg-attention-text px-2.5 text-xs font-semibold text-primary-ink rail:flex"
+          >
+            <Icon name="god-mode" className="size-4" />
+            God mode
+          </Link>
         )}
         {signedIn && (
           <Link href={paths.account()} aria-label="Your account" className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-xs text-ink-muted hover:text-ink">
@@ -272,7 +296,8 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { credit
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
   const balance = credits.data?.balance;
   // While a sheet is open (the conversation, More) that sheet is where you are; otherwise the page's own tab.
-  const tab = talkOpen || more ? null : phoneTab(pathname);
+  const nowhere = useSyncExternalStore(nowhereStore.subscribe, nowhereStore.get, () => false);
+  const tab = talkOpen || more || nowhere ? null : phoneTab(pathname);
   const items: NavItem[] = [
     { key: "home", label: "Home", icon: <House className="size-5" />, href: home, current: tab === "home" },
     {
@@ -338,11 +363,16 @@ interface Destination {
   label: string;
   icon: IconName;
   href: string;
-  note?: string;
+  /** The line under its name: every row has one, so every row is one height (console-small 6 #7). */
+  note: string;
 }
 
-/** Everything the bar has no room for: the organisation's pages and System status first, then you — your account, the mode, signing out. */
-function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Everything the bar has no room for: the organisation's pages and System status first, then you — your account, the
+ * mode, signing out. A tablet opens the same sheet from its header's "Menu" (console-small 6 #10: six pages were reachable
+ * only from a strip at the foot of Home).
+ */
+export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const me = useGetMeQuery(undefined);
   const active = useActiveOrganisation();
   const tree = useActiveTree();
@@ -357,18 +387,18 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const pages: Destination[] = scope
     ? [
         { key: "manage", label: "Manage the organisation", icon: "organisation", href: paths.manage(scope, entered), note: "Divisions, projects and apps" },
-        { key: "hiring", label: "Hiring", icon: "contractors", href: paths.hires(scope) },
+        { key: "hiring", label: "Hiring", icon: "contractors", href: paths.hires(scope), note: "Proposals and roles that recur" },
         { key: "autonomy", label: "Autonomy", icon: "plan", href: paths.autonomy(scope), note: "What runs without asking" },
-        { key: "ideas", label: "Ideas from your portfolio", icon: "research", href: paths.suggestions(scope) },
-        ...(admin ? [{ key: "people", label: "People", icon: "employee" as const, href: paths.people(scope) }] : []),
-        ...(admin ? [{ key: "secrets", label: "Secrets", icon: "secrets" as const, href: paths.secrets(scope) }] : []),
-        { key: "assistants", label: technical ? "MCP access" : "AI assistants", icon: "assistants", href: paths.assistants() },
-        ...(ownerOfOrganisation ? [{ key: "operator-access", label: "Operator access", icon: "god-mode" as const, href: paths.operatorAccess() }] : []),
+        { key: "ideas", label: "Ideas from your portfolio", icon: "research", href: paths.suggestions(scope), note: "Suggested from what you run" },
+        ...(admin ? [{ key: "people", label: "People", icon: "employee" as const, href: paths.people(scope), note: "Who can see and change what" }] : []),
+        ...(admin ? [{ key: "secrets", label: "Secrets", icon: "secrets" as const, href: paths.secrets(scope), note: "Keys your apps read" }] : []),
+        { key: "assistants", label: technical ? "MCP access" : "AI assistants", icon: "assistants", href: paths.assistants(), note: "Let your own AI tools in" },
+        ...(ownerOfOrganisation ? [{ key: "operator-access", label: "Operator access", icon: "god-mode" as const, href: paths.operatorAccess(), note: "When FrostAura came in" }] : []),
       ]
     : [];
-  if (me.data?.isOperator) pages.push({ key: "operator", label: "God mode: every organisation", icon: "god-mode", href: paths.operator() });
+  if (me.data?.isOperator) pages.push({ key: "operator", label: "God mode", icon: "god-mode", href: paths.operator(), note: "Every organisation" });
   // "Is Endgame working?" in either mode: the one place a phone reaches it from.
-  pages.push({ key: "system", label: "System status", icon: "health", href: paths.system(), ...(technical ? {} : { note: "Is Endgame working?" }) });
+  pages.push({ key: "system", label: "System status", icon: "health", href: paths.system(), note: technical ? "Every part, and whether it answers" : "Is Endgame working?" });
   return (
     <Sheet open={open} onClose={onClose} title="More">
       <div className="flex flex-col gap-4">
@@ -383,7 +413,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
                     <Icon name={p.icon} tinted className="size-5" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-medium">{p.label}</span>
-                      {p.note && <span className="text-sm text-ink-muted">{p.note}</span>}
+                      <span className="text-sm text-ink-muted">{p.note}</span>
                     </span>
                     <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
                   </Link>

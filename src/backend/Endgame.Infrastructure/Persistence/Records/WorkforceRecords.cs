@@ -88,6 +88,9 @@ public sealed class EmployeeMemoryRecord : IScopedRecord
 
     public string Body { get; set; } = "";
 
+    /// <summary>What the entry says in one plain line (MemoryText.Gist); null for an entry stored before it was kept, worked out on read.</summary>
+    public string? Gist { get; set; }
+
     public string Kind { get; set; } = "";
 
     public Guid? SourceRunId { get; set; }

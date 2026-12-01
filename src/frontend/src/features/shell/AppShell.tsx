@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MessageCircle } from "lucide-react";
+import { Ellipsis, MessageCircle } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { useMinWidth, useViewport, useWideHeader } from "@/lib/useViewport";
 import { breakpoints } from "@/lib/tokens";
@@ -9,14 +9,14 @@ import { navigate, paths, useLocation } from "@/lib/router";
 import { Loading, Skeleton } from "@/components/states";
 import { cn } from "@/lib/utils";
 import { useFitsScreen } from "@/components/ui/page";
-import { crumbShort, normaliseCrumbs } from "./crumbs";
+import { crumbShort, normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
 import { highestGrant } from "@/lib/roles";
-import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
+import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useGetMeQuery } from "@/store/api";
 import { GodModeBand } from "./GodModeBand";
 import { NotificationsBell } from "./NotificationsBell";
 import { OrganisationSwitcher } from "@/features/account/OrganisationSwitcher";
-import { PhoneHeader, PhoneNav } from "./PhoneShell";
+import { MoreSheet, PhoneHeader, PhoneNav } from "./PhoneShell";
 import { AccountMenu, CreditsPill, ModeToggle, SignOut, SystemLink } from "./shellControls";
 import { TalkInSheet } from "./talk";
 import { DockLayoutContext, useDockState } from "../conversation/dockLayout";
@@ -75,7 +75,12 @@ function usePageTitled(pathname: string): boolean {
 /** The pages that hold a conversation beside them (ARCH-012): the org chart, a run, an app, an idea, an employee. */
 const TALK_PAGES = /^\/(?:$|runs\/|apps\/|ideas\/|employees\/)/;
 
-export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; aside?: ReactNode; talk?: ShellConversation; children: ReactNode }) {
+/**
+ * `scope`: the place in the tree the page is about (`org/division/project/app`). Given it, the shell builds the trail
+ * itself — the organisation, every level down to the scope by name, each linked to its page under Manage — and the
+ * page's `crumbs` are only what it adds below (console-desktop 6 #9, #19, #28). Without it, the page's crumbs as given.
+ */
+export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Crumb[]; scope?: string | null; aside?: ReactNode; talk?: ShellConversation; children: ReactNode }) {
   const { data: me } = useGetMeQuery(undefined);
   // The balance and the bell are the organisation's being shown: in God mode, the one entered.
   const active = useActiveOrganisation();
@@ -109,6 +114,8 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
     return () => talkTarget.removeEventListener("endgame:reveal", reveal);
   }, [talkTarget]);
   const talkOpen = talkChosen ?? (arrivedForTalk && compact && talkLabel !== null);
+  // A tablet's way to every page the bar does not name: the phone's More, opened from the header (console-small 6 #10).
+  const [menuOpen, setMenuOpen] = useState(false);
   const shell = useMemo(() => ({ compact, target: talkTarget, label: talkLabel, open: openTalk }), [compact, talkTarget, talkLabel, openTalk]);
 
   // A desktop docks the conversation at the window's right edge, full height under a header that stays put (ARCH-012).
@@ -149,8 +156,12 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
 
   // Every page's trail starts at the organisation and never names the same place twice in a row.
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
-  const trail = normaliseCrumbs(crumbs, org ? { label: org.name, href: home } : null);
-  const linkedTrail = normaliseCrumbs(crumbs, org ? { label: org.name, href: home } : null, true);
+  // Read only for a page that names its scope: the pages that do already read the tree, so this is the same cached read.
+  const tree = useActiveTree({ skip: !scope });
+  const orgCrumb = org ? { label: org.name, href: home } : null;
+  const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, (p) => paths.manage(p, active.entered ? org?.slug : undefined)), crumbs) : crumbs;
+  const trail = normaliseCrumbs(given, orgCrumb);
+  const linkedTrail = normaliseCrumbs(given, orgCrumb, true);
   // Beside the docked pane the page's side cards sit beside the page only from 3xl; collapsed to its rail, from lg.
   const besideFrom = !docked || dock.collapsed ? "lg" : "3xl";
 
@@ -158,9 +169,9 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
     <ShellTalkContext.Provider value={shell}>
       {/*
         A phone on its side (`rail:`): the bar becomes a rail at the left, and the page is one full-width column beside it.
-        While a field is typed into the rail steps aside, and so does its gutter (console-small 5 #1).
+        While a field is typed into the rail stays, and so does its gutter: the page never jumps sideways (console-small 6 #1).
       */}
-      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail rail:[html[data-typing]_&]:pl-0")}>
+      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail")}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:bg-surface focus:px-4 focus:py-2">
           Skip to the content
         </a>
@@ -194,6 +205,20 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
                 {creditsScope && <CreditsPill scope={creditsScope} />}
                 {tablet && <TalkHere label={talkLabel} open={talkOpen} onOpen={openTalk} home={home} />}
                 {org && <NotificationsBell organisation={org.slug} />}
+                {tablet && me && (
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(true)}
+                    aria-label="Menu: every page"
+                    title="Menu: every page"
+                    aria-haspopup="dialog"
+                    aria-expanded={menuOpen}
+                    data-tablet-menu=""
+                    className="flex size-11 shrink-0 items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink"
+                  >
+                    <Ellipsis aria-hidden className="size-5" />
+                  </button>
+                )}
                 {wideHeader && <SystemLink />}
                 {me &&
                   (wideHeader ? (
@@ -270,6 +295,28 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
               )}
             </aside>
           )}
+          {/*
+            A page with no conversation of its own keeps the pane's collapsed rail (console-desktop 6 #37): the page column is
+            the same width as beside a collapsed pane, so moving between pages never jumps sideways, and the conversation is
+            one press away — the organisation's, opened on the org chart.
+          */}
+          {viewport === "desktop" && !docked && !!me && (
+            <aside aria-label="Conversation pane" data-dock="rail-only" className="sticky top-chrome z-20 flex h-dock w-dock-rail shrink-0 flex-col self-start border-l bg-surface">
+              <button
+                type="button"
+                onClick={() => {
+                  askToOpenTalkOnArrival();
+                  navigate(home);
+                }}
+                aria-label="Talk: open the conversation on the org chart"
+                title="Talk: open the conversation on the org chart"
+                className="flex h-full w-full flex-col items-center gap-3 py-4 text-ink-muted hover:bg-ground hover:text-ink"
+              >
+                <MessageCircle aria-hidden className="size-5 text-primary" />
+                <span className="text-vertical whitespace-nowrap text-sm font-semibold text-ink">Talk</span>
+              </button>
+            </aside>
+          )}
           {docked && talk && (
             <DockLayoutContext.Provider value={dock}>
               <aside
@@ -293,6 +340,7 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
             <div ref={setTalkTarget} data-talk-target="" className="flex h-full min-h-0 flex-col" />
           </Sheet>
         )}
+        {tablet && <MoreSheet open={menuOpen} onClose={() => setMenuOpen(false)} />}
         {phone && <PhoneNav creditsScope={creditsScope ?? null} talkLabel={talkLabel} talkOpen={talkOpen} onTalk={openTalk} />}
       </div>
     </ShellTalkContext.Provider>

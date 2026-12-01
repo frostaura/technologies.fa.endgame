@@ -1,4 +1,4 @@
-import { paths } from "@/lib/router";
+import { matchRoute, paths } from "@/lib/router";
 
 /**
  * Whether a field on the page is being typed into (a text box, a text area, a select, something editable): the phone's
@@ -18,10 +18,13 @@ export function isTypingField(el: Element | null): boolean {
  * what hangs off it — an app, an idea, a run, an employee, a new idea — are Home's; the pages listed under More (and
  * your account) are More's; Alerts and Credits are their own.
  */
-export function phoneTab(pathname: string): "home" | "alerts" | "credits" | "more" {
+export function phoneTab(pathname: string): "home" | "alerts" | "credits" | "more" | null {
+  // An address that is nowhere belongs to no tab (console-small 6 #2): marking Home there says you are somewhere you are not.
+  if (matchRoute(pathname).name === "not-found") return null;
   if (pathname === paths.notifications()) return "alerts";
   if (pathname === paths.credits()) return "credits";
   const first = pathname.split("/")[1] ?? "";
   if (["tree", "hires", "autonomy", "suggestions", "people", "secrets", "assistants", "operator-access", "operator", "system", "account"].includes(first)) return "more";
   return "home";
 }
+

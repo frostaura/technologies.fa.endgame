@@ -43,7 +43,7 @@
   ],
   "variations": [
     {
-      "title": "Something with history is archived instead",
+      "title": "Something still in it is archived, not deleted",
       "persona": "owner",
       "scenario": "manage-tree",
       "start": "/tree?scope=northwind/operations/shift-rota",
@@ -56,26 +56,11 @@
               "wait": {
                 "text": "Its address: northwind/operations/shift-rota"
               }
-            },
-            {
-              "click": {
-                "text": "Delete Shift Rota"
-              }
-            },
-            {
-              "wait": {
-                "text": "Delete Shift Rota?"
-              }
-            },
-            {
-              "click": {
-                "text": "Yes, delete Shift Rota"
-              }
             }
           ],
           "highlight": {
-            "text": "Archive it instead",
-            "note": "Shift Rota has an app and history: the server refuses (409), and offers archiving instead."
+            "text": "Only an empty project can be deleted",
+            "note": "Shift Rota still holds an app: Delete is off, and says why beside it. Archiving keeps it and stops it being served."
           }
         },
         {
@@ -84,12 +69,22 @@
           "act": [
             {
               "click": {
-                "text": "Archive it instead"
+                "text": "Archive Shift Rota"
+              }
+            },
+            {
+              "wait": {
+                "text": "Archive Shift Rota?"
+              }
+            },
+            {
+              "click": {
+                "text": "Yes, archive Shift Rota"
               }
             }
           ],
           "highlight": {
-            "text": "Shift Rota is archived instead. Nothing in it was deleted.",
+            "text": "Shift Rota is archived. Nothing in it was deleted.",
             "note": "Archived, with everything in it kept."
           }
         }

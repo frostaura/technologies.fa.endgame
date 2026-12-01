@@ -73,8 +73,17 @@ function AccountBody({ me }: { me: Me }) {
           </div>
         </div>
         <StatRow cols={3} label="Your account at a glance" className="min-w-0 max-sm:grid-cols-3 max-sm:gap-x-3 lg:max-w-xl lg:flex-1 lg:border-l lg:pl-10">
-          <Stat plain label="Passkeys" value={formatNumber(me.passkeys)} caption={me.passkeys === 0 ? "None yet" : me.passkeys === 1 ? "One device" : me.passkeys === 2 ? "Either works" : "Any one works"} />
-          <Stat plain label="Organisations" value={formatNumber(organisations.length)} caption={organisations.length > 0 ? organisations.map((o) => o.name).join(", ") : "None yet"} />
+          <Stat plain label="Passkeys" value={formatNumber(me.passkeys)} caption={me.passkeys === 0 ? "None yet" : me.passkeys === 1 ? "One device" : me.passkeys === 2 ? "Both work" : "Any one works"} />
+          <Stat
+            plain
+            // One label size across the row (console-small 6 #44): a phone says it short rather than stepping the word down.
+            label={
+              <>
+                <span className="sm:hidden">Orgs</span>
+                <span className="max-sm:hidden">Organisations</span>
+              </>
+            }
+            value={formatNumber(organisations.length)} caption={organisations.length > 0 ? organisations.map((o) => o.name).join(", ") : "None yet"} />
           <Stat plain label="Roles" value={formatNumber(me.memberships.length)} caption={me.memberships.length === 1 ? "One grant" : "Each where it was set"} />
         </StatRow>
       </header>

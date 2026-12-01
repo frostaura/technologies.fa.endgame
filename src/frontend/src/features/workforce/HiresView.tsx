@@ -9,7 +9,7 @@ import { ConfirmCard } from "@/components/ui/confirm";
 import { LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { Field, filled, Input, Textarea } from "@/components/ui/field";
-import { formatCredits, formatDate, formatNumber, plural } from "@/lib/format";
+import { capitalise, formatCredits, formatDate, formatNumber } from "@/lib/format";
 import { PageHeader, SECTION, SIDE_TITLE, useShowAll } from "@/components/ui/page";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -22,7 +22,7 @@ import type { Employee, Hire, RecurringRole, Tree } from "@/store/types";
 import { AppShell } from "../shell/AppShell";
 import { JobFields, type JobDraft } from "./JobFields";
 import { GROWING } from "./layout";
-import { STATUS as EMPLOYEE_STATUS, TRIGGER, draftProblem, expectedMonthly, hireBadge, nameWithRole, possibleManagers, scopeName, waitingProposal } from "./workforceModel";
+import { STATUS as EMPLOYEE_STATUS, TRIGGER, briefedFor, draftProblem, expectedMonthly, hireBadge, nameWithRole, possibleManagers, scopeName, waitingProposal } from "./workforceModel";
 
 /** Hiring at a scope: the proposals waiting and decided, and contractor roles that keep coming back. */
 export function HiresView() {
@@ -34,11 +34,12 @@ export function HiresView() {
   const scope = search.get("scope") ?? org?.slug ?? active.organisation?.slug ?? "";
   const name = scopeName(tree.data, scope);
   const isAdmin = roleRank(effectiveRole(tree.data, me.data, scope)) >= roleRank("admin");
-  const home = active.entered && org ? paths.homeOf(org.slug) : paths.home();
   const [raising, setRaising] = useState(false);
   return (
     <AppShell
-      crumbs={[...(org ? [{ label: org.name, href: home }] : []), ...(org && scope !== org.slug ? [{ label: name, href: paths.manage(scope) }] : []), { label: "Hiring" }]}
+      // The trail is the shell's, from the scope: the organisation, every level down to it, then Hiring.
+      scope={scope}
+      crumbs={[{ label: "Hiring" }]}
       aside={
         scope ? (
           <>
@@ -250,7 +251,7 @@ function RecurringRow({ role, tree, isAdmin, waiting }: { role: RecurringRole; t
         scope: role.scope,
         name: name.trim(),
         role: role.role,
-        reason: `${role.role} was briefed ${plural(role.contractors, "time")} in ${plural(role.windowDays, "day")} with nobody in the role.`,
+        reason: `${/contractor$/i.test(role.role.trim()) ? `${role.role.trim()}s` : `${role.role} contractors`} were ${briefedFor(role)}, with nobody in the role.`,
         jobDescription: { mandate: role.lastBrief },
         expectedMonthlyCredits: monthly,
         trigger: "promotion",
@@ -267,7 +268,7 @@ function RecurringRow({ role, tree, isAdmin, waiting }: { role: RecurringRole; t
     <li className="flex flex-col gap-1.5 py-3.5 last:pb-0">
       <span className="font-semibold">{role.role}</span>
       <span className="text-ink-body">
-        Briefed {plural(role.contractors, "time")} in {plural(role.windowDays, "day")} at {scopeName(tree, role.scope)}, costing {formatCredits(role.costCredits)}.
+        {capitalise(briefedFor(role, `at ${scopeName(tree, role.scope)}`))}.
       </span>
       {role.lastBrief && <span className="text-sm text-ink-muted">Last brief: {role.lastBrief}</span>}
       {waiting ? (

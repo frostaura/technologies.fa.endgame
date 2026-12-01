@@ -70,3 +70,33 @@ describe("monthSoFar (real-stack review 5, #2)", () => {
     expect(monthSoFar(null)).toBeNull();
   });
 });
+
+describe("figures that add up as shown (real-stack review 6, #4)", () => {
+  it("shows a level as its own spending plus its children as shown, so the rows on screen always sum", async () => {
+    const { reconcileSpent } = await import("./creditsModel");
+    const { formatNumber } = await import("@/lib/format");
+    const line = (scope: string, level: "organisation" | "division" | "project" | "app", spentCredits: number) => ({ scope, name: scope, level, depth: scope.split("/").length - 1, spentCredits, capCredits: null, appId: null });
+    // Community 0.534 = two apps of 0.267, each shown as 0.27: the division shows 0.54, not 0.53.
+    const lines = [line("fa", "organisation", 0.534), line("fa/community", "division", 0.534), line("fa/community/a", "project", 0.267), line("fa/community/b", "project", 0.267)];
+    const shown = reconcileSpent(lines);
+    const of = (s: string) => formatNumber(shown.find((l) => l.scope === s)?.spentCredits ?? NaN);
+    expect(of("fa/community/a")).toBe("0.27");
+    expect(of("fa/community")).toBe("0.54");
+    expect(of("fa")).toBe("0.54");
+  });
+
+  it("shows a month's spending as the sum of its two parts as shown", async () => {
+    const { formatNumber, sumShown } = await import("@/lib/format");
+    // 0.054 AI + 0.534 hosting = 0.588: shown as 0.05 + 0.53, so the total is 0.58, never 0.59 or 0.57.
+    expect(formatNumber(sumShown(0.054, 0.534))).toBe("0.58");
+    expect(formatNumber(sumShown(4.4, 5.8))).toBe("10");
+  });
+});
+
+describe("the month's three figures (real-stack review 6, #4)", () => {
+  it("makes Spent the tree's top row and the sum of AI and hosting as shown", async () => {
+    const { monthShown } = await import("./creditsModel");
+    expect(monthShown({ spent: 776.6, ai: 752.8, hosting: 23.8 }, 776)).toEqual({ spent: 776, ai: 753, hosting: 23 });
+    expect(monthShown({ spent: 0.588, ai: 0.054, hosting: 0.534 }, null)).toEqual({ spent: 0.58, ai: 0.05, hosting: 0.53 });
+  });
+});

@@ -20,6 +20,9 @@ const TREE = {
 const CONTEXT = [{ kind: "context", key: "house-style", value: "Plain English.", setAtLevel: "organisation", setAtPath: "acme", setAt: "2026-11-01T00:00:00Z", overrides: [] }];
 const BELOW = [{ kind: "context", key: "house-style", value: "Ledger words.", setAtLevel: "project", setAtPath: "acme/tools/ledger", setAt: "2026-11-02T00:00:00Z", overrides: [] }];
 
+/** The tree with Ledger empty of apps: a part that may be offered for deletion (one with something in it is not). */
+const EMPTY_LEDGER = { ...TREE, viewerRole: ME.memberships[0]?.role ?? "none", divisions: TREE.divisions.map((d) => ({ ...d, projects: d.projects.map((p) => ({ ...p, apps: [] })) })) };
+
 function stub(extra: Record<string, Parameters<typeof stubApi>[0][string]> = {}, me: { memberships: { role: string }[] } = ME) {
   return stubApi({
     "GET /api/me": json(me),
@@ -161,6 +164,7 @@ describe("ManageView", () => {
   it("shows the refusal to delete what has history, and archives it instead", async () => {
     window.history.replaceState(null, "", "/tree?scope=acme/tools/ledger");
     const api = stub({
+      "GET /api/tree": json(EMPTY_LEDGER),
       "DELETE /api/projects/p1": problem(409, "'acme/tools/ledger' still has children, work or credit history attached. Archive it instead (status: archived)."),
       "PATCH /api/projects/p1": json({ id: "p1", level: "project", slug: "ledger", name: "Ledger", path: "acme/tools/ledger", status: "archived", createdAt: "t" }),
     });
@@ -182,6 +186,7 @@ describe("ManageView", () => {
   it("says one thing at a time in a node's panel: a later action replaces the earlier note (D37)", async () => {
     window.history.replaceState(null, "", "/tree?scope=acme/tools/ledger");
     stub({
+      "GET /api/tree": json(EMPTY_LEDGER),
       "PATCH /api/projects/p1": json({ id: "p1", level: "project", slug: "ledger", name: "Ledger books", path: "acme/tools/ledger", status: "active", createdAt: "t" }),
       "DELETE /api/projects/p1": problem(409, "'acme/tools/ledger' still has children, work or credit history attached. Archive it instead (status: archived)."),
     });
@@ -193,6 +198,18 @@ describe("ManageView", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Yes, delete Ledger/ }));
     expect(await screen.findByText(/was not deleted/)).toBeTruthy();
     expect(screen.queryByText("It is called Ledger books now.")).toBeNull();
+  });
+
+  it("offers Delete only where it can apply: a part holding something says why it cannot be deleted (console-desktop 6 #11)", async () => {
+    window.history.replaceState(null, "", "/tree?scope=acme/tools/ledger");
+    stub();
+    renderWithStore(<ManageView />);
+    const del = await screen.findByRole("button", { name: "Delete Ledger" });
+    expect((del as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Only an empty project can be deleted, and Ledger holds 1 app. Archive it instead to stop it being served.")).toBeTruthy();
+    // The archive control stays in place while its confirmation asks (#10).
+    fireEvent.click(screen.getByRole("button", { name: "Archive Ledger" }));
+    expect(screen.getByRole("button", { name: "Archive Ledger" }).getAttribute("aria-expanded")).toBe("true");
   });
 
   it("asks before deleting an app in plain English: an app, not a app", async () => {

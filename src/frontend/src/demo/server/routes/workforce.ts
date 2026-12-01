@@ -3,6 +3,7 @@ import { append } from "../engine";
 import { me, requireRole, scopeOf } from "../access";
 import { area, conflict, created, invalid, noContent, notFound, num, ok, problem, Refusal, str, strings } from "../http";
 import { blankTrackRecord, startRun } from "../mutations";
+import { hireReason } from "../views";
 import { newId, organisation, orgOf, spentBelow, uuidFor, within, type World } from "../world";
 
 /** `WorkforceEndpoints.cs`: employees, contractors, memory, hires, recurring roles, the ontology. */
@@ -69,6 +70,8 @@ function withHold(h: Hire): Hire {
 function withRoom(world: World, h: Hire): Hire {
   withHold(h);
   if (h.status !== "proposed") return h;
+  // `RecurringRoleFigures.ReasonAsync`: the role's history as it stands, the same figures the Hiring panel shows.
+  h = { ...h, reason: hireReason(world, h) };
   h.headroomCredits = headroom(world, h.scope);
   h.withinBudget = h.expectedMonthlyCredits <= h.headroomCredits;
   return h;

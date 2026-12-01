@@ -17,7 +17,8 @@ import { NO_VALUE } from "./stat";
  *
  * A figure column has tabular figures and ONE right edge: everything in a figure cell — the number, a bar under it, a
  * note — ends at the column's edge. An empty cell shows the one empty mark, "—" (`NO_VALUE`), muted — never "–", "-" or
- * a blank: pass `null`. A word in a cell wraps whole, hyphenated at a syllable if it must, never cut at a letter.
+ * a blank: pass `null`. A word in a cell wraps whole — never hyphenated to fill a line ("pro-posed", "cred-its":
+ * real-stack 6 #34, console-small 6 #46) — and is broken only when it alone is wider than its column.
  */
 export type ColumnKind = "grow" | "text" | "figure" | "status" | "date" | "action";
 
@@ -58,7 +59,7 @@ export function Table({
       <div data-table="" data-at={at} data-testid={testId} style={style} className={cn("tbl-frame overflow-hidden rounded-md border bg-surface shadow-card", className)}>
         <div aria-hidden className="tbl-head gap-x-5 border-b bg-ground px-5 py-2.5 text-sm font-medium text-ink-muted">
           {columns.map((c) => (
-            <span key={c.key} data-kind={c.kind ?? "text"} className="min-w-0 break-words leading-snug hyphens-auto">
+            <span key={c.key} data-kind={c.kind ?? "text"} className="min-w-0 break-words leading-snug hyphens-manual">
               {c.hideHeader ? "" : c.header}
             </span>
           ))}
@@ -96,7 +97,7 @@ export function Cell({ col, primary = false, className, children }: { col: strin
   return (
     // Tabular figures are for figures and dates: in words, Inter's tabular forms widen the hyphen ("top - up",
     // console-desktop 5 #28), so a cell of words sets its figures as words do.
-    <div data-kind={kind} data-primary={primary || undefined} className={cn("tbl-cell min-w-0", (kind === "grow" || kind === "status") && "normal-nums", className)}>
+    <div data-kind={kind} data-primary={primary || undefined} className={cn("tbl-cell min-w-0 break-words hyphens-manual", (kind === "grow" || kind === "status") && "normal-nums", className)}>
       {labelled && <span className="tbl-cell-label text-sm text-ink-muted">{column?.header}</span>}
       <div className="tbl-value min-w-0">
         {empty ? (
