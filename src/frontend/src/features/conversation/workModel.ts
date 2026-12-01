@@ -395,7 +395,9 @@ export function deriveWork(events: readonly RunEvent[], mode: Mode = "normal"): 
   }
   if (run.status === "finished" && review === "working") review = "passed";
   const ordered = [...parts.values()];
-  const done = ordered.filter((x) => x.state === "passed" || x.state === "needs-look" || x.state === "carried").length;
+  // A part whose check needs a look is NOT done: it says so apart ("0 of 1 done · 1 needs a look"), so the count, the
+  // part's tag and its task never contradict each other (conversation 6).
+  const done = ordered.filter((x) => x.state === "passed" || x.state === "carried").length;
   // Once the work has ended, nothing is "working now".
   const ended = run.status === "finished" || run.status === "failed" || run.status === "cancelled";
   if (ended) {

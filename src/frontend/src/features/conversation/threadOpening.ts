@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from "react";
+import { OWN_SEND } from "./useFollowOwnSend";
 
 /** The room kept above a card's head when the thread opens on it: clear of the thread's top fade. */
 const HEAD_ROOM = 24;
@@ -139,6 +140,8 @@ export function useOpenAtLatestCard(ref: RefObject<HTMLElement | null>, key: str
     pane.addEventListener("keydown", byHand);
     pane.addEventListener("pointerdown", byHand);
     log.addEventListener("scroll", onScroll, { passive: true });
+    // The person's own send: from then the thread follows what they sent, never placed back up to an older card.
+    log.addEventListener(OWN_SEND, byHand);
     const mutations = new MutationObserver(onContent);
     mutations.observe(log, { childList: true, subtree: true, characterData: true });
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onResize);
@@ -149,6 +152,7 @@ export function useOpenAtLatestCard(ref: RefObject<HTMLElement | null>, key: str
       pane.removeEventListener("keydown", byHand);
       pane.removeEventListener("pointerdown", byHand);
       log.removeEventListener("scroll", onScroll);
+      log.removeEventListener(OWN_SEND, byHand);
       mutations.disconnect();
       sizes?.disconnect();
     };

@@ -138,15 +138,18 @@ export function SentAttachments({ files, align = "end" }: { files: ConversationA
   if (files.length === 0) return null;
   const images = files.filter((f) => f.kind === "image");
   const others = files.filter((f) => f.kind !== "image");
+  // One compact block the width of one picture (conversation 21): a single picture at its own shape; several, square
+  // thumbnails two across; then the files as one even list, every row the block's width — never a ragged stack.
+  const grid = images.length > 1;
   return (
-    <ul data-sent-attachments="" aria-label="Files sent" className={cn("flex max-w-bubble flex-wrap items-end gap-1.5", align === "end" ? "justify-end self-end" : "justify-start")}>
+    <ul data-sent-attachments="" aria-label="Files sent" className={cn("grid w-sent max-w-full gap-1.5", grid ? "grid-cols-2" : "grid-cols-1", align === "end" ? "self-end" : "self-start")}>
       {images.map((f) => (
-        <li key={f.id}>
-          <SentImage file={f} />
+        <li key={f.id} className="min-w-0">
+          <SentImage file={f} square={grid} />
         </li>
       ))}
       {others.map((f) => (
-        <li key={f.id}>
+        <li key={f.id} className="col-span-full min-w-0">
           <SentFile file={f} />
         </li>
       ))}
@@ -158,7 +161,7 @@ export function SentAttachments({ files, align = "end" }: { files: ConversationA
  * A picture sent in the thread: a framed thumbnail up to 240 px wide at its own shape, so what the reply talks about can
  * be seen (real-stack 13); pressed, it opens large in the pane ({@link Lightbox}).
  */
-function SentImage({ file }: { file: ConversationAttachment }) {
+function SentImage({ file, square = false }: { file: ConversationAttachment; square?: boolean }) {
   const { url, failed } = useAttachmentUrl(file.id);
   // The thumbnail it opened from, while the picture is open large: the lightbox is laid over the pane that holds it.
   const [from, setFrom] = useState<HTMLElement | null>(null);
@@ -177,9 +180,9 @@ function SentImage({ file }: { file: ConversationAttachment }) {
         aria-label={`See ${file.name} larger`}
         title={file.name}
         data-sent-image=""
-        className={cn("flex min-w-thumb w-sent max-w-full items-center justify-center overflow-hidden rounded-xs border border-border-strong bg-ground text-ink-muted shadow-card hover:border-primary", !url && "h-thumb")}
+        className={cn("flex w-full items-center justify-center overflow-hidden rounded-xs border border-border-strong bg-ground text-ink-muted shadow-card hover:border-primary", square ? "aspect-square" : "min-w-thumb", !url && !square && "h-thumb")}
       >
-        {url ? <img src={url} alt={file.name} className="max-h-48 w-full object-contain" /> : failed ? <TriangleAlert aria-hidden className="size-4" /> : <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
+        {url ? <img src={url} alt={file.name} className={square ? "size-full object-cover" : "max-h-48 w-full object-contain"} /> : failed ? <TriangleAlert aria-hidden className="size-4" /> : <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
       </a>
       {from && url && <Lightbox url={url} name={file.name} from={from} onClose={() => setFrom(null)} />}
     </>
@@ -193,12 +196,16 @@ function SentFile({ file }: { file: ConversationAttachment }) {
     <button
       type="button"
       onClick={() => void openAttachment(file.id).then(setProblem)}
-      className="flex h-thumb max-w-full items-center gap-2 rounded-xs border bg-surface pl-2 pr-3 text-left text-sm text-ink hover:bg-ground"
+      className="flex h-thumb w-full items-center gap-2 rounded-xs border bg-surface pl-2 pr-3 text-left text-sm text-ink hover:bg-ground"
       title={problem ?? `Open ${file.name}`}
     >
       <FileText aria-hidden className="size-4 shrink-0 text-primary" />
-      <span className="flex min-w-0 flex-col leading-tight">
-        <span className="max-w-chip truncate font-medium">{file.name}</span>
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        {/* Its stem cut, its extension kept, tight against it, as in the tray (conversation 39 of round five). */}
+        <span className="flex min-w-0 max-w-chip font-medium">
+          <span className="truncate">{nameParts(file.name).stem}</span>
+          <span className="shrink-0">{nameParts(file.name).ext}</span>
+        </span>
         <span className={cn("text-xs", problem ? "text-attention-text" : "text-ink-muted")}>{problem ?? detail}</span>
       </span>
     </button>

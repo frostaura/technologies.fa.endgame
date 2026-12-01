@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppDetail, Tree } from "@/store/types";
-import { FakeEventSource, ME, json, renderWithStore, stubApi } from "@/test/harness";
+import { FakeEventSource, ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { AppView } from "../apps/AppView";
 
 /** On a real page (ARCH-012, conversation 1, desktop 6): the conversation is the docked pane, scoped to the page, never a card in the page. */
@@ -79,5 +79,20 @@ describe("an app's page", () => {
     // The app page keeps its settings in its own sections: there is no side panel beside it.
     expect(screen.queryByRole("complementary", { name: "Beside this page" })).toBeNull();
     expect(column.contains(screen.getByTestId("app-settings"))).toBe(true);
+  });
+
+  it("says in the pane that the organisation could not be read, with Try again, instead of placeholders for good (console-desktop 6)", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/tree": problem(503, "The control plane could not answer"),
+      "GET /api/apps/a1": json(APP),
+    });
+    renderWithStore(<AppView appId="a1" />);
+    await screen.findByText("The conversation could not be opened.", {}, { timeout: 4000 });
+    const pane = screen.getByRole("complementary", { name: "Conversation pane" });
+    expect(within(pane).getByText("The conversation could not be opened.")).toBeTruthy();
+    expect(within(pane).getByRole("button", { name: "Open the conversation again" })).toBeTruthy();
+    expect(pane.getAttribute("aria-busy")).not.toBe("true");
   });
 });

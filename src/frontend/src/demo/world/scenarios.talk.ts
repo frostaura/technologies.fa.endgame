@@ -132,7 +132,8 @@ defineScenario({
     const k = kasper(w);
     if (k) k.jobDescription.modelTier = "build-t2";
   },
-  route: "/",
+  // Opens on Kasper's own page, talking to him, so the refusal is one attachment away (conversation 40).
+  route: "/employees/{employee}",
 });
 
 // ---------------------------------------------------------------------------------------------

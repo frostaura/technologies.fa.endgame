@@ -352,7 +352,7 @@ test.describe("round three", () => {
   });
 
   // The whole address is Technical mode's (real-stack 18): there it breaks only after a slash and never scrolls. In
-  // Normal mode an app's address is its name, Copy and one line cut at its end, the whole of it in the line's tooltip.
+  // Normal mode an app's address is its name, Copy and Show; shown, the whole of it, breaking only after a slash.
   test("an assistant's address breaks only after a slash, never inside an app's id (real-stack 55, 18)", async ({ page }) => {
     for (const width of [375, 1512, 1920]) {
       await page.setViewportSize({ width, height: 900 });
@@ -367,16 +367,18 @@ test.describe("round three", () => {
 
       await page.evaluate(() => localStorage.setItem("endgame.mode", "normal"));
       await open(page, "default", "/assistants");
-      const short = page.getByRole("list", { name: "App addresses" }).locator("code");
-      expect(await short.count()).toBeGreaterThan(2);
-      const lines = await short.evaluateAll((els) =>
-        els.map((e) => ({ whole: e.getAttribute("title") ?? "", text: e.textContent ?? "", one: e.getClientRects().length === 1 && e.getBoundingClientRect().height < 2.2 * parseFloat(getComputedStyle(e).lineHeight || "16"), cut: getComputedStyle(e).textOverflow === "ellipsis" })),
-      );
-      for (const l of lines) {
-        expect(l.whole, `${width}: a cut address keeps the whole of it in its tooltip`).toBe(l.text);
-        expect(l.whole).toMatch(/\/mcp\/apps\/[0-9a-f-]{36}$/);
-        expect(l.one && l.cut, `${width}: ${l.text} is not one line cut at its end`).toBe(true);
-      }
+      // Normal mode: an app's address is its name and Copy, told apart by name; the address itself is shown on demand,
+      // whole and breaking only after a slash — never six lines cut to the same text (real-stack 12).
+      const apps = page.getByRole("list", { name: "App addresses" });
+      expect(await apps.locator("code").count(), `${width}: app addresses are shown before they are asked for`).toBe(0);
+      const named = await apps.locator("[data-address-of]").evaluateAll((els) => els.map((e) => e.getAttribute("data-address-of") ?? ""));
+      expect(named.length).toBeGreaterThan(2);
+      expect(new Set(named).size, `${width}: two apps' addresses cannot be told apart`).toBe(named.length);
+      await apps.getByRole("button", { name: /^Show the address for / }).first().click();
+      const shown = apps.locator("code");
+      expect(await shown.count()).toBe(1);
+      expect(await shown.first().textContent()).toMatch(/\/mcp\/apps\/[0-9a-f-]{36}$/);
+      expect(await breaksNotAfter(shown, "/"), `${width}: a shown address broke inside a segment`).toEqual([]);
     }
   });
 });

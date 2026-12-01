@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Markdown } from "@/components/Markdown";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
+import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { cn } from "@/lib/utils";
-import { splitTables } from "./replyModel";
+import { placeNames, readableReply, splitTables } from "./replyModel";
 
 /**
  * A reply's words (ARCH-012): its markdown, with every table in it drawn as the house `Table` (ARCH-011) rather than a
@@ -10,7 +11,11 @@ import { splitTables } from "./replyModel";
  * a phone each row is a card — its first cell the title, every other cell under it with its column's name — and from
  * 36 rem (full width, a wide drawer) it is a table again, so no column is ever cut off or scrolled out of sight.
  */
-export function ReplyText({ text, className }: { text: string; className?: string }) {
+export function ReplyText({ text: said, className }: { text: string; className?: string }) {
+  // Places said by their names, code broken only at its joins (real-stack 13, conversation 18).
+  const tree = useActiveTree().data;
+  const names = useMemo(() => placeNames(tree), [tree]);
+  const text = useMemo(() => readableReply(said, names), [said, names]);
   const chunks = splitTables(text);
   const box = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLSpanElement>(null);
@@ -60,7 +65,7 @@ function useChipTitles(box: RefObject<HTMLDivElement | null>, probe: RefObject<H
  * (conversation 23, 29), and a chip is never wider than the reply: a long idea's name is cut with an ellipsis, never run
  * past the bubble or the screen (conversation 22).
  */
-const INLINE = "[&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_a[data-chip]]:inline-block [&_a[data-chip]]:max-w-full [&_a[data-chip]]:truncate [&_a[data-chip]]:align-bottom [&_a[data-chip]]:ml-0 [&_p_code]:border-0 [&_p_code]:bg-quiet [&_p_code]:px-1 [&_p_code]:py-0 [&_p_code]:box-decoration-slice [&_li_code]:border-0 [&_li_code]:bg-quiet [&_li_code]:px-1 [&_li_code]:py-0 [&_a[data-chip]]:mr-0";
+const INLINE = "[&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_a[data-chip]]:inline-block [&_a[data-chip]]:max-w-full [&_a[data-chip]]:truncate [&_a[data-chip]]:align-bottom [&_a[data-chip]]:ml-0 [&_p_code]:border-0 [&_p_code]:bg-quiet [&_p_code]:px-0.5 [&_p_code]:py-0 [&_p_code]:box-decoration-slice [&_li_code]:border-0 [&_li_code]:bg-quiet [&_li_code]:px-0.5 [&_li_code]:py-0 [&_a[data-chip]]:mr-0";
 
 /** In a row drawn as a card, each figure ends at one right edge in tabular numerals, so a card's figures form a column (conversation 18). */
 const FIGURES = "[&_.tbl-cell[data-kind=figure]]:tabular-nums [&_.tbl-cell[data-kind=figure]>*:last-child]:text-right";

@@ -80,23 +80,24 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
             {/* The status, once, on the eyebrow's line: the title below it has the card's whole width (conversation 33, 34). */}
             <div className="flex min-h-6 items-center justify-between gap-2">
               <span className="min-w-0 truncate text-eyebrow font-semibold uppercase text-ink-muted">{heading(what, research, done)}</span>
-              <StatusChip status={status} waiting={waiting} />
+              <StatusChip status={status} waiting={waiting} needsLook={status === "failed" && work.parts.some((p) => p.state === "needs-look") && !work.parts.some((p) => p.state === "failed")} />
             </div>
             <Title title={title} asked={asked} />
+            {/* Who, how long and what it cost share the title's left edge: one edge for all of the card's words (conversation 10). */}
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted" data-card-meta="">
+              <Workers work={work} />
+              <Timing from={work.firstAt ?? run?.startedAt ?? null} to={done ? (work.lastAt ?? run?.finishedAt ?? null) : null} waitedMs={work.waitedMs} waitingSince={done ? null : work.waitingSince} />
+            </div>
+            <CreditMeter spent={spent} estimate={estimate} done={done} status={status} reestimate={work.reestimate} />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted" data-card-meta="">
-          <Workers work={work} />
-          <Timing from={work.firstAt ?? run?.startedAt ?? null} to={done ? (work.lastAt ?? run?.finishedAt ?? null) : null} waitedMs={work.waitedMs} waitingSince={done ? null : work.waitingSince} />
-        </div>
-        <CreditMeter spent={spent} estimate={estimate} done={done} status={status} reestimate={work.reestimate} />
       </header>
 
       <div className="flex flex-col gap-3 px-4 py-3">
         {/* What is happening, in a sentence, only where there is no plan or researchers to show it. */}
         {work.now && !done && work.parts.length === 0 && work.researchers.length === 0 && <p className="text-sm text-ink-body">{work.now}</p>}
         {research && work.researchers.length > 0 && (folded ? <ResearchSummary researchers={work.researchers} toggle={toggle} /> : <Researchers researchers={work.researchers} stacked={width > 0 && width < 400} paused={waiting} toggle={toggle} />)}
-        {work.parts.length > 0 && (folded ? <PlanSummary work={work} toggle={toggle} /> : <Plan work={work} technical={mode === "technical"} toggle={toggle} />)}
+        {work.parts.length > 0 && (folded ? <PlanSummary work={work} toggle={toggle} /> : <Plan work={work} technical={mode === "technical"} toggle={toggle} ended={done} />)}
         {work.parts.length === 0 && !research && work.tools.total > 0 && !done && <p className="text-sm text-ink-muted">{tallySentence(work.tools)}</p>}
         {log.stream === "failed" && (
           <p role="alert" className="rounded-xs bg-attention-tint px-3 py-2 text-sm text-attention-text">
@@ -203,8 +204,9 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-function StatusChip({ status, waiting }: { status: RunStatus | null; waiting: boolean }) {
-  const s = STATUS[waiting && !isTerminal(status) ? "waiting" : (status ?? "queued")] ?? STATUS.queued;
+function StatusChip({ status, waiting, needsLook = false }: { status: RunStatus | null; waiting: boolean; needsLook?: boolean }) {
+  // Stopped because a part's check needs a person's look: said in amber, as its part and its outcome say it — never the failure red (conversation 6).
+  const s = needsLook ? { label: "Needs a look", tone: "warn" as const } : (STATUS[waiting && !isTerminal(status) ? "waiting" : (status ?? "queued")] ?? STATUS.queued);
   return (
     <Badge tone={s?.tone ?? "neutral"} data-status-chip="" className="shrink-0">
       {status === "running" && !waiting && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />}
@@ -224,7 +226,22 @@ function Workers({ work }: { work: WorkView }) {
         <PersonChip key={w.name} name={w.name} id={idOf(w.name)} />
       ))}
       {employees.length > 3 && <Chip>{`${employees.length - 3} more`}</Chip>}
-      {contractors.length > 0 && <Chip>{plural(contractors.length, contractorRole(contractors[0]?.role ?? null))}</Chip>}
+      {contractors.length > 0 && (
+        // The same chip as a person's, its avatars stacked: never a bare grey pill beside them (conversation 13).
+        <Chip
+          className="pl-1"
+          title={contractors.map((c) => c.name).join(", ")}
+          icon={
+            <span aria-hidden className="flex -space-x-2">
+              {contractors.slice(0, 3).map((c) => (
+                <Avatar key={c.name} name={c.name} seed={c.name} size="xs" className="ring-2 ring-surface" />
+              ))}
+            </span>
+          }
+        >
+          {plural(contractors.length, contractorRole(contractors[0]?.role ?? null))}
+        </Chip>
+      )}
     </span>
   );
 }
@@ -296,6 +313,25 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
   }
   const over = shown(spent) > shown(estimate);
   const stopped = status === "failed" || status === "cancelled";
+  const reestimated = reestimate && (
+    <span className="text-xs text-ink-muted" data-reestimate="">
+      Re-estimated after planning: about {formatCredits(reestimate.to)}
+      {reestimate.from !== null && <span className="whitespace-nowrap"> (was about {formatNumber(reestimate.from)})</span>}
+      {reestimate.reason && <span className="sr-only"> {reestimate.reason}</span>}
+    </span>
+  );
+  // Ended work says what it cost in words, never a bar a few percent full under "Finished" that reads as work barely
+  // begun (conversation 8, ARCH-011 “Spent”): the cost, the estimate, and only an overrun in red.
+  if (done)
+    return (
+      <div className="flex flex-col gap-1" data-credit-meter={over ? "over" : stopped ? "stopped" : "spent"}>
+        <span className="text-xs tabular-nums text-ink-muted" data-cost="">
+          Cost {formatNumber(spent)} · estimate about {formatCredits(estimate)}
+          {over && <span className="font-semibold text-attention-text">{` · ${formatNumber(shown(shown(spent) - shown(estimate)))} over`}</span>}
+        </span>
+        {reestimated}
+      </div>
+    );
   // One language on every card (conversation 32): the track is the estimate, its tick always drawn where the estimate
   // ends; what was used is one fill — the accent while the work runs or finished, ink once it stopped — and only what
   // went past the tick is red.
@@ -303,14 +339,15 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
   const used = stopped ? "bg-ink-muted" : "bg-primary";
   return (
     <div className="flex flex-col gap-1" data-credit-meter={over ? "over" : stopped ? "stopped" : ""}>
-      <div className="flex items-center gap-2.5">
+      {/* The bar the card's whole width on every card, its words under it, so sibling bars are one length (conversation 9). */}
+      <div className="flex flex-col gap-1">
         <div
           role="meter"
           aria-label="Credits used against the estimate"
           aria-valuemin={0}
           aria-valuemax={estimate}
           aria-valuenow={Math.round(spent * 100) / 100}
-          className="relative flex h-3 flex-1 items-center"
+          className="relative flex h-3 w-full items-center"
         >
           <span className="relative h-1.5 w-full overflow-hidden rounded-full bg-quiet">
             <span data-used="" className={cn("absolute inset-y-0 left-0 transition-width duration-500 motion-reduce:transition-none", used)} style={{ width: `${over ? tick : Math.max(2, Math.min(1, spent / estimate) * 100)}%` }} />
@@ -318,19 +355,12 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
           </span>
           <span aria-hidden data-estimate-tick="" className={cn("absolute inset-y-0 w-0.5 rounded-full bg-ink", over ? "-translate-x-1/2" : "-translate-x-full")} style={{ left: `${tick}%` }} />
         </div>
-        <span className={cn("shrink-0 text-xs tabular-nums", over ? "font-semibold text-attention-text" : "text-ink-muted")}>
-          {formatNumber(spent)} of {done ? "" : "about "}
-          {formatCredits(estimate)}
+        <span className={cn("text-xs tabular-nums", over ? "font-semibold text-attention-text" : "text-ink-muted")}>
+          {formatNumber(spent)} of about {formatCredits(estimate)}
           {over && ` · ${formatNumber(shown(shown(spent) - shown(estimate)))} over`}
         </span>
       </div>
-      {reestimate && (
-        <span className="text-xs text-ink-muted" data-reestimate="">
-          Re-estimated after planning: about {formatCredits(reestimate.to)}
-          {reestimate.from !== null && <span className="whitespace-nowrap"> (was about {formatNumber(reestimate.from)})</span>}
-          {reestimate.reason && <span className="sr-only"> {reestimate.reason}</span>}
-        </span>
-      )}
+      {reestimated}
     </div>
   );
 }
@@ -384,7 +414,8 @@ function StateIcon({ state }: { state: PartState }) {
  * (conversation 30). The security review is a step of its own in the stepper, not a part, so it has no segment.
  */
 function Track({ work }: { work: WorkView }) {
-  if (work.parts.length < 2) return null;
+  // Drawn for every plan, a single part too, so sibling cards look alike; a part that needs a look is its amber segment (conversation 7).
+  if (work.parts.length === 0) return null;
   return (
     <div aria-hidden className="flex gap-1" data-plan-track="">
       {work.parts.map((part) => (
@@ -401,12 +432,14 @@ function reviewStateOf(work: WorkView): PartState | null {
 /** The plan's header row: its name, how far it has got, and (finished work) the toggle — the same row open or folded. */
 function PlanHeader({ work, toggle }: { work: WorkView; toggle: ReactNode }) {
   const carried = work.parts.filter((p) => p.state === "carried").length;
+  const looks = work.parts.filter((p) => p.state === "needs-look").length;
   return (
     <div className="flex min-h-6 items-center justify-between gap-2">
       <h4 className="text-sm font-semibold text-ink">The plan</h4>
       <span className="flex items-center gap-3">
         <span className="text-xs tabular-nums text-ink-muted" data-parts-done="">
           {work.done} of {plural(work.parts.length, "part")} done{carried > 0 && ` · ${carried} before`}
+          {looks > 0 && <span className="font-semibold text-warn-text">{` · ${looks} ${looks === 1 ? "needs" : "need"} a look`}</span>}
         </span>
         {toggle}
       </span>
@@ -425,7 +458,7 @@ function PlanSummary({ work, toggle }: { work: WorkView; toggle: ReactNode }) {
 }
 
 /** The plan: its header, the summary track, then each part by name in a stepper, its state at the end of its row. */
-function Plan({ work, technical, toggle }: { work: WorkView; technical: boolean; toggle: ReactNode }) {
+function Plan({ work, technical, toggle, ended }: { work: WorkView; technical: boolean; toggle: ReactNode; ended: boolean }) {
   const total = work.parts.length;
   const accepted = work.run.plan?.accepted ?? false;
   const [chosen, setChosen] = useState<string | null>(null);
@@ -438,7 +471,7 @@ function Plan({ work, technical, toggle }: { work: WorkView; technical: boolean;
       <Track work={work} />
       <ol className="flex flex-col" aria-label="Parts">
         {work.parts.map((part, i) => (
-          <StepperRow key={part.id} part={part} index={i} total={total} open={open === part.id} onOpen={() => setChosen(open === part.id ? "" : part.id)} technical={technical} accepted={accepted} last={i === total - 1 && !reviewState} />
+          <StepperRow key={part.id} part={part} index={i} total={total} open={open === part.id} onOpen={() => setChosen(open === part.id ? "" : part.id)} technical={technical} accepted={accepted} last={i === total - 1 && !reviewState} ended={ended} />
         ))}
         {reviewState && <ReviewRow state={reviewState} label={work.review === "passed" ? "Passed" : work.review === "repair" ? "Fixing what it found" : "Being checked"} />}
       </ol>
@@ -451,7 +484,7 @@ function Title({ title, asked }: { title: string; asked: string | null }) {
   const [all, setAll] = useState(false);
   return (
     <>
-      <h3 className="line-clamp-3 font-sans text-sm font-semibold leading-snug text-ink" title={title}>
+      <h3 tabIndex={-1} data-card-heading="" className="line-clamp-3 rounded-xs font-sans text-sm font-semibold leading-snug text-ink" title={title}>
         {title}
       </h3>
       {asked && (
@@ -481,42 +514,45 @@ function ReviewRow({ state, label }: { state: PartState; label: string }) {
   return (
     <li className="relative flex gap-3" data-part-state={state} data-review="">
       <Node state={state} last line="" />
-      <div className="flex min-h-touch min-w-0 flex-1 items-start gap-2 py-1.5">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 pt-1 text-sm text-ink">
+      {/* Laid out as a part is: its name, its tag under it (conversation 11). */}
+      <div className="flex min-h-touch min-w-0 flex-1 flex-col items-start gap-1 py-1.5 pt-2">
+        <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink">
           <LockKeyhole aria-hidden className="size-4 shrink-0 text-ink-muted" />
           Security review
         </span>
-        <Badge tone={STATE_STYLE[state].tone} className="mt-0.5 max-w-36 shrink-0">
+        <Badge tone={STATE_STYLE[state].tone} className="max-w-full">
           {label}
         </Badge>
-        <span aria-hidden className="mt-1 size-4 shrink-0" />
       </div>
     </li>
   );
 }
 
-const StepperRow = memo(function StepperRow({ part, index, total, open, onOpen, technical, accepted, last }: { part: WorkPart; index: number; total: number; open: boolean; onOpen: () => void; technical: boolean; accepted: boolean; last: boolean }) {
+const StepperRow = memo(function StepperRow({ part, index, total, open, onOpen, technical, accepted, last, ended }: { part: WorkPart; index: number; total: number; open: boolean; onOpen: () => void; technical: boolean; accepted: boolean; last: boolean; ended: boolean }) {
   const settled = part.state === "passed" || part.state === "carried";
   return (
     <li className="relative flex gap-3" data-part-state={part.state} data-open-part={open ? "" : undefined}>
       <Node state={part.state} last={last} line={settled ? "bg-success" : "bg-border"} />
       <div className={cn("flex min-w-0 flex-1 flex-col pb-1", open && "pb-3")}>
         {/* The part's name, then its state at the end of the same row: six parts stand as six rows (conversation 35). */}
-        <button type="button" onClick={onOpen} aria-expanded={open} className="flex min-h-touch w-full items-start gap-2 py-1.5 text-left">
-          <span className={cn("min-w-0 flex-1 break-words pt-0.5 text-sm", open ? "font-semibold text-ink" : "text-ink-body")}>
-            <span className="sr-only">
-              Part {index + 1} of {total}:{" "}
+        {/* The part's name the row's whole width, its tag under it: a tag beside it squeezed names into four-line columns (conversation 11). */}
+        <button type="button" onClick={onOpen} aria-expanded={open} className="-ml-1.5 flex min-h-touch w-full items-start gap-2 rounded-xs py-1.5 pl-1.5 text-left focus-visible:ring-offset-0">
+          <span className="flex min-w-0 flex-1 flex-col items-start gap-1 pt-0.5">
+            <span className={cn("break-words text-sm", open ? "font-semibold text-ink" : "text-ink-body")}>
+              <span className="sr-only">
+                Part {index + 1} of {total}:{" "}
+              </span>
+              {part.label}
             </span>
-            {part.label}
+            <Badge tone={STATE_STYLE[part.state].tone} className="max-w-full">
+              {partStateLabel(part.state, part.repairs)}
+            </Badge>
           </span>
-          <Badge tone={STATE_STYLE[part.state].tone} className="mt-0.5 max-w-36 shrink-0">
-            {partStateLabel(part.state, part.repairs)}
-          </Badge>
           <ChevronDown aria-hidden className={cn("mt-1 size-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
         {open && (
-          <div className="rounded-xs border bg-ground px-3 py-2.5">
-            <PartBody part={part} technical={technical} accepted={accepted} />
+          <div className="mt-1 rounded-xs border bg-ground px-3 py-2.5">
+            <PartBody part={part} technical={technical} accepted={accepted} ended={ended} />
           </div>
         )}
       </div>
@@ -537,7 +573,7 @@ function holderOf(t: WorkTask): string {
  * nothing has happened in yet says so in words, never an empty box (conversation 32). A task's state is a word beside
  * its holder — the part's own tag already says where the part is — and only a failure is a tag.
  */
-function PartBody({ part, technical, accepted }: { part: WorkPart; technical: boolean; accepted: boolean }) {
+function PartBody({ part, technical, accepted, ended }: { part: WorkPart; technical: boolean; accepted: boolean; ended: boolean }) {
   const [actions, setActions] = useState(false);
   const idOf = useEmployeeIds();
   const sentence = tallySentence(part.tools);
@@ -552,7 +588,12 @@ function PartBody({ part, technical, accepted }: { part: WorkPart; technical: bo
               <span className="w-14 shrink-0 text-xs font-semibold text-ink-muted">{TASK_ROLE_LABEL[t.role]}</span>
               {t.holder ? <Avatar name={t.holder} seed={t.holderKind === "role" ? undefined : idOf(t.holder)} size="xs" /> : null}
               <span className={cn("min-w-0 flex-1 truncate", t.holder ? "text-ink-body" : "text-ink-muted")}>{holderOf(t)}</span>
-              {t.status === "failed" ? (
+              {t.status === "failed" && part.state === "needs-look" ? (
+                // The task of a part whose check needs a look did not fail: it says what its part says (conversation 6).
+                <Badge tone="warn" className="shrink-0">
+                  Needs a look
+                </Badge>
+              ) : t.status === "failed" ? (
                 <Badge tone="bad" className="shrink-0">
                   {TASK_WORD.failed}
                 </Badge>
@@ -567,7 +608,8 @@ function PartBody({ part, technical, accepted }: { part: WorkPart; technical: bo
           ))}
         </ul>
       )}
-      {part.outcome && <p className="text-ink-muted">{part.outcome}</p>}
+      {/* Ended on this part, its reason is the card's outcome callout below: said once, not twice (conversation 12). */}
+      {part.outcome && !(ended && (part.state === "needs-look" || part.state === "failed")) && <p className="text-ink-muted">{part.outcome}</p>}
       {sentence && <p className="text-xs text-ink-muted">{sentence}</p>}
       {technical && part.tools.actions.length > 0 && (
         <>
@@ -685,7 +727,9 @@ function Researchers({ researchers, stacked, paused, toggle }: { researchers: Re
 function Outcome({ work, runId, status, research }: { work: WorkView; runId: string; status: RunStatus | null; research: boolean }) {
   const run = useGetRunQuery(runId).data;
   const said = work.run.finishedSummary ?? run?.summary ?? null;
-  const outcome = said ? curlyQuotes(said) : null;
+  // A quoted check that ends with its own full stop mid-sentence ("…records it.” stopped before…") reads as two
+  // sentences: the stop goes, so the quote is set apart from the words after it (conversation 12).
+  const outcome = said ? curlyQuotes(said).replace(/\.”(\s+[a-z])/g, "”$1") : null;
   const failed = status === "failed";
   const cancelled = status === "cancelled";
   const appId = status === "finished" ? (work.run.app?.id ?? null) : null;
