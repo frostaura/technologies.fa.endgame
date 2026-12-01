@@ -18,6 +18,7 @@ import type { ManagedLevel, MemberRole } from "@/store/types";
 import { CardNotesProvider } from "@/components/CardNotes";
 import { ChevronRight } from "lucide-react";
 import { useViewport } from "@/lib/useViewport";
+import { scopeTrail } from "../shell/crumbs";
 import { AppShell } from "../shell/AppShell";
 import { ContextPanel } from "./ContextPanel";
 import { ArchiveNode, CreateChild, DeleteNode, RenameNode } from "./NodeControls";
@@ -55,6 +56,10 @@ export function ManageView() {
   const phone = useViewport() === "phone";
   const select = (scope: string) => navigate(paths.manage(scope, entered), { replace: !phone });
   const outlineHref = `/tree${entered ? `?organisation=${encodeURIComponent(entered)}` : ""}`;
+  const placesTo = (path: string) => {
+    const places = scopeTrail(view.kind === "loaded" ? view.data : undefined, path, (p) => paths.manage(p, entered));
+    return places.length ? places : [{ label: nameOf(path) }];
+  };
   const step: "both" | "outline" | "part" = !phone ? "both" : asked ? "part" : "outline";
 
   return (
@@ -67,7 +72,8 @@ export function ManageView() {
         ...(selected && step === "part"
           ? [{ label: "Manage", href: outlineHref }, { label: selected.level === "organisation" ? "Whole organisation" : selected.name }]
           : selected && step === "both" && selected.level !== "organisation"
-            ? [{ label: "Manage", href: outlineHref }, { label: selected.name }]
+            ? // Every level down to the part chosen, from its path (console-desktop 6 #9: a project's trail skipped its division).
+              [{ label: "Manage", href: outlineHref }, ...placesTo(selected.scope)]
             : [{ label: "Manage" }]),
       ]}
     >

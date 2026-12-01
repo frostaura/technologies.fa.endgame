@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { TAP } from "@/lib/touch";
 import { useAppSelector } from "@/store";
 import { effectiveRole, roleRank } from "@/lib/roles";
-import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
+import { useActiveTree } from "@/lib/useActiveOrganisation";
 import {
   api,
   useGetEmployeesQuery,
@@ -47,7 +47,6 @@ import { usePageConversation } from "../conversation/pageConversation";
 import { TalkLauncher } from "../shell/talk";
 import { Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
-import { namesFor } from "../home/treeModel";
 import { useAppDispatch } from "@/store";
 import { JobFields } from "./JobFields";
 import { GROWING } from "./layout";
@@ -86,35 +85,17 @@ import {
 export function EmployeeView({ employeeId }: { employeeId: string }) {
   const query = useGetEmployeeQuery(employeeId);
   const view = viewOf(query);
-  const active = useActiveOrganisation();
   const tree = useActiveTree();
   const detail = view.kind === "loaded" ? view.data : null;
 
-  const crumbs: Crumb[] = [];
-  if (tree.data?.organisation)
-    crumbs.push({
-      label: tree.data.organisation.name,
-      href: active.entered ? paths.homeOf(tree.data.organisation.slug) : paths.home(),
-    });
-  // Every level above is a place to go: its own page under Manage.
-  if (detail) {
-    const parts = detail.employee.scope.split("/");
-    namesFor(tree.data, detail.employee.scope)
-      .slice(1)
-      .forEach((name, i) =>
-        crumbs.push({
-          label: name,
-          href: paths.manage(parts.slice(0, i + 2).join("/")),
-        }),
-      );
-  }
-  crumbs.push({ label: detail?.employee.name ?? "Employee" });
+  // The shell builds the trail from where it works: the organisation and every level down to it, then its name.
+  const crumbs: Crumb[] = [{ label: detail?.employee.name ?? "Employee" }];
   // Only this employee hears it, docked beside its page (ARCH-012); a contractor or someone let go is not talked to.
   const talkable = detail && detail.employee.kind === "employee" && detail.employee.status !== "released" ? detail.employee : null;
   const talk = usePageConversation(talkable ? { scope: talkable.scope, employeeId: talkable.id, name: talkable.name } : null);
 
   return (
-    <AppShell crumbs={crumbs} aside={detail ? <EmployeeAside detail={detail} tree={tree.data} /> : undefined} talk={talk}>
+    <AppShell scope={detail?.employee.scope ?? null} crumbs={crumbs} aside={detail ? <EmployeeAside detail={detail} tree={tree.data} /> : undefined} talk={talk}>
       {view.kind === "loading" && (
         <Loading label="Loading the employee" className="flex flex-col gap-6">
           <div className="flex items-center gap-4">

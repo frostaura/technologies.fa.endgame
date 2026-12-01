@@ -1,5 +1,5 @@
 import type { BadgeTone } from "@/components/ui/badge";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatCredits, formatDate, formatNumber, plural } from "@/lib/format";
 import type { Mode } from "@/features/runs/runModel";
 import type { EmployeePatch, EmployeeStatus, Hire, HireEdit, HireTrigger, JobDescription, MemoryChange, MemoryEntry, MemoryKind, PersonRef, RecurringRole, TrackRecord, Tree } from "@/store/types";
 import { memoryTitle } from "./memoryText";
@@ -434,3 +434,13 @@ export function holdLine(days: number, now: Date = new Date()): string {
 export function againLine(from: string): string {
   return `It will not be proposed again here before ${formatDate(from)}. You can ask for this hire yourself at any time.`;
 }
+
+/**
+ * A recurring role's history, told one way wherever it is told (real-stack review 6, #1): the unit "times", the window
+ * "in the last 30 days", the cost by the one number rule — the sentence `RecurringRoleFigures.Briefed` writes into a
+ * proposal's reason on its page and on Home.
+ */
+export function briefedFor(role: Pick<RecurringRole, "contractors" | "windowDays" | "costCredits">, where = "here"): string {
+  return `briefed ${plural(role.contractors, "time")} ${where} in the last ${plural(role.windowDays, "day")}, costing ${formatCredits(role.costCredits)}`;
+}
+

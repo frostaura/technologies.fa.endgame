@@ -71,7 +71,7 @@ export function useActiveOrganisation(): ActiveOrganisation {
  * Its `data` is only ever the answer for that organisation — never the previous one's while the next
  * loads — so a screen cannot show one organisation under another's name.
  */
-export function useActiveTree(options: { pollingInterval?: number; skipPollingIfUnfocused?: boolean } = {}) {
+export function useActiveTree(options: { pollingInterval?: number; skipPollingIfUnfocused?: boolean; skip?: boolean } = {}) {
   const me = useGetMeQuery(undefined);
   const { search } = useLocation();
   const remembered = useAppSelector((s) => s.ui.entered);
@@ -83,7 +83,8 @@ export function useActiveTree(options: { pollingInterval?: number; skipPollingIf
   const asked = active.entered && active.organisation ? active.organisation.slug : me.data?.isOperator && named ? named : chosen;
   // Waiting is for the session only: waiting on the entered tree too (the same read) would unsubscribe
   // and resubscribe around each failed attempt, asking again forever for an organisation that does not exist.
-  const query = useGetTreeQuery(asked, { ...options, skip: maybeEntering && me.isLoading });
+  const { skip, ...rest } = options;
+  const query = useGetTreeQuery(asked, { ...rest, skip: !!skip || (maybeEntering && me.isLoading) });
   return { ...query, data: query.currentData };
 }
 

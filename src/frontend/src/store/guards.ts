@@ -519,6 +519,8 @@ export const memoryEntryGuard: Guard<MemoryEntry> = obj<MemoryEntry>({
   lastReviewedAt: ns,
   archived: withDefault(bool, false),
   times: withDefault(num, 1),
+  // Normal mode's one plain line; an older server sends none and the console works it out (real-stack review 6, #10).
+  gist: optional(s),
 });
 
 export const memoryGuard: Guard<MemoryEntry[]> = arr(memoryEntryGuard);

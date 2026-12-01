@@ -9,9 +9,9 @@ import { navigate, paths, useLocation } from "@/lib/router";
 import { Loading, Skeleton } from "@/components/states";
 import { cn } from "@/lib/utils";
 import { useFitsScreen } from "@/components/ui/page";
-import { crumbShort, normaliseCrumbs } from "./crumbs";
+import { crumbShort, normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
 import { highestGrant } from "@/lib/roles";
-import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
+import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useGetMeQuery } from "@/store/api";
 import { GodModeBand } from "./GodModeBand";
 import { NotificationsBell } from "./NotificationsBell";
@@ -75,7 +75,12 @@ function usePageTitled(pathname: string): boolean {
 /** The pages that hold a conversation beside them (ARCH-012): the org chart, a run, an app, an idea, an employee. */
 const TALK_PAGES = /^\/(?:$|runs\/|apps\/|ideas\/|employees\/)/;
 
-export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; aside?: ReactNode; talk?: ShellConversation; children: ReactNode }) {
+/**
+ * `scope`: the place in the tree the page is about (`org/division/project/app`). Given it, the shell builds the trail
+ * itself — the organisation, every level down to the scope by name, each linked to its page under Manage — and the
+ * page's `crumbs` are only what it adds below (console-desktop 6 #9, #19, #28). Without it, the page's crumbs as given.
+ */
+export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Crumb[]; scope?: string | null; aside?: ReactNode; talk?: ShellConversation; children: ReactNode }) {
   const { data: me } = useGetMeQuery(undefined);
   // The balance and the bell are the organisation's being shown: in God mode, the one entered.
   const active = useActiveOrganisation();
@@ -149,8 +154,12 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
 
   // Every page's trail starts at the organisation and never names the same place twice in a row.
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
-  const trail = normaliseCrumbs(crumbs, org ? { label: org.name, href: home } : null);
-  const linkedTrail = normaliseCrumbs(crumbs, org ? { label: org.name, href: home } : null, true);
+  // Read only for a page that names its scope: the pages that do already read the tree, so this is the same cached read.
+  const tree = useActiveTree({ skip: !scope });
+  const orgCrumb = org ? { label: org.name, href: home } : null;
+  const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, (p) => paths.manage(p, active.entered ? org?.slug : undefined)), crumbs) : crumbs;
+  const trail = normaliseCrumbs(given, orgCrumb);
+  const linkedTrail = normaliseCrumbs(given, orgCrumb, true);
   // Beside the docked pane the page's side cards sit beside the page only from 3xl; collapsed to its rail, from lg.
   const besideFrom = !docked || dock.collapsed ? "lg" : "3xl";
 
