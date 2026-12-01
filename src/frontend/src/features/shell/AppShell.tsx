@@ -225,7 +225,12 @@ export function AppShell({ crumbs, aside, talk, children }: { crumbs: Crumb[]; a
             collapsed they go beside the page from lg, as on any other page.
           */}
           <div data-page-frame="" className={cn("flex min-w-0 flex-1 flex-col", docked && dock.full && "hidden")}>
-            <div data-page-column="" className={cn("mx-auto flex w-full min-w-0 max-w-frame flex-1 flex-col", besideFrom === "lg" ? "lg:flex-row" : "3xl:flex-row")}>
+            {/*
+              The page column runs the window's width, at the header's own gutters, at every width: never a column capped
+              and centred under a header that spans the window (console-desktop 5 #4, round four #22). A page keeps its
+              words at a readable measure itself (max-w-prose) and uses the room with its own columns.
+            */}
+            <div data-page-column="" className={cn("flex w-full min-w-0 flex-1 flex-col", besideFrom === "lg" ? "lg:flex-row" : "3xl:flex-row")}>
               {/*
                 Where the side cards sit UNDER the page (below lg; below 3xl beside the open pane), the page ends with its
                 content, so a short page leaves no dead band above them (console-small 45). With nothing under it, it fills

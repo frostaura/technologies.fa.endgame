@@ -35,7 +35,7 @@ Widths are the console's own viewport (inside the academy's frame, the frame's w
 | `xl` | ≥ 1280 | Sign out shows its word. |
 | `2xl` | ≥ 1536 | The trail moves into the header row (below it, the trail has a row of its own under the bar, at the window's width, so the mode switch and the controls never squeeze it). |
 | `3xl` | ≥ 1600 | `ContentGrid` sets independent sections two across; the side panel widens to 26 rem. |
-| `4xl` | ≥ 2000 | The page column (page and panel) is capped at `layout.width.frame` (2200 px) and centred. The header is NEVER capped: it runs the window's width on every page, with the docked conversation or without it, so the mark and the controls never move sideways between pages (ARCH-012). |
+| `4xl` | ≥ 2000 | Nothing is capped: the page column (page and panel) runs the window's width at the header's gutters, as the header does on every page, with the docked conversation or without it, so the mark, the controls and the page's left edge never move sideways between pages (ARCH-012). A page holds its words at a readable measure itself and uses the room with its own columns; it never draws a centred column in a wide window. |
 
 ### The page column
 
