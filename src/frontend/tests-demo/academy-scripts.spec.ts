@@ -296,7 +296,8 @@ for (const { script, variation, name } of plays) {
           else if (ring.marker && !touching(ring.marker, ring.visible)) failed = `the step's number (${JSON.stringify(ring.marker)}) is drawn apart from its ring (${JSON.stringify(ring.visible)})`;
           // (d) not the step before again.
           else if (previous && near(previous.ring, ring.visible) && previous.note === note) failed = `the same ring and caption as the step before`;
-          else if (ring.more && parked(ring.visible, ring.clip ?? view, ring.more)) failed = `the ring is parked low in the console (${Math.round(ring.visible.top)}–${Math.round(ring.visible.bottom)} of ${Math.round((ring.clip ?? view).top)}–${Math.round((ring.clip ?? view).bottom)}) with what it introduces hidden below`;
+          // Judged against the console's view under its top bar: a list clipped short inside the page (a run's part) is not the view the learner reads.
+          else if (ring.more && parked(ring.visible, { ...view, top: (ring.clip ?? view).top, bottom: Math.max((ring.clip ?? view).bottom, view.bottom - 72) }, ring.more)) failed = `the ring is parked low in the console (${Math.round(ring.visible.top)}–${Math.round(ring.visible.bottom)} of ${Math.round((ring.clip ?? view).top)}–${Math.round((ring.clip ?? view).bottom)}) with what it introduces hidden below`;
           else counted.rings += 1;
         }
         // (h) the number, measured on the page: on nothing, and never without its ring.
