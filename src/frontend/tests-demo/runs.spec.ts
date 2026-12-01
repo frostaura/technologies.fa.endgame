@@ -153,7 +153,7 @@ test("a run its budget stopped says why once, in the budget's own tag (desktop 3
 test("a researcher with no steps yet offers nothing to open (desktop 30)", async ({ page }) => {
   await open(page, "research-running", 1512);
   await expect(page.getByText("Hide its steps")).toHaveCount(0);
-  const empty = page.locator("li[data-group]").filter({ hasText: "Its first step shows here" });
+  const empty = page.locator("li[data-group]").filter({ hasText: "Starting…" });
   expect(await empty.count()).toBeGreaterThan(0);
   await expect(empty.first().locator("button")).toHaveCount(0);
 });
@@ -254,4 +254,48 @@ test("a build waiting on its plan at 2560: the question and its answer side by s
   // The run's tag and the card's say one thing in one tone (small 18).
   const tones = await page.locator("main").getByText(/^(Waiting for you|Needs you)$/).evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e.closest("[class*='bg-']") ?? e).backgroundColor))]);
   expect(tones).toHaveLength(1);
+});
+
+// Round six: what the fifth review found on the run page stays fixed.
+for (const width of [1280, 1920]) {
+  test(`at ${width} asking to cancel moves nothing on the page: the request stays under the title (desktop 1)`, async ({ page }) => {
+    await open(page, "build-running", width, 1000);
+    const before = await page.getByTestId("run-request").boundingBox();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByText("Stop this work for good?")).toBeVisible();
+    const after = await page.getByTestId("run-request").boundingBox();
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0)), "the request moved when the confirmation opened").toBeLessThanOrEqual(1);
+  });
+}
+
+test("a plan's decline that stops the work is asked twice, then the plan no longer reads Proposed (desktop 2)", async ({ page }) => {
+  await open(page, "build-waiting-on-plan", 1512);
+  await page.getByRole("button", { name: "Decline", exact: true }).click();
+  await expect(page.getByText("Decline and stop this work?")).toBeVisible();
+  await expect(page.getByText("Declined.", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "Yes, decline" }).click();
+  await expect(page.getByText("Declined by you").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Pause" })).toHaveCount(0);
+  await expect(page.locator("#plan-title").locator("xpath=../..").getByText("Proposed", { exact: true })).toHaveCount(0);
+});
+
+test("a build that failed part-way scores no saving against its estimate (console-small 32)", async ({ page }) => {
+  await open(page, "build-failed", 1512);
+  const cost = page.getByRole("region", { name: "Cost" });
+  await expect(cost.getByText(/Stopped at .* of 90/)).toBeVisible();
+  await expect(cost.getByText(/% under/)).toHaveCount(0);
+});
+
+test("at 2560 a step's words take the row's width up to its cost column (desktop 17)", async ({ page }) => {
+  await open(page, "run-long", 2560, 1300);
+  const r = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>("li[data-seq]")].filter((li) => li.offsetParent);
+    return rows.map((li) => {
+      const words = li.querySelector<HTMLElement>("div > p, div > .text-ink-body");
+      const box = li.getBoundingClientRect();
+      return words ? { cap: words.getBoundingClientRect().width, row: box.width } : null;
+    }).filter(Boolean) as { cap: number; row: number }[];
+  });
+  // No step's words are held to a reading measure: their box runs to the cost column (the row less its mark and two figure columns).
+  for (const x of r) expect(x.cap, "a step's words stop short of the row").toBeGreaterThan(x.row - 2 * 16 - 32 - 12 * 3 - 104 - 84 - 40);
 });

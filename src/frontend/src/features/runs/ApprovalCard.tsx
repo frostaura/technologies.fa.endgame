@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { StatusTag } from "@/components/ui/alert";
 import { Input } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { ConfirmCard } from "@/components/ui/confirm";
 import { describeError } from "@/lib/queryState";
 import { useAppSelector } from "@/store";
 import { useAnswerApprovalMutation } from "@/store/api";
@@ -38,9 +39,12 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
   const [optimistic, setOptimistic] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  // A decline that stops the work is asked twice, as Cancel is (desktop 2): it ends the work, so one press never does it.
+  const [confirmDecline, setConfirmDecline] = useState(false);
   const noteId = useId();
 
   const decide = async (decision: "approve" | "reject") => {
+    setConfirmDecline(false);
     setOptimistic(decision);
     setError(null);
     try {
@@ -91,10 +95,21 @@ function OpenApproval({ runId, approval, compact }: { runId: string; approval: D
               card's words pass under, never a line drawn through them (small 38). */}
           <div className="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-nav-safe max-sm:z-10 max-sm:-mx-4 max-sm:grid max-sm:grid-cols-2 max-sm:border-t max-sm:border-border-strong max-sm:bg-surface max-sm:px-4 max-sm:py-3">
             <Button size="md" onClick={() => void decide("approve")}>Approve</Button>
-            <Button size="md" variant="secondary" onClick={() => void decide("reject")}>
+            <Button size="md" variant="secondary" aria-expanded={approval.onDecline === "stops" ? confirmDecline : undefined} onClick={() => (approval.onDecline === "stops" ? setConfirmDecline(true) : void decide("reject"))}>
               Decline
             </Button>
           </div>
+          {confirmDecline && (
+            <ConfirmCard
+              label="Confirm declining"
+              question="Decline and stop this work?"
+              detail="The work ends here, and nothing more is charged for it."
+              confirm="Yes, decline"
+              cancel="Keep it"
+              onConfirm={() => void decide("reject")}
+              onCancel={() => setConfirmDecline(false)}
+            />
+          )}
           <p className="text-sm text-ink-body">
             {approval.onDecline === "stops" ? "Declining stops this work." : "Declining skips only this step; the work goes on without it."}
           </p>

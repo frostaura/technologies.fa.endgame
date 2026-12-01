@@ -99,6 +99,11 @@
               }
             },
             {
+              "click": {
+                "text": "Yes, decline"
+              }
+            },
+            {
               "clock": {
                 "seek": 2000
               }
