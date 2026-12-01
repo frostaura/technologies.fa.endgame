@@ -167,7 +167,12 @@ describe("AppView", () => {
     renderWithStore(<AppView appId="a1" />);
     const rebuild = await screen.findByRole("button", { name: "Rebuild and restart" });
     const open = screen.getByRole("link", { name: "Open the app" });
-    expect(rebuild.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // On a desktop it sits in the title row, never on a row of its own (desktop 14); on a phone, whose page reads in `order`,
+    // it follows the problem and its remedy (the title row lets go of its box there).
+    expect(open.closest("[data-app-title-row]")).toBeTruthy();
+    const alert = rebuild.closest("[class*='max-sm:-order-3']");
+    expect(alert).toBeTruthy();
+    expect(open.closest("[data-open-app]")?.className).toContain("max-sm:-order-2");
     expect(open.className).not.toMatch(/bg-primary/);
   });
 
@@ -483,6 +488,21 @@ describe("the side panel's choices", () => {
     const field = await screen.findByLabelText("Sleeps after this many idle minutes");
     expect(within(field.parentElement as HTMLElement).getByRole("button", { name: "Save" })).toBeTruthy();
   });
+});
+
+describe("one order on every app page (desktop 15)", () => {
+  // The dashboard follows the figures and comes before "Change" whether anything is kept on it or not: sibling app pages
+  // never order their sections differently.
+  for (const [what, kept] of [["nothing kept", []], ["questions kept", [SAVED]]] as const) {
+    it(`puts the dashboard after the figures and before the sections, with ${what}`, async () => {
+      lookStub(LOOK_APP, { "GET /api/apps/a1/dashboard": json(kept) });
+      renderWithStore(<AppView appId="a1" />);
+      const dashboard = await screen.findByRole("heading", { name: "Dashboard" });
+      const sections = screen.getByTestId("app-sections");
+      expect(dashboard.compareDocumentPosition(sections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(sections.contains(dashboard)).toBe(false);
+    });
+  }
 });
 
 describe("the dashboard's tiles", () => {

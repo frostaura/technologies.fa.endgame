@@ -239,7 +239,7 @@ export function IdleMinutes({ app, canChange }: { app: AppDetail; canChange: boo
       </label>
       {/* "Save" sits on the field's own row, centred on it; the hint and any problem go under both. */}
       <div className="flex items-center gap-2">
-        <Input id={id} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby={`${id}-hint${value.trim() && !valid ? ` ${id}-problem` : ""}`} aria-invalid={!valid} className="w-auto min-w-0 flex-1" />
+        <Input id={id} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby={`${id}-hint${value.trim() && !valid ? ` ${id}-problem` : ""}`} aria-invalid={!valid} className="w-36 min-w-0" />
         <Button type="submit" size="sm" variant="secondary" disabled={!filled(value) || n === app.idleMinutes || state.isLoading}>
           Save
         </Button>
