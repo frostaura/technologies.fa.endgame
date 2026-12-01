@@ -43,7 +43,7 @@
   ],
   "variations": [
     {
-      "title": "Something with history is archived instead",
+      "title": "Something still in it is archived, not deleted",
       "persona": "owner",
       "scenario": "manage-tree",
       "start": "/tree?scope=northwind/operations/shift-rota",
@@ -69,12 +69,22 @@
           "act": [
             {
               "click": {
-                "text": "Archive it instead"
+                "text": "Archive Shift Rota"
+              }
+            },
+            {
+              "wait": {
+                "text": "Archive Shift Rota?"
+              }
+            },
+            {
+              "click": {
+                "text": "Yes, archive Shift Rota"
               }
             }
           ],
           "highlight": {
-            "text": "Shift Rota is archived instead. Nothing in it was deleted.",
+            "text": "Shift Rota is archived. Nothing in it was deleted.",
             "note": "Archived, with everything in it kept."
           }
         }
