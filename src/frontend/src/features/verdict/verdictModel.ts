@@ -375,3 +375,15 @@ export function sourceSites(urls: readonly string[]): { site: string; url: strin
   }
   return [...bySite.values()];
 }
+
+const DECIDED: Record<DecisionChoice, string> = {
+  build: "You chose to build it",
+  change: "You asked for the idea to be changed and researched again",
+  overrule: "You overruled the verdict and chose to build it",
+  drop: "You dropped the idea",
+};
+
+/** What was decided on a verdict, in one sentence, said the same on the verdict and on the research that led to it (real-stack 5). */
+export function decidedSentence(d: { choice: DecisionChoice; via: "person" | "auto-mode" }): string {
+  return d.via === "auto-mode" ? DECIDED[d.choice].replace(/^You (chose|asked)/, "Auto-mode $1") : DECIDED[d.choice];
+}

@@ -16,6 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { LINK } from "@/components/ui/layout";
 import { capitalise, formatCredits, formatDate, headlineCredits, formatNumber, formatTime, plural, share } from "@/lib/format";
 import { ESTIMATE_FLOOR, spentAgainst } from "@/lib/estimates";
+import { addShown, partTotals } from "./partTotals";
 import { RISE } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
 import { paths } from "@/lib/router";
@@ -23,12 +24,13 @@ import { plainOrNull } from "@/lib/plain";
 import { breakpoints } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
-import { useControlRunMutation, useGetAppQuery, useGetRunQuery } from "@/store/api";
+import { useControlRunMutation, useGetAppQuery, useGetIdeaQuery, useGetRunQuery } from "@/store/api";
+import { decidedSentence } from "@/features/verdict/verdictModel";
 import type { Run, RunEvent, RunStatus } from "@/store/types";
 import type { StreamStatus } from "@/store/runsSlice";
 import { AppShell } from "../shell/AppShell";
 import { usePageConversation } from "../conversation/pageConversation";
-import { accuracy, deriveRun, EXPIRED, isStartDeclined, isTerminal, lastSeq, planItemLabel, type DerivedApproval, type DerivedPlan, type DerivedRun, type DerivedTask, type Mode, type PlanItem, type StepTone } from "./runModel";
+import { deriveRun, scoredWords, EXPIRED, isStartDeclined, isTerminal, lastSeq, planItemLabel, type DerivedApproval, type DerivedPlan, type DerivedRun, type DerivedTask, type Mode, type PlanItem, type StepTone } from "./runModel";
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
@@ -253,8 +255,21 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // Only research ends in a verdict: a build run started from an idea carries its ideaId too, and offers none. Research that
   // stopped has no verdict to read, so the link says what is there: the idea (D59). It closes the card that says how the work
   // ended, rather than standing above it as a second card saying the same.
+  // Once the verdict is answered, the research's end says what was decided and leads to what followed, never "the verdict waits
+  // for your decision" over a build already running (real-stack 5): the idea is the one source of the decision.
+  const researchEnded = terminal && run.kind === "research" && !!run.ideaId;
+  const decision = useGetIdeaQuery(run.ideaId ?? "", { skip: !researchEnded || status !== "finished" }).data?.decision ?? null;
+  const decidedOutcome = researchEnded && status === "finished" && decision && mode !== "technical" ? `Research finished. ${decidedSentence(decision)} on ${formatDate(decision.at)}.` : null;
   const ideaLink =
-    terminal && run.kind === "research" && run.ideaId ? (
+    researchEnded && run.ideaId && decision && status === "finished" ? (
+      <Link href={decision.runId ? paths.run(decision.runId) : paths.idea(run.ideaId)} className="group flex flex-wrap items-center justify-between gap-3 font-semibold text-ink touch:min-h-touch">
+        <span className="flex items-center gap-2">
+          <Icon name="research" className="text-ink" />
+          {decision.runId ? "The work that followed" : "The verdict and what was decided"}
+        </span>
+        <span className="text-primary-link group-hover:text-primary-hover">{decision.runId ? "Watch it" : "Open it"}</span>
+      </Link>
+    ) : researchEnded && run.ideaId ? (
       <Link href={paths.idea(run.ideaId)} className="group flex flex-wrap items-center justify-between gap-3 font-semibold text-ink touch:min-h-touch">
         <span className="flex items-center gap-2">
           <Icon name="research" className="text-ink" />
@@ -264,19 +279,25 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       </Link>
     ) : null;
 
+  const endOutcome = decidedOutcome ?? shownOutcome;
   const endCard =
-    shownOutcome || stopped || ideaLink ? (
-      <EndCard tone={status === "failed" && !declined && !planDeclined && !run.budgetExhausted ? "bad" : "plain"} outcome={shownOutcome} technical={mode === "technical"} after={ideaLink}>
+    endOutcome || stopped || ideaLink ? (
+      <EndCard tone={status === "failed" && !declined && !planDeclined && !run.budgetExhausted ? "bad" : "plain"} outcome={endOutcome} technical={mode === "technical"} after={ideaLink}>
         {stopped && <StoppedPanel run={run} derived={derived} declined={declined} />}
       </EndCard>
     ) : null;
+  const { timeline, sections } = useSections(log.events, mode, derived, status, declined || planDeclined);
+  // The figures beside the steps are the sums of what the steps show, so the card, the line over the steps and the parts can
+  // never be a hundredth (or a repair) apart (desktop 21, real-stack 3); before the parts are read, the run's own figures.
+  const partsShown = sections && caughtUp && log.events.length > 0 && sections.some((x) => x.credits > 0 || x.freeCredits > 0);
+  const spentShown = partsShown ? addShown(sections.map((x) => x.credits)) : spent;
+  const notChargedShown = partsShown ? addShown(sections.map((x) => x.freeCredits)) : derived.notCharged;
   const cost = (
     <div className="flex flex-col gap-2">
-      <CostPanel estimate={estimate} planned={planned} spent={spent} reserved={terminal ? 0 : derived.reservedCredits} scored={derived.scored} notCharged={derived.notCharged} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
+      <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={derived.scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
       <CreditsNote />
     </div>
   );
-  const { timeline, sections } = useSections(log.events, mode, derived, status, declined || planDeclined);
   // Work that failed after every part passed its check failed in what came after the parts (its review): the plan says where,
   // so a failed build's plan never reads as all green under the red banner (real-stack 3).
   const stoppedAfter = status === "failed" && !declined && !planDeclined && !budgetStopped && derived.plan ? stoppedAfterParts(derived.plan, sections) : null;
@@ -531,8 +552,7 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
   const spentFigure = spentAgainst(spent, against, finished);
   // Captions are one line in a quarter of the row: a few words, with the figure they compare against.
   const spentCaption = against === null ? "Each call at its own cost" : against >= ESTIMATE_FLOOR ? `${share(spent, against)}% of ${formatNumber(against)}${replanned !== null ? " planned" : ""}` : spentFigure.caption;
-  const tiny = scored !== null && scored.estimated < ESTIMATE_FLOOR;
-  const scoredWord = scored ? accuracy(scored.estimated, scored.actual) : null;
+  const scoredShown = scored ? scoredWords(scored, stopped) : null;
   // Four slots, always, in the same order: what was estimated, what is spent, the third figure (held now; scored once done), and what was not charged.
   return (
     // Two by two wherever the page column is narrow (a phone, a 1024 laptop beside the conversation: small 1) and in the side
@@ -544,17 +564,10 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
         // A plan declined before building was never built: its estimate is not beaten, and saying "100% under" read as a
         // saving (console-small 19).
         <Stat label="Against estimate" value={NO_VALUE} tone="muted" caption="Not built, so not scored" />
-      ) : stopped && scored ? (
-        // Work that stopped part-way did not do what was estimated: "99% under" read as a saving (console-small 32, r4 19).
-        <Stat label="Against estimate" value={NO_VALUE} tone="muted" caption={`Stopped at ${formatNumber(scored.actual)} of ${formatNumber(scored.estimated)}`} />
-      ) : scored && scoredWord ? (
-        // The figure slot holds a figure ("79% under"); a cost exactly on the estimate says so in a word; an estimate too small
-        // to measure against holds none.
-        <Stat
-          label="Against estimate"
-          value={tiny ? NO_VALUE : scoredWord === "on the estimate" ? "Exact" : scoredWord}
-          caption={tiny ? capitalise(scoredWord) : `Cost ${formatNumber(scored.actual)} against ${formatNumber(scored.estimated)}`}
-        />
+      ) : scored ? (
+        // One wording for the slot and the step that scored it (scoredWords): the figure ("79% under", "70% over"); work that
+        // stopped under its estimate is not scored, since "99% under" read as a saving (small 35), but over it is (real-stack 2).
+        <Stat label="Against estimate" value={scoredShown?.value ?? NO_VALUE} tone={scoredShown?.value ? undefined : "muted"} caption={scoredShown?.caption ?? ""} />
       ) : (
         <Stat label="Held for calls" value={formatCredits(reserved)} caption="Until settled" />
       )}
@@ -752,6 +765,8 @@ interface Section {
   /** What the part was charged, and what its repairs used that was never billed. */
   credits: number;
   freeCredits: number;
+  /** Its figures include those of the lines indented under it ("incl."), which add up to them. */
+  includes: boolean;
   first: string;
   last: string;
 }
@@ -767,7 +782,7 @@ function sectionsOf(items: TimelineItem[], plan: DerivedPlan, mode: Mode, tasks:
     if (!section) {
       const index = plan.items.findIndex((i) => i.id === key);
       const heading = key === PART_START ? "Getting ready" : key === PART_FINISH ? "Review and finish" : `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`;
-      section = { key, heading, label: index >= 0 ? (planItemLabel(plan, key, mode) ?? key) : null, items: [], state: { label: "Done", tone: "good" }, credits: partCredits.get(key)?.charged ?? 0, freeCredits: partCredits.get(key)?.free ?? 0, first: item.at, last: item.at };
+      section = { key, heading, label: index >= 0 ? (planItemLabel(plan, key, mode) ?? key) : null, items: [], state: { label: "Done", tone: "good" }, credits: partCredits.get(key)?.charged ?? 0, freeCredits: partCredits.get(key)?.free ?? 0, includes: false, first: item.at, last: item.at };
       byKey.set(key, section);
       order.push(key);
     }
@@ -776,6 +791,17 @@ function sectionsOf(items: TimelineItem[], plan: DerivedPlan, mode: Mode, tasks:
     if (item.at && (!section.first || item.at < section.first)) section.first = item.at;
   }
   const sections = order.map((k) => byKey.get(k)).filter((s): s is Section => !!s);
+  // A part's figure is the sum of the figures shown under it, its own calls a line of their own (real-stack 3).
+  for (const s of sections) {
+    const totals = partTotals(s.credits, s.freeCredits, s.items.filter((x): x is TimelineGroup => x.kind === "group"));
+    s.credits = totals.charged;
+    s.freeCredits = totals.free;
+    s.includes = totals.includes;
+    if (totals.includes && mode !== "technical" && (totals.own > 0 || totals.ownFree > 0)) {
+      const at = s.last;
+      s.items.push({ kind: "step", key: `own-${s.key}`, seq: -1, at, part: s.key, tone: "money", icon: "credits", title: "Its own calls, outside the pieces above", detail: null, credits: totals.own > 0 ? formatCredits(totals.own) : null, free: totals.ownFree > 0 ? `${formatNumber(totals.ownFree)} not charged` : undefined, raw: null });
+    }
+  }
   sections.forEach((s, i) => {
     const current = i === sections.length - 1;
     const item = plan.items.find((x) => x.id === s.key);
@@ -811,7 +837,7 @@ function withPartsBefore(sections: Section[], plan: DerivedPlan, mode: Mode): Se
   const missing = plan.items.slice(0, reached).flatMap((item, index): Section[] =>
     sections.some((x) => x.key === item.id)
       ? []
-      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: item.result === "passed" ? { label: "Done before", tone: "good" } : { label: "Not reached", tone: "neutral" }, credits: 0, freeCredits: 0, first: "", last: "" }],
+      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: item.result === "passed" ? { label: "Done before", tone: "good" } : { label: "Not reached", tone: "neutral" }, credits: 0, freeCredits: 0, includes: false, first: "", last: "" }],
   );
   if (missing.length === 0) return sections;
   const out = [...sections];
@@ -836,7 +862,7 @@ function withPartsAhead(sections: Section[], plan: DerivedPlan, mode: Mode, term
   const ahead = plan.items
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => !sections.some((x) => x.key === item.id))
-    .map(({ item, index }): Section => ({ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: terminal ? { label: "Not reached", tone: "neutral" } : { label: "To do", tone: "neutral" }, credits: 0, freeCredits: 0, first: "", last: "" }));
+    .map(({ item, index }): Section => ({ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: terminal ? { label: "Not reached", tone: "neutral" } : { label: "To do", tone: "neutral" }, credits: 0, freeCredits: 0, includes: false, first: "", last: "" }));
   if (ahead.length === 0) return sections;
   const finish = sections.findIndex((x) => x.key === PART_FINISH);
   return finish < 0 ? [...sections, ...ahead] : [...sections.slice(0, finish), ...ahead, ...sections.slice(finish)];
@@ -845,8 +871,8 @@ function withPartsAhead(sections: Section[], plan: DerivedPlan, mode: Mode, term
 function Trace({ timeline, sections, mode, stream, status, replaying }: { timeline: Timeline; sections: Section[] | null; mode: Mode; stream: StreamStatus; status: RunStatus; replaying: boolean }) {
   // The parts' figures are each part's own calls as charged; together they are the spent figure, and what repairs used is
   // said apart, so the page adds up.
-  const charged = sections ? sections.reduce((n, x) => n + x.credits, 0) : 0;
-  const free = sections ? sections.reduce((n, x) => n + x.freeCredits, 0) : 0;
+  const charged = sections ? addShown(sections.map((x) => x.credits)) : 0;
+  const free = sections ? addShown(sections.map((x) => x.freeCredits)) : 0;
   const terminal = isTerminal(status);
   const count =
     mode === "technical"
@@ -916,8 +942,9 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
     return () => el.removeEventListener("endgame:reveal", reveal);
   }, []);
   const lines = section.items.reduce((n, item) => n + (item.kind === "group" ? 1 : (item.repeat ?? 1)), 0);
-  const credits = section.credits > 0 || section.freeCredits > 0 ? formatCredits(section.credits) : null;
-  const free = section.freeCredits > 0 ? `+${formatNumber(section.freeCredits)} not charged` : null;
+  // A figure that includes the lines indented under it says so, so the column is never added up twice (real-stack 3).
+  const credits = section.credits > 0 || section.freeCredits > 0 ? `${formatCredits(section.credits)}${section.includes ? " incl." : ""}` : null;
+  const free = section.freeCredits > 0 ? `+${formatNumber(section.freeCredits)} not charged${section.includes ? " incl." : ""}` : null;
   const summary = (
     <>
       {/* The fold's mark sits in the same square every other row's icon does, so the words start in one column (small 40). */}
@@ -950,7 +977,12 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
         </button>
       )}
       <div ref={body} data-fold-body="" hidden={!open}>
-        <PartWords.Provider value={section.label}>{!empty && (open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
+        {/* Its lines sit indented under it, as a piece of work's steps do under the piece: their figures are counted in its own. */}
+        <div className="ml-8 border-l-2 border-border sm:ml-10">
+          <InGroup.Provider value={section.includes}>
+            <PartWords.Provider value={section.label}>{!empty && (open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
+          </InGroup.Provider>
+        </div>
       </div>
     </li>
   );
@@ -1103,6 +1135,13 @@ function inPart(text: string, label: string | null): string {
     .join("the check of this part")
     .split(`“${bare}”`)
     .join("this part")
+    // Quoted in straight or single quotes, the part is still the part: never '"this part"', a quoted placeholder (real-stack 11).
+    .split(`"${bare}"`)
+    .join("this part")
+    .split(`'${bare}'`)
+    .join("this part")
+    .split(`‘${bare}’`)
+    .join("this part")
     .split(bare)
     .join("this part")
     .replace(/this part\.(\.|$)/g, "this part$1")
@@ -1155,9 +1194,9 @@ function StepRow({ item }: { item: TimelineStep }) {
             {raw && <pre className="max-h-96 overflow-auto rounded-xs bg-ground p-3 font-mono text-xs">{item.raw}</pre>}
           </>
         )}
-        <MetaLine credits={item.credits} at={item.at || null} />
+        <MetaLine credits={item.credits} free={item.free} at={item.at || null} />
       </div>
-      <Meta credits={item.credits} at={item.at || null} />
+      <Meta credits={item.credits} free={item.free} at={item.at || null} />
     </li>
   );
 }

@@ -29,7 +29,7 @@ import { useDockState } from "../conversation/dockLayout";
 import { TryAgain } from "../runs/TryAgain";
 import { ResearchTrace } from "./ResearchTrace";
 import { namesFor } from "../home/treeModel";
-import { decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs, plainProductName, redLineBreached, sameText, searchTotal, shortSummary, shownStrands, sourceCount, sourceLabel, sourceSites, titleCase } from "./verdictModel";
+import { decidedSentence, decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs, plainProductName, redLineBreached, sameText, searchTotal, shortSummary, shownStrands, sourceCount, sourceLabel, sourceSites, titleCase } from "./verdictModel";
 
 const OUTCOME: Record<VerdictOutcome, string> = { build: "Build", change: "Change", "do-not-build": "Do not build" };
 
@@ -585,13 +585,6 @@ function Evidence({ title, id, index, children }: { title: string; id?: string; 
   );
 }
 
-const DECIDED: Record<DecisionChoice, string> = {
-  build: "You chose to build it",
-  change: "You asked for the idea to be changed and researched again",
-  overrule: "You overruled the verdict and chose to build it",
-  drop: "You dropped the idea",
-};
-
 const DECIDED_TAG: Record<DecisionChoice, { label: string; tone: BadgeTone }> = {
   build: { label: "Built", tone: "good" },
   change: { label: "Researched again", tone: "info" },
@@ -625,7 +618,7 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
       <div role="status" data-decision={d.choice} className="flex flex-col items-start gap-2">
         <Badge tone={tag.tone}>{tag.label}</Badge>
         <p className="font-semibold">
-          {d.via === "auto-mode" ? DECIDED[d.choice].replace(/^You (chose|asked)/, "Auto-mode $1") : DECIDED[d.choice]} on {formatDate(d.at)}.
+          {decidedSentence(d)} on {formatDate(d.at)}.
         </p>
         {d.overruled && <p className="text-ink-body">The project carries a note that research advised against it.</p>}
         {d.runId && (
