@@ -76,7 +76,8 @@ public sealed class ScopeContentsTests(PostgresServer postgres) : IAsyncLifetime
         Assert.True(Guid.TryParse(contents["divisions"]![0]!["projects"]![0]!["id"]!.GetValue<string>(), out _));
 
         var names = Endgame.Runner.Execution.PlaceNames.FromContext(context);
-        Assert.Equal("Web", names.Name($"{Division}/book-club/web"));
+        // Without the contents an app nothing names reads as its project, never as its slug ("Web").
+        Assert.Equal("Book club", names.Name($"{Division}/book-club/web"));
         var all = names.With(contents);
         Assert.Equal(("Club Reading List", "Book Club", "Community"), (all.Name($"{Division}/book-club/web"), all.Name($"{Division}/book-club"), all.Name(Division)));
         var tool = new Endgame.Runner.Agents.ChangeAppTool(new ControlPlaneClient(service), "frostaura", all, ownerWords: "Add a waiting list to the reading list when a session is full.");
