@@ -170,7 +170,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
     trackRecord.work.judged > 0 ? `It also made ${plural(trackRecord.work.judged, "judgement")} of others’ work.` : null,
     costNote(costs),
     estimates
-      ? `${estimateHeadline(estimates)}, scored across ${plural(estimates.pieces, "piece")} of work; the largest miss was ${formatNumber(estimates.largestMissPercent)}%.`
+      ? `${estimateHeadline(estimates)}, across ${plural(estimates.pieces, "scored estimate")}; the largest miss was ${formatNumber(estimates.largestMissPercent)}%.`
       : "Estimates are scored once its first estimated work finishes.",
   ].filter((n): n is string => n !== null);
 
@@ -903,6 +903,9 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
   );
 }
 
+/** How many of a memory's changes are read (`memory/changes?limit=100`). */
+const MEMORY_CHANGES_READ = 100;
+
 function ContractorsBriefed({ detail }: { detail: EmployeeDetail }) {
   const c = detail.trackRecord.contractors;
   if (detail.employee.kind === "contractor") {
@@ -928,7 +931,7 @@ function ContractorsBriefed({ detail }: { detail: EmployeeDetail }) {
       <p className="text-ink-body">
         {c.engaged === 0
           ? `${detail.employee.name} has not briefed a contractor yet.`
-          : `${plural(c.engaged, "contractor")} so far, ${formatNumber(c.working)} working now. They cost ${formatCredits(c.toDateCredits)} in all, ${formatNumber(c.monthCredits)} this month.`}
+          : `${plural(c.engaged, "contractor")} so far, ${formatNumber(c.working)} working now. They cost ${formatCredits(c.toDateCredits)} in all, ${formatNumber(c.monthCredits)} this month — part of ${possessive(detail.employee.name)} ${formatNumber(employeeCosts(detail.trackRecord).toDate)} so far.`}
       </p>
       {detail.contractors.length > 0 && (
         <ul aria-label="Contractors working now" className="flex flex-col divide-y rounded-sm border">
@@ -1400,7 +1403,8 @@ function MemoryHistory({ changes, entries, onRetry }: { changes: ViewState<Memor
             </ol>
             {changes.data.length > 8 && (
               <Button size="sm" variant="quiet" className="self-start" onClick={() => setAll((x) => !x)}>
-                {all ? "Show the latest only" : `Show all ${formatNumber(changes.data.length)}`}
+                {/* The log is read up to its cap: at the cap it says so, never "all" of more than it holds (real-stack review 6, #6). */}
+                {all ? "Show the latest only" : changes.data.length >= MEMORY_CHANGES_READ ? `Show the latest ${formatNumber(changes.data.length)} changes` : `Show all ${plural(changes.data.length, "change")}`}
               </Button>
             )}
           </>

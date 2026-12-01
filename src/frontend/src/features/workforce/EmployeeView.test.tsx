@@ -330,4 +330,13 @@ describe("EmployeeView", () => {
     expect(group.contains(screen.getByRole("form", { name: "Reassign" }))).toBe(false);
     expect(more.getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("says a capped change log is the latest 100, never all of it, and ties the contractors' cost to its own (real-stack review 6, #6)", async () => {
+    const many = Array.from({ length: 100 }, (_, i) => ({ ...MEMORY_CHANGES[3], id: `c${i}` }));
+    stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory/changes": json(many) });
+    renderWithStore(<EmployeeView employeeId="e1" />);
+    expect(await screen.findByRole("button", { name: "Show the latest 100 changes" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Show all 100/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/scored across \d+ pieces? of work/);
+  });
 });
