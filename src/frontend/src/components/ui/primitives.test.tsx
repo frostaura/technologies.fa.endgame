@@ -80,7 +80,8 @@ describe("the one menu (Popover)", () => {
       // header and never cut (console-small 6 #9).
       expect(Number.parseInt(panel?.style.top ?? "0", 10)).toBeGreaterThanOrEqual(32);
       expect(Number.parseInt(panel?.style.top ?? "0", 10) + 700).toBeLessThanOrEqual(800 - 8);
-      expect(panel?.style.maxHeight).toBe("");
+      // Its cap is the window's height under the header, over the menu's own half-a-screen.
+      expect(panel?.style.maxHeight).toBe("760px");
     } finally {
       header.remove();
     }
@@ -99,7 +100,7 @@ describe("the one menu (Popover)", () => {
       const top = Number.parseInt(panel?.style.top ?? "0", 10);
       expect(top).toBeGreaterThanOrEqual(89);
       expect(top + 198).toBeLessThanOrEqual(390 - 8);
-      expect(panel?.style.maxHeight).toBe("");
+      expect(Number.parseInt(panel?.style.maxHeight ?? "0", 10)).toBeGreaterThanOrEqual(198);
     } finally {
       header.remove();
     }

@@ -92,3 +92,11 @@ describe("figures that add up as shown (real-stack review 6, #4)", () => {
     expect(formatNumber(sumShown(4.4, 5.8))).toBe("10");
   });
 });
+
+describe("the month's three figures (real-stack review 6, #4)", () => {
+  it("makes Spent the tree's top row and the sum of AI and hosting as shown", async () => {
+    const { monthShown } = await import("./creditsModel");
+    expect(monthShown({ spent: 776.6, ai: 752.8, hosting: 23.8 }, 776)).toEqual({ spent: 776, ai: 753, hosting: 23 });
+    expect(monthShown({ spent: 0.588, ai: 0.054, hosting: 0.534 }, null)).toEqual({ spent: 0.58, ai: 0.05, hosting: 0.53 });
+  });
+});

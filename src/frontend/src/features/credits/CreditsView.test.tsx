@@ -127,14 +127,14 @@ describe("CreditsView", () => {
     expect(screen.getByText("Not enough spending yet to say how long it lasts.")).toBeTruthy();
   });
 
-  it("shows the month's spending as the sum of its parts as shown, and every level as the sum of the rows under it (real-stack review 6, #4)", async () => {
+  it("shows the month's spending as the sum of its parts as shown, the tree's top row as that total, and every level as the sum of the rows under it (real-stack review 6, #4)", async () => {
     stubApi({
       "GET /api/me": json(ME),
       "GET /api/credits": json({
         ...CREDITS,
         month: { spent: 0.588, ai: 0.054, hosting: 0.534 },
         budgets: [
-          { scope: "acme", name: "Acme", level: "organisation", depth: 0, spentCredits: 0.534, capCredits: null, appId: null },
+          { scope: "acme", name: "Acme", level: "organisation", depth: 0, spentCredits: 0.588, capCredits: null, appId: null },
           { scope: "acme/community", name: "Community", level: "division", depth: 1, spentCredits: 0.534, capCredits: null, appId: null },
           { scope: "acme/community/a", name: "Alpha", level: "project", depth: 2, spentCredits: 0.267, capCredits: null, appId: null },
           { scope: "acme/community/b", name: "Beta", level: "project", depth: 2, spentCredits: 0.267, capCredits: null, appId: null },
@@ -144,11 +144,12 @@ describe("CreditsView", () => {
     renderWithStore(<CreditsView />);
     const hero = await screen.findByRole("region", { name: "Balance" });
     const text = hero.textContent ?? "";
-    expect(text).toContain("0.58");
+    // 0.05 + 0.54 = 0.59, the tree's top row: 0.05 of its own and two projects of 0.27.
+    expect(text).toContain("0.59");
     expect(text).toContain("0.05");
-    expect(text).toContain("0.53");
-    expect(text).not.toContain("0.59");
+    expect(text).toContain("0.54");
     const budgets = (await screen.findAllByLabelText("Budgets"))[0] as HTMLElement;
+    expect(budgets.textContent).toContain("0.59");
     expect(budgets.textContent).toContain("0.54");
     expect(budgets.textContent).not.toContain("0.53");
   });

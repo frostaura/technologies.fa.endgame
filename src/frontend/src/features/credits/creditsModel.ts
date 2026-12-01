@@ -126,3 +126,15 @@ export function foldLoneApps(lines: BudgetLine[]): BudgetRowLine[] {
   }
   return out;
 }
+
+/**
+ * The month's three figures as the hero shows them, adding up and agreeing with the tree (real-stack review 6, #4): the
+ * total is the top level's figure as the tree shows it (or AI + hosting as shown, with no tree), AI work is rounded by the
+ * one rule, and hosting is what is left — so "Spent" is always the sum of the two parts beside it, and the tree's top row.
+ */
+export function monthShown(month: { spent: number; ai: number; hosting: number }, top: number | null): { spent: number; ai: number; hosting: number } {
+  const ai = roundShown(month.ai);
+  const spent = top ?? sumShown(month.ai, month.hosting);
+  const hosting = Math.round((spent - ai) * 100) / 100;
+  return hosting >= 0 ? { spent, ai, hosting } : { spent: sumShown(month.ai, month.hosting), ai, hosting: roundShown(month.hosting) };
+}

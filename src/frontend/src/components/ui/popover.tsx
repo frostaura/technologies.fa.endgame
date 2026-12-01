@@ -140,7 +140,8 @@ function place(trigger: HTMLElement | null, el: HTMLElement | null, align: "star
   if (natural > below && natural > above) {
     const full = vh - ceiling - margin;
     const top = Math.max(ceiling, Math.min(r.bottom + gap, vh - margin - Math.min(natural, full)));
-    return { side: "below", style: { left, top: Math.round(top), ...(natural > full ? { maxHeight: Math.round(full) } : {}) } };
+    // Its cap set here, over the menu's own (half the screen's height), which is what cut it at 124 px.
+    return { side: "below", style: { left, top: Math.round(top), maxHeight: Math.round(full) } };
   }
   const up = natural > below && above > below;
   const room = Math.max(96, up ? above : below);
