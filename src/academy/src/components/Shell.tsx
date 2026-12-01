@@ -20,6 +20,7 @@ export function Shell({ children, operator = false, player = false }: { children
   const { parts } = useLocation();
   const here = parts[0] ?? "";
   const [menu, setMenu] = useState<null | "menu" | "search">(null);
+  const searching = here === "search";
   const nav = operator
     ? [
         { to: "/operator", label: "Handbook", on: here === "operator" && parts.length === 1 },
@@ -60,9 +61,10 @@ export function Shell({ children, operator = false, player = false }: { children
           </nav>
           <ResumePill />
           {/* A box from a laptop up, where it has the room for its words; on a tablet or phone, a button that opens it. */}
-          <div className="ml-auto hidden w-56 shrink-0 text-ink lg:block xl:w-search 2xl:w-search-lg"><Search scope={operator ? "operator" : "client"} /></div>
+          {/* The results page carries its own box with the query in it: the header adds no second, empty one. */}
+          <div className={`ml-auto hidden w-56 shrink-0 text-ink xl:w-search 2xl:w-search-lg ${searching ? "" : "lg:block"}`}>{!searching && <Search scope={operator ? "operator" : "client"} />}</div>
           <div className="ml-auto flex items-center lg:hidden">
-            <button type="button" className={ui.icon} aria-label="Search the academy" aria-haspopup="dialog" onClick={() => setMenu("search")}>
+            <button type="button" className={`${ui.icon} ${searching ? "hidden" : ""}`} aria-label="Search the academy" aria-haspopup="dialog" onClick={() => setMenu("search")}>
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
             <button type="button" className={`${ui.icon} md:hidden`} aria-label="Menu" aria-haspopup="dialog" aria-expanded={menu === "menu"} onClick={() => setMenu("menu")}>
@@ -72,10 +74,15 @@ export function Shell({ children, operator = false, player = false }: { children
         </div>
       </header>
       <Sheet open={menu !== null} onClose={() => setMenu(null)} tall={menu === "search"} title={menu === "search" ? (operator ? "Search the handbook" : "Search the academy") : operator ? "Operator handbook" : "The Endgame Academy"}>
-        {menu !== null && (
+        {menu === "search" && (
+          // Search alone: the box, and until something is typed, searches that find something. The menu is its own sheet.
           <div className="mt-4">
-            <Search scope={operator ? "operator" : "client"} wide inline autoFocus={menu === "search"} onChoose={() => setMenu(null)} />
-            <nav aria-label="Academy, small screens" className="mt-5">
+            <Search scope={operator ? "operator" : "client"} wide inline autoFocus onChoose={() => setMenu(null)} />
+          </div>
+        )}
+        {menu === "menu" && (
+          <div className="mt-2">
+            <nav aria-label="Academy, small screens">
               <ul className="grid grid-cols-2 gap-2">
                 {nav.map((n) => (
                   <li key={n.to}>

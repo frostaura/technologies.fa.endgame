@@ -117,6 +117,30 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
         {/* The "/" shortcut is for a keyboard and a mouse on a wide screen: never on a phone or tablet, never in the menu sheet. */}
         {!inline && <kbd className="hidden rounded-xxs border px-1.5 font-mono text-xs text-ink-muted lg:mouse:block" aria-hidden="true">/</kbd>}
       </div>
+      {inline && q.trim().length < 2 && (
+        // The search sheet before anything is typed: how the box is used, and searches that find something, one tap each.
+        <div className="mt-4" data-testid="search-try">
+          <p className="text-sm text-ink-muted">Type a flow id, a word from a screen, or a message you saw.</p>
+          <p className="mt-4 text-xs font-medium text-ink-muted">Try</p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {TRY[scope].map((t) => (
+              <li key={t}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQ(t);
+                    setActive(0);
+                    input.current?.focus();
+                  }}
+                  className="inline-flex min-h-touch items-center whitespace-nowrap rounded-full border bg-surface px-3.5 text-sm font-medium text-ink-body hover:border-primary-line hover:bg-primary-tint hover:text-primary-link"
+                >
+                  {t}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {(open || inline) && q.trim().length >= 2 && (
         // Over the page, the panel is wider than the box (about 600 px, never wider than the window), held to the box's right edge.
         <div className={inline ? "mt-3 overflow-hidden rounded-md border bg-surface" : "absolute right-0 top-full z-40 mt-2 w-search-panel overflow-hidden rounded-md border bg-surface shadow-raised"}>
@@ -136,7 +160,7 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
                     className={`flex min-h-touch items-start gap-3 px-4 py-3 ${i === active ? "bg-ground" : ""}`}
                   >
                     {/* The id in a fixed column; the title on up to two lines with the words searched for marked; the line it matched; then its path and, once begun, how far. */}
-                    <span className="mt-0.5 w-16 shrink-0 font-mono text-xs font-semibold leading-5 text-primary-link">{h.flow.id}</span>
+                    <span className={`${ui.id} mt-0.5 w-16 shrink-0 text-xs leading-5`}>{h.flow.id}</span>
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 text-sm font-medium leading-5 text-ink">{highlight(h.flow.title, h.terms)}</span>
                       <span className="mt-0.5 line-clamp-1 text-xs text-ink-muted"><Inline text={snippet(h.flow, h.terms)} plainIds mark={h.terms} /></span>
