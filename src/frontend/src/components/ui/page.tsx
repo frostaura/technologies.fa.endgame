@@ -139,7 +139,9 @@ export function useFitsScreen<T extends HTMLElement>(top = 24) {
     const el = ref.current;
     // The room under the shell's sticky header (`--shell-chrome`, kept current by the shell), not the whole window.
     const chrome = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--shell-chrome")) || 0;
-    if (el) setFits(el.offsetHeight + top * 2 <= window.innerHeight - chrome);
+    // Its own padding is left out: a stuck panel carries the page's air as padding, and counting it would
+    // make a panel that just fits stop fitting once stuck, then fit again once loose — never settling.
+    if (el) setFits(el.offsetHeight - (parseFloat(getComputedStyle(el).paddingTop) || 0) + top * 2 <= window.innerHeight - chrome);
   }, [top]);
   useEffect(() => {
     const el = ref.current;
