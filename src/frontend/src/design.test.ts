@@ -203,9 +203,12 @@ describe("one button (ARCH-011)", () => {
     expect(button).toContain('lg: "h-10');
     expect(button).not.toMatch(/\bh-12\b|\btext-base\b/);
     expect(new Set(button.match(/\brounded-(?:xs|sm|md|lg|full)\b/g))).toEqual(new Set(["rounded-xs"]));
-    expect(button).toContain("disabled:bg-quiet");
-    // A main action not ready yet still reads as a button: the grey fill inside the field's edge (console-desktop 5 #3).
-    expect(button).toContain("disabled:border-border-field");
+    // A main action not ready yet reads as a button, never as a grey tag (console-desktop 5 #3, 6 #39; console-small 6 #23):
+    // no fill, a faint outline and muted words, for every variant alike — never a fill, never a faded colour.
+    expect(button).toContain("disabled:bg-transparent");
+    expect(button).toContain("disabled:border-border-strong");
+    expect(button).toContain("disabled:text-ink-muted");
+    expect(button).not.toMatch(/disabled:bg-(?!transparent)/);
     expect(button).not.toContain("disabled:border-transparent");
     expect(button).not.toMatch(/disabled:opacity/);
   });
