@@ -434,7 +434,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Level:** Core · **Learn first:** ORG-02, VERD-03 · **What you learn:** you need not draw divisions; Endgame places each built idea into one, creating the division if needed.
 - **Steps:**
   1. On `/start`, "Where it goes" is left at "The whole of {organisation}" (its hint: "Endgame suggests a division for it once it is researched."). The person describes the idea and presses "Research this idea".
-  2. Research reaches its verdict. A build verdict proposes a placement — division, project and app — shown as "Suggested home: {name}".
+  2. Research reaches its verdict ("Research · Verdict: build" in the run's steps). A build verdict proposes a placement — division, project and app — shown on the verdict as "Suggested home: {name}". In auto-mode the decision is made at once, and the finished research run leads straight to the build: "The work that followed" / "Watch it".
   3. The build starts ("Build it", or on its own in auto mode). Its placement step (`BuildWorkflow.PlaceAsync`) works out where it goes:
      - if the idea was raised at a division, it uses that division;
      - otherwise it uses research's proposed division slug, defaulting to `labs`;
