@@ -503,11 +503,13 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       {f.aliases.length > 0 && <span className={ui.chip}>also {f.aliases[f.aliases.length - 1]}</span>}
       {f.reach !== "screen" && <ReachChip reach={f.reach} />}
       {prereqs.length > 0 && (
-        <span className="flex flex-wrap items-center gap-1.5">
+        // Ids far enough apart that their tap areas (10 px either side, from `INLINE_STYLE.id`) never overlap: a press just
+        // right of one id is that id's, not its neighbour's.
+        <span className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
           <span>Learn first:</span>
           {prereqs.map((p) => (
             // A thumb's height on touch: a flow id is a link to press, not a word to aim at (academy #14).
-            <a key={p.id} href={href(`/flow/${p.id}`)} className={`${INLINE_STYLE.id} relative touch:before:absolute touch:before:-inset-x-1 touch:before:-inset-y-3.5`} aria-label={`Learn first: ${p.id} ${p.title}`}>{p.id}</a>
+            <a key={p.id} href={href(`/flow/${p.id}`)} className={INLINE_STYLE.id} aria-label={`Learn first: ${p.id} ${p.title}`}>{p.id}</a>
           ))}
         </span>
       )}
