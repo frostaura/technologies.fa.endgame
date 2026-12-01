@@ -7,7 +7,8 @@ import { MENU } from "./layout";
  * The one menu and popover (ARCH-011): drawn in the top layer of the page, over everything the page holds — a card, a
  * sticky header, the bottom bar — and placed beside the control that opened it. It opens below its trigger, 8 px off it;
  * when there is not room for it below and there is more above, it opens upward instead, ending under the page's sticky
- * header rather than over it; and it is never taller than the room it has, scrolling inside so it ends on a whole item.
+ * header rather than over it; when it fits on neither side it runs the window's height, lifted to show all it holds;
+ * only a panel taller than the window scrolls inside, ending on a whole item.
  * It follows its trigger as the page scrolls or resizes.
  *
  * It is always mounted (hidden while closed), so a lesson can still find what it holds and ask it to open
@@ -128,14 +129,23 @@ function place(trigger: HTMLElement | null, el: HTMLElement | null, align: "star
   const vh = window.innerHeight;
   // Its natural height: what it holds, scrolled or not.
   const natural = el.scrollHeight;
+  const ceiling = Math.max(margin, ceilingFor(trigger));
   const below = vh - r.bottom - gap - margin;
-  const above = r.top - gap - Math.max(margin, ceilingFor(trigger));
+  const above = r.top - gap - ceiling;
+  const width = el.offsetWidth;
+  const left = Math.round(Math.min(Math.max(margin, align === "end" ? r.right - width : r.left), Math.max(margin, vw - width - margin)));
+  // Room on neither side (a phone on its side: 390 px tall, the trigger mid-screen): the panel may run the window's whole
+  // height under the header, lifted as far as it must to show all it holds, so no item — "Let go" least of all — is ever
+  // left under a clipped edge (console-small 6 #9). Only a panel taller than the whole window scrolls.
+  if (natural > below && natural > above) {
+    const full = vh - ceiling - margin;
+    const top = Math.max(ceiling, Math.min(r.bottom + gap, vh - margin - Math.min(natural, full)));
+    return { side: "below", style: { left, top: Math.round(top), ...(natural > full ? { maxHeight: Math.round(full) } : {}) } };
+  }
   const up = natural > below && above > below;
   const room = Math.max(96, up ? above : below);
-  const width = el.offsetWidth;
-  const left = align === "end" ? r.right - width : r.left;
   const style: CSSProperties = {
-    left: Math.round(Math.min(Math.max(margin, left), Math.max(margin, vw - width - margin))),
+    left,
     ...(natural > room ? { maxHeight: Math.round(room) } : {}),
     ...(up ? { bottom: Math.round(vh - r.top + gap) } : { top: Math.round(r.bottom + gap) }),
   };

@@ -76,9 +76,30 @@ describe("the one menu (Popover)", () => {
       render(<MenuAt top={700} />);
       fireEvent.click(screen.getByRole("button", { name: "More" }));
       const panel = document.querySelector<HTMLElement>("[data-popover]");
-      expect(panel?.dataset.popover).toBe("above");
-      // 700 − 8 off the trigger − the header's 32 px bottom: never taller than the room under the header.
-      expect(panel?.style.maxHeight).toBe("660px");
+      // Room on neither side: it runs the window's height under the header, lifted to show all it holds, never over the
+      // header and never cut (console-small 6 #9).
+      expect(Number.parseInt(panel?.style.top ?? "0", 10)).toBeGreaterThanOrEqual(32);
+      expect(Number.parseInt(panel?.style.top ?? "0", 10) + 700).toBeLessThanOrEqual(800 - 8);
+      expect(panel?.style.maxHeight).toBe("");
+    } finally {
+      header.remove();
+    }
+  });
+
+  it("on a phone on its side shows every item, the last one (Let go) included, rather than a 124 px slice (console-small 6 #9)", () => {
+    place(198);
+    Object.defineProperty(window, "innerHeight", { value: 390, configurable: true });
+    const header = document.createElement("header");
+    header.dataset.top = "57";
+    document.body.prepend(header);
+    try {
+      render(<MenuAt top={150} />);
+      fireEvent.click(screen.getByRole("button", { name: "More" }));
+      const panel = document.querySelector<HTMLElement>("[data-popover]");
+      const top = Number.parseInt(panel?.style.top ?? "0", 10);
+      expect(top).toBeGreaterThanOrEqual(89);
+      expect(top + 198).toBeLessThanOrEqual(390 - 8);
+      expect(panel?.style.maxHeight).toBe("");
     } finally {
       header.remove();
     }

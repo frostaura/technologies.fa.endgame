@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MessageCircle } from "lucide-react";
+import { Ellipsis, MessageCircle } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { useMinWidth, useViewport, useWideHeader } from "@/lib/useViewport";
 import { breakpoints } from "@/lib/tokens";
@@ -16,7 +16,7 @@ import { useGetMeQuery } from "@/store/api";
 import { GodModeBand } from "./GodModeBand";
 import { NotificationsBell } from "./NotificationsBell";
 import { OrganisationSwitcher } from "@/features/account/OrganisationSwitcher";
-import { PhoneHeader, PhoneNav } from "./PhoneShell";
+import { MoreSheet, PhoneHeader, PhoneNav } from "./PhoneShell";
 import { AccountMenu, CreditsPill, ModeToggle, SignOut, SystemLink } from "./shellControls";
 import { TalkInSheet } from "./talk";
 import { DockLayoutContext, useDockState } from "../conversation/dockLayout";
@@ -114,6 +114,8 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
     return () => talkTarget.removeEventListener("endgame:reveal", reveal);
   }, [talkTarget]);
   const talkOpen = talkChosen ?? (arrivedForTalk && compact && talkLabel !== null);
+  // A tablet's way to every page the bar does not name: the phone's More, opened from the header (console-small 6 #10).
+  const [menuOpen, setMenuOpen] = useState(false);
   const shell = useMemo(() => ({ compact, target: talkTarget, label: talkLabel, open: openTalk }), [compact, talkTarget, talkLabel, openTalk]);
 
   // A desktop docks the conversation at the window's right edge, full height under a header that stays put (ARCH-012).
@@ -167,9 +169,9 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
     <ShellTalkContext.Provider value={shell}>
       {/*
         A phone on its side (`rail:`): the bar becomes a rail at the left, and the page is one full-width column beside it.
-        While a field is typed into the rail steps aside, and so does its gutter (console-small 5 #1).
+        While a field is typed into the rail stays, and so does its gutter: the page never jumps sideways (console-small 6 #1).
       */}
-      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail rail:[html[data-typing]_&]:pl-0")}>
+      <div data-shell={viewport} className={cn("flex min-h-dvh flex-col", phone && "pb-nav-safe rail:pb-0 rail:pl-rail")}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:bg-surface focus:px-4 focus:py-2">
           Skip to the content
         </a>
@@ -203,6 +205,20 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
                 {creditsScope && <CreditsPill scope={creditsScope} />}
                 {tablet && <TalkHere label={talkLabel} open={talkOpen} onOpen={openTalk} home={home} />}
                 {org && <NotificationsBell organisation={org.slug} />}
+                {tablet && me && (
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(true)}
+                    aria-label="Menu: every page"
+                    title="Menu: every page"
+                    aria-haspopup="dialog"
+                    aria-expanded={menuOpen}
+                    data-tablet-menu=""
+                    className="flex size-11 shrink-0 items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink"
+                  >
+                    <Ellipsis aria-hidden className="size-5" />
+                  </button>
+                )}
                 {wideHeader && <SystemLink />}
                 {me &&
                   (wideHeader ? (
@@ -302,6 +318,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
             <div ref={setTalkTarget} data-talk-target="" className="flex h-full min-h-0 flex-col" />
           </Sheet>
         )}
+        {tablet && <MoreSheet open={menuOpen} onClose={() => setMenuOpen(false)} />}
         {phone && <PhoneNav creditsScope={creditsScope ?? null} talkLabel={talkLabel} talkOpen={talkOpen} onTalk={openTalk} />}
       </div>
     </ShellTalkContext.Provider>

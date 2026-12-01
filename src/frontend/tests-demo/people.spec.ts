@@ -126,7 +126,11 @@ test.describe("the people pages on a wide desktop", () => {
     const heading = await page.getByText("Set at", { exact: true }).first().boundingBox();
     const cell = await list.locator("li[data-member='ada@northwind.example']").getByText("Set here", { exact: true }).boundingBox();
     expect(Math.abs((heading?.x ?? 0) - (cell?.x ?? 99))).toBeLessThanOrEqual(1);
-    for (const since of await list.getByText(/^Since /).all()) expect((await since.boundingBox())?.height ?? 99).toBeLessThan(26);
+    // The column says "Since"; each cell is the date alone, on one line (real-stack 6 #39).
+    await expect(list.getByText(/^Since /)).toHaveCount(0);
+    const dates = await list.getByText(/^\d{1,2} \w+ \d{4}$/).all();
+    expect(dates.length).toBeGreaterThan(0);
+    for (const since of dates) expect((await since.boundingBox())?.height ?? 99).toBeLessThan(26);
     const roles = await list.locator("li[data-member] select, li[data-member] span.min-h-touch").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     expect(new Set(roles).size).toBe(1);
     // A role that is not changed here starts its word where a field's word starts (console-desktop 44).
