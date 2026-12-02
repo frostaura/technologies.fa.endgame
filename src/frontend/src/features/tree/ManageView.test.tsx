@@ -279,7 +279,7 @@ describe("ManageView", () => {
     const fetched = stub({ "GET /api/tree": json(told) });
     renderWithStore(<ManageView />);
     await waitFor(() => expect((screen.getByRole("button", { name: "Delete Ledger web" }) as HTMLButtonElement).disabled).toBe(false));
-    expect(screen.getByText("https://acme.host.test/tools/ledger/web/")).toBeTruthy();
+    expect(screen.getByText(/^Its address:/).textContent).toBe("Its address: https://acme.host.test/tools/ledger/web/");
     // The tree's answer is the one source: the app's own read is not asked for it.
     expect(fetched.fetch.mock.calls.some(([u]) => String(u).includes("/api/apps/a1"))).toBe(false);
   });
