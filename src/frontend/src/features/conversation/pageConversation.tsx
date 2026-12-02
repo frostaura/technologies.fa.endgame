@@ -32,6 +32,9 @@ export function usePageConversation(subject: { scope: string; employeeId?: strin
     // The tree could not be read: the pane says so in its own column, never a skeleton left for good (console-desktop 6).
     if (failed) return { label: "Talk", content: <PaneFailed reason={failed} onRetry={() => void refetch()} /> };
     if (!tree?.organisation || !scope) return undefined;
+    // A page in another organisation than the tree read (an operator looking in without entering it): there is no
+    // conversation of theirs there, and its names are not in this tree — the pane read "Talk to web" (the controls sweep).
+    if (scope.split("/")[0] !== tree.organisation.slug) return undefined;
     const names = namesFor(tree, scope);
     const selection: Selection = employeeId
       ? { scope, kind: "employee", trail: [...names, name ?? "Employee"], employeeId }

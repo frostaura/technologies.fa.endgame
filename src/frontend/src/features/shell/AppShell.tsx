@@ -245,7 +245,8 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
                 {wideHeader && <ModeToggle />}
                 {me && <OrganisationSwitcher compact className="min-w-0 max-w-56 shrink" />}
                 {creditsScope && <CreditsPill scope={creditsScope} />}
-                {tablet && <TalkHere label={talkLabel} open={talkOpen} onOpen={openTalk} home={home} waiting={talkWaiting && !!talkLabel} />}
+                {/* With no organisation there is no conversation anywhere: "Talk" went to a home with none (the controls sweep). */}
+                {tablet && (talkLabel || org) && <TalkHere label={talkLabel} open={talkOpen} onOpen={openTalk} home={home} waiting={talkWaiting && !!talkLabel} />}
                 {org && <NotificationsBell organisation={org.slug} />}
                 {tablet && me && (
                   <button
