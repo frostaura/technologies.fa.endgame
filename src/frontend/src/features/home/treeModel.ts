@@ -115,6 +115,8 @@ export interface OrgCounts {
   divisions: number;
   projects: number;
   apps: number;
+  /** Of the apps, those never built: counted, and said so (real-stack 4). */
+  notBuilt?: number;
   employees: number;
 }
 
@@ -125,6 +127,7 @@ export function countTree(tree: Tree): OrgCounts {
   add(tree.organisation?.workers ?? []);
   let projects = 0;
   let apps = 0;
+  let notBuilt = 0;
   for (const d of tree.divisions) {
     add(d.workers);
     for (const p of d.projects) {
@@ -132,11 +135,12 @@ export function countTree(tree: Tree): OrgCounts {
       add(p.workers);
       for (const a of p.apps) {
         apps += 1;
+        if (a.notBuilt) notBuilt += 1;
         add(a.workers);
       }
     }
   }
-  return { divisions: tree.divisions.length, projects, apps, employees: employees.size };
+  return { divisions: tree.divisions.length, projects, apps, notBuilt, employees: employees.size };
 }
 
 export function findApp(tree: Tree | undefined, appId: string): { app: TreeApp; trail: { label: string; scope: string }[] } | null {
@@ -255,7 +259,8 @@ export function orgFigures(counts: OrgCounts, monthCredits: number): { value: st
   return [
     { value: formatNumber(counts.divisions), label: counts.divisions === 1 ? "division" : "divisions" },
     { value: formatNumber(counts.projects), label: counts.projects === 1 ? "project" : "projects" },
-    { value: formatNumber(counts.apps), label: counts.apps === 1 ? "app" : "apps" },
+    // An app never built is counted with the rest, and said so, so "6 apps" never sits beside a chart of 5 running (real-stack 4).
+    { value: formatNumber(counts.apps), label: counts.apps === 1 ? "app" : "apps", ...(counts.notBuilt ? { caption: `${formatNumber(counts.notBuilt)} not built yet` } : {}) },
     { value: formatNumber(counts.employees), label: counts.employees === 1 ? "employee" : "employees" },
     monthFigure(monthCredits),
   ];
