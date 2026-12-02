@@ -178,8 +178,9 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
   // Every row has one shape (real-stack 16), each part drawn once and placed by the row's grid: narrow, the title with
   // the time at the end of its first line, its line under it, then the tags with "Mark read" at the end of their line;
   // where the page is wide, the tags, the time and "Mark read" sit on the title's line right after its words, which are held
-  // at a reading measure (`measure-end`); where the page column is wider still (`page-split`) they sit at the row's right edge
-  // and the title takes the width, so a 2,560 row never ends 780 px short of its card (desktop 7). The tag group spans the
+  // at a reading measure (`measure-end`); where the page column is wider still (`page-split`) the title takes the row's width
+  // and the tags, the time and "Mark read" are the line under it, as on a phone — at the row's right edge they stood 1,300 px
+  // from the words they belong to (desktop 22), and a measured title left the row 780 px short of its card (desktop 7). The tag group spans the
   // title's and the line's rows, so a one-line title gets the same gap before its line as a two-line one (desktop 10). Narrow, a wide row never strands its time a screen from its words, however wide the
   // page column runs, or puts "Mark read" on a line by itself (real-stack 21). The bell's
   // narrow popover puts the time on the tag line.
@@ -208,23 +209,23 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             onNavigate?.();
           }}
           // Worked by touch the title is a thumb's height: its words at the top with even room above and below one line.
-          className={cn("col-start-1 row-start-1 min-w-0 break-words after:absolute after:inset-0 after:content-[''] hover:text-primary-hover", compact ? "col-span-2" : "col-span-2 page-wide:col-span-1", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
+          className={cn("col-start-1 row-start-1 min-w-0 break-words after:absolute after:inset-0 after:content-[''] hover:text-primary-hover", compact ? "col-span-2" : "col-span-2 page-wide:col-span-1 page-split:col-span-2", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
         >
           {lines.title}
         </Link>
         {(lines.line || back) && (
-          <p className="col-span-2 row-start-2 mt-1 max-w-prose break-words text-sm text-ink-body page-wide:col-span-1">
+          <p className="col-span-2 row-start-2 mt-1 max-w-prose break-words text-sm text-ink-body page-wide:col-span-1 page-split:col-span-2">
             {back ? (lines.line ? `${back}. ${lines.line}` : `${back}.`) : lines.line}
           </p>
         )}
         {technical && (
-          <span className="col-span-2 row-start-3 mt-1 flex min-w-0 flex-col gap-0.5 page-wide:col-span-1">
+          <span className="col-span-2 row-start-3 mt-1 flex min-w-0 flex-col gap-0.5 page-wide:col-span-1 page-split:col-span-2">
             <code className="font-mono text-xs text-ink-muted">{item.kind}</code>
             {lines.technical && <code className="break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
           </span>
         )}
-        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-span-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3"}>
-          <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:w-64 page-wide:shrink-0 page-wide:flex-nowrap page-wide:self-start")}>
+        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-span-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3 page-split:contents"}>
+          <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:w-64 page-wide:shrink-0 page-wide:flex-nowrap page-wide:self-start page-split:mt-1.5 page-split:w-auto page-split:flex-wrap page-split:self-center")}>
             {/* What kind of notice it is, in one tone on every row (desktop 45); an urgent one still open says so in a tag of its own. */}
             <Badge tone={refused ? "bad" : "neutral"}>{lines.kind}</Badge>
             {recovered ? <Badge tone="good">Working again</Badge> : needsYouNow(item) && <Badge tone="warn">Needs you</Badge>}
@@ -232,7 +233,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             {/* Narrower than a wide row, the time is on this line, after the tags: a column of its own beside the title squeezed
                 the title to five lines at 320 (console-small 36). */}
             {!compact && (
-              <time dateTime={item.createdAt} title={item.createdAt} className="whitespace-nowrap text-xs tabular-nums text-ink-muted page-wide:hidden">
+              <time dateTime={item.createdAt} title={item.createdAt} className="whitespace-nowrap text-xs tabular-nums text-ink-muted page-wide:hidden page-split:inline">
                 {time}
               </time>
             )}
@@ -241,13 +242,13 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
           <time
             dateTime={item.createdAt}
             title={item.createdAt}
-            className={cn("col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-ink-muted", compact ? "" : "hidden page-wide:block page-wide:w-20 page-wide:shrink-0 page-wide:pt-1.5 page-wide:touch:pt-3")}
+            className={cn("col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-ink-muted", compact ? "" : "hidden page-wide:block page-wide:w-20 page-wide:shrink-0 page-wide:pt-1.5 page-wide:touch:pt-3 page-split:hidden")}
           >
             {time}
           </time>
           {/* The action's slot is kept on a read row too, so every row's time stands in one column (real-stack 24). */}
           {(unread || !compact) && (
-            <span className={cn("col-start-2 row-start-4 flex justify-end self-center", compact ? "" : "mt-1.5 page-wide:mt-0 page-wide:w-24 page-wide:shrink-0 page-wide:self-start")}>
+            <span className={cn("col-start-2 row-start-4 flex justify-end self-center", compact ? "" : "mt-1.5 page-wide:mt-0 page-wide:w-24 page-wide:shrink-0 page-wide:self-start page-split:mt-1.5 page-split:w-auto page-split:self-center")}>
               {unread && <MarkRead onClick={() => void read()} />}
             </span>
           )}

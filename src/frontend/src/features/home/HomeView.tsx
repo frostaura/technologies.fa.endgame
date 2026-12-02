@@ -208,7 +208,8 @@ function Organisation({
             {summary.line && <p className="max-w-prose text-ink-body">{summary.line}</p>}
             {/* The control plane's summary line is the same counts as the figures below: they say it once (real-stack 5). */}
           </div>
-          {!empty && starts && (
+          {/* Kept in an empty organisation too: one place for the first action on every home (desktop 11). */}
+          {starts && (
             <Link href={paths.start()} data-new-idea="" className={cn(buttonVariants(), "shrink-0")}>
               New idea
             </Link>
@@ -216,8 +217,12 @@ function Organisation({
         </div>
         {/* Its figures, in equal columns under the name, one compact group held to a readable width (desktop 4, round seven):
             the button is the header row's, so no figure has to reach for it (desktop 1). An empty organisation shows no row of zeros. */}
+        {/* Where the page column has the room, the figures and the organisation's own people share one row — the figures a
+            compact group at the left, the people at the right — so a wide card is never five figures in its left half over empty
+            white (desktop 7). */}
+        <div data-org-body="" className="flex flex-col gap-5 max-sm:gap-4 page-split:flex-row page-split:items-end page-split:justify-between page-split:gap-10">
         {!empty && figures.length > 0 && (
-          <div data-org-figures="" className="max-w-4xl">
+          <div data-org-figures="" className="max-w-4xl page-split:min-w-0 page-split:flex-1">
             <StatRow cols={figureColumns(figures.length)} label={`${summary.name} in figures`} className={cn(
                 // On a phone one grid of thirds, so a second row of two starts under the first row's columns, not on halves of
                 // its own (console-small 8).
@@ -225,14 +230,14 @@ function Organisation({
                 "sm:grid sm:auto-cols-fr sm:grid-flow-col sm:gap-x-6",
               )}>
               {figures.map((f) => (
-                <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} caption={f.caption && capitalise(f.caption)} />
+                <Stat key={f.label} plain label={f.label === "spent this month" ? <SpentLabel /> : capitalise(f.label)} value={f.value} caption={f.caption && capitalise(f.caption)} />
               ))}
             </StatRow>
           </div>
         )}
         {atOrganisation && org.workers.length > 0 && (
           // The organisation's own people: a few chips that wrap, each cut short with its whole label as a tooltip.
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-org-people="" className="flex flex-wrap items-center gap-2 page-split:max-w-md page-split:justify-end">
             {org.workers.map((w) => (
               <PersonChip
                 key={w.id}
@@ -256,6 +261,7 @@ function Organisation({
             ))}
           </div>
         )}
+        </div>
       </section>
 
       {/* Below the top, what waits is what waits at the place chosen and beneath it: every need says where it waits (desktop 2).
@@ -265,16 +271,32 @@ function Organisation({
       <ManageLinks tree={tree} selection={at} home={root} />
 
       {empty ? (
-        // One empty state, in the chart's place, with the one thing to do (console-desktop 7, console-small 24).
-        <section aria-label="Organisation chart" data-state="empty" className={cn("mx-auto flex w-full max-w-welcome flex-col items-center gap-4 rounded-lg border bg-surface px-6 py-14 text-center shadow-card sm:px-10", RISE)}>
-          <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-primary-tint">
-            <Icon name="division" className="size-7 text-primary" />
-          </span>
-          <h2 className="font-display text-xl font-semibold text-ink">{org.name} has nothing in it yet</h2>
-          <p className="max-w-prose text-pretty text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
-          <Link href={paths.start()} className={buttonVariants()}>
-            Describe your first idea
-          </Link>
+        // One empty state, in the chart's place, with the one thing to do (console-desktop 7, console-small 24). It spans the
+        // column, with what follows the first idea laid out across it, rather than a small card centred in dead space (desktop 11).
+        <section aria-label="Organisation chart" data-state="empty" className={cn("flex w-full flex-col gap-6 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-8 page-wide:grid page-wide:grid-cols-2 page-wide:items-center page-wide:gap-10", RISE)}>
+          <div className="flex flex-col items-start gap-4">
+            <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-primary-tint">
+              <Icon name="division" className="size-7 text-primary" />
+            </span>
+            <h2 className="font-display text-xl font-semibold text-ink">{org.name} has nothing in it yet</h2>
+            <p className="max-w-prose text-pretty text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
+            <Link href={paths.start()} className={buttonVariants()}>
+              Describe your first idea
+            </Link>
+          </div>
+          <ol aria-label="What follows your first idea" className="flex flex-col gap-4">
+            {FIRST_STEPS.map((step, i) => (
+              <li key={step.title} className="flex gap-3.5">
+                <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border-strong text-sm font-semibold text-ink">
+                  {i + 1}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-semibold text-ink">{step.title}</span>
+                  <span className="text-ink-body">{step.text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
         </section>
       ) : (
         <ChartViews tree={tree} selection={at} scoped={!isRootSelected} onSelect={onSelect} />
@@ -576,3 +598,23 @@ function HomeSkeleton() {
   );
 }
 
+
+/**
+ * "Spent this month", said "Spent" where the page column is narrow (a phone, a tablet), where it was the one label of five that
+ * wrapped and pushed its figure under its neighbours' (small 1, real 4).
+ */
+function SpentLabel() {
+  return (
+    <>
+      <span className="page-medium:hidden">Spent</span>
+      <span className="hidden page-medium:inline">Spent this month</span>
+    </>
+  );
+}
+
+/** What follows an empty organisation's first idea, laid out beside the way to it (desktop 11). */
+const FIRST_STEPS = [
+  { title: "Research", text: "Endgame looks at who already does it and whether it is worth building, and tells you plainly." },
+  { title: "Your decision", text: "You read the verdict and choose to build it, change it or drop it; nothing is built without you." },
+  { title: "Built and run", text: "It is placed in a division, planned, built, checked and published privately for you to try." },
+];
