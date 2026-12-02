@@ -30,7 +30,7 @@ import { AppShell, type Crumb } from "../shell/AppShell";
 import { ConversationDock } from "./ConversationDock";
 import { AddDivision, OrgChart } from "./OrgChart";
 import { QuickLinks, type QuickLink } from "./QuickLinks";
-import { needLines } from "./needsYouModel";
+import { needLines, waitingAt } from "./needsYouModel";
 import { employeeFigures, organisationSelection, scopedTree, scopeSummary, sharedNames, workerActivity, workerLabel } from "./treeModel";
 
 /** The two graphs load when their tab is first chosen: the org chart opens without them. */
@@ -337,18 +337,6 @@ function needHref(item: NeedsYou): string {
     case "idle":
       return paths.employee(item.employeeId);
   }
-}
-
-/**
- * What home shows as waiting at a place: at the top, everything; below it, what waits at the place and beneath it, by each
- * need's own `scope` (desktop 7 #2) — or, from a control plane whose needs do not say where they wait, everything, labelled
- * "Needs you across {organisation}".
- */
-export function waitingAt(tree: Tree, at: Selection | null): { items: NeedsYou[]; across: string | null; here: string | null } {
-  const org = tree.organisation;
-  if (!at || !org) return { items: tree.needsYou, across: null, here: null };
-  if (tree.needsYou.some((n) => !n.scope)) return { items: tree.needsYou, across: org.name, here: null };
-  return { items: tree.needsYou.filter((n) => !!n.scope && covers(at.scope, n.scope)), across: null, here: at.trail[at.trail.length - 1] ?? null };
 }
 
 function NeedsYouStrip({ items, canAct = true, across = null, here = null }: { items: NeedsYou[]; canAct?: boolean; across?: string | null; here?: string | null }) {
