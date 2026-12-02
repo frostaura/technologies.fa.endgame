@@ -1,9 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Endgame.Domain.Credits;
 using Endgame.Domain.Workforce;
 using Endgame.Tests.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Endgame.Tests.ControlPlane;
 

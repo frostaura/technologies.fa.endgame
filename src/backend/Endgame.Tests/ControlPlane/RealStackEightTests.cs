@@ -136,11 +136,26 @@ public sealed class RealStackEightTests(PostgresServer postgres) : IAsyncLifetim
             var org = await db.Organisations.Select(o => o.Id).SingleAsync();
             EmployeeMemoryRecord Entry(Guid id, string title, DateTimeOffset created, DateTimeOffset updated) => new()
             {
-                Id = id, OrganisationId = org, EmployeeId = iris, Title = title, Body = "From prior knowledge only.", Gist = title, Kind = "fact", CreatedAt = created, UpdatedAt = updated,
+                Id = id,
+                OrganisationId = org,
+                EmployeeId = iris,
+                Title = title,
+                Body = "From prior knowledge only.",
+                Gist = title,
+                Kind = "fact",
+                CreatedAt = created,
+                UpdatedAt = updated,
             };
             EmployeeMemoryChangeRecord Change(Guid memory, string action, string by, DateTimeOffset at, string detail = "{}") => new()
             {
-                Id = Guid.NewGuid(), OrganisationId = org, EmployeeId = iris, MemoryId = memory, Action = action, By = by, DetailJson = detail, At = at,
+                Id = Guid.NewGuid(),
+                OrganisationId = org,
+                EmployeeId = iris,
+                MemoryId = memory,
+                Action = action,
+                By = by,
+                DetailJson = detail,
+                At = at,
             };
             db.EmployeeMemories.AddRange(
                 Entry(kept, "Looked for evidence people will pay: A cylinder fill log", added, folded),
