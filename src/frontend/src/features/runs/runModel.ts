@@ -531,9 +531,11 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
       const declined = isStartDeclined(str(p, "summary"), str(p, "reason"));
       // A run the budget stopped says so (`WorkflowOutcome.BudgetReason`): it did not fail, it ran out of credits.
       const budget = outcome === "failed" && str(p, "reason") === BUDGET_REASON;
-      const title = declined ? "Not started: you declined it" : budget ? "Stopped: the budget ran out" : outcome === "failed" ? "Stopped: it did not succeed" : outcome === "cancelled" ? "Cancelled" : "Finished";
-      const detail = technical ? [str(p, "summary"), str(p, "detail")].filter(Boolean).join("\n\n") || null : str(p, "summary");
-      return { ...base, tone: declined ? "quiet" : outcome === "failed" ? "attention" : "money", icon: "health", title, detail, credits: technical && totals ? credits(num(totals, "credits")) : null };
+      // A plan the owner declined ends on the owner's own decision, never a red "it did not succeed" (desktop 5).
+      const planDeclined = !declined && /^The owner rejected the plan/.test(str(p, "summary") ?? "");
+      const title = declined ? "Not started: you declined it" : planDeclined ? "Declined: nothing was built" : budget ? "Stopped: the budget ran out" : outcome === "failed" ? "Stopped: it did not succeed" : outcome === "cancelled" ? "Cancelled" : "Finished";
+      const detail = technical ? [str(p, "summary"), str(p, "detail")].filter(Boolean).join("\n\n") || null : planDeclined ? null : str(p, "summary");
+      return { ...base, tone: declined || planDeclined ? "quiet" : outcome === "failed" ? "attention" : "money", icon: outcome === "failed" && !declined && !planDeclined ? "failed" : "health", title, detail, credits: technical && totals ? credits(num(totals, "credits")) : null };
     }
     case "plan.proposed":
       return { ...base, tone: "factory", icon: "plan", title: "Proposed the plan", detail: str(p, "summary") };

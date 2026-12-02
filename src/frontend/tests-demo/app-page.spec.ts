@@ -382,3 +382,17 @@ for (const width of [1512, 1920, 2560]) {
     }
   });
 }
+
+// Round nine: an app being built says so on its own page, with the progress home shows and the way to the work (small 13).
+test("an app being built shows its build's progress and Watch the work, as home does", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${SUB}?scenario=default&persona=owner#/apps/5d85a580-ffb6-42e7-ad51-807e6a8ab911`);
+  await page.waitForFunction(() => !!(window as unknown as Partial<Demo>).endgameDemo);
+  await page.evaluate(() => (window as unknown as Demo).endgameDemo.settled(6000));
+  const note = page.getByTestId("being-built");
+  await expect(note).toBeVisible();
+  await expect(note).toContainText(/step \d of 6/);
+  await expect(note.getByRole("link", { name: "Watch the work" })).toHaveAttribute("href", /\/runs\//);
+  const [box, line] = [await note.boundingBox(), await note.locator("span").last().boundingBox()];
+  expect(line!.width / box!.width, "the note's words are squeezed").toBeGreaterThan(0.6);
+});

@@ -132,7 +132,9 @@ function progressOf(world: World, projectPath: string): TreeProject["progress"] 
   const steps = ["placement", "plan", "build", "evaluate", "review", "publish"];
   const marks = r.events.map((e) => String(e.payload.step ?? e.payload.milestone ?? ""));
   let step = 1;
-  if (marks.some((m) => m === "plan")) step = 2;
+  // Placed, the work is planning (`ProgressView.Counting` counts the step under way): never "Placing it, step 1" over a run
+  // that has placed the project, hired and is drawing up its plan (desktop 9).
+  if (marks.some((m) => m === "plan" || m === "placed" || m === "placement") || r.events.some((e) => e.type.startsWith("plan."))) step = 2;
   if (marks.some((m) => m.startsWith("item:"))) step = 3;
   if (r.events.some((e) => e.type.startsWith("evaluation."))) step = 4;
   if (marks.some((m) => m.startsWith("security"))) step = 5;

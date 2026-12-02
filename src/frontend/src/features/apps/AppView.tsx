@@ -27,7 +27,7 @@ import { effectiveRole, roleRank } from "@/lib/roles";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useAppSelector } from "@/store";
 import { AppShell, type Crumb } from "../shell/AppShell";
-import { appHealthChip, namesFor } from "../home/treeModel";
+import { appHealthChip, namesFor, progressLine } from "../home/treeModel";
 import { ItIsYours, TechnicalDetails, WhatItUses } from "./AppAside";
 import { AppItself, AppSpending, IdleMinutes, RebuildAndRestart } from "./AppManage";
 import { capNote, measurementLine, notOpenable, visitsNote } from "./appModel";
@@ -207,6 +207,11 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
   // Never published and nothing measured: one line says so, rather than three figures of "—" that read as still loading
   // (console-desktop 22). What it has cost is still a real figure, and is said in that line.
   const waiting = !app.publishedAt && !t;
+  // The build under way on its project, as home reads it (the tree's `progress`): one source for both pages.
+  const tree = useActiveTree();
+  const project = app.scope.split("/").slice(0, 3).join("/");
+  const orgSlug = tree.data?.organisation?.slug;
+  const building = tree.data?.divisions.flatMap((d) => d.projects.map((p) => ({ path: `${orgSlug}/${d.slug}/${p.slug}`, progress: p.progress }))).find((p) => p.path === project)?.progress ?? null;
   const healthValue: { value: string; tone: "ink" | "muted" | "good" | "bad" } =
     (!app.publishedAt && !app.notBuilt && health.label === "Healthy") || health.label === "Health unknown" ? { value: NO_VALUE, tone: "muted" } : { value: health.label, tone: health.tone === "good" ? "good" : health.tone === "bad" ? "bad" : "ink" };
   return (
@@ -256,7 +261,18 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           {rebuilt}
         </p>
       )}
-      {waiting ? (
+      {waiting && building ? (
+        // Work under way on it: the same progress home shows, and the way to it, never only "Nothing is published yet" (small 13).
+        <div data-testid="being-built" className="flex flex-col items-start gap-2 rounded-md border bg-surface px-5 py-4 text-ink-body shadow-card max-sm:-order-2 sm:flex-row sm:items-center sm:gap-x-3">
+          <Badge tone="info" className="shrink-0">Being built</Badge>
+          <span className="min-w-0 sm:flex-1">
+            {progressLine(building)}. Its health, visits and response times show here once it is published.
+          </span>
+          <Link href={paths.run(building.runId)} className={cn(LINK_ALONE, "touch:min-h-touch flex items-center")}>
+            Watch the work
+          </Link>
+        </div>
+      ) : waiting ? (
         <p data-testid="not-published-yet" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-surface px-5 py-4 text-ink-body shadow-card max-sm:-order-2">
           <Badge tone="neutral">Not published yet</Badge>
           <span>

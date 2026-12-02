@@ -271,3 +271,13 @@ describe("a build's step log said once, in short lines (round nine, real 16, 17)
     expect(groups(t.items).find((g) => g.agent === "builder-share-0")?.status).toBe("done");
   });
 });
+
+describe("a declined plan ends on the owner's decision (desktop 5)", () => {
+  it("says it was declined, quietly, never a red 'it did not succeed'", () => {
+    seq = 0;
+    const t = buildTimeline([ev("run.started", {}), ev("run.finished", { outcome: "failed", summary: "The owner rejected the plan." })], "normal");
+    const end = t.items.find((i) => i.kind !== "group" && i.title.startsWith("Declined"));
+    expect(end && end.kind !== "group" ? [end.title, end.tone] : null).toEqual(["Declined: nothing was built", "quiet"]);
+    expect(flat(t.items).join("\n")).not.toMatch(/did not succeed/);
+  });
+});

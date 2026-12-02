@@ -178,6 +178,12 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   useEffect(() => {
     if (logEnded && !isTerminal(run.status)) refetch();
   }, [logEnded, run.status, refetch]);
+  // Once the work is placed its scope moves to the project it now lives in: read the run again, so the trail and the
+  // conversation beside it follow it there rather than staying on the organisation (desktop 4).
+  const placed = log.events.some((e) => e.payload?.milestone === "placed" || (e.payload?.kind === "workflow.step" && e.payload?.step === "placement"));
+  useEffect(() => {
+    if (placed) refetch();
+  }, [placed, refetch]);
   // A declined start finishes cancelled with reason declined_at_start (older runs: failed, known by the summary).
   const declined = (status === "failed" || status === "cancelled") && (isStartDeclined(derived.finishedSummary, derived.finishedReason) || isStartDeclined(run.summary, run.reason));
   const planDeclined = status === "failed" && !declined && [run.summary, derived.finishedSummary].some((s) => s?.startsWith("The owner rejected the plan"));
@@ -304,7 +310,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const notChargedShown = partsShown && read.sections ? addShown(read.sections.map((x) => x.freeCredits)) : derived.notCharged;
   // The score is said from the same spent figure, in the card and in the step that scored it (real-stack 1).
   const scored = useMemo(() => (derived.scored ? onePageScored(derived.scored, spentShown) : null), [derived.scored, spentShown]);
-  const { timeline, sections } = useMemo(() => withScoredSentence(read, scored), [read, scored]);
+  const { timeline, sections } = useMemo(() => withScoredSentence(read, scored, planDeclined), [read, scored, planDeclined]);
   const cost = (
     <div className="flex flex-col gap-2">
       <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
@@ -573,10 +579,11 @@ function StoppedPanel({ run, derived, declined }: { run: Run; derived: DerivedRu
 const STOPPED_EARLY = "Stopped early";
 
 /** The timeline and its parts, with the step that scored the estimate said from the page's own figures. */
-function withScoredSentence(read: { timeline: Timeline; sections: Section[] | null }, scored: { estimated: number; actual: number } | null): { timeline: Timeline; sections: Section[] | null } {
+function withScoredSentence(read: { timeline: Timeline; sections: Section[] | null }, scored: { estimated: number; actual: number } | null, unbuilt = false): { timeline: Timeline; sections: Section[] | null } {
   if (!scored) return read;
+  // A plan declined before building is not scored, in the step as in the cost's slot (desktop 5).
   const fix = (items: TimelineItem[]): TimelineItem[] =>
-    items.map((item) => (item.kind === "group" ? { ...item, items: fix(item.items) } : item.scored ? { ...item, detail: scoredWords(scored, item.scored.stopped).sentence } : item));
+    items.map((item) => (item.kind === "group" ? { ...item, items: fix(item.items) } : item.scored ? { ...item, detail: unbuilt ? "Not built, so not scored" : scoredWords(scored, item.scored.stopped).sentence } : item));
   return { timeline: { ...read.timeline, items: fix(read.timeline.items) }, sections: read.sections?.map((x) => ({ ...x, items: fix(x.items) })) ?? null };
 }
 
@@ -1059,7 +1066,7 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
         </button>
       )}
       {/* Its lines sit indented under it, as a piece of work's steps do under the piece: their figures are counted in its own. */}
-      <div ref={body} data-fold-body="" hidden={!open} className={cn(!technical && "ml-8 border-l-2 border-border sm:ml-10")}>
+      <div ref={body} data-fold-body="" hidden={!open} className={cn(!technical && "ml-3 border-l-2 border-border sm:ml-10")}>
         <InGroup.Provider value={section.includes}>
           <PartWords.Provider value={section.label}>{!empty && (open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
         </InGroup.Provider>
@@ -1332,7 +1339,7 @@ function GroupRow({ group }: { group: TimelineGroup }) {
         <div className={cn(ROW, "w-full px-4 py-3 sm:px-5")}>{summary}</div>
       )}
       {open && (
-        <ol aria-label={`Steps: ${group.title}`} className="ml-8 flex flex-col border-l-2 border-border sm:ml-10">
+        <ol aria-label={`Steps: ${group.title}`} className="ml-3 flex flex-col border-l-2 border-border sm:ml-10">
           <InGroup.Provider value>
             {group.items.map((item) => (
               <TimelineRow key={item.key} item={item} />
