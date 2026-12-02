@@ -312,7 +312,8 @@ describe("the shell on a phone", () => {
     expect(screen.getByRole("button", { name: /Where you are: Acme, then Build: a members’ locker booking app for the club/ })).toBeTruthy();
     const bar = screen.getByRole("navigation", { name: "Main" });
     expect(within(bar).getByRole("link", { name: "Home" })).toBeTruthy();
-    expect(within(bar).getByRole("button", { name: /^Talk/ })).toBeTruthy();
+    // Talk, once there is an organisation whose conversation it opens (with none it did nothing: the controls sweep).
+    expect(await within(bar).findByRole("button", { name: /^Talk/ })).toBeTruthy();
     expect(await within(bar).findByRole("link", { name: "Alerts: 3 unread notifications" })).toBeTruthy();
     expect(await within(bar).findByRole("link", { name: "Credits: 1,840 left" })).toBeTruthy();
     // The desktop's controls are not drawn: the mode and signing out live under More.
@@ -322,6 +323,38 @@ describe("the shell on a phone", () => {
     expect(within(more).getByRole("group", { name: "Mode" })).toBeTruthy();
     expect(within(more).getByRole("button", { name: "Sign out" })).toBeTruthy();
     expect(within(more).getByRole("link", { name: /Hiring/ })).toBeTruthy();
+  });
+
+  it("keeps the page still under a press that takes the focus from a field, so its first tap lands (the controls sweep)", async () => {
+    pretend(PHONE);
+    stub();
+    let laidOutAtClick: boolean | null = null;
+    renderWithStore(
+      <AppShell crumbs={[{ label: "Acme", href: "/" }, { label: "New idea" }]}>
+        <label>
+          The idea
+          <textarea />
+        </label>
+        <button type="button" onClick={() => (laidOutAtClick = document.querySelector("header")?.className.split(" ").includes("hidden") ?? null)}>
+          Not now
+        </button>
+      </AppShell>,
+    );
+    const field = screen.getByLabelText("The idea");
+    act(() => field.focus());
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-typing")).toBe(true));
+    // A tap: the focus moves to the button, then its click follows in the same task. The bar and header come back only
+    // after it, or the button would have moved from under the finger before the click.
+    const button = screen.getByRole("button", { name: "Not now" });
+    // Between the focus change and the click the browser runs its microtasks (where React draws a discrete update).
+    await act(async () => {
+      button.focus();
+      await Promise.resolve();
+      await Promise.resolve();
+      fireEvent.click(button);
+    });
+    expect(laidOutAtClick).toBe(true);
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-typing")).toBe(false));
   });
 
   it("steps the bar and the header aside while a field is typed into, and brings them back after (console-small 3)", async () => {
