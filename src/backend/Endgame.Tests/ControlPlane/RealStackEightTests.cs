@@ -1,6 +1,12 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Endgame.Infrastructure.Persistence;
+using Endgame.Infrastructure.Persistence.Migrations;
+using Endgame.Infrastructure.Persistence.Records;
+using Endgame.Infrastructure.Tenancy;
 using Endgame.Tests.Fixtures;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Endgame.Tests.ControlPlane;
 
@@ -78,5 +84,81 @@ public sealed class RealStackEightTests(PostgresServer postgres) : IAsyncLifetim
         var page = await ControlPlaneApp.Ok(owner.GetAsync($"/api/apps/{used}"));
         Assert.Equal(page["addresses"]!["subdomain"]!.GetValue<string>(), address);
         Assert.StartsWith("http", address, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// #28: Club Reading List's cap read "↑300 from Community" while its own child rows showed 1,500 and 600 — caps that can
+    /// never be reached. Each row carries the cap that holds it and where it is set, and a flag when its own is out of reach.
+    /// </summary>
+    [Fact]
+    public async Task Each_budget_row_says_the_cap_that_holds_it_and_flags_one_it_can_never_reach()
+    {
+        await owner.SetAsync(Division, "budget", "monthly_credits", 300m);
+        await owner.SetAsync(Tools, "budget", "monthly_credits", 1500m);
+        await owner.SetAsync($"{Division}/spare", "budget", "monthly_credits", 200m);
+        var lines = (await ControlPlaneApp.Ok(owner.GetAsync("/api/credits?scope=frostaura")))["budgets"]!.AsArray();
+        JsonNode Row(string scope, string level) => lines.Single(l => l!["scope"]!.GetValue<string>() == scope && l["level"]!.GetValue<string>() == level)!;
+
+        var tools = Row(Tools, "project");
+        Assert.Equal(1500m, tools["capCredits"]!.GetValue<decimal>());
+        Assert.Equal(300m, tools["effectiveCapCredits"]!.GetValue<decimal>());
+        Assert.Equal(Division, tools["effectiveCapFrom"]!.GetValue<string>());
+        Assert.True(tools["capUnreachable"]!.GetValue<bool>());
+
+        // An app with no cap of its own is held by the nearest smallest one above it.
+        var web = Row($"{Tools}/web", "app");
+        Assert.Null(web["capCredits"]);
+        Assert.Equal((300m, Division), (web["effectiveCapCredits"]!.GetValue<decimal>(), web["effectiveCapFrom"]!.GetValue<string>()));
+        Assert.False(web["capUnreachable"]!.GetValue<bool>());
+
+        // A cap under a larger one is its own, and reachable.
+        var spare = Row($"{Division}/spare", "project");
+        Assert.Equal(200m, spare["effectiveCapCredits"]!.GetValue<decimal>());
+        Assert.Null(spare["effectiveCapFrom"]);
+        Assert.False(spare["capUnreachable"]!.GetValue<bool>());
+    }
+
+    /// <summary>
+    /// #31: the real stack's Iris read "Last review, 6 days ago" over entries all "16 minutes ago": the fold sweep had stamped
+    /// every entry it kept with its own moment. The repair gives each the latest real change to it or to an entry folded into it.
+    /// </summary>
+    [Fact]
+    public async Task The_repair_gives_each_entry_the_sweep_restamped_its_true_time()
+    {
+        var iris = Guid.Parse((await ControlPlaneApp.Created(service.PostAsJsonAsync("/internal/employees", new { scope = "frostaura", name = "Iris", role = "Market researcher", modelTier = "research" })))["id"]!.GetValue<string>());
+        var added = DateTimeOffset.Parse("2026-11-27T02:05:12Z", System.Globalization.CultureInfo.InvariantCulture);
+        var folded = DateTimeOffset.Parse("2026-12-02T07:59:26Z", System.Globalization.CultureInfo.InvariantCulture);
+        var (kept, untouched, gone) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await using (var scope = app.Scope())
+        {
+            scope.ServiceProvider.GetRequiredService<TenantSession>().UseSystem();
+            var db = scope.ServiceProvider.GetRequiredService<EndgameDbContext>();
+            var org = await db.Organisations.Select(o => o.Id).SingleAsync();
+            EmployeeMemoryRecord Entry(Guid id, string title, DateTimeOffset created, DateTimeOffset updated) => new()
+            {
+                Id = id, OrganisationId = org, EmployeeId = iris, Title = title, Body = "From prior knowledge only.", Gist = title, Kind = "fact", CreatedAt = created, UpdatedAt = updated,
+            };
+            EmployeeMemoryChangeRecord Change(Guid memory, string action, string by, DateTimeOffset at, string detail = "{}") => new()
+            {
+                Id = Guid.NewGuid(), OrganisationId = org, EmployeeId = iris, MemoryId = memory, Action = action, By = by, DetailJson = detail, At = at,
+            };
+            db.EmployeeMemories.AddRange(
+                Entry(kept, "Looked for evidence people will pay: A cylinder fill log", added, folded),
+                Entry(untouched, "Looked for existing products: A cylinder fill log", added, added.AddMinutes(1)));
+            db.EmployeeMemoryChanges.AddRange(
+                Change(kept, "added", "employee", added),
+                Change(gone, "added", "employee", added.AddMinutes(7)),
+                Change(untouched, "added", "employee", added.AddMinutes(1)),
+                Change(kept, "merged", "platform", folded, $$"""{"from":[{"id":"{{gone}}","title":"t","body":"b"}],"why":"The same heading about the same place, kept once."}"""));
+            await db.SaveChangesAsync();
+            Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(MemoryTrueTimes.RepairSql));
+            // Run again, it changes nothing.
+            Assert.Equal(0, await db.Database.ExecuteSqlRawAsync(MemoryTrueTimes.RepairSql));
+        }
+
+        var entries = (await ControlPlaneApp.Ok(owner.GetAsync($"/api/employees/{iris}/memory"))).AsArray();
+        DateTimeOffset Updated(Guid id) => entries.Single(e => e!["id"]!.GetValue<string>() == id.ToString())!["updatedAt"]!.GetValue<DateTimeOffset>();
+        Assert.Equal(added.AddMinutes(7), Updated(kept));
+        Assert.Equal(added.AddMinutes(1), Updated(untouched));
     }
 }

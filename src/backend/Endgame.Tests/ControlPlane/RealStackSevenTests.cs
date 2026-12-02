@@ -352,6 +352,9 @@ public sealed class RealStackSevenTests(PostgresServer postgres) : IAsyncLifetim
         var gap = entries.Single(e => e!["title"]!.GetValue<string>().StartsWith("Looked for what", StringComparison.Ordinal))!;
         Assert.Equal(3, gap["times"]!.GetValue<int>());
         Assert.Equal("Posts are chronological and search is weak. Non-members cannot see the group's posts.", gap["body"]!.GetValue<string>());
+        // Real-stack review 8, #31: folding entries kept from before is housekeeping, not news. The entry keeps the time of the
+        // latest of the entries it holds, never the moment of the sweep ("Last review, 6 days ago" over changes "16 minutes ago").
+        Assert.Equal(at.AddMinutes(2), gap["updatedAt"]!.GetValue<DateTimeOffset>(), TimeSpan.FromMilliseconds(1));
         var log = (await ControlPlaneApp.Ok(owner.GetAsync($"/api/employees/{iris}/memory/changes"))).AsArray();
         Assert.Contains(log, c => c!["action"]!.GetValue<string>() == "merged" && c["by"]!.GetValue<string>() == "platform");
     }

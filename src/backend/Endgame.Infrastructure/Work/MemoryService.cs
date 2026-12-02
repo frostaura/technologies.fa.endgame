@@ -480,7 +480,9 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
                     into.Times = Math.Max(1, into.Times) + Math.Max(1, other.Times);
                 }
 
-                into.UpdatedAt = now;
+                // Folding is housekeeping, not news: the entry keeps the time of the latest entry it now holds, never the sweep's
+                // (real-stack review 8, #31 — every entry of Iris's memory read "16 minutes ago" after the sweep folded them).
+                into.UpdatedAt = from.Select(f => f.UpdatedAt).Append(into.UpdatedAt).Max();
                 db.EmployeeMemories.RemoveRange(from);
                 db.EmployeeMemoryChanges.Add(Change(into, MemoryActions.Merged, MemoryActors.Platform, null, null, new JsonObject
                 {
