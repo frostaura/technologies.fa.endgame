@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { dispatch } from "./index";
-import { buildWorld } from "../world/scenarios";
+import { buildWorld, SCENARIOS } from "../world/scenarios";
+import "../host";
 import "../world/scenarios.s3";
 import type { AppDetail, Tree } from "@/store/types";
 import type { World } from "./world";
+import { operatorOrganisationView, treeView } from "./views";
 
 /**
  * Round nine as the fake control plane mirrors it: what the control plane decides once, said the same in every place that
@@ -51,5 +53,23 @@ describe("what can be spent, said as the sum of what is shown (real-stack 8 #45)
       if (line.capUnreachable) expect(line.effectiveCapCredits).toBeLessThan(line.capCredits ?? 0);
       if (line.effectiveCapFrom) expect(c.budgets.find((l) => l.scope === line.effectiveCapFrom && l.level !== "employee")?.capCredits).toBe(line.effectiveCapCredits);
     }
+  });
+});
+
+describe("God mode and home count the same apps (console-small 8 #38)", () => {
+  it("in every scenario, every organisation's app count on God mode is the one its own home's summary says", () => {
+    expect(SCENARIOS.size).toBeGreaterThan(50);
+    const off: string[] = [];
+    for (const name of SCENARIOS.keys()) {
+      const w = buildWorld(name, "owner").world;
+      for (const o of w.organisations) {
+        const owner = w.memberships.find((m) => m.path === o.slug && m.role === "owner")?.userId ?? "";
+        const summary = treeView(w, owner, o.slug).organisation?.summary ?? "";
+        const home = Number(/(\d+) apps?\b/.exec(summary)?.[1] ?? NaN);
+        const god = operatorOrganisationView(w, o.slug).apps;
+        if (owner && home !== god) off.push(`${name} ${o.slug}: home ${home}, God mode ${god}`);
+      }
+    }
+    expect(off).toEqual([]);
   });
 });

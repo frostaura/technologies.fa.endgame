@@ -84,7 +84,9 @@ export function HomeView() {
     if (tree && !selectable(tree, s.scope)) return;
     dispatch(selected(s));
   };
-  const crumbs: Crumb[] = crumbsFor(tree, selection, select);
+  // A tree that cannot be read still says whose home this is: the organisation the person is in, so a phone's header keeps
+  // "Northwind" over the failure rather than an empty bar.
+  const crumbs: Crumb[] = view.kind === "failed" && me.data?.organisation ? [{ label: me.data.organisation.name }] : crumbsFor(tree, selection, select);
   const hasOrg = !!tree?.organisation;
   const activeSelection = tree && hasOrg ? (selection ?? home) : null;
 
@@ -135,7 +137,9 @@ export function HomeView() {
 function crumbsFor(tree: Tree | null, selection: Selection | null, select: (s: Selection) => void): Crumb[] {
   const org = tree?.organisation;
   if (!tree || !org) return [];
-  if (!selection || selection.kind === "organisation") return [{ label: org.name }, { label: "Whole organisation" }];
+  // At the organisation the trail is the organisation alone: "Whole organisation" after it named the same place twice (round
+  // nine, console-desktop 8 #13).
+  if (!selection || selection.kind === "organisation") return [{ label: org.name }];
   const parts = selection.scope.split("/");
   return selection.trail.map((label, i) => {
     const isEmployee = selection.kind === "employee" && i === selection.trail.length - 1;
@@ -222,7 +226,7 @@ function Organisation({
             white (desktop 7). */}
         <div data-org-body="" className="flex flex-col gap-5 max-sm:gap-4 page-split:flex-row page-split:items-end page-split:justify-between page-split:gap-10">
         {!empty && figures.length > 0 && (
-          <div data-org-figures="" className="max-w-4xl page-split:min-w-0 page-split:flex-1">
+          <div data-org-figures="" className="page-split:min-w-0 page-split:flex-1">
             <StatRow cols={figureColumns(figures.length)} label={`${summary.name} in figures`} className={cn(
                 // On a phone one grid of thirds, so a second row of two starts under the first row's columns, not on halves of
                 // its own (console-small 8).

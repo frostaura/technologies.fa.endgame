@@ -123,6 +123,19 @@ describe("HomeView", () => {
     expect(screen.queryByText("Name your organisation, then describe your first idea.")).toBeNull();
   });
 
+  it("keeps the organisation in the trail when the tree cannot be read, and names it once at the top (round nine)", async () => {
+    stub(problem(500, "The tree could not be read"));
+    renderWithStore(<HomeView />);
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Where you are" }).textContent).toBe(ME.organisation.name));
+    cleanup();
+    stub(json(TREE));
+    renderWithStore(<HomeView />);
+    await screen.findByRole("region", { name: "Organisation chart" });
+    // The organisation alone: never "Acme / Whole organisation", the same place named twice.
+    expect(screen.getByRole("navigation", { name: "Where you are" }).textContent).toBe("Acme");
+  });
+
   it("tells an operator once that an organisation named in the address does not exist, never asking again and again", async () => {
     window.history.replaceState(null, "", "/?organisation=nowhere");
     const api = stubApi({

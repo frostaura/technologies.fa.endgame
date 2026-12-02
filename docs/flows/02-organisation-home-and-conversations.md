@@ -91,7 +91,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Steps:**
   1. The header shows:
      - the mark ("Endgame" beside it from 1,280 px wide);
-     - the breadcrumb "{organisation} / Whole organisation", in the bar from 1,536 px wide and on its own row beneath it below that;
+     - the breadcrumb "{organisation}" (the organisation alone: a level below it adds its own name), in the bar from 1,536 px wide and on its own row beneath it below that;
      - the "Normal" / "Technical" switch, from 1,100 px wide;
      - the organisation switcher **"Working in"**, always in the bar, for someone in two or more organisations (ID-09);
      - the balance: a neutral chip reading **"Credits"**, the figure and a small status dot, which links to `/credits`, is read out as "{n} credits left" and polls every 30 seconds;
@@ -180,7 +180,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Needs:** at least one division exists (otherwise there is nothing to select and no conversation).
 - **Level:** Foundation · **Learn first:** ORG-04 · **What you learn:** the selection is "where you are": the breadcrumb, the conversation and the shortcuts all follow it.
 - **Steps:**
-  1. On load, the selection is the whole organisation. The breadcrumb reads "{organisation} / Whole organisation" and the conversation "Talking to {organisation}".
+  1. On load, the selection is the whole organisation. The breadcrumb reads "{organisation}" alone, the band names it, and the conversation reads "Talking to {organisation}". If the tree cannot be read, the breadcrumb still names the organisation, so a phone's header keeps it over the failure.
   2. The person selects one of:
      - a division header (the letter badge and name);
      - a project card's name;

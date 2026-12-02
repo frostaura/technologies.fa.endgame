@@ -145,7 +145,7 @@ test("the academy bridge: ready, goto, highlight, act to step-done, clock, reset
 
   await send("g1", "goto", { route: "/", persona: "owner", scenario: "established" });
   await reply("goto:g1");
-  await send("h1", "highlight", { text: "Whole organisation", note: "On load the selection is the whole organisation." });
+  await send("h1", "highlight", { selector: "[data-org-head]", note: "On load the selection is the whole organisation." });
   await reply("highlight:h1");
   await expect(frame.locator("[data-demo-spotlight]")).toHaveCount(1);
 
