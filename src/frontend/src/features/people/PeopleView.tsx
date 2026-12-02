@@ -322,7 +322,7 @@ function MemberRow({
           lines beside 180 px of nothing (console-desktop 8 #21); the columns still stand where the people table's do. */}
       <Cell col="since" className={variant === "invitation" && !actionShown ? "col-span-2" : undefined}>
         {/* The column says "Since"; the cell is the date alone (real-stack 6 #39, console-small 6 #24). */}
-        <span className="text-sm text-ink-muted">{member.hasPasskey ? formatDate(member.grantedAt) : pendingLine(member.invitationExpiresAt)}</span>
+        <span className="text-sm text-ink-muted" data-pending-for={member.hasPasskey ? undefined : member.displayName}>{member.hasPasskey ? formatDate(member.grantedAt) : pendingLine(member.invitationExpiresAt)}</span>
       </Cell>
       {(variant === "member" || actionShown) && (
       <Cell col="action">

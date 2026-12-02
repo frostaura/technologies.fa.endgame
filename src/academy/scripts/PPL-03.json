@@ -140,7 +140,7 @@
         }
       ],
       "highlight": {
-        "text": "their code works until 9 Dec 2026",
+        "selector": "[data-pending-for=\"Sam Okafor\"]",
         "note": "Sam's row: no passkey yet, and the day the code stops working."
       }
     }
