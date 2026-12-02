@@ -396,7 +396,8 @@ for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 13
     const name = await page.getByRole("heading", { level: 1 }).boundingBox();
     expect(button && name && button.y < name.y + name.height, "New idea is not on the name's row").toBe(true);
     expect(button && card && card.x + card.width - (button.x + button.width), "New idea is not at the card's right").toBeLessThan(48);
-    expect(button && figures[0] && button.y + button.height <= (await band.boundingBox())!.y + 1, "New idea sits beside or under the figures").toBe(true);
+    const row = await band.boundingBox();
+    expect(button && row && button.y + button.height <= row.y + 1, "New idea sits beside or under the figures").toBe(true);
     await expect(band.getByText("Credits", { exact: true })).toHaveCount(0);
   });
 
