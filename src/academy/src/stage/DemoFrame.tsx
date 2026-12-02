@@ -97,7 +97,7 @@ export function DemoFrame({
     // The learner moved to another step: the ring and number of the step before come off at once, and
     // whatever it is still playing finishes with no motion — sent now, not after it in the queue, so a
     // caption is never shown over the step before's ring (visual review 7, frame #1).
-    if (gen > 1) void b.send("interrupt").catch(() => undefined);
+    if (gen > 1) b.interrupt();
     queue.current = queue.current.then(async () => {
       setBusy(true);
       let found = true;
