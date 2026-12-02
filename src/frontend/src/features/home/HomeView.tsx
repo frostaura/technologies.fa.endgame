@@ -258,8 +258,9 @@ function Organisation({
         )}
       </section>
 
-      {/* What waits is the whole organisation's (an item says no place of its own): below the top it says so (desktop 2). */}
-      <NeedsYouStrip items={tree.needsYou} canAct={starts} across={isRootSelected ? null : org.name} />
+      {/* Below the top, what waits is what waits at the place chosen and beneath it: every need says where it waits (desktop 2).
+          From a control plane that does not say, the whole organisation's, said so. */}
+      <NeedsYouStrip {...waitingAt(tree, isRootSelected ? null : at)} canAct={starts} />
 
       <ManageLinks tree={tree} selection={at} home={root} />
 
@@ -338,14 +339,26 @@ function needHref(item: NeedsYou): string {
   }
 }
 
-function NeedsYouStrip({ items, canAct = true, across = null }: { items: NeedsYou[]; canAct?: boolean; across?: string | null }) {
+/**
+ * What home shows as waiting at a place: at the top, everything; below it, what waits at the place and beneath it, by each
+ * need's own `scope` (desktop 7 #2) — or, from a control plane whose needs do not say where they wait, everything, labelled
+ * "Needs you across {organisation}".
+ */
+export function waitingAt(tree: Tree, at: Selection | null): { items: NeedsYou[]; across: string | null; here: string | null } {
+  const org = tree.organisation;
+  if (!at || !org) return { items: tree.needsYou, across: null, here: null };
+  if (tree.needsYou.some((n) => !n.scope)) return { items: tree.needsYou, across: org.name, here: null };
+  return { items: tree.needsYou.filter((n) => !!n.scope && covers(at.scope, n.scope)), across: null, here: at.trail[at.trail.length - 1] ?? null };
+}
+
+function NeedsYouStrip({ items, canAct = true, across = null, here = null }: { items: NeedsYou[]; canAct?: boolean; across?: string | null; here?: string | null }) {
   const technical = useAppSelector((st) => st.ui.mode) === "technical";
   const phone = useViewport() === "phone";
   if (items.length === 0) {
     return (
       <p data-state="empty" className={cn("flex items-center gap-2 text-success-text", RISE, stagger(1))}>
         <Icon name="health" />
-        Nothing needs you right now: no verdict, approval or hire is waiting, and no one is idle.
+        {here ? `Nothing in ${here} needs you right now: no verdict, approval or hire waits here, and no one here is idle.` : "Nothing needs you right now: no verdict, approval or hire is waiting, and no one is idle."}
       </p>
     );
   }

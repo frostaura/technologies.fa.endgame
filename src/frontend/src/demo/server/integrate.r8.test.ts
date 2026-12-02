@@ -99,3 +99,23 @@ describe("hires name their place and are settled as they were asked (real-stack 
     expect(world.hires.find((h) => h.id === lark.id)?.status).toBe("proposed");
   });
 });
+
+describe("an app's page says whether it can be deleted, and where its idle minutes come from (console-small 15, real-stack 11)", () => {
+  it("answers deletable as the delete would, and the default idle minutes as set nowhere", async () => {
+    const { world } = buildWorld("default", "owner");
+    const rota = await call<{ deletable: boolean; idleMinutesSetAt: string | null; idleMinutes: number }>(world, "GET", `apps/${IDS.shiftRota}`);
+    expect(rota.deletable).toBe(false);
+    const own = world.apps.find((a) => a.id === IDS.shiftRota);
+    if (!own) throw new Error("Shift Rota");
+    own.idleMinutes = 30;
+    expect((await call<{ idleMinutesSetAt: string | null }>(world, "GET", `apps/${IDS.shiftRota}`)).idleMinutesSetAt).toBe(own.path);
+  });
+});
+
+describe("a verdict refused over a red line is worded as the refusal at its source (console-desktop 8)", () => {
+  it("titles the default world's refused idea so", async () => {
+    const { world } = buildWorld("default", "owner");
+    const feed = await call<NotificationFeed>(world, "GET", "notifications?organisation=northwind");
+    expect(feed.notifications.some((n) => n.kind === "verdict" && n.title.startsWith("Refused over a red line: Track where staff go"))).toBe(true);
+  });
+});

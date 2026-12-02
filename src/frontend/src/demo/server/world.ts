@@ -438,3 +438,14 @@ export function setting(world: World, path: string, key: string): DemoSetting | 
   }
   return found;
 }
+
+/** `TreeService.DeleteAsync`'s restricting keys: a node with anything beneath it, work, people, spending or history cannot be deleted. */
+export function attachedTo(world: World, path: string): boolean {
+  const beneath = world.nodes.some((n) => n.path !== path && within(n.path, path));
+  const work = world.runs.some((r) => within(r.run.scope, path)) || world.ideas.some((i) => i.scope !== null && within(i.scope, path)) || world.tasks.some((t) => within(t.scope, path));
+  const people = world.employees.some((e) => within(e.scope, path));
+  const money = world.spend.some((s) => within(s.path, path) && s.ai + s.hosting > 0);
+  const app = appAt(world, path);
+  const history = app ? (world.versions[app.id] ?? []).length > 0 : false;
+  return beneath || work || people || money || history;
+}

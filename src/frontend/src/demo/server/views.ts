@@ -2,7 +2,7 @@ import type { AppDetail, AppHealth, AppPaused, BudgetLine, Credits, Idea, Me, Me
 import { formatCredits } from "@/lib/format";
 import { highestIn, homeOrganisation, roleAt } from "./access";
 import { ideaState } from "./tryAgain";
-import { DEFAULT_PRICING, appAt, chain, levelOf, node, orgOf, organisation, spentBelow, within, type DemoApp, type DemoNotification, type DemoUser, type World } from "./world";
+import { DEFAULT_PRICING, appAt, attachedTo, chain, levelOf, node, orgOf, organisation, spentBelow, within, type DemoApp, type DemoNotification, type DemoUser, type World } from "./world";
 
 /**
  * The control plane's views, built from the world: what `ConsoleViews.cs` and the endpoint files
@@ -215,12 +215,12 @@ function needsYou(world: World, org: string): NeedsYou[] {
   const out: NeedsYou[] = [];
   for (const i of world.ideas) {
     if (i.status !== "verdict" || !i.verdict || orgOf(world.runs.find((r) => r.run.id === i.runId)?.run.scope ?? org) !== org) continue;
-    out.push({ kind: "verdict", id: i.id, ideaId: i.id, title: i.title, verdict: i.verdict.outcome, detail: i.verdict.summary });
+    out.push({ kind: "verdict", id: i.id, ideaId: i.id, title: i.title, verdict: i.verdict.outcome, detail: i.verdict.summary, scope: i.scope ?? world.runs.find((r) => r.run.id === i.runId)?.run.scope ?? org });
   }
   for (const a of world.approvals) {
     const r = world.runs.find((x) => x.run.id === a.runId);
     if (a.answer || !r || orgOf(r.run.scope) !== org) continue;
-    out.push({ kind: "approval", id: a.id, runId: a.runId, approvalId: a.id, title: a.title, detail: a.detail, technical: a.technical ?? null });
+    out.push({ kind: "approval", id: a.id, runId: a.runId, approvalId: a.id, title: a.title, detail: a.detail, technical: a.technical ?? null, scope: r.run.scope });
   }
   const questions = hireQuestions(world, org);
   for (const h of world.hires) {
@@ -229,7 +229,7 @@ function needsYou(world: World, org: string): NeedsYou[] {
   }
   for (const e of world.employees) {
     if (!e.idle.flagged || e.status === "released" || orgOf(e.scope) !== org) continue;
-    out.push({ kind: "idle", id: `idle-${e.id}`, employeeId: e.id, title: `${e.name} has had no work for ${e.idle.afterDays} days`, detail: "Keep them on, give them work, or release them; released employees keep their memory archived." });
+    out.push({ kind: "idle", id: `idle-${e.id}`, employeeId: e.id, title: `${e.name} has had no work for ${e.idle.afterDays} days`, detail: "Keep them on, give them work, or release them; released employees keep their memory archived.", scope: e.scope });
   }
   return out;
 }
@@ -278,9 +278,29 @@ export function appView(world: World, a: DemoApp): AppDetail {
     version: a.version,
     publishedAt: a.publishedAt,
     idleMinutes: a.idleMinutes,
+    idleMinutesSetAt: idleSetAt(world, a),
     paused: pausedOf(a),
     notBuilt: notBuiltOf(world, a),
+    // `TreeService.DeletableAsync`: the delete the page would ask for, as the database would answer it.
+    deletable: !attachedTo(world, a.path),
   };
+}
+
+/** `DEFAULT_IDLE_MINUTES` (`TreeService.DefaultIdleMinutes`). */
+const DEFAULT_IDLE_MINUTES = 15;
+
+/**
+ * Where an app's idle minutes were set (`PublicAppView.IdleMinutesSetAt`): the nearest level above that set the value it has,
+ * the app itself when it differs from that, or null for the default nobody set (real-stack 7 #11).
+ */
+function idleSetAt(world: World, a: DemoApp): string | null {
+  const above = chain(a.path)
+    .filter((p) => p !== a.path)
+    .reverse()
+    .map((p) => world.settings.find((s) => s.path === p && s.key === "sleep.idle_minutes"))
+    .find((s) => !!s);
+  if (above && Number(above.value) === a.idleMinutes) return above.path;
+  return a.idleMinutes === DEFAULT_IDLE_MINUTES && !above ? null : a.path;
 }
 
 /** A month of hosting for one way of running, in credits at the given prices (`PricingService`). */

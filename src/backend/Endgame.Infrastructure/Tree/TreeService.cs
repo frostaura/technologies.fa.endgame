@@ -216,16 +216,7 @@ public sealed class TreeService(
         await session.ApplyAsync(db, cancellationToken);
         try
         {
-            // Settings, budgets and grants set on the node itself go with it.
-            await db.CascadeEntries.Where(e => e.OrganisationId == scope.OrganisationId && e.DivisionId == scope.DivisionId && e.ProjectId == scope.ProjectId && e.AppId == scope.AppId).ExecuteDeleteAsync(cancellationToken);
-            await db.Memberships.Where(m => m.OrganisationId == scope.OrganisationId && m.DivisionId == scope.DivisionId && m.ProjectId == scope.ProjectId && m.AppId == scope.AppId).ExecuteDeleteAsync(cancellationToken);
-            var removed = scope.Level switch
-            {
-                NodeLevel.Organisation => await db.Organisations.Where(o => o.Id == scope.OrganisationId).ExecuteDeleteAsync(cancellationToken),
-                NodeLevel.Division => await db.Divisions.Where(d => d.OrganisationId == scope.OrganisationId && d.Id == scope.DivisionId).ExecuteDeleteAsync(cancellationToken),
-                NodeLevel.Project => await db.Projects.Where(p => p.OrganisationId == scope.OrganisationId && p.Id == scope.ProjectId).ExecuteDeleteAsync(cancellationToken),
-                _ => await db.Apps.Where(a => a.OrganisationId == scope.OrganisationId && a.Id == scope.AppId).ExecuteDeleteAsync(cancellationToken),
-            };
+            var removed = await RemoveAsync(scope, cancellationToken);
             if (removed == 0)
             {
                 throw EndgameProblem.NotFound($"The scope '{scope.Path}'");
@@ -238,6 +229,44 @@ public sealed class TreeService(
             await transaction.RollbackAsync(cancellationToken);
             throw EndgameProblem.Conflict($"'{scope.Path}' still has children, work or credit history attached. Archive it instead (status: archived).");
         }
+    }
+
+    /// <summary>
+    /// Whether <see cref="DeleteAsync"/> would succeed now: the same delete, tried and always rolled back, so the console offers
+    /// Delete only when it can succeed and never confirms one the database then refuses (console-small 15). The database's own
+    /// restricting keys decide, exactly as they do for the delete itself.
+    /// </summary>
+    public async Task<bool> DeletableAsync(ResolvedScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await session.ApplyAsync(db, cancellationToken);
+        try
+        {
+            return await RemoveAsync(scope, cancellationToken) > 0;
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            return false;
+        }
+        finally
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>The node and what is set on it (settings, budgets, grants, which go with it); how many nodes were removed.</summary>
+    private async Task<int> RemoveAsync(ResolvedScope scope, CancellationToken cancellationToken)
+    {
+        await db.CascadeEntries.Where(e => e.OrganisationId == scope.OrganisationId && e.DivisionId == scope.DivisionId && e.ProjectId == scope.ProjectId && e.AppId == scope.AppId).ExecuteDeleteAsync(cancellationToken);
+        await db.Memberships.Where(m => m.OrganisationId == scope.OrganisationId && m.DivisionId == scope.DivisionId && m.ProjectId == scope.ProjectId && m.AppId == scope.AppId).ExecuteDeleteAsync(cancellationToken);
+        return scope.Level switch
+        {
+            NodeLevel.Organisation => await db.Organisations.Where(o => o.Id == scope.OrganisationId).ExecuteDeleteAsync(cancellationToken),
+            NodeLevel.Division => await db.Divisions.Where(d => d.OrganisationId == scope.OrganisationId && d.Id == scope.DivisionId).ExecuteDeleteAsync(cancellationToken),
+            NodeLevel.Project => await db.Projects.Where(p => p.OrganisationId == scope.OrganisationId && p.Id == scope.ProjectId).ExecuteDeleteAsync(cancellationToken),
+            _ => await db.Apps.Where(a => a.OrganisationId == scope.OrganisationId && a.Id == scope.AppId).ExecuteDeleteAsync(cancellationToken),
+        };
     }
 
     /// <summary>Dock reports a new running version of an app.</summary>

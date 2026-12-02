@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useGetIdeaQuery, useGetNotificationsQuery, useMarkAllReadMutation, useMarkReadMutation } from "@/store/api";
 import type { NotificationItem } from "@/store/types";
-import { byDay, isRecovered, needsYouNow, notificationHref, notificationLines, noticeOrder, noticeTime, PHONE_PAGE, phoneShown, recoveredLine, refusalTitle, settledLabel } from "./notificationModel";
+import { byDay, isRecovered, isRefusal, needsYouNow, notificationHref, notificationLines, noticeOrder, noticeTime, PHONE_PAGE, phoneShown, recoveredLine, refusalTitle, settledLabel } from "./notificationModel";
 import { NOTIFICATIONS_POLL_MS } from "./useUnread";
 
 /** The feed of what needs the person, newest first: each links to what it is about, and can be marked read. */
@@ -122,8 +122,10 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
   const [markRead] = useMarkReadMutation();
   const [problem, setProblem] = useState<string | null>(null);
   // A verdict research refused over a red line has nothing to decide: it is worded and tagged as the refusal (desktop 8).
-  const idea = useGetIdeaQuery(item.subject?.id ?? "", { skip: item.kind !== "verdict" || item.subject?.kind !== "idea" || item.resolved }).data;
-  const refused = !!idea?.redLine;
+  // The control plane words it as a refusal at its source; only a notice from before that asks the idea.
+  const atSource = isRefusal(item);
+  const idea = useGetIdeaQuery(item.subject?.id ?? "", { skip: atSource || item.kind !== "verdict" || item.subject?.kind !== "idea" || item.resolved }).data;
+  const refused = atSource || !!idea?.redLine;
   const said = notificationLines(item);
   const lines = refused ? { ...said, kind: "Refused", title: refusalTitle(said.title) } : said;
   // An answered notice is settled: its title already says what happened, so it is never new and has nothing to mark (D40).

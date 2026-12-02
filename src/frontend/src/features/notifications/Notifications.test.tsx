@@ -361,5 +361,7 @@ describe("one order in the bell and on the page (desktop 8, small 3, real-stack 
   });
   it("words a red-line refusal as a refusal", () => {
     expect(refusalTitle("A verdict is waiting: Track where staff go")).toBe("Refused over a red line: Track where staff go");
+    // Worded so at the source, it is kept as it is, never "Refused over a red line: Refused over…".
+    expect(refusalTitle("Refused over a red line: Track where staff go")).toBe("Refused over a red line: Track where staff go");
   });
 });

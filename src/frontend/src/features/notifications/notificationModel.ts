@@ -268,7 +268,18 @@ export function noticeOrder<T extends Pick<NotificationItem, "severity" | "resol
   return [...now, ...items.filter((n) => !needsYouNow(n)).sort(newest)];
 }
 
-/** A verdict research refused over a red line: worded and tagged as the refusal it is, never "A verdict is waiting" (desktop 8). */
+/** The control plane's title for a verdict research refused over a red line (`NotificationService.RefusedPrefix`). */
+export const REFUSED_PREFIX = "Refused over a red line: ";
+
+/** Whether the control plane worded a notice as a red-line refusal at its source. */
+export function isRefusal(n: Pick<NotificationItem, "kind" | "title">): boolean {
+  return n.kind === "verdict" && n.title.startsWith(REFUSED_PREFIX);
+}
+
+/**
+ * A verdict research refused over a red line: worded and tagged as the refusal it is, never "A verdict is waiting" (desktop 8).
+ * The control plane words it so; a notice raised before it did is worded here.
+ */
 export function refusalTitle(title: string): string {
-  return `Refused over a red line: ${title.replace(/^A verdict is waiting: /, "")}`;
+  return title.startsWith(REFUSED_PREFIX) ? title : `${REFUSED_PREFIX}${title.replace(/^A verdict is waiting: /, "")}`;
 }

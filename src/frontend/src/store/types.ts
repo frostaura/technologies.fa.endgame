@@ -161,11 +161,15 @@ export interface TreeDivision {
   archived?: boolean;
 }
 
+/**
+ * What waits on a person. Every kind carries `scope`, the path where it waits (null from an older control plane), so home
+ * shows only what waits at the place chosen (console-desktop 7 #2).
+ */
 export type NeedsYou =
-  | { kind: "verdict"; id: string; ideaId: string; title: string; verdict: VerdictOutcome; detail: string | null }
-  | { kind: "approval"; id: string; runId: string; approvalId: string; title: string; detail: string | null; technical?: string | null }
+  | { kind: "verdict"; id: string; ideaId: string; title: string; verdict: VerdictOutcome; detail: string | null; scope?: string | null }
+  | { kind: "approval"; id: string; runId: string; approvalId: string; title: string; detail: string | null; technical?: string | null; scope?: string | null }
   | { kind: "hire"; id: string; hireId: string; title: string; detail: string | null; scope: string; expectedMonthlyCredits: number }
-  | { kind: "idle"; id: string; employeeId: string; title: string; detail: string | null };
+  | { kind: "idle"; id: string; employeeId: string; title: string; detail: string | null; scope?: string | null };
 
 export interface Tree {
   generatedAt: string;
@@ -521,8 +525,12 @@ export interface AppDetail {
   publishedAt: string | null;
   /** Minutes idle before it sleeps. */
   idleMinutes: number;
+  /** The path of the level that set `idleMinutes`; null when it is the default (real-stack 7 #11). */
+  idleMinutesSetAt?: string | null;
   paused?: AppPaused | null;
   notBuilt?: NotBuilt | null;
+  /** Whether deleting it would succeed now: the control plane's own answer; null from an older one (console-small 15). */
+  deletable?: boolean | null;
 }
 
 /** One running choice's monthly figure and what it assumes. */

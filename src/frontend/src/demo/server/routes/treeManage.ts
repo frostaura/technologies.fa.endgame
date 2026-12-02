@@ -3,7 +3,7 @@ import { me, requireRole, scopeOf } from "../access";
 import { ADAPTERS, KINDS, below, effective, setHere, type Kind } from "../cascade";
 import { area, conflict, created, forbidden, invalid, noContent, notFound, ok, str } from "../http";
 import { notEnoughHistory } from "../mutations";
-import { appAt, chain, levelOf, node, organisation, uuidFor, within, type DemoNode, type World } from "../world";
+import { appAt, attachedTo, chain, levelOf, node, organisation, uuidFor, type DemoNode, type World } from "../world";
 
 /**
  * `TreeEndpoints.cs`, its managing half (lane B's screens): creating, renaming, archiving,
@@ -94,15 +94,6 @@ function validate(world: World, scope: string, kind: Kind, key: string, value: u
 }
 
 /** What hangs off a node, so it cannot be deleted (`TreeService.DeleteAsync`'s restricting keys). */
-function attached(world: World, path: string): boolean {
-  const beneath = world.nodes.some((n) => n.path !== path && within(n.path, path));
-  const work = world.runs.some((r) => within(r.run.scope, path)) || world.ideas.some((i) => i.scope !== null && within(i.scope, path)) || world.tasks.some((t) => within(t.scope, path));
-  const people = world.employees.some((e) => within(e.scope, path));
-  const money = world.spend.some((s) => within(s.path, path) && s.ai + s.hosting > 0);
-  const app = appAt(world, path);
-  const history = app ? (world.versions[app.id] ?? []).length > 0 : false;
-  return beneath || work || people || money || history;
-}
 
 const nodeRoutes = Object.fromEntries(
   (["divisions", "projects", "apps"] as const).flatMap((plural) => {
@@ -178,7 +169,7 @@ const changeRoutes = Object.fromEntries(
         (req, { world }) => {
           const n = findNode(world, level, req.params.id ?? "");
           requireRole(world, n.path, DELETE[level]);
-          if (attached(world, n.path)) throw conflict(`'${n.path}' still has children, work or credit history attached. Archive it instead (status: archived).`);
+          if (attachedTo(world, n.path)) throw conflict(`'${n.path}' still has children, work or credit history attached. Archive it instead (status: archived).`);
           world.nodes = world.nodes.filter((x) => x.path !== n.path);
           world.apps = world.apps.filter((a) => a.path !== n.path);
           world.memberships = world.memberships.filter((m) => m.path !== n.path);

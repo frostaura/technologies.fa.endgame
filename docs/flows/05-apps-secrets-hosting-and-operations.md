@@ -109,7 +109,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Needs:** Builder.
 - **Level:** Advanced · **Learn first:** APP-04 · **What you learn:** a sleeping app costs least, and how soon it sleeps is yours to choose.
 - **Steps:**
-  1. Under the running choices, **"Sleeps after this many idle minutes"** holds the current value, with "From 1 to 1,440 (a day)."
+  1. Under the running choices, **"Sleeps after this many idle minutes"** holds the current value, with "From 1 to 1,440 (a day)." Beside it, where the value comes from, as autonomy and secrets say it: "Set here", "From {level}" for a level above, or "The default" (real-stack 11).
   2. Type a number and press **"Save"**, on the field's own row. "It sleeps after <n> idle minutes now." appears under the field and its button, with the hint "From 1 to 1,440 (a day)."
 - **You know it worked when:** the message shows, and "Underneath" in technical mode reads the new value.
 - **Variations and refusals:**
@@ -272,7 +272,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Level:** Advanced · **Learn first:** TREE-09 · **What you learn:** an app that has run is archived, not deleted.
 - **Steps:** as TREE-09. Once deleted the org chart opens.
 - **You know it worked when:** the app is gone from the chart.
-- **Variations and refusals:** an app that holds anything the page can see — published versions, the work building it or that tried to, this month's spending — shows **"Delete <App>"** off, with "Only an empty app can be deleted, and <App> holds … Archive it instead to stop it being served." beside it, so a delete is never confirmed and then refused. Anything else the control plane still refuses is shown with **"Archive it instead"**. MCP has no delete tool.
+- **Variations and refusals:** an app the control plane says cannot be deleted now (`deletable`, the delete tried and rolled back) — published versions, the work building it or that tried to, this month's spending, or any other work or credit history — shows **"Delete <App>"** off, with "Only an empty app can be deleted, and <App> holds … Archive it instead to stop it being served." beside it, so a delete is never confirmed and then refused. Anything else the control plane still refuses is shown with **"Archive it instead"**. MCP has no delete tool.
 - **Where:** `AppManage.tsx`, `NodeControls.tsx` (DeleteNode); `DELETE /api/apps/{id}`.
 - **Reachable from:** UI; API.
 - **Covered by tests:** `ManageView.test.tsx` ("shows the refusal to delete what has history, and archives it instead", "asks before deleting an app in plain English: an app, not a app").

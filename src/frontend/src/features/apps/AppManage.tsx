@@ -11,7 +11,9 @@ import { filled, Input } from "@/components/ui/field";
 import { formatCredits, plural } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { navigate, paths } from "@/lib/router";
-import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
+import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
+import { Badge } from "@/components/ui/badge";
+import { scopeName } from "../workforce/workforceModel";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { api, useGetCascadeQuery, useRemoveCascadeMutation, useRepublishAppMutation, useSetCascadeMutation, useUpdateAppSettingsMutation } from "@/store/api";
 import type { AppDetail, CascadeValue, RestoreResult } from "@/store/types";
@@ -204,6 +206,27 @@ function Limit({
   );
 }
 
+/**
+ * Where the idle minutes come from, as autonomy and secrets say it (real-stack 7 #11): "Set here", "From {place}" for a level
+ * above, or "The default" — so 20 on one app and 30 on another are never two numbers with no source.
+ */
+function IdleSource({ app }: { app: AppDetail }) {
+  const tree = useActiveTree().data;
+  if (app.idleMinutesSetAt === undefined) return null;
+  if (app.idleMinutesSetAt === null) return <span data-idle-source="default" className="whitespace-nowrap text-sm text-ink-muted">The default</span>;
+  if (app.idleMinutesSetAt === app.scope)
+    return (
+      <Badge tone="info" data-idle-source="here">
+        Set here
+      </Badge>
+    );
+  return (
+    <span data-idle-source="above" className="whitespace-nowrap text-sm text-ink-muted">
+      From {scopeName(tree, app.idleMinutesSetAt)}
+    </span>
+  );
+}
+
 /** How long the app waits with no visitors before it sleeps (APP-05), for a Builder. */
 export function IdleMinutes({ app, canChange }: { app: AppDetail; canChange: boolean }) {
   const [update, state] = useUpdateAppSettingsMutation();
@@ -230,13 +253,21 @@ export function IdleMinutes({ app, canChange }: { app: AppDetail; canChange: boo
     }
   };
 
-  if (!canChange) return <p className="text-sm text-ink-muted">It sleeps after {plural(app.idleMinutes, "idle minute")}. A Builder or above changes it.</p>;
+  if (!canChange)
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
+        It sleeps after {plural(app.idleMinutes, "idle minute")}. A Builder or above changes it. <IdleSource app={app} />
+      </p>
+    );
   return (
     // The field and its button share a row; what saving said sits under them, so neither squeezes the label (D34).
     <form onSubmit={(e) => void submit(e)} aria-label="Idle minutes before it sleeps" className="flex flex-col gap-1.5" noValidate>
-      <label htmlFor={id} className="font-medium">
-        Sleeps after this many idle minutes
-      </label>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <label htmlFor={id} className="font-medium">
+          Sleeps after this many idle minutes
+        </label>
+        <IdleSource app={app} />
+      </span>
       {/* "Save" sits on the field's own row, centred on it; the hint and any problem go under both. */}
       <div className="flex items-center gap-2">
         <Input id={id} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby={`${id}-hint${value.trim() && !valid ? ` ${id}-problem` : ""}`} aria-invalid={!valid} className="w-36 min-w-0" />

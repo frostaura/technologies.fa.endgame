@@ -177,7 +177,15 @@ export function niceStep(range: number, steps = 5): number {
  * holds nothing. Only an app with no work, no published version and no spending can be deleted (the control plane's rule), so
  * Delete is offered only then, never confirmed and then refused (console-small 15).
  */
-export function appHolds(app: Pick<AppDetail, "version" | "publishedAt" | "notBuilt" | "cost" | "status">): string | null {
+export function appHolds(app: Pick<AppDetail, "version" | "publishedAt" | "notBuilt" | "cost" | "status" | "deletable">): string | null {
+  // The control plane's own answer decides (`deletable`, a delete tried and rolled back); the page's reading names what it holds.
+  if (app.deletable === true) return null;
+  const seen = heldOnPage(app);
+  if (app.deletable === false) return seen ?? "its work and credit history";
+  return seen;
+}
+
+function heldOnPage(app: Pick<AppDetail, "version" | "publishedAt" | "notBuilt" | "cost" | "status">): string | null {
   if (app.version !== null || app.publishedAt !== null) return "its published versions";
   if (app.status === "building") return "the work building it";
   if (app.notBuilt) return "the work that tried to build it";

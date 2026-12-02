@@ -86,6 +86,11 @@ export function askTitle(tool: string, args?: Record<string, unknown>): string {
   return "Let the agent take this step?";
 }
 
+/** `NotificationService.VerdictTitle`: a verdict refused over a red line is worded as the refusal it is, at its source. */
+export function verdictTitle(title: string, redLine: string | null | undefined): string {
+  return redLine ? `Refused over a red line: ${title}` : `A verdict is waiting: ${title}`;
+}
+
 /** `ResearchWorkflow.SearchPurposes`: what each research strand searches the web to do. */
 const SEARCH_PURPOSES: Record<string, string> = {
   existing: "find products that already do this",
@@ -398,7 +403,7 @@ defineScript("research", (world, run) => {
     i.research.spentCredits = run.run.spentCredits;
     const project = w.nodes.find((n) => n.ideaId === i.id);
     if (project) setStage(w, project.path, "verdict", "Research finished. Waiting for your call.");
-    notify(w, { key: `verdict:${i.id}`, kind: "verdict", severity: "info", title: `A verdict is waiting: ${i.title}`, detail: String(story.verdict.summary), scope: run.run.scope, subject: { kind: "idea", id: i.id } });
+    notify(w, { key: `verdict:${i.id}`, kind: "verdict", severity: "info", title: verdictTitle(i.title, i.redLine), detail: String(story.verdict.summary), scope: run.run.scope, subject: { kind: "idea", id: i.id } });
     if (researcherId) settle(w, researcherId, run.run.id);
     return ["Idea", "Tree", "Notifications"];
   }, "research:verdict");
