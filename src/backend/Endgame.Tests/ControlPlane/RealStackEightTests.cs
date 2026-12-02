@@ -161,4 +161,21 @@ public sealed class RealStackEightTests(PostgresServer postgres) : IAsyncLifetim
         Assert.Equal(added.AddMinutes(7), Updated(kept));
         Assert.Equal(added.AddMinutes(1), Updated(untouched));
     }
+
+    /// <summary>
+    /// Console-small 8, #38: God mode said an organisation had 5 apps where its own Home said 6. Both count every app in the
+    /// organisation's tree, archived ones included (Home lists them, marked archived): one definition, read here from both.
+    /// </summary>
+    [Fact]
+    public async Task God_mode_and_home_count_the_same_apps()
+    {
+        await ControlPlaneApp.Ok(owner.PatchAsJsonAsync($"/api/apps/{empty}", new { status = "archived" }));
+        var tree = await TreeAsync();
+        var home = Projects(tree).Sum(p => p!["apps"]!.AsArray().Count);
+        var godMode = (await ControlPlaneApp.Ok(owner.GetAsync("/api/operator/organisations"))).AsArray()
+            .Single(o => o!["slug"]!.GetValue<string>() == "frostaura")!["apps"]!.GetValue<int>();
+        Assert.Equal(2, home);
+        Assert.Equal(home, godMode);
+        Assert.Contains("2 apps", tree["organisation"]!["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
 }
