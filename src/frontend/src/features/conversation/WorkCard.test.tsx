@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEventSource, ME, json, renderWithStore, stubApi } from "@/test/harness";
 import { flushRunStreams } from "../runs/useRunStream";
 import { WorkCard } from "./WorkCard";
+import { declinedSentence } from "./workModel";
 
 const RUN = {
   id: "w1",
@@ -290,5 +291,13 @@ describe("a long build stays smooth", () => {
     expect(late).toBeLessThan(early * 3 + 2);
     expect(p50).toBeLessThan(50);
     for (const r of runs) expect(r.plan).toBe("stepper");
+  });
+});
+
+describe("a plan you declined (conversation 3)", () => {
+  it("is said as a decision in one sentence, never the system's \"rejected\" nor the note again", () => {
+    expect(declinedSentence("You declined the plan, so nothing was changed. Your note: “Not now.” “Try again” plans it afresh.")).toBe("You declined the plan, so nothing was changed.");
+    expect(declinedSentence("The owner rejected the plan. Your note: “Not now.”")).toBe("You declined it, so it stopped here.");
+    expect(declinedSentence(null)).toBe("You declined it, so it stopped here.");
   });
 });

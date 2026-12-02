@@ -168,7 +168,8 @@ describe("one turn's order (findings 33–35, C-2)", () => {
       "GET /api/runs/w1": json({ id: "w1", kind: "change", title: "Change: waiting list", scope: "acme", status: "running", startedAt: "", finishedAt: null, lastSeq: 0, ideaId: null, estimateCredits: 10, spentCredits: 0 }),
     });
     renderWithStore(<ConversationDock tree={TREE} selection={{ scope: "acme", kind: "organisation", trail: ["Acme"] }} />);
-    await screen.findByText("I can ask the factory for that.");
+    // The pipeline's internal name is never shown: it is said as the builders (real-stack 18).
+    await screen.findByText("I can ask Endgame's builders for that.");
     await waitFor(() => expect(FakeEventSource.instances.some((e) => e.url.includes("/r1/"))).toBe(true));
     act(() => {
       const es = FakeEventSource.instances.find((e) => e.url.includes("/r1/")) as FakeEventSource;

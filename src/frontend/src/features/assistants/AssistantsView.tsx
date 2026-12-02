@@ -321,8 +321,11 @@ function Address({ label, value, whole = true }: { label: string; value: string;
   const parts = value.split("/");
   return (
     <div className="flex min-w-0 flex-col gap-1" data-address-of={label}>
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-sm font-medium text-ink-body">{label}</span>
+      {/* The name wraps between words beside its buttons, never cut to "Compressor Serv…" (real-stack 46). */}
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <span className="min-w-0 py-1.5 text-sm font-medium text-ink-body [overflow-wrap:anywhere] [text-wrap:pretty]" data-address-name="">
+          {label}
+        </span>
         <span className="-mr-2 flex shrink-0 items-center">
         {!whole && (
           <Button size="sm" variant="quiet" aria-expanded={shown} aria-label={`${shown ? "Hide" : "Show"} the address for ${label}`} onClick={() => setShown((v) => !v)}>

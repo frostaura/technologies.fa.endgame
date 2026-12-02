@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { Hand, MessageCircleQuestion } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,14 +7,19 @@ import { Textarea } from "@/components/ui/field";
 import { describeError } from "@/lib/queryState";
 import { TAP } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { useAppSelector } from "@/store";
 import { useAnswerApprovalMutation } from "@/store/api";
 import { answeredText, EXPIRED, EXPIRED_NOTE, type DerivedApproval } from "../runs/runModel";
 import { declineWords } from "./approvalModel";
-import { pinFits, PIN_HEIGHT, PIN_INSET } from "./approvalPin";
+import { plainWords } from "./replyModel";
+import { pinFits, pinQuestion, PIN_HEIGHT } from "./approvalPin";
 
 /** A detail longer than this reads as a paragraph: three lines show, the rest a press away. */
 const LONG = 220;
+
+/** A question this short sits beside the bar's buttons; a longer one has the bar's whole width, the buttons under it. */
+const SHORT_QUESTION = 40;
 
 /** A question longer than this is clamped to three lines with the detail, the whole of it a press away. */
 const LONG_QUESTION = 140;
@@ -26,12 +32,15 @@ const LONG_QUESTION = 140;
  * alone in the thread (the conversation's own checkpoints) it is the same section in a card of its own, headed like a work
  * card: a mark, what it is, and "Waiting for you".
  *
- * Nothing large is ever pinned over the thread (conversation 1): while a card's own answer is below what can be seen, a
- * ONE-ROW bar — the question and Approve / Decline — is held at the thread's foot, inside the card, and only while the
- * card's head is clear above it and the bar takes at most 40% of the thread's height. The thread keeps that much room
- * at its foot for whatever is focused, so nothing a keyboard reaches is hidden under it (conversation 2).
+ * Exactly one approval control is in sight at a time (conversation 1, round eight): while a card's own decision section is
+ * out of sight below, a bar — the question (two lines at most, cut only at a word) and Approve / Decline — is docked at
+ * the thread's foot, OUTSIDE the thread, which ends above it, so nothing is ever drawn under it; the moment the section
+ * comes into sight the bar gives way. It never takes more than 40% of the thread's room (`approvalPin.ts`).
  */
-export function CardApproval({ runId, approval, standalone = false }: { runId: string; approval: DerivedApproval; standalone?: boolean }) {
+export function CardApproval({ runId, approval: asked, standalone = false }: { runId: string; approval: DerivedApproval; standalone?: boolean }) {
+  // Said in the console's words: places by their names, never "Change Web:" or "the factory" (real-stack 18).
+  const tree = useActiveTree().data;
+  const approval = useMemo(() => ({ ...asked, question: plainWords(asked.question, tree) }), [asked, tree]);
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
   const [answer, state] = useAnswerApprovalMutation();
   const [optimistic, setOptimistic] = useState<"approve" | "reject" | null>(null);
@@ -46,10 +55,12 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
   const words = declineWords(approval.detail, approval.onDecline);
   const long = (words.detail?.length ?? 0) > LONG || approval.question.length > LONG_QUESTION;
   const bar = useRef<HTMLDivElement>(null);
-  const [pinShown, reveal] = usePinnedAnswer(section, bar, !standalone && !expired && !optimistic);
+  const [pin, reveal, slot] = usePinnedAnswer(section, bar, !standalone && !expired && !optimistic);
 
-  const decide = async (decision: "approve" | "reject") => {
+  const decide = async (decision: "approve" | "reject", fromBar = false) => {
     setOptimistic(decision);
+    // Answered from the bar: the card's head is brought into view with its answer, never left part-way down it (conversation 9).
+    if (fromBar) requestAnimationFrame(() => headIntoView(section.current));
     setError(null);
     try {
       const trimmed = note.trim();
@@ -121,26 +132,29 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
   if (!standalone)
     return (
       <>
-        {/* Takes no room of its own (its height is given back below it): drawn only while the answer above is out of sight. */}
-        <div
-          data-approval-pin=""
-          hidden={!pinShown}
-          ref={bar}
-          role="group"
-          aria-label="Your answer is needed"
-          className={cn("sticky bottom-4 z-10 -mb-14 h-14 items-center gap-2 border-y bg-surface px-3 shadow-raised", pinShown ? "flex" : "hidden")}
-        >
-          <button type="button" onClick={reveal} title={`${approval.question} — show all of it`} className="flex min-h-touch min-w-0 flex-1 items-center gap-2 rounded-xs text-left text-sm font-semibold text-ink hover:text-primary-hover">
-            <Hand aria-hidden className="size-4 shrink-0 text-warn-text" />
-            <span className="min-w-0 truncate">{approval.question}</span>
-          </button>
-          <Button size="sm" onClick={() => void decide("approve")}>
-            Approve
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => void decide("reject")}>
-            Decline
-          </Button>
-        </div>
+        {/* Docked at the thread's foot, outside it, only while this section is out of sight below (conversation 1). */}
+        {slot &&
+          pin.shown &&
+          createPortal(
+            <div ref={bar} data-approval-pin={pin.question ? "question" : "buttons"} role="group" aria-label={`Your answer is needed: ${approval.question}`} className="flex min-h-14 flex-wrap items-center justify-end gap-x-3 gap-y-1.5 border-t bg-surface px-4 py-2">
+              {/* The question here only while the card's own is out of sight: never said twice on screen (conversation 1). */}
+              <button type="button" onClick={reveal} title={`${approval.question} — show all of it`} className={cn("flex min-h-touch min-w-0 items-center gap-2 rounded-xs text-left text-sm leading-snug hover:text-primary-hover", pin.question ? cn("flex-1 font-semibold text-ink", approval.question.length > SHORT_QUESTION ? "basis-full" : "basis-48") : "flex-1 basis-24 text-ink-muted")}>
+                <Hand aria-hidden className="size-4 shrink-0 text-warn-text" />
+                <span className="line-clamp-2 min-w-0 [text-wrap:pretty]" data-approval-pin-question="">
+                  {pin.question ? pinQuestion(approval.question) : "Your answer"}
+                </span>
+              </button>
+              <span className="flex shrink-0 items-center gap-2">
+                <Button size="sm" onClick={() => void decide("approve", true)}>
+                  Approve
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => void decide("reject", true)}>
+                  Decline
+                </Button>
+              </span>
+            </div>,
+            slot,
+          )}
         {body}
       </>
     );
@@ -163,67 +177,77 @@ export function CardApproval({ runId, approval, standalone = false }: { runId: s
   );
 }
 
+/** A card's head brought into the thread's view, by the thread's own scroll (never the window's). */
+function headIntoView(own: HTMLElement | null) {
+  const log = own?.closest<HTMLElement>("[data-thread]");
+  const head = own?.closest<HTMLElement>("[data-work-card]");
+  if (!log || !head) return;
+  const top = head.getBoundingClientRect().top - log.getBoundingClientRect().top;
+  if (top < 0) log.scrollTop += top - 8;
+}
+
 /**
- * Whether a card's one-row answer bar is shown, measured against the thread it scrolls in: only while the card's own
- * answer (its Approve and Decline) is below what can be seen, the card's head is clear above the bar, and the bar is no
- * more than 40% of the thread's height. While it shows, the thread keeps that room at its foot for focus.
+ * Whether a card's answer bar is shown, measured against the thread it scrolls in (`pinFits`), and the slot at the
+ * thread's foot it is drawn in (`[data-pin-slot]`, the pane's own).
  */
-function usePinnedAnswer(section: RefObject<HTMLElement | null>, bar: RefObject<HTMLDivElement | null>, wanted: boolean): [boolean, () => void] {
-  const [shown, setShown] = useState(false);
+function usePinnedAnswer(section: RefObject<HTMLElement | null>, bar: RefObject<HTMLDivElement | null>, wanted: boolean): [{ shown: boolean; question: boolean }, () => void, HTMLElement | null] {
+  const [shown, setShown] = useState(HIDDEN);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const own = section.current;
     const log = own?.closest<HTMLElement>("[data-thread]");
-    const card = own?.closest<HTMLElement>("[data-work-card]");
-    if (!own || !log || !card || !wanted) return;
+    const foot = own?.closest<HTMLElement>("[data-pane-column]")?.querySelector<HTMLElement>("[data-pin-slot]") ?? null;
+    if (!own || !log || !foot || !wanted) return;
+    // The thread's foot keeps a bar's height of room while an answer is wanted, so its very end is read clear of the bar's
+    // line: at the end of the thread the card's own Approve is in sight and the bar never shows (conversation 1).
+    log.style.paddingBottom = `calc(1.25rem + ${PIN_HEIGHT}px)`;
     let frame = 0;
-    let on = false;
+    let on = HIDDEN;
     const read = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        setSlot(foot);
         const area = log.getBoundingClientRect();
-        // The bar is held its inset above the thread's padding box, so its foot is measured from there.
-        const pad = parseFloat(getComputedStyle(log).paddingBottom) || 0;
+        // Where the thread would end without the bar: its foot, plus the bar as drawn while it shows.
+        const bottom = area.bottom + (on.shown ? (bar.current?.getBoundingClientRect().height ?? PIN_HEIGHT) : 0);
         const actions = (own.querySelector("[data-approval-actions]") ?? own).getBoundingClientRect();
-        const head = (card.querySelector("header") ?? card).getBoundingClientRect();
-        const next = pinFits({ areaTop: area.top, areaBottom: area.bottom - pad, actionsBottom: actions.bottom, headBottom: head.bottom, cardTop: card.getBoundingClientRect().top });
-        if (next !== on) {
+        const question = (own.querySelector("[data-approval-question]") ?? own).getBoundingClientRect();
+        const next = pinFits({ areaTop: area.top, bottom, actionsBottom: actions.bottom, questionTop: question.top });
+        if (next.shown !== on.shown || next.question !== on.question) {
           on = next;
           setShown(next);
-          // Whatever is focused is kept clear of the bar: the browser scrolls it above this much room (conversation 2).
-          log.style.scrollPaddingBottom = next ? `${PIN_HEIGHT + PIN_INSET + 8}px` : "";
         }
       });
     };
-    // A focus that lands under the bar is brought up above it.
-    const onFocus = (e: FocusEvent) => {
-      if (!on || !(e.target instanceof HTMLElement) || bar.current?.contains(e.target)) return;
-      const pin = bar.current?.getBoundingClientRect();
-      const r = e.target.getBoundingClientRect();
-      if (pin && pin.height > 0 && r.bottom > pin.top) log.scrollTop += r.bottom - pin.top + 8;
-    };
     read();
     log.addEventListener("scroll", read, { passive: true });
-    log.addEventListener("focusin", onFocus);
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
     sizes?.observe(log);
-    sizes?.observe(card);
+    sizes?.observe(own);
     return () => {
       cancelAnimationFrame(frame);
       log.removeEventListener("scroll", read);
-      log.removeEventListener("focusin", onFocus);
       sizes?.disconnect();
-      if (on) log.style.scrollPaddingBottom = "";
+      log.style.paddingBottom = "";
+      setShown(HIDDEN);
     };
   }, [section, bar, wanted]);
-  /** The whole question, brought into the thread's view: the bar gives way to it. */
+  /** The whole decision section, brought into the thread's view: the bar gives way to it, its question focused. */
   const reveal = () => {
     const own = section.current;
     const log = own?.closest<HTMLElement>("[data-thread]");
     if (!own || !log) return;
     const area = log.getBoundingClientRect();
+    // The thread grows by the bar's height as the bar gives way.
+    const bottom = area.bottom + (bar.current?.getBoundingClientRect().height ?? 0);
     const r = own.getBoundingClientRect();
-    log.scrollTop += r.height > area.height - 2 * PIN_INSET ? r.top - area.top - PIN_INSET : r.bottom - (area.bottom - PIN_INSET);
+    log.scrollTop += r.height > bottom - area.top - 2 * PIN_FADE_GAP ? r.top - area.top - PIN_FADE_GAP : r.bottom - (bottom - PIN_FADE_GAP);
     own.querySelector<HTMLElement>("[data-approval-question]")?.focus({ preventScroll: true });
   };
-  return [shown && wanted, reveal];
+  return [{ shown: shown.shown && wanted, question: shown.question }, reveal, slot];
 }
+
+const HIDDEN = { shown: false, question: false };
+
+/** What is kept between a revealed section and the thread's fading edges. */
+const PIN_FADE_GAP = 16;

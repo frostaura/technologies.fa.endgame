@@ -431,7 +431,8 @@ export function deriveWork(events: readonly RunEvent[], mode: Mode = "normal"): 
 export function partStateLabel(state: PartState, repairs: number): string {
   switch (state) {
     case "waiting":
-      return "Waiting";
+      // Not "Waiting": on a card that waits for YOU, a part that has not begun is not waiting on anyone (conversation 7).
+      return "Not started";
     case "working":
       return "Working on it now";
     case "checking":
@@ -456,4 +457,10 @@ export const TASK_ROLE_LABEL: Record<TaskRole, string> = { build: "Build", check
 /** A name as a sentence starts: its first letter capitalised, the rest as written ("change the app" → "Change the app"). */
 export function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** What a decline ended in, in one sentence: the outcome's first, unless it is the system's own word for it. */
+export function declinedSentence(outcome: string | null): string {
+  const first = outcome?.match(/^[^.!?]*[.!?]/)?.[0]?.trim() ?? "";
+  return first && !/rejected/i.test(first) ? first : "You declined it, so it stopped here.";
 }

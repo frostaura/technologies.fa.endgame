@@ -44,6 +44,9 @@ export function splitTables(source: string): Chunk[] {
 }
 
 
+/** An app named only for what it is, the way a repository names its folder: "web", "api", "app". */
+const GENERIC_APP = /^(web|api|app|site|frontend|backend|server|client)$/i;
+
 /** A place's path in the tree ("northwind/technologies/court/booking") and the name people know it by. */
 export type PlaceNames = ReadonlyMap<string, string>;
 
@@ -59,7 +62,8 @@ export function placeNames(tree: { organisation: { slug: string; name: string } 
     for (const p of d.projects) {
       const pp = `${dp}/${p.slug}`;
       out.set(pp, p.name);
-      for (const a of p.apps) out.set(`${pp}/${a.slug}`, a.name);
+      // An app named only "Web" is said by its project's name: the path names no more than that (real-stack 18, 20).
+      for (const a of p.apps) out.set(`${pp}/${a.slug}`, GENERIC_APP.test(a.name.trim()) ? p.name : a.name);
     }
   }
   return out;
@@ -96,4 +100,22 @@ export function readableReply(text: string, names: PlaceNames): string {
       return out.replace(/\uE000(\d+)\uE000/g, (_, i: string) => spans[Number(i)] ?? "");
     })
     .join("\n");
+}
+
+/**
+ * Words written for a person, said in the console's own words (real-stack 18): a place's internal path is its display
+ * name, an app named only "Web" is said by its project's name ("Change Web: …" reads "Change Club reading list: …"),
+ * and the pipeline's internal name, "the factory", is never shown — it is the builders. Text written before the backend
+ * learnt to say these is read the same way.
+ */
+export function plainWords(text: string, tree: Parameters<typeof placeNames>[0]): string {
+  let out = readableReply(text, placeNames(tree));
+  for (const d of tree?.divisions ?? [])
+    for (const p of d.projects)
+      for (const a of p.apps) {
+        if (!GENERIC_APP.test(a.name.trim())) continue;
+        const name = a.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out.replace(new RegExp(`\\b(Change|Build|Open|Rebuild) ${name}(?=[:\\s.,])`, "g"), `$1 ${p.name}`);
+      }
+  return out.replace(/\bThe factory\b/g, "Endgame's builders").replace(/\bthe factory\b/g, "Endgame's builders");
 }

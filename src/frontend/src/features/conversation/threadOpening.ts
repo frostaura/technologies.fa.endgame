@@ -87,6 +87,13 @@ export function useOpenAtLatestCard(ref: RefObject<HTMLElement | null>, key: str
 
     const place = () => {
       if (touched || log.clientHeight === 0 || Date.now() > until) return;
+      // An empty thread opens on its heading: in a short pane its suggestions never push "Ask about …" up under the
+      // header (console-desktop 21). Where it fits it sits at the foot by the composer anyway (`mt-auto`).
+      if (log.querySelector("[data-state=empty]") && !log.querySelector(`${CARD}, ${TURN_HEAD}`)) {
+        log.scrollTop = 0;
+        placed = 0;
+        return;
+      }
       log.scrollTop = log.scrollHeight;
       const cards = log.querySelectorAll(CARD);
       const card = cards[cards.length - 1] ?? null;

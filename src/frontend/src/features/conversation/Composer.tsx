@@ -224,7 +224,8 @@ export function Composer(p: ComposerProps) {
     event?.preventDefault();
     // Sent while the files are still being added: held, said so, and sent the moment they are — Enter is never
     // swallowed in silence (conversation 35).
-    if (p.files.uploading && !empty && !imagesRefused) {
+    // So is one sent while its cost is still being read (the pane just opened): never swallowed, sent once it is known.
+    if ((p.files.uploading || p.estimate.kind === "loading") && !empty && !imagesRefused) {
       setTriedEarly(true);
       return;
     }
@@ -535,7 +536,8 @@ export function Composer(p: ComposerProps) {
         {p.estimate.kind === "failed" && <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-attention-text" />}
         {/* The composer's whole width, never balanced into two short lines, and never cut (conversation 37, real-stack 32);
             where it must wrap, no "0.5." is left alone on the last line (`pretty`, conversation 37 of round six). */}
-        <span className="min-w-0 [text-wrap:pretty]">
+        {/* Balanced where it must wrap: two even lines, never "about 0.5." alone on the second (conversation 32). */}
+        <span className="wrap-balance min-w-0">
           {p.estimate.kind === "loading" && "Working out what a message costs…"}
           {costShort}
           {filesCounted && " Files counted."}
