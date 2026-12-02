@@ -49,6 +49,26 @@ function Shot({ pic, alt, step }: { pic: Paper; alt: string; step: string }) {
   );
 }
 
+/**
+ * "ℹ" as terminal output prints it: no monospace face carries the glyph, and Chromium drew it from a serif fallback as a
+ * bold "i" (round eight, academy, second pass 38). On paper it is drawn — an "i" in a ring, in the line's own colour.
+ */
+function InfoGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" className="inline-block h-3 w-3 align-middle" role="img" aria-label="ℹ">
+      <circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 7v4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="8" cy="4.6" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A run of code with every "ℹ" drawn (`InfoGlyph`). */
+function Glyphs({ text }: { text: string }) {
+  if (!text.includes("ℹ")) return <>{text}</>;
+  return <>{text.split("ℹ").flatMap((part, i) => (i ? [<InfoGlyph key={`g${i}`} />, part] : [part]))}</>;
+}
+
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
 
 /**
@@ -59,7 +79,7 @@ const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null
 function Words({ line }: { line: string }) {
   return (
     <>
-      {line.split(/(\s+)/).map((w, i) => (w && !/^\s+$/.test(w) && w.length <= 40 ? <span key={i} className="whitespace-nowrap">{w}</span> : w))}
+      {line.split(/(\s+)/).map((w, i) => (w && !/^\s+$/.test(w) && w.length <= 40 ? <span key={i} className="whitespace-nowrap"><Glyphs text={w} /></span> : <Glyphs key={i} text={w} />))}
     </>
   );
 }
@@ -79,7 +99,7 @@ function Code({ text }: { text: string }) {
   if (lines.every((l) => l.length <= 88))
     return (
       <pre className="mt-2 break-inside-avoid break-words rounded-xs bg-ground p-3 font-mono text-xs" data-testid="print-code" data-pack="code">
-        {lines.map((line, i) => <span key={i} className="block whitespace-pre-wrap">{line || "\u00a0"}</span>)}
+        {lines.map((line, i) => <span key={i} className="block whitespace-pre-wrap">{line ? <Glyphs text={line} /> : "\u00a0"}</span>)}
       </pre>
     );
   // Longer lines hang under their own indent and wrap only between words.

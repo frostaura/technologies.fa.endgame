@@ -83,6 +83,13 @@ describe("the print version's lines (round five: 44, 45, 47)", () => {
     expect(closing.querySelector("figcaption")).toBeNull();
   });
 
+  it("draws terminal output's “ℹ” rather than leave it to a serif fallback (round eight, second pass 38)", () => {
+    const { container } = render(<PrintPage operator={false} />);
+    const code = [...container.querySelectorAll("[data-testid=print-code]")];
+    expect(code.some((c) => c.querySelector("svg[aria-label='ℹ']"))).toBe(true);
+    expect(code.filter((c) => (c.textContent ?? "").includes("ℹ"))).toEqual([]);
+  });
+
   it("keeps a value whole in a long line of code: it wraps between words, never inside a date", () => {
     const { container } = render(<PrintPage operator={true} />);
     const kept = [...container.querySelectorAll("[data-testid=print-code] span.whitespace-nowrap")].map((s) => s.textContent ?? "");

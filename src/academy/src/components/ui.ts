@@ -39,6 +39,10 @@ export const ui = {
    * follows the line it sits in.
    */
   id: "whitespace-nowrap font-mono font-semibold text-primary-link",
-  /** A link set as text, on paper and on screen alike. */
-  textLink: "font-medium text-primary-link underline decoration-primary-line underline-offset-4 hover:decoration-primary",
+  /**
+   * A link set as text, on paper and on screen alike. Worked by touch its hit area grows to a thumb's height by an
+   * invisible box over it, so a link in a sentence is 44 px to press without tearing the sentence's line spacing (round
+   * eight, academy 19: About's links were 17 px tall).
+   */
+  textLink: "relative font-medium text-primary-link underline decoration-primary-line underline-offset-4 hover:decoration-primary touch:after:absolute touch:after:-inset-x-1 touch:after:-inset-y-3.5",
 } as const;

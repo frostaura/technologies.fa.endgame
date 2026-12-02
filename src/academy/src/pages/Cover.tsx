@@ -143,7 +143,7 @@ function StartHere() {
     <section className={`${ui.container} pb-12`} aria-labelledby="start-here">
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-t pt-8">
         <h2 id="start-here" className="font-display text-xl font-semibold text-ink">{from ? `Next on ${level}` : `Start here: ${level}`}</h2>
-        <a href={href(`/path/${level}`)} className={`text-sm ${ui.textLink}`}>All {ids.length} flows on {level}</a>
+        <a href={href(`/path/${level}`)} className={`inline-flex min-h-touch items-center text-sm ${ui.textLink}`}>All {ids.length} flows on {level}</a>
       </div>
       {/* Cards of one height per row; each description sits right under its own title, never a gap where a sibling's title wrapped. */}
       <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
