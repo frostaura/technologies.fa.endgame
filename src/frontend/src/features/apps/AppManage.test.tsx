@@ -89,6 +89,8 @@ describe("what the app may spend", () => {
     const offers = await screen.findAllByRole("button", { name: "Set its own" });
     fireEvent.click(offers[offers.length - 1] as HTMLElement);
     const form = within(screen.getByRole("form", { name: "Set its ai allowance" }));
+    // Empty, Save is off until a figure is typed (it did nothing when pressed: the controls sweep).
+    expect((form.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(form.getByLabelText("Credits a month"), { target: { value: "80" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({ scope: APP.scope, kind: "setting", key: "app_models.monthly_credits", value: 80 }));

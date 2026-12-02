@@ -172,7 +172,8 @@ function Limit({
             question={`Set ${title.toLowerCase()}`}
             confirm="Save"
             cancel="Not now"
-            busy={saving.isLoading}
+            // Disabled until a figure is typed (ARCH-011's one rule): sent empty, Save did nothing at all (the controls sweep).
+            busy={saving.isLoading || !filled(value)}
             onSubmit={(e) => void submit(e)}
             onCancel={() => setOpen(false)}
           >
