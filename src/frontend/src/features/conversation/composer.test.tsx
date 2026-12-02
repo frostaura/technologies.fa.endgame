@@ -76,6 +76,27 @@ async function box() {
 }
 
 describe("the composer", () => {
+  it("keeps the tools still under a tap that first enters it, so the tool's click lands (the controls sweep)", async () => {
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    await box();
+    const cost = screen.getByTestId("message-estimate");
+    // Out of use, a window with little height hides the cost line.
+    expect(cost.className).toMatch(/low:hidden/);
+    const tool = await screen.findByRole("button", { name: "Actions" });
+    let hiddenAtClick: boolean | null = null;
+    tool.addEventListener("click", () => (hiddenAtClick = /low:hidden/.test(cost.className)), { capture: true });
+    await act(async () => {
+      fireEvent.pointerDown(tool);
+      tool.focus();
+      await Promise.resolve();
+      fireEvent.pointerUp(tool);
+      fireEvent.click(tool);
+    });
+    // The line did not appear (and move the tools) between the focus change and the click; it shows once in use.
+    expect(hiddenAtClick).toBe(true);
+    await waitFor(() => expect(cost.className).not.toMatch(/low:hidden/));
+  });
+
   it("sends on Enter, keeps a new line on Shift+Enter", async () => {
     renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
     const input = await box();

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ArrowUp, AtSign, LayoutGrid, Lightbulb, Paperclip, RotateCcw, SearchX, SlidersHorizontal, Square, SquareSlash, TriangleAlert, UserPlus, Wrench, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
@@ -104,6 +104,7 @@ export function Composer(p: ComposerProps) {
   const [panel, setPanel] = useState(false);
   const [triedEarly, setTriedEarly] = useState(false);
   const [labelled, setLabelled] = useState(true);
+  const inUse = useInUse(form);
   const [width, setWidth] = useState(LABELLED_FROM);
   // The draft as it was before a tool put "/" or "@" in it: closed without a choice, the draft goes back to it (conversation 19).
   const before = useRef<string | null>(null);
@@ -556,7 +557,7 @@ export function Composer(p: ComposerProps) {
         id={`${p.inputId}-cost`}
         data-testid="message-estimate"
         title={costFull ? `${costFull}${filesCounted ? " The files are counted in it." : ""}` : undefined}
-        className={cn("flex min-w-0 items-start gap-1.5 px-1 text-xs text-ink-muted", p.inSheet ? "short:hidden short:group-focus-within/composer:flex" : "low:hidden low:group-focus-within/composer:flex")}
+        className={cn("flex min-w-0 items-start gap-1.5 px-1 text-xs text-ink-muted", !inUse && (p.inSheet ? "short:hidden" : "low:hidden"))}
         aria-live="polite"
       >
         {p.estimate.kind === "failed" && <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-attention-text" />}
@@ -603,6 +604,47 @@ function PanelBody({ children }: { children: ReactNode }) {
 /** A PDF is read for its words alone (PdfPig), so it is never offered as a way to send a picture. */
 function imageRefusal(caps: ConversationCapabilities | null, name: string): string {
   return `${caps?.answerer.kind === "employee" ? (caps.answerer.name ?? name) : "Endgame’s assistant"} reads text only, so an image cannot be sent here, and a picture inside a PDF is not seen either. Take the image off and describe what it shows in words${caps?.answerer.kind === "assistant" ? ", or ask an employee who can look at pictures" : ""}.`;
+}
+
+/**
+ * Whether the composer is in use (the focus is inside it), for the cost line a window with little height shows only then.
+ * Read a moment after the focus moves, and never while a press is held: shown at the focus change of a tap on a tool,
+ * the line grew the composer under the finger, so the tool moved before its click and the first tap on Attach, Can use,
+ * Actions or Mention did nothing (the controls sweep, a phone on its side).
+ */
+function useInUse(form: RefObject<HTMLFormElement | null>): boolean {
+  const [inUse, setInUse] = useState(false);
+  useEffect(() => {
+    let pressing = false;
+    let timer = 0;
+    const read = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (!pressing) setInUse(!!form.current?.contains(document.activeElement));
+      }, 0);
+    };
+    const down = () => {
+      pressing = true;
+    };
+    const up = () => {
+      pressing = false;
+      read();
+    };
+    document.addEventListener("focusin", read);
+    document.addEventListener("focusout", read);
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("focusin", read);
+      document.removeEventListener("focusout", read);
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+    };
+  }, [form]);
+  return inUse;
 }
 
 function ToolButton({ label, text, showText, onClick, children, pressed, disabled }: { label: string; text: string; showText: boolean; onClick: () => void; children: ReactNode; pressed?: boolean; disabled?: boolean }) {
