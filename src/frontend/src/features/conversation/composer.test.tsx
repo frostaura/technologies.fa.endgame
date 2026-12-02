@@ -306,18 +306,56 @@ describe("what the conversation reads from the tree", () => {
   });
 });
 
-describe("the activity strip (console-desktop 23)", () => {
+describe("the work under way here (console-desktop 23; conversation #1: a count in the header, not a band)", () => {
   it("says only the work at the pane's own level and beneath it, never someone's elsewhere", async () => {
     const busy = { ...WORKER, activity: "Building: the waitlist", status: "working" as const, idle: false };
     const elsewhere = { ...WORKER, id: "e9", name: "Wren", role: "Market researcher", activity: "Researching: an idea", status: "working" as const, idle: false };
     const tree: Tree = { ...TREE, organisation: { ...(TREE.organisation as NonNullable<Tree["organisation"]>), workers: [elsewhere] }, divisions: TREE.divisions.map((d) => ({ ...d, projects: d.projects.map((p) => ({ ...p, apps: p.apps.map((a) => ({ ...a, workers: [busy] })) })) })) };
     renderWithStore(<ConversationDock tree={tree} selection={{ scope: "acme/ops/courts/booking", kind: "app", trail: ["Acme", "Operations", "Courts", "Court booking"] }} />);
-    const strip = await waitFor(() => {
-      const el = document.querySelector("[data-also-happening]");
-      if (!el) throw new Error("no strip");
+    const count = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>("[data-busy-count]");
+      if (!el) throw new Error("no count");
       return el;
     });
-    expect(strip.textContent).toMatch(/Kasper/);
-    expect(strip.textContent).not.toMatch(/Wren/);
+    expect(count.textContent).toMatch(/1 at work/);
+    expect(count.title).toMatch(/Kasper/);
+    expect(count.title).not.toMatch(/Wren/);
+    expect(document.querySelector("[data-also-happening]")).toBeNull();
+  });
+});
+
+describe("sending it to someone with @ (conversation #24)", () => {
+  it("keeps the page and the name: an @Kasper in the words, 'Sending to Kasper' above them, and the message routed on send", async () => {
+    const before = window.location.href;
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    const input = await box();
+    fireEvent.change(input, { target: { value: "Please ask @Ka", selectionStart: 14 } });
+    const option = await screen.findByRole("option", { name: /Kasper/ });
+    fireEvent.click(option);
+    await waitFor(() => expect(input.value).toBe("Please ask @Kasper "));
+    expect(document.querySelector("[data-sending-to]")?.textContent).toMatch(/^Sending to.*Kasper/);
+    // Nothing moved yet: the page and the pane are where they were.
+    expect(window.location.href).toBe(before);
+    expect(screen.getByRole("heading", { name: "Talking to Acme" })).toBeTruthy();
+    fireEvent.change(input, { target: { value: "Please ask @Kasper what is next?" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(stub.calls.some((c) => c.method === "POST" && c.path === "/api/conversations")).toBe(true));
+    const sent = stub.calls.find((c) => c.method === "POST" && c.path === "/api/conversations")?.body as { employeeId?: string; scope: string; message: string };
+    expect(sent.employeeId).toBe("e1");
+    expect(sent.message).toBe("Please ask @Kasper what is next?");
+    // The pane follows the message to Kasper's conversation; the page stays.
+    expect(await screen.findByRole("heading", { name: /Talking to Kasper/ })).toBeTruthy();
+    expect(window.location.href).toBe(before);
+  });
+
+  it("drops the address when its @Name is taken out of the words", async () => {
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    const input = await box();
+    fireEvent.change(input, { target: { value: "@Ka", selectionStart: 3 } });
+    fireEvent.click(await screen.findByRole("option", { name: /Kasper/ }));
+    await waitFor(() => expect(document.querySelector("[data-sending-to]")).toBeTruthy());
+    fireEvent.change(input, { target: { value: "never mind" } });
+    expect(document.querySelector("[data-sending-to]")).toBeNull();
   });
 });

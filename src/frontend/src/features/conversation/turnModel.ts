@@ -11,6 +11,8 @@ export interface SaidLine {
   seq: number;
   text: string;
   by: string | null;
+  /** When it was said: every reply carries its time, so two answers apart in time never read as one moment (real-stack #26). */
+  at?: string | null;
 }
 
 export interface HistoryTurn {
@@ -42,7 +44,7 @@ export function turnsOf(messages: readonly ConversationMessage[], info: readonly
         turn.owner.attachments.push(...m.attachments);
       } else turn.owner = { text: m.text, by: m.by, attachments: [...m.attachments], at: m.at };
     } else if (m.from === "runner") turn.notices.push({ seq: m.seq, text: m.text, by: null, code: m.code });
-    else if (isReply(m)) turn.replies.push({ seq: m.seq, text: m.text, by: m.by });
+    else if (isReply(m)) turn.replies.push({ seq: m.seq, text: m.text, by: m.by, at: m.at });
   }
   return order;
 }
@@ -106,6 +108,14 @@ export function answeredAt(at: string | null): string | null {
   if (Number.isNaN(d.getTime())) return null;
   // One style everywhere (conversation 21): the day and month, then the time on the 24-hour clock — "27 Nov, 14:28".
   return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** The time of day something was said, for the line above it ("14:28"); the day itself is the thread's divider. */
+export function saidAt(at: string | null | undefined): { time: string; iso: string; whole: string } | null {
+  if (!at) return null;
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return null;
+  return { time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), iso: d.toISOString(), whole: d.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) };
 }
 
 /** A turn's run ended with nothing said for it — no reply and no notice — so the thread says so and offers to ask again. */

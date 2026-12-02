@@ -65,7 +65,11 @@ export interface ComposerProps {
   narrow: MessageNarrowing;
   onNarrow: (n: MessageNarrowing) => void;
   targets: Target[];
-  onRetarget: ((t: Target) => void) | null;
+  /** "@" chose someone or an app: the message goes to them on send (conversation #24). Null where nobody is beneath. */
+  onMention: ((t: Target) => void) | null;
+  /** Who the message goes to, while its "@Name" is in the words: said above the box. */
+  sendingTo: { label: string; kind: "employee" | "app"; seed: string } | null;
+  onUnmention: () => void;
   appName: string | null;
   /** The reply being written now, which Stop cancels. */
   live: boolean;
@@ -156,7 +160,7 @@ export function Composer(p: ComposerProps) {
             requestAnimationFrame(() => box.current?.focus());
           },
         }));
-    if (!p.onRetarget) return [];
+    if (!p.onMention) return [];
     return p.targets
       .filter((t) => t.label.toLowerCase().includes(menu.filter))
       .slice(0, 8)
@@ -169,17 +173,23 @@ export function Composer(p: ComposerProps) {
         choose: () => {
           before.current = null;
           setMenu(null);
-          // The mention is the address, not part of the message: it leaves the box, and the message goes there.
-          const rest = `${p.draft.slice(0, menu.start)}${p.draft.slice(menu.start + 1 + menu.filter.length)}`.replace(/\s{2,}/g, " ").trimStart();
-          p.onDraft(rest);
-          p.onRetarget?.(t);
-          requestAnimationFrame(() => box.current?.focus());
+          // The name stays in the words where it was typed ("Please ask @Kasper "), and the message goes to them on send —
+          // the page and the pane stay where they are until then (conversation #24).
+          const head = p.draft.slice(0, menu.start);
+          const tail = p.draft.slice(menu.start + 1 + menu.filter.length).replace(/^\s+/, "");
+          const named = `${head}@${t.label} `;
+          p.onDraft(`${named}${tail}`);
+          p.onMention?.(t);
+          requestAnimationFrame(() => {
+            box.current?.focus();
+            box.current?.setSelectionRange(named.length, named.length);
+          });
         },
       }));
   }, [menu, actions, p]);
 
   // A menu stays open with "nothing matches" rather than vanishing under the person's typing.
-  const open = menu !== null && (menu.kind === "slash" || !!p.onRetarget);
+  const open = menu !== null && (menu.kind === "slash" || !!p.onMention);
   const highlighted = open && items.length > 0 ? Math.min(active, items.length - 1) : 0;
 
   const onChange = (text: string, caret: number) => {
@@ -387,6 +397,20 @@ export function Composer(p: ComposerProps) {
       )}
 
       <div className={cn("flex flex-col rounded-md border border-border-strong bg-surface shadow-card transition-colors focus-within:border-primary motion-reduce:transition-none", imagesRefused && "border-attention-line")}>
+        {p.sendingTo && (
+          // Who the message goes to, said before it is sent: the page stays put, and the pane follows the message there (conversation #24).
+          <p data-sending-to="" className="flex min-w-0 items-center gap-2 border-b px-4 py-1.5 text-xs text-ink-muted">
+            <span className="shrink-0">Sending to</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-primary-tint py-0.5 pl-1 pr-0.5 font-semibold text-primary-hover">
+              {p.sendingTo.kind === "employee" ? <Avatar name={p.sendingTo.label} seed={p.sendingTo.seed} size="xs" /> : <Icon name="app" tinted className="size-4" />}
+              <span className="min-w-0 truncate">{p.sendingTo.label}</span>
+              <button type="button" onClick={p.onUnmention} aria-label={`Don’t send it to ${p.sendingTo.label}`} title={`Don’t send it to ${p.sendingTo.label}`} className="-my-2 flex min-h-touch min-w-8 items-center justify-center rounded-full hover:text-ink">
+                <X aria-hidden className="size-3.5" />
+              </button>
+            </span>
+            <span className="hidden min-w-0 truncate sm:inline">in their own conversation</span>
+          </p>
+        )}
         <DraftChips files={p.files.files} onRemove={p.files.remove} imagesRefused={imagesRefused} columns={width >= TWO_ACROSS_FROM ? 2 : 1} />
         <label htmlFor={p.inputId} className="sr-only">
           Message {p.name}
@@ -476,7 +500,7 @@ export function Composer(p: ComposerProps) {
               }}
               pressed={open && menu?.kind === "mention"}
               // The four tools are on or off together while what can be used here is read (conversation 25).
-              disabled={!caps || !p.onRetarget || p.targets.length === 0}
+              disabled={!caps || !p.onMention || p.targets.length === 0}
             >
               <AtSign aria-hidden className="size-5 shrink-0" />
             </ToolButton>
@@ -534,10 +558,9 @@ export function Composer(p: ComposerProps) {
         aria-live="polite"
       >
         {p.estimate.kind === "failed" && <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-attention-text" />}
-        {/* The composer's whole width, never balanced into two short lines, and never cut (conversation 37, real-stack 32);
-            where it must wrap, no "0.5." is left alone on the last line (`pretty`, conversation 37 of round six). */}
-        {/* Balanced where it must wrap: two even lines, never "about 0.5." alone on the second (conversation 32). */}
-        <span className="wrap-balance min-w-0">
+        {/* The composer's whole width, never balanced into a narrow two-line block (conversation #26), and never cut; where
+            it must wrap, no "0.5." is left alone on the last line (`pretty`). */}
+        <span className="min-w-0 flex-1 [text-wrap:pretty]">
           {p.estimate.kind === "loading" && "Working out what a message costs…"}
           {costShort}
           {filesCounted && " Files counted."}
@@ -592,9 +615,11 @@ function ToolButton({ label, text, showText, onClick, children, pressed, disable
       data-tool={text}
       className={cn(
         // The focus ring sits just outside the tool, never across its name (conversation 20).
-        "flex min-h-touch min-w-touch shrink-0 flex-col items-center justify-center rounded-sm text-ink-muted hover:bg-ground hover:text-ink focus-visible:ring-offset-0 disabled:opacity-40",
+        // ONE pressed look for every tool, shown only while its menu or panel is open; hover only darkens the words, so a
+        // pointer left resting on a tool never reads as a menu still open (conversation #25).
+        "flex min-h-touch min-w-touch shrink-0 flex-col items-center justify-center rounded-sm focus-visible:ring-offset-0 disabled:opacity-40",
         showText && "px-2 py-0.5",
-        pressed && "bg-primary-tint text-primary-hover",
+        pressed ? "bg-primary-tint text-primary-hover" : "text-ink-muted hover:text-ink",
       )}
     >
       {children}

@@ -29,8 +29,8 @@
       "step": 2,
       "kind": "demo",
       "highlight": {
-        "text": "See Kasper’s job, record and memory",
-        "note": "A link to their record."
+        "selector": "[data-pane-header] [data-record]",
+        "note": "Their name in the title is a link to their record: their job, what they did and what they remember."
       }
     },
     {

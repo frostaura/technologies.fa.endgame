@@ -1,29 +1,24 @@
 /** The answer bar's height before it is first measured: one row of `sm` buttons with its padding. */
 export const PIN_HEIGHT = 56;
 
-/** The thread's fading foot (`fade-y`, 1 rem): what is drawn in it is not yet read as seen. */
+/** The thread's fading edges (`fade-y`, 1 rem): what is drawn in them is not yet read as seen. */
 export const PIN_FADE = 16;
 
-/** The most of the thread's room the bar may take. */
-export const PIN_MOST = 0.4;
-
 /**
- * Whether a card's answer bar is shown, and whether it says the question (conversation 1, 2, round eight). The bar is
- * docked at the thread's foot, OUTSIDE the thread — the thread ends above it, so nothing is ever drawn under it — and
- * exactly ONE pair of Approve and Decline is in sight at a time: the bar shows while the card's own Approve and Decline
- * are not in sight, and gives way the moment they would be. It says the question only while the card's own question is
- * out of sight too, so the question is never shown twice; with the question in sight it holds the two buttons alone.
+ * Whether a card's answer bar is shown (conversation 1, 2; round eight #1, round nine #6). The bar is docked at the
+ * thread's foot, OUTSIDE the thread — the thread ends above it, so nothing is ever drawn under it — and exactly ONE
+ * Approve is in sight at a time, in every pane mode and at every width: the bar shows while the card's own Approve and
+ * Decline are not wholly in sight (below the thread's foot, or scrolled away above its top), and gives way the moment
+ * they would be. It always names the question and offers "Go to it", so the note is never skipped unseen.
  *
  * Every line is measured from where the thread ends WITHOUT the bar (`bottom`: the thread's foot, plus the bar's drawn
- * height while it shows), less one bar: the same line whether the bar shows or not, so showing it (which shortens the
- * thread) never makes it give way, and hiding it never brings it back.
+ * height while it shows), less the bar's height (`bar`): the same line whether the bar shows or not, so showing it (which
+ * shortens the thread) never makes it give way, and hiding it never brings it back. There is no floor of room under which
+ * the bar stays away: a short thread with no bar would leave no Approve in sight at all.
  */
-export function pinFits(at: { areaTop: number; bottom: number; actionsBottom: number; questionTop: number }): { shown: boolean; question: boolean } {
-  const room = at.bottom - at.areaTop;
-  if (room <= 0 || PIN_HEIGHT > room * PIN_MOST) return { shown: false, question: false };
-  const line = at.bottom - PIN_HEIGHT - PIN_FADE;
-  const shown = at.actionsBottom > line;
-  return { shown, question: shown && at.questionTop >= line };
+export function pinFits(at: { areaTop: number; bottom: number; actionsTop: number; actionsBottom: number; bar?: number }): boolean {
+  const line = at.bottom - (at.bar ?? PIN_HEIGHT) - PIN_FADE;
+  return at.actionsBottom > line || at.actionsTop < at.areaTop + PIN_FADE;
 }
 
 /**

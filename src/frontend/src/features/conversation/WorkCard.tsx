@@ -82,11 +82,12 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
             {/* The status, once, on the eyebrow's line: the title below it has the card's whole width (conversation 33, 34). */}
             <div className="flex min-h-6 items-center justify-between gap-2">
               <span className="min-w-0 truncate text-eyebrow font-semibold uppercase text-ink-muted">{heading(what, research, done)}</span>
-              <StatusChip status={status} waiting={waiting} declined={declinedHere(work, status)} needsLook={status === "failed" && work.parts.some((p) => p.state === "needs-look") && !work.parts.some((p) => p.state === "failed")} />
+              <StatusChip status={status} waiting={waiting} declined={declinedHere(work, status)} needsLook={status === "failed" && work.parts.some((p) => p.state === "needs-look") && !work.parts.some((p) => p.state === "failed")} failedPart={status === "failed" && work.parts.some((p) => p.state === "failed")} />
             </div>
             <Title title={title} asked={asked} />
-            {/* Who, how long and what it cost share the title's left edge: one edge for all of the card's words (conversation 10). */}
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted" data-card-meta="">
+            {/* Who, how long and what it cost share the title's left edge: one edge for all of the card's words (conversation 10),
+                in ONE order in every state — the people, then the time, then the cost, each on its own row (conversation #11). */}
+            <div className="mt-1 flex flex-col items-start gap-1.5 text-xs text-ink-muted empty:hidden" data-card-meta="">
               <Workers work={work} />
               <Timing from={work.firstAt ?? run?.startedAt ?? null} to={done ? (work.lastAt ?? run?.finishedAt ?? null) : null} waitedMs={work.waitedMs} waitingSince={done ? null : work.waitingSince} />
             </div>
@@ -202,7 +203,7 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   waiting: { label: "Waiting for you", tone: "warn" },
   paused: { label: "Paused", tone: "warn" },
   finished: { label: "Finished", tone: "good" },
-  failed: { label: "Stopped", tone: "bad" },
+  failed: { label: "Did not succeed", tone: "bad" },
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
@@ -211,7 +212,7 @@ function declinedHere(work: WorkView, status: RunStatus | null): boolean {
   return status === "failed" && work.run.approvals.some((a) => a.answer === "rejected") && !work.parts.some((p) => p.state === "failed" || p.state === "needs-look");
 }
 
-function StatusChip({ status, waiting, declined = false, needsLook = false }: { status: RunStatus | null; waiting: boolean; declined?: boolean; needsLook?: boolean }) {
+function StatusChip({ status, waiting, declined = false, needsLook = false, failedPart = false }: { status: RunStatus | null; waiting: boolean; declined?: boolean; needsLook?: boolean; failedPart?: boolean }) {
   if (declined)
     return (
       <Badge tone="neutral" data-status-chip="" className="shrink-0">
@@ -219,7 +220,7 @@ function StatusChip({ status, waiting, declined = false, needsLook = false }: { 
       </Badge>
     );
   // Stopped because a part's check needs a person's look: said in amber, as its part and its outcome say it — never the failure red (conversation 6).
-  const s = needsLook ? { label: "Needs a look", tone: "warn" as const } : (STATUS[waiting && !isTerminal(status) ? "waiting" : (status ?? "queued")] ?? STATUS.queued);
+  const s = needsLook ? { label: "Needs a look", tone: "warn" as const } : failedPart ? { label: "Did not pass", tone: "bad" as const } : (STATUS[waiting && !isTerminal(status) ? "waiting" : (status ?? "queued")] ?? STATUS.queued);
   return (
     <Badge tone={s?.tone ?? "neutral"} data-status-chip="" className="shrink-0">
       {status === "running" && !waiting && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />}
@@ -369,7 +370,8 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
             <span data-used="" className={cn("absolute inset-y-0 left-0 transition-width duration-500 motion-reduce:transition-none", used)} style={{ width: `${over ? tick : Math.max(2, Math.min(1, spent / estimate) * 100)}%` }} />
             {over && <span data-overrun="" className="absolute inset-y-0 right-0 bg-attention" style={{ width: `${100 - tick}%` }} />}
           </span>
-          <span aria-hidden data-estimate-tick="" className={cn("absolute inset-y-1 w-px rounded-full bg-ink-muted", over ? "-translate-x-1/2" : "-translate-x-full")} style={{ left: `${tick}%` }} />
+          {/* The track's end is the estimate; a tick marks it only when the bar has run past it (conversation #12). */}
+          {over && <span aria-hidden data-estimate-tick="" className="absolute inset-y-1 w-px -translate-x-1/2 rounded-full bg-ink" style={{ left: `${tick}%` }} />}
         </div>
         <span className={cn("text-xs tabular-nums", over ? "font-semibold text-attention-text" : "text-ink-muted")}>
           {formatNumber(spent)} of about {formatCredits(estimate)}
@@ -393,7 +395,8 @@ const STATE_STYLE: Record<PartState, { dot: string; bar: string; tone: BadgeTone
   repair: { dot: "border-warn bg-warn-tint text-warn-text", bar: "bg-warn", tone: "warn" },
   passed: { dot: "border-success bg-success text-primary-ink", bar: "bg-success", tone: "good" },
   // Done before: the same green family, but its own segment, pale with an edge, apart from what passed this time (conversation 39d).
-  carried: { dot: "border-success bg-success-tint text-success-text", bar: "border border-success bg-success-tint", tone: "good" },
+  // Solid like any part that is done (conversation #13): a hollow segment read as not done; its tag says "Done before".
+  carried: { dot: "border-success bg-success-tint text-success-text", bar: "bg-success", tone: "good" },
   "needs-look": { dot: "border-warn bg-surface text-warn-text", bar: "bg-warn", tone: "warn" },
   failed: { dot: "border-attention bg-attention text-primary-ink", bar: "bg-attention", tone: "bad" },
   // Cancelled part-way: grey, never the failure red (conversation 31).
