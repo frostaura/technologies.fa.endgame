@@ -239,6 +239,17 @@ export const tableAt = { narrow: "36rem", medium: "48rem", wide: "60rem" } as co
  */
 export const pageAt = { medium: "48rem", wide: "60rem", split: "73.75rem" } as const;
 
+/**
+ * How a confirmation ({@link ConfirmCard}) lays itself out, measured on the CARD'S OWN BOX (a container query), which is
+ * always its column's width: it never leaves its card or column, never runs under the pane or the rail, and the band it
+ * opens is itself, never white space beside it.
+ *
+ * - `pair` (18rem): the two choices side by side; narrower (a side column), stacked, each the card's width.
+ * - `row` (36rem): the question on the left and the choices on the right, in one row — a wide column's confirmation is a
+ *   slim band the width of the column, never a small card floating at one side of it.
+ */
+export const confirmAt = { pair: "18rem", row: "36rem" } as const;
+
 /** A table's column widths by kind (`components/ui/table.tsx`): fixed by kind, never by content, so rows line up. */
 export const tableTracks = {
   grow: "minmax(0, 2fr)",

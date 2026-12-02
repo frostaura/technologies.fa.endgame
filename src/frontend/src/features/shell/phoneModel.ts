@@ -15,19 +15,22 @@ export function isTypingField(el: Element | null): boolean {
 
 /**
  * Which tab of the bar a page belongs to, so the bar always shows where you are (console-small 1): the org chart and
- * what hangs off it — an app, an idea, a run, an employee, a new idea — are Home's; the pages listed under More (and
- * your account) are More's; Alerts and Credits are their own.
+ * everything in its tree are Home's — an app, an idea, a run, an employee, a hire, a new idea, and a page about a place
+ * BELOW the organisation (Manage, Hiring, People, Secrets, Autonomy or Suggestions of a division, project or app, reached
+ * from that place); a page that exists only in the More list (the organisation-wide Manage, People, Secrets…, AI
+ * assistants, System, your account) is More's (console-small 8 #9, real-stack 8 #14); Alerts and Credits are their own.
  */
-export function phoneTab(pathname: string): "home" | "alerts" | "credits" | "more" | null {
+export function phoneTab(pathname: string, search?: URLSearchParams): "home" | "alerts" | "credits" | "more" | null {
   // An address that is nowhere belongs to no tab (console-small 6 #2): marking Home there says you are somewhere you are not.
   if (matchRoute(pathname).name === "not-found") return null;
   if (pathname === paths.notifications()) return "alerts";
   if (pathname === paths.credits()) return "credits";
-  const first = pathname.split("/")[1] ?? "";
-  if (["tree", "hires", "autonomy", "suggestions", "people", "secrets", "assistants", "operator-access", "operator", "system", "account"].includes(first)) return "more";
+  const [, first = "", id] = pathname.split("/");
+  if (first === "hires" && id) return "home";
+  if (["tree", "hires", "autonomy", "suggestions", "people", "secrets"].includes(first)) return (search?.get("scope") ?? "").includes("/") ? "home" : "more";
+  if (["assistants", "operator-access", "operator", "system", "account"].includes(first)) return "more";
   return "home";
 }
-
 
 /**
  * A page that ends in an action bar of its own and is worked to its end before anything else (a new idea): on a phone the

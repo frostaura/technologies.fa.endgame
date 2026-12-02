@@ -8,6 +8,7 @@ import { ACTION_LINK } from "@/components/ui/layout";
 import { Popover } from "@/components/ui/popover";
 import { BellIcon, NotificationFeed } from "../notifications/NotificationFeed";
 import { useUnread } from "../notifications/useUnread";
+import { useOrganisationUnknown } from "@/lib/useActiveOrganisation";
 
 const base = "flex min-h-touch min-w-touch items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink";
 
@@ -16,7 +17,10 @@ const base = "flex min-h-touch min-w-touch items-center justify-center rounded-x
  * full feed, which uses the whole screen; on anything wider it opens the feed in place.
  */
 export function NotificationsBell({ organisation }: { organisation: string }) {
-  const unread = useUnread(organisation);
+  // While the organisation cannot be read, no unread count beside a page that says nothing is known (console-small 8 #8).
+  const unknown = useOrganisationUnknown();
+  const counted = useUnread(organisation);
+  const unread = unknown ? null : counted;
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);

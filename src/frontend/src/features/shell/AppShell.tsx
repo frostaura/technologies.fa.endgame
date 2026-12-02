@@ -10,7 +10,9 @@ import { navigate, paths, useLocation } from "@/lib/router";
 import { Loading, Skeleton } from "@/components/states";
 import { cn } from "@/lib/utils";
 import { useFitsScreen } from "@/components/ui/page";
-import { conversationTrail, crumbShort, normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
+import { conversationTrail, crumbShort, normaliseCrumbs, scopeTrail, trailFromScope, type Place } from "./crumbs";
+import { useAppDispatch } from "@/store";
+import { selected } from "@/store/uiSlice";
 import { highestGrant } from "@/lib/roles";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useGetMeQuery } from "@/store/api";
@@ -174,7 +176,19 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   const scopeOrg = scope?.split("/")[0];
   const otherOrg = scopeOrg && org && scopeOrg !== org.slug ? me?.memberships.find((m) => m.organisationSlug === scopeOrg) : undefined;
   const orgCrumb = otherOrg && scopeOrg ? { label: otherOrg.organisationName, href: paths.homeOf(scopeOrg) } : org ? { label: org.name, href: home } : null;
-  const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, (p) => paths.manage(p, active.entered ? org?.slug : undefined)), crumbs) : crumbs;
+  // Each level of the trail opens its OWN page (console-desktop 8 #13): an app its page; a division or a project the org
+  // chart with that level chosen — never Manage, whose own trail is these levels with "Manage" after them.
+  const dispatch = useAppDispatch();
+  const toPlace = (_: string, place: Place): Pick<Crumb, "href" | "onSelect"> =>
+    place.level === "app" && place.appId
+      ? { href: paths.app(place.appId) }
+      : {
+          onSelect: () => {
+            dispatch(selected({ scope: place.path, kind: place.level, trail: place.names }));
+            navigate(home);
+          },
+        };
+  const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, toPlace), crumbs) : crumbs;
   const trail = normaliseCrumbs(given, orgCrumb);
   const pageTrail = normaliseCrumbs(given, orgCrumb, true);
   // The conversation filling the page: the trail names it, and the place it is about leads back to the page.

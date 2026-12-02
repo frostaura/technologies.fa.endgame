@@ -2,7 +2,7 @@ import { Link } from "@/components/Link";
 import { TAP_LINE } from "@/lib/touch";
 import { Bar, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { balanceState } from "@/lib/balance";
-import { enoughToSay, estimateFigure, estimateHeadline, estimateSpread } from "@/lib/estimates";
+import { enoughToSay, estimateFewFigure, estimateFigure, estimateHeadline, estimateSpread, FEW_CAPTION } from "@/lib/estimates";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { formatCredits, formatDate, formatNumber, percent, plural, signedNumber } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
@@ -116,19 +116,21 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
         </p>
       )}
       {/* The hero: white, the balance as the page's title, the month's figures across from it. Below zero, the figure says so in red. */}
-      <section aria-label="Balance" className={cn("flex flex-col gap-6 rounded-lg border bg-surface px-6 py-7 shadow-card max-sm:px-5 max-sm:py-5 sm:px-8 rail:!px-5", RISE)}>
-        {/* The balance on a row of its own, so it always has the width to show whole. */}
+      <section aria-label="Balance" className={cn("grid grid-cols-1 gap-6 rounded-lg border bg-surface px-6 py-7 shadow-card max-sm:px-5 max-sm:py-5 sm:grid-cols-2 sm:items-end sm:px-8 rail:!px-5", RISE)}>
+        {/* The balance and the month side by side, so the hero uses its width at every size from sm (console-desktop 8 #7):
+            never figures bunched at the left of an empty card. */}
         <div className="flex min-w-0 flex-col gap-1">
           <Stat plain valueAs="h1" size="xl" tone={{ limit: "bad", "runs-out": "warn", room: "ink", never: "ink" }[balanceState(credits)] as "bad" | "warn" | "ink"} label={negative ? "Below zero" : "Credits left"} value={formatNumber(credits.balance)} />
           <span className="max-w-prose text-ink-body">{paceLine(credits)}</span>
         </div>
-        <StatRow cols={3} label="This month" className="max-sm:grid-cols-3 max-sm:gap-x-3 sm:max-w-prose">
-          {/* Three across a phone, every label one line so the three figures share one (console-small 4, real-stack 24); at
-              a reading width beside the balance, never three figures 700 px apart at 2560 (console-desktop 6 #32). */}
-          <Stat plain label={<Short phone="This month">Spent this month</Short>} value={formatNumber(month.spent)} caption={monthSoFar(credits.monthFrom) ?? undefined} />
-          <Stat plain label={<Short phone="AI work">On AI work</Short>} value={formatNumber(month.ai)} />
-          <Stat plain label={<Short phone="Hosting">On hosting</Short>} value={formatNumber(month.hosting)} />
-        </StatRow>
+        {/* One figure for the month and its two parts as its line, since the parts make up the whole (console-small 8 #33,
+            real-stack 8 #29): never three equals, one of them the sum of the other two. */}
+        <section aria-label="This month" className="flex min-w-0 flex-col gap-1 sm:border-l sm:pl-8">
+          <Stat plain label="Spent this month" value={formatNumber(month.spent)} caption={monthSoFar(credits.monthFrom) ?? undefined} />
+          <p className="text-sm text-ink-body">
+            {formatNumber(month.ai)} on AI work · {formatNumber(month.hosting)} on hosting
+          </p>
+        </section>
       </section>
 
       {/* At 1600 and wider the tree has the room it needs, and the month's figures and the top-ups sit beside it. */}
@@ -162,9 +164,8 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
               {credits.estimates && credits.estimates.pieces > 0 ? (
                 <Stat
                   label="Estimates against what it cost"
-                  value={estimateFigure(credits.estimates)}
-                  tone={enoughToSay(credits.estimates) ? undefined : "muted"}
-                  caption={enoughToSay(credits.estimates) ? `Across ${plural(credits.estimates.pieces, "piece")} of work` : estimateHeadline(credits.estimates)}
+                  value={enoughToSay(credits.estimates) ? estimateFigure(credits.estimates) : estimateFewFigure(credits.estimates)}
+                  caption={enoughToSay(credits.estimates) ? `Across ${plural(credits.estimates.pieces, "piece")} of work` : FEW_CAPTION}
                 />
               ) : (
                 <Stat label="Estimates against what it cost" value={NO_VALUE} tone="muted" caption="Not scored yet" />
@@ -190,16 +191,6 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           </Fold>
         </div>
       </div>
-    </>
-  );
-}
-
-/** A label said shorter on a phone, where three figures share its width. */
-function Short({ phone, children }: { phone: string; children: string }) {
-  return (
-    <>
-      <span className="sm:hidden">{phone}</span>
-      <span className="max-sm:hidden">{children}</span>
     </>
   );
 }

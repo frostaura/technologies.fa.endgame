@@ -465,15 +465,17 @@ export function CapControl({
             busy={!filled(value) || busy}
             onSubmit={(e) => void save(e)}
             onCancel={() => setOpen(false)}
+            also={
+              line.capCredits !== null && (
+                <Button size="sm" variant="danger-outline" disabled={busy} onClick={() => void remove()} aria-label={`Remove the cap on ${line.name}`}>
+                  Remove the cap
+                </Button>
+              )
+            }
           >
             <Field id={id} label="Credits a month" problem={value.trim() && n === null ? "Type a number of credits." : null}>
               <Input id={id} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={!!value.trim() && n === null} />
             </Field>
-            {line.capCredits !== null && (
-              <Button size="sm" variant="danger-outline" className="self-start" disabled={busy} onClick={() => void remove()} aria-label={`Remove the cap on ${line.name}`}>
-                Remove the cap
-              </Button>
-            )}
           </ConfirmCard>
         )}
         {result && (

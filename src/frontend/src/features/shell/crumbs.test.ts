@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { conversationTrail, normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
+import { conversationTrail, normaliseCrumbs, placeLine, scopeTrail, trailFromScope } from "./crumbs";
 
 describe("normaliseCrumbs", () => {
   const org = { label: "Northwind", href: "/" };
@@ -34,6 +34,22 @@ describe("the trail from a scope (console-desktop 6 #9, #19, #28)", () => {
       { label: "Operations", href: "/tree?scope=northwind/operations" },
       { label: "Gift Cards", href: "/tree?scope=northwind/operations/gift-cards" },
     ]);
+  });
+
+  it("sends each level to its own page: an app to its page by id, the others where the caller says (console-desktop 8 #13)", () => {
+    const withIds = {
+      organisation: { id: "o", slug: "northwind", name: "Northwind" },
+      divisions: [{ slug: "tech", name: "Technologies", projects: [{ slug: "court", name: "Court booking", apps: [{ id: "a1", slug: "web", name: "Court booking" }] }] }],
+    } as never;
+    const pick = vi.fn();
+    const trail = scopeTrail(withIds, "northwind/tech/court/web", (_, place) => (place.level === "app" ? `/apps/${place.appId}` : { onSelect: () => pick(place) }));
+    expect(trail.map((c) => c.label)).toEqual(["Technologies", "Court booking", "Court booking"]);
+    expect(trail[2]?.href).toBe("/apps/a1");
+    trail[0]?.onSelect?.();
+    expect(pick).toHaveBeenCalledWith({ path: "northwind/tech", level: "division", names: ["Northwind", "Technologies"] });
+    // The line beside the trail (the pane's context) names the same levels with the same separator, the app said once.
+    expect(placeLine(withIds, "northwind/tech/court/web")).toBe("Northwind / Technologies / Court booking");
+    expect(placeLine(withIds, "northwind")).toBe("Northwind");
   });
 
   it("shows no address names while the tree is read", () => {

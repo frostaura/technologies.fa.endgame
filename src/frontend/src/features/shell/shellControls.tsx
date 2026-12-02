@@ -12,6 +12,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { useGetCreditsQuery, useLogoutMutation } from "@/store/api";
 import { modeSet, storeEntered } from "@/store/uiSlice";
 import { forgetReturnTo } from "@/features/auth/returnTo";
+import { useOrganisationUnknown } from "@/lib/useActiveOrganisation";
 
 /** The mode toggle, the balance and signing out: the header's on a desktop, More's on a phone. */
 
@@ -70,18 +71,20 @@ export function SystemLink({ className }: { className?: string }) {
  */
 export function CreditsPill({ scope }: { scope: string }) {
   const query = useGetCreditsQuery(scope, { pollingInterval: 30_000, skipPollingIfUnfocused: true });
+  const unknown = useOrganisationUnknown();
   const base = "flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xs border bg-surface px-3 text-sm text-ink transition-colors hover:bg-ground sm:px-3.5";
   if (query.data) {
     const c = query.data;
     const tone = balanceState(c);
-    const dot = BALANCE_DOT[tone];
-    const state = BALANCE_SAID[tone];
+    // While the organisation cannot be read, the balance is greyed with a grey dot: the page says nothing is known yet.
+    const dot = unknown ? BALANCE_DOT.never : BALANCE_DOT[tone];
+    const state = unknown ? "not current while the organisation is not reached" : BALANCE_SAID[tone];
     return (
       <Link href={paths.credits()} data-credits-chip="" className={base}>
         <span aria-hidden className="text-ink-muted">
           Credits
         </span>
-        <span aria-hidden className="font-semibold tabular-nums">
+        <span aria-hidden className={cn("font-semibold tabular-nums", unknown && "text-ink-muted")}>
           {formatNumber(c.balance)}
         </span>
         <span aria-hidden data-balance={tone} className={cn("size-2 shrink-0 rounded-full", dot)} />

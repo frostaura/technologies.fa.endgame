@@ -287,10 +287,11 @@ function SecretForm({ scope, fixedName, existing = [], at, onNotice, onSaved }: 
             onBlur={() => setTouched(true)}
             autoComplete="off"
             spellCheck={false}
-            placeholder="STRIPE_API_KEY"
+            placeholder="e.g. STRIPE_API_KEY"
             aria-invalid={touched && !!nameProblem}
             aria-describedby={touched && nameProblem ? `${nameId}-problem` : undefined}
-            className="font-mono"
+            // An example, never mistaken for a name typed in: the placeholder in the body face, muted (console-small 8 #34).
+            className="font-mono placeholder:font-sans"
           />
           {touched && nameProblem && (
             <span id={`${nameId}-problem`} className="text-sm text-attention-text">
@@ -314,9 +315,9 @@ function SecretForm({ scope, fixedName, existing = [], at, onNotice, onSaved }: 
         />
         {touched && value.length === 0 && !saving && <span className="text-sm text-attention-text">Type the value to store.</span>}
       </div>
-      {/* Greyed out while the form is empty, as every other empty form's primary is (console-desktop 18); once something
-          is typed it says what is missing ("Type the value to store."). */}
-      <Button type="submit" className="self-start" disabled={saving || (!filled(name) && value.length === 0)}>
+      {/* The one rule (`filled`): off until every field it needs holds something — the name (unless it is fixed) AND the value
+          (console-small 8 #34: a value alone enabled "Save the secret" with the name empty). */}
+      <Button type="submit" className="self-start" disabled={saving || value.length === 0 || (!fixedName && !filled(name))}>
         {saving ? "Saving…" : replacing ? "Replace the secret" : "Save the secret"}
       </Button>
     </form>

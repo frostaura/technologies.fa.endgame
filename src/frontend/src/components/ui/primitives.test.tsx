@@ -317,21 +317,31 @@ describe("the one confirmation, one layout everywhere (round five)", () => {
     const long = screen.getByRole("group", { name: "Let go" }).querySelector("[data-confirm-choices]")?.className;
     expect(short).toBe(long);
     expect(short).toContain("flex-col");
-    expect(short).toContain("sm:flex-row");
+    // Side by side where two fit (the card's own box, a container query), from sm; stacked in a narrow side column.
+    expect(short).toContain("sm:confirm-pair:flex-row");
     // Neither choice is stretched to its neighbour's width: each hugs its words above one least width.
-    for (const b of screen.getAllByRole("button")) expect(b.className).toContain("sm:min-w-28");
+    for (const b of screen.getAllByRole("button")) expect(b.className).toContain("sm:confirm-pair:min-w-28");
   });
 
-  it("is sized to what it holds — a question and two buttons is compact; a form's fields take the form's width", () => {
+  it("is one width, its column's, and its own box is the container its layout reads (console-desktop 8 #1-#3)", () => {
     render(<ConfirmCard label="Drop" question="Drop this idea?" confirm="Yes" cancel="No" onCancel={() => undefined} onConfirm={() => undefined} />);
-    expect(screen.getByRole("group", { name: "Drop" }).className).toContain("sm:w-fit");
+    const card = screen.getByRole("group", { name: "Drop" });
+    for (const c of ["confirm-box", "w-full", "min-w-0"]) expect(card.className.split(" ")).toContain(c);
+    // Never a fixed least width that pushes it out of a narrow column, under the pane or the rail.
+    expect(card.className).not.toMatch(/\bmin-w-(?!0)|\bw-fit\b|max-w-form/);
     cleanup();
     render(
-      <ConfirmCard destructive={false} label="Budget" question="Change the budget" confirm="Save" cancel="Cancel" onCancel={() => undefined} onSubmit={(e) => e.preventDefault()}>
+      <ConfirmCard destructive={false} label="Budget" question="Change the budget" confirm="Save" cancel="Cancel" onCancel={() => undefined} onSubmit={(e) => e.preventDefault()} also={<button type="button">Remove the cap</button>}>
         <input aria-label="Credits" />
       </ConfirmCard>,
     );
-    expect(screen.getByRole("form", { name: "Budget" }).className).not.toContain("sm:w-fit");
+    const form = screen.getByRole("form", { name: "Budget" });
+    expect(form.className).toContain("w-full");
+    // A rarer way out sits on a line of its own under the two choices, never between the field and its save.
+    const also = form.querySelector("[data-confirm-also]") as HTMLElement;
+    const choices = form.querySelector("[data-confirm-choices]") as HTMLElement;
+    expect(choices.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(also.textContent).toBe("Remove the cap");
   });
 
   it("points at the control that opened it", () => {
@@ -344,13 +354,14 @@ describe("the one confirmation, one layout everywhere (round five)", () => {
     trigger.getBoundingClientRect = () => rect(100, 80);
     trigger.click();
     const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      return this === column ? rect(0, 1000) : this === trigger ? rect(100, 80) : rect(0, 360);
+      return this === column ? rect(0, 1000) : this === trigger ? rect(100, 80) : rect(0, 1000);
     });
     render(<ConfirmCard label="Pointed" question="Remove it?" confirm="Remove" cancel="Keep it" onCancel={() => undefined} onConfirm={() => undefined} />, { container: column });
     const card = screen.getByRole("group", { name: "Pointed" });
     expect(card.hasAttribute("data-pointer")).toBe(true);
-    expect(card.style.marginLeft).toBe("100px");
-    expect((card.querySelector("[data-confirm-pointer]") as HTMLElement | null)?.style.left).toBe("40px");
+    // The card spans its column; its pointer stands over the middle of the control (100 + 80 / 2).
+    expect(card.style.marginLeft).toBe("");
+    expect((card.querySelector("[data-confirm-pointer]") as HTMLElement | null)?.style.left).toBe("140px");
     spy.mockRestore();
     column.remove();
   });

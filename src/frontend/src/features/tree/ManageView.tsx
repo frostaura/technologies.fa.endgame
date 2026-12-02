@@ -18,7 +18,6 @@ import type { ManagedLevel, MemberRole } from "@/store/types";
 import { CardNotesProvider } from "@/components/CardNotes";
 import { ChevronRight } from "lucide-react";
 import { useViewport } from "@/lib/useViewport";
-import { scopeTrail } from "../shell/crumbs";
 import { AppShell } from "../shell/AppShell";
 import { ContextPanel } from "./ContextPanel";
 import { ArchiveNode, CreateChild, DeleteNode, RenameNode } from "./NodeControls";
@@ -56,25 +55,18 @@ export function ManageView() {
   const phone = useViewport() === "phone";
   const select = (scope: string) => navigate(paths.manage(scope, entered), { replace: !phone });
   const outlineHref = `/tree${entered ? `?organisation=${encodeURIComponent(entered)}` : ""}`;
-  const placesTo = (path: string) => {
-    const places = scopeTrail(view.kind === "loaded" ? view.data : undefined, path, (p) => paths.manage(p, entered));
-    return places.length ? places : [{ label: nameOf(path) }];
-  };
+
   const step: "both" | "outline" | "part" = !phone ? "both" : asked ? "part" : "outline";
 
   return (
     <AppShell
+      // One hierarchy on every page (console-desktop 8 #13): the levels down to the part chosen, each opening its own level
+      // (the shell's trail from `scope`), then "Manage" — never "Organisation / Manage / Division", a trail that changes
+      // shape as you go down it. On a phone a part is a page under Manage, so its header's way back reads "Manage" (small 29).
+      scope={step === "both" && selected && selected.level !== "organisation" ? selected.scope : undefined}
       crumbs={[
         ...(org ? [{ label: org.name, href: entered ? paths.homeOf(entered) : paths.home() }] : []),
-        // The part chosen is where you are (real-stack 52): Manage links back to the outline once a part below the top is chosen.
-        // On a phone a part is a page under Manage — the organisation's own included, named for what it is — so its header's
-        // way back always reads "Manage" (console-small 29).
-        ...(selected && step === "part"
-          ? [{ label: "Manage", href: outlineHref }, { label: selected.level === "organisation" ? "Whole organisation" : selected.name }]
-          : selected && step === "both" && selected.level !== "organisation"
-            ? // Every level down to the part chosen, from its path (console-desktop 6 #9: a project's trail skipped its division).
-              [{ label: "Manage", href: outlineHref }, ...placesTo(selected.scope)]
-            : [{ label: "Manage" }]),
+        ...(selected && step === "part" ? [{ label: "Manage", href: outlineHref }, { label: selected.level === "organisation" ? "Whole organisation" : selected.name }] : [{ label: "Manage" }]),
       ]}
     >
       {/* The title names the part being managed (console-small 25); the organisation's introduction only where the whole is in view. */}

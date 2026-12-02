@@ -109,6 +109,20 @@ describe("SecretsView", () => {
     await waitFor(() => expect(within(screen.getByRole("list", { name: "Secrets" })).getByText("STRIPE_API_KEY")).toBeTruthy());
   });
 
+  it("keeps Save off until both the name and the value are typed, and shows its example in the body face (console-small 8 #34)", async () => {
+    stub(json(LIST));
+    renderWithStore(<SecretsView />);
+    const form = await screen.findByRole("region", { name: "Add a secret" });
+    const name = within(form).getByLabelText("Name") as HTMLInputElement;
+    expect(name.placeholder).toBe("e.g. STRIPE_API_KEY");
+    expect(name.className).toContain("placeholder:font-sans");
+    const save = () => within(form).getByRole("button", { name: "Save the secret" }) as HTMLButtonElement;
+    fireEvent.change(within(form).getByLabelText("Value"), { target: { value: "v" } });
+    expect(save().disabled).toBe(true);
+    fireEvent.change(name, { target: { value: "KEY" } });
+    expect(save().disabled).toBe(false);
+  });
+
   it("takes a refused secret back off the list and says why", async () => {
     const pending: { answer?: (r: Response) => void } = {};
     stub(json(LIST), { "PUT /api/secrets": () => new Promise<Response>((resolve) => (pending.answer = resolve)) });
