@@ -48,3 +48,14 @@ describe("words said in the console's own words (real-stack 18)", () => {
     expect(plainWords("It lives at frostaura/community/book-club/web now.", tree)).toBe("It lives at Club reading list now.");
   });
 });
+
+describe("a long file name, shortened (conversation #28)", () => {
+  it("is cut in the middle with one ellipsis, no space, its end and extension whole", async () => {
+    const { middleName } = await import("./attachments");
+    const said = middleName("screenshot-of-the-booking-page-on-a-phone.png");
+    expect(said.length).toBeLessThanOrEqual(30);
+    expect(said).toMatch(/^screenshot[^…]*…[^…\s]*phone\.png$/);
+    expect(said).not.toMatch(/\.\.|…\.|\s…|…\s/);
+    expect(middleName("rules.md")).toBe("rules.md");
+  });
+});

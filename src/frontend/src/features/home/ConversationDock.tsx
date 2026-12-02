@@ -661,12 +661,13 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
       <header data-pane-header="sheet" className="flex min-h-14 shrink-0 items-center gap-3 border-b py-1.5 pl-4 pr-14 short:min-h-12 short:py-1">
         <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="sm" shape={selection.kind === "employee" ? "round" : "square"} />
         {/* The level has the header's whole width; the count of work under way sits beside the title (conversation 11). */}
+        {/* The title has the row's whole width, never "Talking to North…"; the work under way at the level line's end. */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {level}
           <div className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 flex-1">{title}</span>
+            <span className="flex min-w-0 flex-1">{level}</span>
             {busy.length > 0 && <BusyCount busy={busy} compact />}
           </div>
+          {title}
         </div>
       </header>
     );
@@ -956,11 +957,37 @@ function OwnBubble({ who, text, attachments, at = null, sending = false, unsent 
       <SentAttachments files={attachments} />
       {text && (
         <p data-unsent={unsent || undefined} className={cn("self-end whitespace-pre-line rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", (sending || unsent) && "opacity-70")}>
-          {text}
+          <Linked text={text} />
         </p>
       )}
       {children}
     </div>
+  );
+}
+
+/**
+ * Your own words, with every web address a link that breaks only after "/", "?", "&" or "=" (conversation #21) — never
+ * mid-word as "admi/n". A word with no such place still breaks anywhere rather than widening the bubble.
+ */
+function Linked({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <a key={i} href={p} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">
+            {p.split(/(?<=[/?&=])/).map((bit, j) => (
+              <span key={j}>
+                {bit}
+                <wbr />
+              </span>
+            ))}
+          </a>
+        ) : (
+          p
+        ),
+      )}
+    </>
   );
 }
 
@@ -1318,9 +1345,9 @@ export function TypingDots({ label }: { label?: string }) {
 }
 
 /** The answer is on its way: shown from the moment a message is sent until the work that answers it ends. */
-function Working({ text }: { text: string }) {
+function Working({ text, mine = false }: { text: string; mine?: boolean }) {
   return (
-    <div data-working="" className="flex items-center gap-2.5 text-sm text-ink-muted">
+    <div data-working="" className={cn("flex items-center gap-2.5 text-sm text-ink-muted", mine && "self-end")}>
       <TypingDots />
       {text}
     </div>
@@ -1339,8 +1366,8 @@ function Exchange({ message, resending, onResend, onRetry, answerer }: { message
           Not sent: {message.error}
         </PaneNotice>
       )}
-      {/* From the moment it is sent, before the work that answers it has started ("Working on it" then takes over). */}
-      {sending && <Working text="Sending…" />}
+      {/* From the moment it is sent, under your own bubble on your side — never on the answerer's (conversation #22). */}
+      {sending && <Working text="Sending…" mine />}
       {message.runId && <Answer runId={message.runId} answerer={answerer} live onRetry={onRetry} />}
     </>
   );

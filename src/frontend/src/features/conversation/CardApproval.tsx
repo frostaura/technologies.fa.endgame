@@ -56,8 +56,10 @@ export function CardApproval({ runId, approval: asked, standalone = false }: { r
 
   const decide = async (decision: "approve" | "reject", fromBar = false) => {
     setOptimistic(decision);
-    // Answered from the bar: the card's head is brought into view with its answer, never left part-way down it (conversation 9).
-    if (fromBar) requestAnimationFrame(() => headIntoView(section.current));
+    // Answered, from the bar or the card: the card's head is brought into view with its answer, never left part-way down
+    // it (conversation 9, #10) — the section folds to its one line, which leaves the view mid-card otherwise.
+    void fromBar;
+    requestAnimationFrame(() => headIntoView(section.current));
     setError(null);
     try {
       const trimmed = note.trim();

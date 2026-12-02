@@ -15,7 +15,7 @@ import { TAP } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useGetAppQuery, useGetMeQuery, useGetRunQuery } from "@/store/api";
-import type { RunStatus } from "@/store/types";
+import type { RunStatus, Tree } from "@/store/types";
 import { TryAgain } from "../runs/TryAgain";
 import { isTerminal } from "../runs/runModel";
 import { useRunStream } from "../runs/useRunStream";
@@ -511,7 +511,13 @@ function Title({ title, asked }: { title: string; asked: string | null }) {
           {all ? "Hide what was asked" : "Show what was asked"}
         </button>
       )}
-      {asked && all && <p className="max-w-prose whitespace-pre-line text-sm text-ink-body">{asked}</p>}
+      {/* Said as what you asked, in sentence case — never a lowercase fragment (conversation #16). */}
+      {asked && all && (
+        <p className="max-w-prose whitespace-pre-line text-sm text-ink-body" data-asked="">
+          <span className="font-semibold text-ink">You asked: </span>
+          {sentenceCase(asked)}
+        </p>
+      )}
     </>
   );
 }
@@ -751,7 +757,10 @@ function Outcome({ work, runId, status, research }: { work: WorkView; runId: str
   const outcome = said ? curlyQuotes(said).replace(/\.”(\s+[a-z])/g, "”$1") : null;
   const failed = status === "failed";
   const cancelled = status === "cancelled";
-  const appId = status === "finished" ? (work.run.app?.id ?? null) : null;
+  const tree = useActiveTree().data;
+  // Every finished card that left an app running offers it (conversation #15): a try again carried the earlier run's
+  // placement over, so its app is read from where the run sits when its own log never placed one.
+  const appId = status === "finished" ? (work.run.app?.id ?? appAt(tree, run?.scope ?? null) ?? appOfIdea(tree, run?.ideaId ?? null)) : null;
   let primary: ReactNode = null;
   if (appId) primary = <OpenApp appId={appId} />;
   else if (research && run?.ideaId && status === "finished")
@@ -807,6 +816,20 @@ function Outcome({ work, runId, status, research }: { work: WorkView; runId: str
       </div>
     </section>
   );
+}
+
+/** The app a scope path names (`org/division/project/app`), from the tree; null above an app's level. */
+function appAt(tree: Tree | undefined, scope: string | null): string | null {
+  const [, d, p, a] = (scope ?? "").split("/");
+  if (!tree || !d || !p || !a) return null;
+  return tree.divisions.find((x) => x.slug === d)?.projects.find((x) => x.slug === p)?.apps.find((x) => x.slug === a)?.id ?? null;
+}
+
+/** The one app the project an idea became holds (a build tried again places nothing itself: the first try did). */
+function appOfIdea(tree: Tree | undefined, ideaId: string | null): string | null {
+  if (!tree || !ideaId) return null;
+  const apps = tree.divisions.flatMap((d) => d.projects).find((p) => p.ideaId === ideaId)?.apps ?? [];
+  return apps.length === 1 ? (apps[0]?.id ?? null) : null;
 }
 
 /** The app a build or a change made: open it, by its own name. */
