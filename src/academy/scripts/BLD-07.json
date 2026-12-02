@@ -44,6 +44,13 @@
     {
       "step": 3,
       "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "text": "What each found (2)"
+          }
+        }
+      ],
       "highlight": {
         "text": "is finished: it works.",
         "note": "Each check is the QA engineer’s own task, finished with its own line."
