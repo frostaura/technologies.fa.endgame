@@ -238,9 +238,10 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
             data-thread=""
             className={cn("fade-y flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain scroll-py-8 py-5", full ? "px-0" : "px-4", inSheet && "pr-3")}
           >
-            {/* What is loading, and an empty thread, sit at the thread's foot by the composer, where the latest will be: never
-                at its top with the thread then snapping down, never floating mid-void (conversation 25, 44; real-stack 25). */}
-            <div className={cn("flex w-full flex-col gap-5", (empty || history.kind === "loading") && "mt-auto")} data-full-column={full || undefined}>
+            {/* Everything sits at the thread's foot by the composer, where the latest will be — what is loading, an empty
+                thread and a short one alike: never at its top with a dead band above the composer (conversation 11, 25, 44;
+                real-stack 25, 29). */}
+            <div className="mt-auto flex w-full flex-col gap-5" data-full-column={full || undefined}>
               {history.kind === "loading" && (
                 <div role="status" aria-busy="true" data-state="loading" className="flex flex-col gap-3.5">
                   <span className="sr-only">Loading what was said before</span>
@@ -864,7 +865,7 @@ function Sender({ name, mine = false }: { name: string; mine?: boolean }) {
   return <span className={cn("text-xs font-semibold text-ink-muted", mine && "self-end")}>{name}</span>;
 }
 
-function OwnBubble({ who, text, attachments, at = null, sending = false, children }: { who: string; text: string; attachments: ConversationAttachment[]; at?: string | null; sending?: boolean; children?: ReactNode }) {
+function OwnBubble({ who, text, attachments, at = null, sending = false, unsent = false, children }: { who: string; text: string; attachments: ConversationAttachment[]; at?: string | null; sending?: boolean; unsent?: boolean; children?: ReactNode }) {
   const time = timeOf(at);
   return (
     // A long link or word breaks anywhere rather than widening the bubble past the pane (conversation 15).
@@ -872,7 +873,7 @@ function OwnBubble({ who, text, attachments, at = null, sending = false, childre
       <Sender name={who} mine />
       <SentAttachments files={attachments} />
       {text && (
-        <p title={time ?? undefined} className={cn("self-end whitespace-pre-line rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", sending && "opacity-70")}>
+        <p title={time ?? undefined} data-unsent={unsent || undefined} className={cn("self-end whitespace-pre-line rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", (sending || unsent) && "opacity-70")}>
           {text}
         </p>
       )}
@@ -1030,7 +1031,7 @@ function Answer({ runId, answerer, live, said, onRetry }: { runId: string; answe
           <Bubble key={`b-${s.lines[0]?.seq ?? 0}`} lines={s.lines} live={live} />
         ) : s.receipt.answer === "pending" ? (
           // The conversation's own checkpoints are answered here, in the conversation (TALK-07).
-          <div key={s.receipt.id} data-card-slot="" className="w-full max-w-reply" {...(live ? { [ARRIVAL]: "" } : {})}>
+          <div key={s.receipt.id} data-card-slot="" className="w-full max-w-prose" {...(live ? { [ARRIVAL]: "" } : {})}>
             {pending.filter((a) => a.id === s.receipt.id).map((a) => (
               <CardApproval key={a.id} runId={runId} approval={a} standalone />
             ))}
@@ -1246,7 +1247,8 @@ function Exchange({ message, resending, onResend, onRetry, answerer }: { message
   const sending = message.state === "sending" || resending;
   return (
     <>
-      <OwnBubble who="You" text={message.text} attachments={message.attachments ?? []} sending={sending} />
+      {/* Not sent: the bubble is dimmed, never full-strength above its "Not sent" notice (conversation 31). */}
+      <OwnBubble who="You" text={message.text} attachments={message.attachments ?? []} sending={sending} unsent={message.state === "failed" && !resending} />
       {message.state === "failed" && !resending && (
         // Under its bubble, ending at its edge: the thread's one notice, sent again in place (conversation 23, 24).
         <PaneNotice role="alert" tone="attention" align="end" data={{ "data-not-sent": "" }} action={<RetryAction tried={false} label="Send again" onRetry={onResend} />}>

@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Check, ChevronDown, Clock, Eye, History, LockKeyhole, Pause, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronDown, Users, Clock, Eye, History, LockKeyhole, Pause, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Chip, PersonChip } from "@/components/ui/chip";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
@@ -240,15 +240,14 @@ function Workers({ work }: { work: WorkView }) {
       ))}
       {employees.length > 3 && <Chip>{`${employees.length - 3} more`}</Chip>}
       {contractors.length > 0 && (
-        // The same chip as a person's, its avatars stacked: never a bare grey pill beside them (conversation 13).
+        // One mark for the group, not a stack of look-alike initials whose first letters overlap (conversation 4); who they
+        // are is the chip's words and its tooltip.
         <Chip
           className="pl-1"
           title={contractors.map((c) => c.name).join(", ")}
           icon={
-            <span aria-hidden className="flex -space-x-2">
-              {contractors.slice(0, 3).map((c) => (
-                <Avatar key={c.name} name={c.name} seed={c.name} size="xs" className="ring-2 ring-surface" />
-              ))}
+            <span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-ground text-ink-muted">
+              <Users className="size-3.5" />
             </span>
           }
         >
