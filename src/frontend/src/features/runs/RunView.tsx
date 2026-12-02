@@ -264,10 +264,6 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         busy={controlState.isLoading}
         onConfirm={() => void act("cancel")}
         onCancel={() => setConfirmCancel(false)}
-        // Beside the request it takes the row's right half, never the whole row: ConfirmCard is its column's width, and in this
-        // row its column is that half — full width, it squeezed the request to a sliver (round nine: the shared lane's
-        // full-width card met the work lane's placement).
-        className="order-3 max-sm:-order-1 page-medium:order-last page-medium:mt-0 page-medium:w-auto page-medium:flex-1 page-medium:shrink"
       />
     ) : null;
 
@@ -400,7 +396,10 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
             </code>
           )}
         </div>
-        {cancelCard}
+        {/* Beside the request, the card's column is the row's right half — the card that column's width, never the whole row:
+            full width it squeezed the request to a sliver (round nine: the shared lane's full-width card met the work lane's
+            placement). Narrower, the column lets go of its box and the card comes after the controls. */}
+        {cancelCard && <div data-confirm-column="" className="order-3 max-sm:-order-1 page-medium:order-last page-medium:min-w-0 page-medium:flex-1">{cancelCard}</div>}
         </div>
       </header>
 

@@ -312,6 +312,12 @@ export function deriveRun(events: readonly RunEvent[]): DerivedRun {
           task.status = "done";
           task.note = str(p, "summary");
           if (task.note && FOUND_PROBLEMS.test(task.note)) task.outcome = FINAL_FAIL.test(task.note) ? "did-not-pass" : "sent-back";
+        } else if (str(p, "outcome") === "sent-back" || str(p, "outcome") === "did-not-pass") {
+          // A check that did not pass, as the control plane now finishes it (task.failed with its `outcome`, real-stack 8 #17):
+          // a judged check — sent back, or not passed with no repair left — never "a task that did not succeed".
+          task.status = "done";
+          task.note = str(p, "summary") ?? str(p, "reason");
+          task.outcome = str(p, "outcome") as TaskOutcome;
         } else {
           task.status = "failed";
           task.note = str(p, "reason");

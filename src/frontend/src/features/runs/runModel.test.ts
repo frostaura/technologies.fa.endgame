@@ -230,3 +230,16 @@ describe("a stopped run says how far it got in the control plane's words (real-s
     expect(stoppedView({ ...base, status: "finished", estimateCredits: 12, spentCredits: 7, budgetExhausted: false })).toBeNull();
   });
 });
+
+describe("a check finished as task.failed with its outcome (real-stack 8 #17)", () => {
+  it("is a judged check — sent back, then not passed — never a task that did not succeed", () => {
+    const e = (seq: number, type: string, payload: Record<string, unknown>): RunEvent => ({ seq, type, at: "2026-12-02T10:00:00Z", payload });
+    const run = deriveRun([
+      e(1, "task.created", { taskId: "c1", title: "Check: Keep the books" }),
+      e(2, "task.failed", { taskId: "c1", outcome: "sent-back", step: "Sent back for repair, round 1 of 3", reason: "Sent back for repair, round 1 of 3", summary: "The check is finished: it goes back for repair, at no charge." }),
+      e(3, "task.created", { taskId: "c2", title: "Check: Keep the books" }),
+      e(4, "task.failed", { taskId: "c2", outcome: "did-not-pass", step: "Did not pass, with no repair rounds left", reason: "Did not pass, with no repair rounds left" }),
+    ]);
+    expect(run.tasks.map((t) => [t.status, t.outcome])).toEqual([["done", "sent-back"], ["done", "did-not-pass"]]);
+  });
+});
