@@ -25,7 +25,7 @@ export interface PartTotals {
   own: number;
   /** What the part's own calls used that was not charged. */
   ownFree: number;
-  /** Whether the part's figure includes lines indented under it that show figures of their own ("incl."). */
+  /** Whether the part's figure includes lines indented under it that show figures of their own ("in all"). */
   includes: boolean;
 }
 

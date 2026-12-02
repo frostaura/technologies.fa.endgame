@@ -797,7 +797,7 @@ function Outcome({ work, runId, status, research }: { work: WorkView; runId: str
       ) : (
         outcome && !restates && <p className="text-sm text-ink">{outcome}</p>
       )}
-      {retry && <TryAgain runId={runId} ideaId={run.ideaId} why={run.budgetExhausted ? "budget" : cancelled ? "cancelled" : "failed"} showCredits={run.budgetExhausted} />}
+      {retry && <TryAgain runId={runId} ideaId={run.ideaId} why={run.budgetExhausted ? "budget" : cancelled ? "cancelled" : "failed"} showCredits={run.budgetExhausted} flat />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {primary}
         <WholeRun runId={runId} />

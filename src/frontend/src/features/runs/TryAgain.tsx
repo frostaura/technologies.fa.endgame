@@ -17,7 +17,7 @@ import { keptText, STOPPED, type StopReason } from "./retryModel";
  * It draws no card of its own: it sits inside the card that says how the work ended (the run's, the idea's), so a stop is
  * never a card inside a card.
  */
-export function TryAgain({ runId, why, ideaId = null, showCredits = false }: { runId: string; why: StopReason; ideaId?: string | null; showCredits?: boolean }) {
+export function TryAgain({ runId, why, ideaId = null, showCredits = false, flat = false }: { runId: string; why: StopReason; ideaId?: string | null; showCredits?: boolean; flat?: boolean }) {
   const [estimateRetry, estimating] = useEstimateRetryMutation();
   const [retry, starting] = useRetryRunMutation();
   const [estimate, setEstimate] = useState<RetryEstimate | null>(null);
@@ -47,8 +47,10 @@ export function TryAgain({ runId, why, ideaId = null, showCredits = false }: { r
       <p className="max-w-prose font-medium text-ink">{STOPPED[why]}</p>
       {estimate ? (
         // The estimate before the new attempt (rule 11), as the house's one confirmation: start it, or the safe way back.
+        // `flat` inside a work card: the estimate replaces the card's footer in place, never a raised card in it (conversation 8).
         <ConfirmCard
           destructive={false}
+          flat={flat}
           label="Confirm starting it again"
           question={`Estimated ${formatCredits(estimate.credits)}`}
           detail={keptText(estimate)}

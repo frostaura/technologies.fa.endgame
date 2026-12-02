@@ -841,7 +841,7 @@ interface Section {
   /** What the part was charged, and what its repairs used that was never billed. */
   credits: number;
   freeCredits: number;
-  /** Its figures include those of the lines indented under it ("incl."), which add up to them. */
+  /** Its figures include those of the lines indented under it ("in all"), which add up to them. */
   includes: boolean;
   first: string;
   last: string;
@@ -903,7 +903,7 @@ function underWayState(status: RunStatus): { label: string; tone: BadgeTone } {
 
 /**
  * Every part of the plan before the last one the log reached, in order, even one this attempt recorded nothing for: a part an
- * earlier attempt finished (carried over) reads "Done before", one never reached "Not reached" — so the list never starts at
+ * earlier attempt finished (carried over) reads "Done in an earlier attempt", one never reached "Not reached" — so the list never starts at
  * "Part 2 of 5" with Part 1 missing (real-stack 49).
  */
 function withPartsBefore(sections: Section[], plan: DerivedPlan, mode: Mode): Section[] {
@@ -913,7 +913,7 @@ function withPartsBefore(sections: Section[], plan: DerivedPlan, mode: Mode): Se
   const missing = plan.items.slice(0, reached).flatMap((item, index): Section[] =>
     sections.some((x) => x.key === item.id)
       ? []
-      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: item.result === "passed" ? { label: "Done before", tone: "good" } : { label: "Not reached", tone: "neutral" }, credits: 0, freeCredits: 0, includes: false, first: "", last: "" }],
+      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: item.result === "passed" ? { label: "Done in an earlier attempt", tone: "good" } : { label: "Not reached", tone: "neutral" }, credits: 0, freeCredits: 0, includes: false, first: "", last: "" }],
   );
   if (missing.length === 0) return sections;
   const out = [...sections];
@@ -1018,9 +1018,10 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
     return () => el.removeEventListener("endgame:reveal", reveal);
   }, []);
   const lines = section.items.reduce((n, item) => n + (item.kind === "group" ? 1 : (item.repeat ?? 1)), 0);
-  // A figure that includes the lines indented under it says so, so the column is never added up twice (real-stack 3).
-  const credits = section.credits > 0 || section.freeCredits > 0 ? `${formatCredits(section.credits)}${section.includes ? " incl." : ""}` : null;
-  const free = section.freeCredits > 0 ? `+${formatNumber(section.freeCredits)} not charged${section.includes ? " incl." : ""}` : null;
+  // A figure that includes the lines indented under it says so, in words, so the column is never added up twice (real-stack 3);
+  // never an abbreviation (real-stack 7 #21).
+  const credits = section.credits > 0 || section.freeCredits > 0 ? `${formatCredits(section.credits)}${section.includes ? " in all" : ""}` : null;
+  const free = section.freeCredits > 0 ? `+${formatNumber(section.freeCredits)} not charged${section.includes ? " in all" : ""}` : null;
   const summary = (
     <>
       {/* The fold's mark sits in the same square every other row's icon does, so the words start in one column (small 40). */}
@@ -1035,7 +1036,7 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
           <Badge tone={section.state.tone}>{section.state.label}</Badge>
-          {!empty && <span>{plural(lines, "line")}</span>}
+          {!empty && <span>{plural(lines, "step")}</span>}
         </span>
         <MetaLine credits={credits} free={free} at={section.first || null} until={section.last} />
       </span>

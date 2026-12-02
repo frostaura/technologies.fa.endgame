@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import type { SerializedError } from "@reduxjs/toolkit";
 import { formatDuration } from "@/lib/format";
@@ -68,4 +69,12 @@ const PLAIN_PART: Record<string, string> = {
 
 export function plainPart(key: string): string {
   return PLAIN_PART[key] ?? "Another part";
+}
+
+/** Where a part sits: four to a row where the page is wide (a span of 3 of 12), the last row's parts sharing its width evenly; two to a row below that, an odd last one across both. */
+export function partSpan(index: number, count: number): string {
+  const left = count % 4 || 4;
+  const wide = index < count - left ? "page-wide:col-span-3" : ({ 1: "page-wide:col-span-12", 2: "page-wide:col-span-6", 3: "page-wide:col-span-4", 4: "page-wide:col-span-3" } as const)[left as 1 | 2 | 3 | 4];
+  const medium = count % 2 === 1 && index === count - 1 ? "page-medium:col-span-2" : "";
+  return cn(wide, medium);
 }

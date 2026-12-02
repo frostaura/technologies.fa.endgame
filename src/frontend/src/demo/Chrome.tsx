@@ -99,7 +99,10 @@ export function DemoStrip() {
     <div ref={strip} data-demo-chrome="" role="region" aria-label="Demo controls" className="border-b bg-ink text-sm text-surface rail:ml-rail">
       {/* A phone, a tablet and a phone on its side: one 44 px bar; the controls open in a sheet. */}
       <div className="flex min-h-touch items-center gap-3 pl-4 pr-1 lg:hidden">
-        <strong className="shrink-0 font-semibold">Demo — mock data</strong>
+        {/* On a phone "Demo" alone, so the person signed in reads whole rather than "Mara Ellison · …" (console-small 7). */}
+        <strong className="shrink-0 font-semibold">
+          Demo<span className="phone:hidden"> — mock data</span>
+        </strong>
         <span className="min-w-0 flex-1 truncate text-surface/70">{persona}</span>
         <button type="button" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)} className={cn(quiet, "flex items-center gap-1.5")}>
           <SlidersHorizontal aria-hidden className="size-4" />

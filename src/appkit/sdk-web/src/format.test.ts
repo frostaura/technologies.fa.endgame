@@ -10,6 +10,8 @@ describe("formatting never throws", () => {
   it("formats a real date and time", () => {
     expect(formatDateTime("2026-12-12T08:00:00Z", { locale: "en-GB", timeZone: "UTC" })).toBe("12 Dec 2026, 08:00");
     expect(formatDate("2026-12-12", { locale: "en-GB" })).toBe("12 Dec 2026");
+    // With no locale given, the house's: never the browser's US order (real-stack 7 #43).
+    expect(formatDateTime("2026-12-12T08:00:00Z", { timeZone: "UTC" })).toBe("12 Dec 2026, 08:00");
     expect(formatDateTime(new Date(Date.UTC(2026, 11, 12, 8)), { locale: "en-GB", timeZone: "UTC" })).toBe("12 Dec 2026, 08:00");
   });
 

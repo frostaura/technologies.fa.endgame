@@ -36,8 +36,8 @@ import { Badge, Card, CardContent, CardHeader, CardTitle, KitButton, Label, Sele
 import { ReadingListApp } from "./ReadingListApp";
 import type { HostedApp } from "./types";
 
-const dayName = (d: Date) => new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(d);
-const shortDay = (d: Date) => new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" }).format(d);
+const dayName = (d: Date) => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(d);
+const shortDay = (d: Date) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" }).format(d);
 const relativeDay = (days: number, today: Date) => (days === 0 ? "Today" : days === 1 ? "Tomorrow" : days === -1 ? "Yesterday" : shortDay(dayFrom(today, days)));
 
 /** A home page and its name for "Back to …" on an address the app has no page for. */

@@ -64,7 +64,7 @@ The example feature is **Notes**; replace it with the real product, keeping its 
   "Something went wrong on this page" with a way back and keeps the header. Keep both; never remove them to "fix" a
   test — a boundary showing is a bug in the page, to be fixed there.
 - **Dates and numbers — only through the kit, never throwing.** Show them with `formatDate`, `formatDateTime` and
-  `formatNumber` from `@endgame/appkit`, never `toLocaleString()`, `toLocaleDateString()` or `Intl.DateTimeFormat(…).format(…)`
+  `formatNumber` from `@endgame/appkit` (dates read as the console writes them, "12 Dec 2026, 08:00", whatever the browser), never `toLocaleString()`, `toLocaleDateString()` or `Intl.DateTimeFormat(…).format(…)`
   (ESLint `endgame/no-unsafe-format` fails the build). The reason: the browser's formatters throw `RangeError: Invalid time
   value` on an invalid date, a browser lets one through — a `datetime-local` field keeps a six-digit year typed into its year
   segment (`202612-12-12T08:00`) — and a throw while a page renders blanks it. The kit's helpers answer a fallback you can

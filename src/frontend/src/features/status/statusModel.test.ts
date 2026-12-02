@@ -38,3 +38,15 @@ describe("the services, what is wrong first (console-desktop 41)", () => {
     expect(unhealthyFirst(list).map((s) => s.key)).toEqual(["b", "d", "a", "c"]);
   });
 });
+
+describe("the parts' grid leaves no empty cell (real-stack 7 #39)", () => {
+  it("lets the last row of four share its width evenly", async () => {
+    const { partSpan } = await import("./statusModel");
+    // Seven parts: a row of four (3 of 12 each), then three sharing the row (4 of 12 each); the seventh spans both on two columns.
+    expect([0, 1, 2, 3].map((i) => partSpan(i, 7))).toEqual(Array(4).fill("page-wide:col-span-3"));
+    expect([4, 5].map((i) => partSpan(i, 7))).toEqual(["page-wide:col-span-4", "page-wide:col-span-4"]);
+    expect(partSpan(6, 7)).toBe("page-wide:col-span-4 page-medium:col-span-2");
+    expect(partSpan(7, 8)).toBe("page-wide:col-span-3");
+    expect(partSpan(4, 5)).toBe("page-wide:col-span-12 page-medium:col-span-2");
+  });
+});
