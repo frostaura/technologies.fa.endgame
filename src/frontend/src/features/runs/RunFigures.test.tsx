@@ -239,3 +239,19 @@ describe("partTotals", () => {
     expect(shownCredits(12.6)).toBe(13);
   });
 });
+
+describe("placed work follows its trail (desktop 4)", () => {
+  it("reads the run again once when the log says it was placed, never again and again", async () => {
+    const RUNNING = { ...BUILD, status: "running", finishedAt: null };
+    const api = stubApi({ "GET /api/me": json(ME), "GET /api/credits": json(CREDITS), "GET /api/runs/r1": json(RUNNING) });
+    renderWithStore(<RunView runId="r1" />);
+    await screen.findByRole("heading", { name: "Build: Pager" });
+    feed([["run.started", {}], ["message", { from: "builder", title: "Placed", text: "Pager is a new app.", milestone: "placed" }]]);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    const reads = api.calls.filter((c) => c.method === "GET" && c.path === "/api/runs/r1").length;
+    expect(reads).toBeGreaterThanOrEqual(2);
+    expect(reads).toBeLessThanOrEqual(3);
+  });
+});

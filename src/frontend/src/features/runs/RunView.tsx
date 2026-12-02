@@ -181,8 +181,12 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // Once the work is placed its scope moves to the project it now lives in: read the run again, so the trail and the
   // conversation beside it follow it there rather than staying on the organisation (desktop 4).
   const placed = log.events.some((e) => e.payload?.milestone === "placed" || (e.payload?.kind === "workflow.step" && e.payload?.step === "placement"));
+  // Once: `refetch` is a new function on every render, so keyed on it alone this would read the run again forever.
+  const readAfterPlacing = useRef(false);
   useEffect(() => {
-    if (placed) refetch();
+    if (!placed || readAfterPlacing.current) return;
+    readAfterPlacing.current = true;
+    refetch();
   }, [placed, refetch]);
   // A declined start finishes cancelled with reason declined_at_start (older runs: failed, known by the summary).
   const declined = (status === "failed" || status === "cancelled") && (isStartDeclined(derived.finishedSummary, derived.finishedReason) || isStartDeclined(run.summary, run.reason));

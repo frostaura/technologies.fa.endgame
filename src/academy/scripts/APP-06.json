@@ -32,8 +32,8 @@
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "selector": "section[aria-label=\"Sharing\"]",
-        "note": "From the next request the edge admits only Northwind's members; the sharing card says how to share again."
+        "selector": "[data-sharing-off]",
+        "note": "From the next request the edge admits only Northwind's members; under the choices it says how to share again."
       }
     }
   ],
