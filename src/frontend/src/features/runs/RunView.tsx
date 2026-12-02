@@ -510,7 +510,8 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
         ) : (
           <h2 className={SECTION}>Outcome</h2>
         )}
-        {technical ? <p className="max-w-prose whitespace-pre-line break-words text-ink-body">{outcome}</p> : <Markdown text={outcome} className="max-w-prose text-ink-body" />}
+        {/* Technical mode keeps the summary whole, code set as code rather than its backticks printed (real-stack 16). */}
+        <Markdown text={outcome} className="max-w-prose text-ink-body" />
       </div>
     ) : null],
     ["children", children ? <div>{children}</div> : null],
@@ -524,7 +525,9 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
       {shown.map(([key, part], i) => (
         <div key={key} className={cn("flex min-w-0 flex-col", i > 0 && "border-t pt-4", // With nothing said beside it (a cancel says itself by the offer to start again), the way to the idea runs under
           // the offer as a line of its own, never a half-empty second column (real-stack 27).
-          outcome && i === 1 && "page-wide:h-full page-wide:border-l page-wide:border-t-0 page-wide:pl-8 page-wide:pt-0", i > 1 && "page-wide:col-span-2")}>
+          outcome && i === 1 && "page-wide:h-full page-wide:border-l page-wide:border-t-0 page-wide:pl-8 page-wide:pt-0", i > 1 && "page-wide:col-span-2",
+          // A long technical summary takes the card's width, never squeezed into its left half (real-stack 16).
+          technical && key === "outcome" && "page-wide:col-span-2", technical && i === 1 && "page-wide:border-l-0 page-wide:pl-0")}>
           {part}
         </div>
       ))}

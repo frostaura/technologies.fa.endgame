@@ -53,7 +53,7 @@ for (const size of SIZES) {
   test.describe(`the app page at ${size.width}×${size.height}`, () => {
     test.use({ viewport: size, hasTouch: size.width < 1024, isMobile: size.width < 640 || size.height < 500 });
 
-    test("long names never push the page sideways, and the address breaks only after a slash", async ({ page }) => {
+    test("long names never push the page sideways, and the address is one line", async ({ page }) => {
       const problems = await open(page, "app-long-names");
       await openFolds(page);
       await noSideways(page);
@@ -66,6 +66,9 @@ for (const size of SIZES) {
         .locator("span.whitespace-nowrap")
         .evaluateAll((parts) => parts.filter((p) => new Set([...p.getClientRects()].map((r) => Math.round(r.top))).size > 1).map((p) => p.textContent));
       expect(split, "a part of the address broke mid-word").toEqual([]);
+      // The address is one line, cut in the middle when it must, never broken onto a second (desktop 20, small 16).
+      const lines = await address.locator("p").first().evaluate((p) => new Set([...p.querySelectorAll("span.whitespace-nowrap")].flatMap((s) => [...s.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)))).size);
+      expect(lines, "the address breaks onto a second line").toBeLessThanOrEqual(1);
       expect(problems).toEqual([]);
     });
 

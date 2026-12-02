@@ -453,13 +453,13 @@ describe("whether the app can be opened", () => {
 });
 
 describe("the address", () => {
-  it("is written short, breaks only after a slash, and copies", async () => {
+  it("is written short, on one line cut in the middle when it must, and copies", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     lookStub();
     renderWithStore(<AppView appId="a1" />);
     const address = await screen.findByTestId("app-address");
-    // Each part between slashes is kept whole; a break opportunity follows each slash.
+    // Each part between slashes is kept whole; the app's own last two never give way (desktop 20, small 16).
     const parts = [...address.querySelectorAll("p:first-child span.whitespace-nowrap")].map((p) => p.textContent);
     expect(parts).toEqual(["acme.host.test/", "tools/", "ledger/", "web"]);
     fireEvent.click(within(address).getByRole("button", { name: "Copy the address" }));

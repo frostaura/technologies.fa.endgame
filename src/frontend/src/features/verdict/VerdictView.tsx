@@ -10,7 +10,7 @@ import { Alert, StatusTag } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { filled, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { stack, useActingInside, useMasonry } from "@/features/home/masonry";
+import { evenTwoColumns, stack, useActingInside, useMasonry } from "@/features/home/masonry";
 import { SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -372,13 +372,13 @@ function flatten(children: ReactNode, prefix = ""): ReactElement[] {
 }
 
 /**
- * The evidence in columns, each section under whichever column is shortest so far, measured — so a long section never
- * leaves a 700 px hole under its neighbour (desktop 25, real-stack 21), as the browser's own column balancing did.
+ * The evidence in columns, measured, and placed so the two end as close together as the sections allow (`evenTwoColumns`) — so
+ * a long section never leaves a 700 px hole under its neighbour (desktop 25, real-stack 21), nor 380 px at 768 (small 20).
  */
 function Columns({ children }: { children: ReactNode }) {
   const items = flatten(children);
   const acting = useActingInside();
-  const { container, columns, measure, heightOf } = useMasonry(items, (x) => String(x.key), () => 320, { ...EVIDENCE_COLUMN, hold: acting.acting });
+  const { container, columns, measure, heightOf } = useMasonry(items, (x) => String(x.key), () => 320, { ...EVIDENCE_COLUMN, hold: acting.acting, place: evenTwoColumns });
   const placed = new Map(stack(columns, heightOf, EVIDENCE_COLUMN.gap).map((p) => [String(p.item.key), p] as const));
   return (
     <div ref={container} onFocus={acting.onFocus} onPointerDown={acting.onPointerDown} onBlur={acting.onBlur} data-columns={columns.length} className="grid items-start gap-x-6" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" }}>
@@ -479,7 +479,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
           </Badge>
           <ResearchLine idea={idea} />
         </div>
-        <h1 className={cn(TITLE, "[text-wrap:balance] max-sm:[text-wrap:pretty]")}>{verdict.headline}</h1>
+        <h1 className={cn(TITLE, "[text-wrap:pretty]")}>{verdict.headline}</h1>
         {short &&
           (open ? (
             <div id="full-reasoning" aria-label="The full reasoning" role="region" className="flex flex-col gap-3">
