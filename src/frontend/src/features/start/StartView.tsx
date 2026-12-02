@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { ACTION_LINK, LINK } from "@/components/ui/layout";
 import { PageHeader, SideCard, Welcome } from "@/components/ui/page";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
-import { estimateFigure } from "@/lib/estimates";
+import { enoughToSay, estimateFigure } from "@/lib/estimates";
 import { formatCredits, formatNumber, isValidSlug, plural, slugify } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -461,7 +461,14 @@ function Costs({ scope, estimate }: { scope: string; estimate: number | null }) 
         caption={c.neverToppedUp ? "none added yet" : overdraft ? "overdraft included" : "credits left here"}
       />
       {c.estimates && c.estimates.pieces > 0 && (
-        <Stat plain className="col-span-2" label="Estimates here" value={estimateFigure(c.estimates)} caption={`across ${plural(c.estimates.pieces, "piece")} of work`} />
+        <Stat
+          plain
+          className="col-span-2"
+          label="Estimates here"
+          value={estimateFigure(c.estimates)}
+          tone={enoughToSay(c.estimates) ? undefined : "muted"}
+          caption={enoughToSay(c.estimates) ? `across ${plural(c.estimates.pieces, "piece")} of work` : `only ${plural(c.estimates.pieces, "piece")} of work scored so far`}
+        />
       )}
     </StatRow>
   );

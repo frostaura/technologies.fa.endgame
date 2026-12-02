@@ -14,7 +14,7 @@ const CREDITS: Credits = {
     { scope: "acme/tools", name: "Tools", level: "division", depth: 1, spentCredits: 250, capCredits: null, appId: null },
     { scope: "acme/tools/ledger/web", name: "Ledger web", level: "app", depth: 3, spentCredits: 90, capCredits: 100, appId: "a1" },
   ],
-  estimates: { pieces: 8, withinPercent: 11, under: 5, over: 3, largestMissPercent: 19, typicalGapPercent: -12.5, typically: "under" },
+  estimates: { pieces: 8, withinPercent: 11, under: 5, over: 3, largestMissPercent: 19, typicalGapPercent: -12.5, typically: "under", enoughToSay: true },
   notCharged: { credits: 42, repairs: 3 },
   overdraft: { frostauraLimit: 2000, ownLimit: null, limits: [] },
   topUps: [{ at: "2026-11-01T00:00:00Z", credits: 5000, note: "Added by FrostAura" }],
@@ -109,9 +109,11 @@ describe("CreditsView", () => {
   });
 
   it("never calls one piece of work what usually happens (real-stack 7 #10)", async () => {
-    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates: { pieces: 1, withinPercent: 0, under: 0, over: 1, largestMissPercent: 60, typicalGapPercent: 60, typically: "over" } }) });
+    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates: { pieces: 1, withinPercent: 0, under: 0, over: 1, largestMissPercent: 60, typicalGapPercent: null, typically: null, enoughToSay: false } }) });
     renderWithStore(<CreditsView />);
-    expect(await screen.findByText(/Only 1 piece scored: 60% over its estimate this month\./)).toBeTruthy();
+    // The control plane says there are too few to say what is usual; the figure is "—" and the caption says how few.
+    expect(await screen.findByText(/Only 1 piece of work scored so far this month\./)).toBeTruthy();
+    expect(screen.getByText("Only 1 piece of work scored so far")).toBeTruthy();
     expect(screen.queryByText(/Usually/)).toBeNull();
   });
 

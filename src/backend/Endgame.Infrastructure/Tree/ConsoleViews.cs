@@ -91,16 +91,19 @@ public sealed record AppNodeView(
 /// <param name="Note">For example "Paused: a monthly budget above it is spent. Raising the budget or the new month restores it."</param>
 public sealed record PausedView(string Reason, string Note);
 
-public sealed record VerdictNeed(string Kind, Guid Id, Guid IdeaId, string Title, string Verdict, string? Detail);
+/// <param name="Scope">Where in the tree it waits (the idea's place, a path), so home can show only what waits at the place chosen.</param>
+public sealed record VerdictNeed(string Kind, Guid Id, Guid IdeaId, string Title, string Verdict, string? Detail, string? Scope = null);
 
 /// <param name="Technical">Technical mode's detail, beside the plain <paramref name="Detail"/>; null when none.</param>
-public sealed record ApprovalNeed(string Kind, Guid Id, Guid RunId, Guid ApprovalId, string Title, string? Detail, string? Technical = null);
+/// <param name="Scope">Where its run works (a path), so home can show only what waits at the place chosen.</param>
+public sealed record ApprovalNeed(string Kind, Guid Id, Guid RunId, Guid ApprovalId, string Title, string? Detail, string? Technical = null, string? Scope = null);
 
 /// <summary>A hire proposal waiting for the owner: over budget, or the hire checkpoint is on.</summary>
 public sealed record HireNeed(string Kind, Guid Id, Guid HireId, string Title, string? Detail, string Scope, decimal ExpectedMonthlyCredits);
 
 /// <summary>An employee with nothing to do: release it (its memory is kept) or give it work.</summary>
-public sealed record IdleNeed(string Kind, Guid Id, Guid EmployeeId, string Title, string? Detail);
+/// <param name="Scope">Where the employee works (a path), so home can show only what waits at the place chosen.</param>
+public sealed record IdleNeed(string Kind, Guid Id, Guid EmployeeId, string Title, string? Detail, string? Scope = null);
 
 /// <summary><c>GET /api/tree</c>. <c>organisation</c> is null on first run, and for someone given no role yet.</summary>
 /// <param name="FirstRun">With no organisation: true only while none exists anywhere, so the signed-in person may name the first. False for someone who must be invited.</param>
@@ -198,6 +201,8 @@ public sealed record AppSettingsView(string Running, string Access);
 /// <param name="Health"><c>state</c> is <c>healthy</c>, <c>degraded</c>, <c>down</c>, <c>unknown</c>, or <c>paused</c> while Edge serves its holding page; <c>summary</c> says why.</param>
 /// <param name="Paused">Why Edge serves the holding page instead of the app (D66), exactly as Edge serves it; null when it is not paused.</param>
 /// <param name="NotBuilt">Its build stopped before anything was published (D81); null otherwise.</param>
+/// <param name="Deletable">Whether deleting it would succeed now (nothing hangs off it), so Delete is offered only then (console-small 15).</param>
+/// <param name="IdleMinutesSetAt">The path of the level that set <paramref name="IdleMinutes"/>; null when no level did and it is the default (real-stack 11).</param>
 public sealed record PublicAppView(
     Guid Id,
     string Name,
@@ -216,7 +221,9 @@ public sealed record PublicAppView(
     DateTimeOffset? PublishedAt,
     int IdleMinutes,
     PausedView? Paused = null,
-    NotBuiltView? NotBuilt = null);
+    NotBuiltView? NotBuilt = null,
+    bool Deletable = false,
+    string? IdleMinutesSetAt = null);
 
 /// <param name="EmployeeId">On an employee's row: the employee, whose cap is set on its own record.</param>
 /// <param name="SpentCredits">On an employee's row: its own spend and that of the contractors it briefs, which its cap also covers.</param>

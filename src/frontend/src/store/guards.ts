@@ -148,13 +148,13 @@ const needsYou: Guard<NeedsYou | null> = (v, path) => {
   const kind = (record(v, path) as { kind?: unknown }).kind;
   switch (kind) {
     case "verdict":
-      return obj<Extract<NeedsYou, { kind: "verdict" }>>({ kind: oneOf(["verdict"] as const), id: s, ideaId: s, title: s, verdict: outcome, detail: ns })(v, path);
+      return obj<Extract<NeedsYou, { kind: "verdict" }>>({ kind: oneOf(["verdict"] as const), id: s, ideaId: s, title: s, verdict: outcome, detail: ns, scope: withDefault(ns, null) })(v, path);
     case "approval":
-      return obj<Extract<NeedsYou, { kind: "approval" }>>({ kind: oneOf(["approval"] as const), id: s, runId: s, approvalId: s, title: s, detail: ns, technical: withDefault(ns, null) })(v, path);
+      return obj<Extract<NeedsYou, { kind: "approval" }>>({ kind: oneOf(["approval"] as const), id: s, runId: s, approvalId: s, title: s, detail: ns, technical: withDefault(ns, null), scope: withDefault(ns, null) })(v, path);
     case "hire":
       return obj<Extract<NeedsYou, { kind: "hire" }>>({ kind: oneOf(["hire"] as const), id: s, hireId: s, title: s, detail: ns, scope: s, expectedMonthlyCredits: num })(v, path);
     case "idle":
-      return obj<Extract<NeedsYou, { kind: "idle" }>>({ kind: oneOf(["idle"] as const), id: s, employeeId: s, title: s, detail: ns })(v, path);
+      return obj<Extract<NeedsYou, { kind: "idle" }>>({ kind: oneOf(["idle"] as const), id: s, employeeId: s, title: s, detail: ns, scope: withDefault(ns, null) })(v, path);
     default:
       // A kind this console does not know yet is left out rather than drawn wrongly.
       return null;
@@ -182,6 +182,7 @@ const estimates = obj<Estimates>({
   largestMissPercent: num,
   typicalGapPercent: withDefault(nn, null),
   typically: withDefault(nullable(oneOf(["under", "over", "within"] as const)), null),
+  enoughToSay: withDefault(bool, true),
 });
 
 export const creditsGuard: Guard<Credits> = obj<Credits>({
@@ -414,8 +415,10 @@ export const appGuard: Guard<AppDetail> = obj<AppDetail>({
   version: withDefault(ns, null),
   publishedAt: withDefault(ns, null),
   idleMinutes: withDefault(num, 15),
+  idleMinutesSetAt: withDefault(ns, null),
   paused,
   notBuilt,
+  deletable: withDefault(nullable(bool), null),
 });
 
 export const sharesGuard: Guard<AppShare[]> = arr(obj<AppShare>({ email: s, invitedAt: s, registered: bool }));
@@ -736,6 +739,7 @@ export const notificationsGuard: Guard<NotificationFeed> = obj<NotificationFeed>
       emailedAt: withDefault(ns, null),
       resolved: withDefault(bool, false),
       technical: withDefault(ns, null),
+      resolvedAt: withDefault(ns, null),
     }),
   ),
 });

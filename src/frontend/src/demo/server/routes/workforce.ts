@@ -3,7 +3,7 @@ import { append } from "../engine";
 import { me, requireRole, scopeOf } from "../access";
 import { area, conflict, created, invalid, noContent, notFound, num, ok, problem, Refusal, str, strings } from "../http";
 import { blankTrackRecord, startRun } from "../mutations";
-import { hireReason } from "../views";
+import { asScored, hireReason } from "../views";
 import { newId, organisation, orgOf, spentBelow, uuidFor, within, type World } from "../world";
 
 /** `WorkforceEndpoints.cs`: employees, contractors, memory, hires, recurring roles, the ontology. */
@@ -156,7 +156,7 @@ area("WorkforceEndpoints", {
     const kept = world.trackRecords.find((t) => t.employeeId === e.id) ?? blankTrackRecord(e.id);
     // `EmployeeService.TrackRecordAsync`: its cost counts the contractors it briefs, as its cap does; `own…` is its share.
     const own = kept.cost;
-    const trackRecord = { ...kept, cost: { toDateCredits: own.toDateCredits + kept.contractors.toDateCredits, monthCredits: own.monthCredits + kept.contractors.monthCredits, ownToDateCredits: own.ownToDateCredits ?? own.toDateCredits, ownMonthCredits: own.ownMonthCredits ?? own.monthCredits } };
+    const trackRecord = { ...kept, estimates: asScored(kept.estimates), cost: { toDateCredits: own.toDateCredits + kept.contractors.toDateCredits, monthCredits: own.monthCredits + kept.contractors.monthCredits, ownToDateCredits: own.ownToDateCredits ?? own.toDateCredits, ownMonthCredits: own.ownMonthCredits ?? own.monthCredits } };
     const WIRE: Record<string, string> = { finished: "succeeded", waiting: "waiting_approval" };
     const recentRuns = world.runs
       .filter((r) => r.run.employeeId === e.id)
@@ -490,7 +490,8 @@ function ontology(world: World, scope: string): Ontology {
     if (world.spend.some((s) => s.path === a.path && s.ai > 0)) {
       edges.push({ from: id, to: service("models"), type: "depends-on", label: null }, { from: id, to: service("models"), type: "data-flows-to", label: "prompts" });
     }
-    if (a.endUsers > 0 || world.shares.some((s) => s.appId === a.id) || (a.telemetry?.visitsToday ?? 0) > 0) {
+    // `OntologyService`: a published app that is not public signs in everyone who opens it at the door (real-stack 7 #6).
+    if (a.endUsers > 0 || world.shares.some((s) => s.appId === a.id) || (a.telemetry?.visitsToday ?? 0) > 0 || (!!a.publishedAt && a.access !== "public")) {
       edges.push({ from: id, to: service("identity"), type: "depends-on", label: null }, { from: service("identity"), to: id, type: "data-flows-to", label: "signed-in people" });
     }
     if (a.telemetry) {

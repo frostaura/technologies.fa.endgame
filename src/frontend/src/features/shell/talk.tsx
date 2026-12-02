@@ -27,3 +27,17 @@ export function TalkLauncher({ className }: { className?: string }) {
     </Button>
   );
 }
+
+/**
+ * Talk's icon on a tablet's header and a phone's bar: the chat mark, with a small amber dot on its corner while an answer
+ * waits in the page's conversation (conversation 12) — inside the icon, as the bell carries its count, never a badge over
+ * the tab; the desktop's collapsed rail says it in words.
+ */
+export function TalkIcon({ waiting }: { waiting: boolean }) {
+  return (
+    <span className="relative flex">
+      <MessageCircle aria-hidden className="size-5" />
+      {waiting && <span aria-hidden data-talk-waiting="" className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-warn ring-2 ring-surface" />}
+    </span>
+  );
+}

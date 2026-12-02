@@ -166,6 +166,32 @@ export function newApp(world: World, path: string, name: string): DemoApp {
   return app;
 }
 
+/** `RunService.PassedReason`: why a stage hire no longer waits once the build it was raised for has published its app. */
+export function passedReason(appName: string | null): string {
+  return `Withdrawn: ${appName ?? "the app"} was built, checked and published while this hire waited, so the need it was raised for has passed. A later change to it proposes a hire again if one is needed.`;
+}
+
+/**
+ * `RunService.WithdrawPassedHiresAsync`: a build that finished and published its app withdraws the stage hires it raised that
+ * nobody answered — declined by the platform, with the reason. A hire for a new division or a recurring job stays.
+ */
+export function withdrawPassedHires(world: World, runId: string, appName: string | null): void {
+  const at = new Date().toISOString();
+  for (const h of world.hires) {
+    if (h.raisedByRunId !== runId || h.status !== "proposed" || h.trigger !== "stage") continue;
+    Object.assign(h, { status: "declined", withdrawn: true, decision: { via: "auto-mode", by: "Endgame", at, note: passedReason(appName) } });
+  }
+}
+
+/**
+ * `HostingMeter.MeasuredWindow`: "the last 7 days" — the whole days the measured hours span, at most the 14-day window, so
+ * the label never claims a longer span than the hours beside it cover (real-stack 2). The demo's hours run unbroken.
+ */
+export function measuredWindow(hours: number): string {
+  const days = Math.min(14, Math.max(1, Math.ceil(hours / 24)));
+  return days === 1 ? "the last day" : `the last ${days} days`;
+}
+
 export function notEnoughHistory(hours: number) {
   return {
     state: "not-enough-history" as const,

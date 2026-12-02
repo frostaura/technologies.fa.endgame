@@ -46,7 +46,8 @@ export function Inline({ text: raw, self, plainIds = false, mark }: { text: stri
     } else if (t.startsWith("*")) out.push(<em key={k++}>{t.slice(1, -1)}</em>);
     else if (t.startsWith("{") || t.startsWith("<")) {
       out.push(
-        <var key={k++} className={style.variable} title={`Stands for the ${placeholderWords(t)}, which the console fills in`} data-placeholder={t}>
+        // A short placeholder is one chip on one line, as a short path is; only one too long for a line may break (academy 6).
+        <var key={k++} className={`${style.variable} ${placeholderWords(t).length <= 34 ? "whitespace-nowrap" : ""}`} title={`Stands for the ${placeholderWords(t)}, which the console fills in`} data-placeholder={t}>
           <span className={style.bracket}>‹</span>
           {placeholderWords(t)}
           <span className={style.bracket}>›</span>

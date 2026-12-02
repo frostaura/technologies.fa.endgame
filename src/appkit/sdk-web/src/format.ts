@@ -14,7 +14,10 @@ export type DateLike = string | number | Date | null | undefined;
 export interface DateFormatOptions {
   /** What to show when there is no usable date. Defaults to "No date yet". */
   fallback?: string;
-  /** Defaults to the reader's own. */
+  /**
+   * Defaults to the house's, `en-GB` ("12 Dec 2026, 08:00"), as the console writes every date — never the reader's browser
+   * guessing "Dec 12, 2026, 8:00 AM" (real-stack 7 #43).
+   */
   locale?: string;
   /** Defaults to the reader's own. */
   timeZone?: string;
@@ -27,6 +30,9 @@ export interface NumberFormatOptions extends Intl.NumberFormatOptions {
 }
 
 const NO_DATE = "No date yet";
+
+/** The one way an app writes a date, as the console does: day, month, year, a 24-hour clock. */
+export const DATE_LOCALE = "en-GB";
 const NO_NUMBER = "No number yet";
 
 /** An input's own value: `2026-12-12`, `2026-12-12T08:00`, `2026-12-12T08:00:30.5` — local time, no zone. */
@@ -73,13 +79,13 @@ function formatWith(value: DateLike, options: DateFormatOptions, style: Intl.Dat
   const date = toDate(value);
   if (!date) return fallback;
   try {
-    return new Intl.DateTimeFormat(options.locale, { ...style, timeZone: options.timeZone }).format(date);
+    return new Intl.DateTimeFormat(options.locale ?? DATE_LOCALE, { ...style, timeZone: options.timeZone }).format(date);
   } catch {
     return fallback;
   }
 }
 
-/** "12 Dec 2026, 08:00" in the reader's own words; the fallback ("No date yet") for anything that is not a usable date. */
+/** "12 Dec 2026, 08:00", as the console writes it; the fallback ("No date yet") for anything that is not a usable date. */
 export function formatDateTime(value: DateLike, options: DateFormatOptions = {}): string {
   return formatWith(value, options, { dateStyle: "medium", timeStyle: "short" });
 }

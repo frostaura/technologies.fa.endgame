@@ -8,6 +8,7 @@ import { Bar } from "@/components/states";
 import { Chip as ChipView, ChipRow, PersonChip } from "@/components/ui/chip";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { ACTION_LINK } from "@/components/ui/layout";
+import { treeSpendShown } from "@/lib/spend";
 import { Badge } from "@/components/ui/badge";
 import { useShowAll } from "@/components/ui/page";
 import { buttonVariants } from "@/components/ui/button";
@@ -85,8 +86,15 @@ function estimate(division: TreeDivision, inner = 1): number {
   return 88 + (division.workers.length > 0 ? 54 : 0) + projects;
 }
 
+/**
+ * Every level's spending this month as shown, by the one rule (`treeSpendShown`, ARCH-011): a division's figure is the sum of
+ * what its projects show, and the organisation's the Credits page's (console-desktop 7 #37: 777 here, 776 there).
+ */
+const SpendShown = createContext<(level: { spend: { monthCredits: number } }) => number>((l) => l.spend.monthCredits);
+
 export function OrgChart({ tree, selection, onSelect }: Props) {
   const org = tree.organisation;
+  const spend = useMemo(() => treeSpendShown(tree).of, [tree]);
   const manage = useManageHref();
   const live = tree.divisions.filter((d) => !isArchived(d));
   const archived = tree.divisions.filter((d) => isArchived(d));
@@ -97,6 +105,7 @@ export function OrgChart({ tree, selection, onSelect }: Props) {
   );
   return (
     <SharedNames.Provider value={shared}>
+    <SpendShown.Provider value={spend}>
     <div className="flex flex-col gap-6">
       <section aria-label="Organisation chart">
         {/* A lone division takes the whole width, its projects side by side, rather than leaving the rest of the page empty. */}
@@ -110,6 +119,7 @@ export function OrgChart({ tree, selection, onSelect }: Props) {
         </Disclosure>
       )}
     </div>
+    </SpendShown.Provider>
     </SharedNames.Provider>
   );
 }
@@ -197,6 +207,7 @@ function DivisionColumn({
   selection: Selection | null;
   onSelect: (s: Selection) => void;
 }) {
+  const spent = useContext(SpendShown);
   const scope = `${orgSlug}/${division.slug}`;
   const trail = [orgName, division.name];
   const selected = selection?.scope === scope && !selection.employeeId;
@@ -249,7 +260,7 @@ function DivisionColumn({
             <span className="flex min-w-0 gap-x-1 whitespace-nowrap text-xs text-ink-muted">
               <span>{phone ? plural(division.projects.length, "project") : "Division"}</span>
               <span aria-hidden>·</span>
-              <span className="whitespace-nowrap">{formatCredits(division.spend.monthCredits)}</span>
+              <span className="whitespace-nowrap">{formatCredits(spent(division))}</span>
             </span>
             {/* Two lines at most, the whole name in the tooltip: a long name never stacks four lines high (console-small 12). */}
             <span data-division-name="" className="line-clamp-2 break-words font-display text-lg font-semibold leading-snug max-sm:text-base">
@@ -352,6 +363,7 @@ function Branch({ at, last, children }: { at: "card" | "chips"; last: boolean; c
 }
 
 function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { project: TreeProject; scope: string; trail: string[]; selection: Selection | null; onSelect: (s: Selection) => void; manage: (scope: string) => string }) {
+  const spent = useContext(SpendShown);
   const selected = selection?.scope === scope && !selection.employeeId;
   const archived = isArchived(project);
   const atVerdict = project.stage === "verdict";
@@ -404,7 +416,7 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
         {(tag || !merged) && (
           <div className="relative z-10 flex flex-wrap items-center gap-x-2 gap-y-1">
             {tag}
-            {!merged && <span className="text-sm text-ink-muted">{headlineCredits(project.spend.monthCredits)} this month</span>}
+            {!merged && <span className="text-sm text-ink-muted">{headlineCredits(spent(project))} this month</span>}
           </div>
         )}
       </div>
@@ -454,6 +466,7 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
 }
 
 function AppRow({ app, merged, saidAbove }: { app: TreeApp; merged: boolean; saidAbove: boolean }) {
+  const spent = useContext(SpendShown);
   const archived = isArchived(app);
   const chips: Chip[] = archived ? [{ label: "Archived", tone: "neutral" }] : appChips(app);
   const unmeasured = app.visitsToday === null && !app.lastVisitAt;
@@ -494,7 +507,7 @@ function AppRow({ app, merged, saidAbove }: { app: TreeApp; merged: boolean; sai
           tone={unmeasured ? "muted" : "ink"}
           caption={unmeasured ? "Not measured" : app.visitsToday !== null ? "Today" : "Last visit"}
         />
-        <Stat plain label="Credits" value={formatNumber(app.spend.monthCredits)} caption="This month" />
+        <Stat plain label="Credits" value={formatNumber(spent(app))} caption="This month" />
       </StatRow>
       {!archived && !unbuilt && <OpenHostedApp id={app.id} name={app.name} />}
     </li>

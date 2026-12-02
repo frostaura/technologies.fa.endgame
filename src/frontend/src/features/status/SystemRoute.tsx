@@ -12,7 +12,7 @@ import { useGetSystemStatusQuery, type SystemStatus } from "@/store/api";
 import { modeSet } from "@/store/uiSlice";
 import { AppShell } from "../shell/AppShell";
 import { SystemStatusView } from "./SystemStatusView";
-import { plainPart, POLL_INTERVAL_MS, toViewState, unhealthyFirst } from "./statusModel";
+import { partSpan, plainPart, POLL_INTERVAL_MS, toViewState, unhealthyFirst } from "./statusModel";
 
 /**
  * The System page. Technical mode lists every service by name; normal mode never names infrastructure (CLAUDE.md
@@ -55,10 +55,13 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
   return (
     <>
       <section aria-label="Whether Endgame is working" data-state={working ? "healthy" : "unhealthy"} className={cn("flex flex-col gap-6 rounded-lg border bg-surface px-6 py-7 shadow-card max-sm:px-5 max-sm:py-5 sm:px-8", RISE, stagger(1))}>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* One row at every width: the words wrap beside the tag, never the tag dropped under them on a phone (real-stack 39). */}
+        <div data-verdict-head="" className="flex items-center gap-x-3">
           {working ? <CheckCircle2 aria-hidden className="size-7 shrink-0 text-success" /> : <AlertTriangle aria-hidden className="size-7 shrink-0 text-attention-text" />}
-          <h2 className="font-display text-2xl font-semibold tracking-tight">{working ? "Everything is working" : total === 0 ? "Endgame could not list its parts" : "Part of Endgame is not answering"}</h2>
-          <Badge tone={working ? "good" : "bad"}>{working ? "Healthy" : "Needs attention"}</Badge>
+          <h2 className="min-w-0 text-balance font-display text-2xl font-semibold tracking-tight">{working ? "Everything is working" : total === 0 ? "Endgame could not list its parts" : "Part of Endgame is not answering"}</h2>
+          <Badge tone={working ? "good" : "bad"} className="shrink-0">
+            {working ? "Healthy" : "Needs attention"}
+          </Badge>
         </div>
         <p className="max-w-prose text-ink-body">
           {working
@@ -88,10 +91,11 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
           <h2 id="parts-title" className={SECTION}>
             What each part does for you
           </h2>
-          <ul aria-label="Parts" className="grid grid-cols-1 gap-x-8 page-medium:grid-cols-2 page-wide:grid-cols-4">
-            {unhealthyFirst(status.services).map((s) => (
-              // Four across, a part's tag sits under its words, so a label never wraps to three lines beside it (desktop 41).
-              <li key={s.key} data-part={s.key} className="flex min-w-0 items-center justify-between gap-3 border-t py-3 page-wide:flex-col page-wide:items-start page-wide:justify-start page-wide:gap-2">
+          <ul aria-label="Parts" className="grid grid-cols-1 gap-x-8 page-medium:grid-cols-2 page-wide:grid-cols-12">
+            {unhealthyFirst(status.services).map((s, i, all) => (
+              // Four across, a part's tag sits under its words, so a label never wraps to three lines beside it (desktop 41). The
+              // last row shares the width evenly, so seven parts never leave an empty cell (real-stack 39).
+              <li key={s.key} data-part={s.key} className={cn("flex min-w-0 items-center justify-between gap-3 border-t py-3 page-wide:flex-col page-wide:items-start page-wide:justify-start page-wide:gap-2", partSpan(i, all.length))}>
                 <span className="min-w-0 text-ink-body">{plainPart(s.key)}</span>
                 <Badge tone={s.state === "healthy" ? "good" : "bad"} className="shrink-0">
                   {s.state === "healthy" ? "Working" : "Not answering"}

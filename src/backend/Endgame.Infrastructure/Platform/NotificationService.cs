@@ -68,6 +68,19 @@ public sealed class NotificationService(
     /// <summary>How an approval's notice is titled: this, then the approval's own title.</summary>
     public const string ApprovalNeededPrefix = "Approval needed: ";
 
+    /// <summary>A verdict research refused over a red line: there is nothing to decide, so its notice says it was refused.</summary>
+    public const string RefusedPrefix = "Refused over a red line: ";
+
+    /// <summary>What a refused idea's notice says when research gave no summary.</summary>
+    public const string RefusedDetail = "Research found it crosses one of FrostAura's red lines, so it cannot be built here by anyone. Drop it to close it.";
+
+    /// <summary>
+    /// A waiting verdict's title, or — for one research refused over a red line — the refusal it is: "Refused over a red line:
+    /// {idea}", never "A verdict is waiting" over something nobody may build (console-desktop 7 #8).
+    /// </summary>
+    public static string VerdictTitle(string ideaText, string? redLine) =>
+        redLine is null ? $"A verdict is waiting: {ReadModels.IdeaTitle(ideaText)}" : $"{RefusedPrefix}{ReadModels.IdeaTitle(ideaText)}";
+
     public const int MaxFeed = 200;
 
     /// <summary>
@@ -486,8 +499,8 @@ public sealed class NotificationSweep(IServiceScopeFactory scopeFactory, IOption
 
         foreach (var idea in await db.Ideas.AsNoTracking().Where(i => i.OrganisationId == organisationId && i.Status == IdeaStatuses.AwaitingDecision).ToListAsync(cancellationToken))
         {
-            await Raise(idea.DivisionId, idea.ProjectId, idea.AppId, NotificationKinds.Verdict, $"A verdict is waiting: {ReadModels.IdeaTitle(idea.Text)}",
-                idea.VerdictSummary ?? "Research has finished; build, change, overrule or drop it.", new NotificationSubject("idea", idea.Id), $"verdict:{idea.Id:N}");
+            await Raise(idea.DivisionId, idea.ProjectId, idea.AppId, NotificationKinds.Verdict, NotificationService.VerdictTitle(idea.Text, idea.RedLine),
+                idea.VerdictSummary ?? (idea.RedLine is null ? "Research has finished; build, change, overrule or drop it." : NotificationService.RefusedDetail), new NotificationSubject("idea", idea.Id), $"verdict:{idea.Id:N}");
         }
 
         var approvals = await (from a in db.Approvals.AsNoTracking()

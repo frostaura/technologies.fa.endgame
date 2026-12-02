@@ -368,14 +368,21 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         bool Sees(IScopedRecord row) => everything || new[] { row.DivisionId, row.ProjectId, row.AppId }.Any(id => id is { } x && visible.Contains(x));
         var technical = await Runs.ApprovalService.TechnicalAsync(db, organisationId, approvals.Select(a => a.Approval.Id).ToList(), cancellationToken);
         var needs = new List<object>();
-        needs.AddRange(ideas.Where(Sees).Select(i => new VerdictNeed("verdict", i.Id, i.Id, IdeaTitle(i.Text), i.Verdict!, i.VerdictSummary)));
+        // Every need says where it waits, so home can show only what waits at the place chosen (desktop 7 #2).
+        foreach (var i in ideas.Where(Sees))
+        {
+            var place = (await scopes.ForRowAsync(organisationId, i.DivisionId, i.ProjectId, i.AppId, cancellationToken)).Path.ToString();
+            needs.Add(new VerdictNeed("verdict", i.Id, i.Id, IdeaTitle(i.Text), i.Verdict!, i.VerdictSummary, place));
+        }
+
+        session.UseOrganisation(organisationId);
         foreach (var a in approvals.Where(a => everything || new[] { a.DivisionId, a.ProjectId, a.AppId }.Any(id => id is { } x && visible.Contains(x))))
         {
             // Rows from before the plain-detail fix read as a new one would (R2-5).
             var at = await scopes.ForRowAsync(organisationId, a.DivisionId, a.ProjectId, a.AppId, cancellationToken);
             var (title, detail, tech) = Runs.OlderApprovals.Plain(a.Approval.Title, a.Approval.Detail, technical.GetValueOrDefault(a.Approval.Id), at);
             title = await Runs.OlderApprovals.NamedAsync(title, tech, scopes, cancellationToken);
-            needs.Add(new ApprovalNeed("approval", a.Approval.Id, a.Approval.RunId, a.Approval.Id, title, detail.Length == 0 ? null : detail, tech));
+            needs.Add(new ApprovalNeed("approval", a.Approval.Id, a.Approval.RunId, a.Approval.Id, title, detail.Length == 0 ? null : detail, tech, at.Path.ToString()));
         }
 
         session.UseOrganisation(organisationId);
@@ -403,9 +410,14 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             needs.Add(new HireNeed("hire", h.Id, h.Id, Work.HireText.Question(h.Name, h.Role, places.GetValueOrDefault(h.Id)), await recurringFigures.ReasonAsync(h, cancellationToken), at[h.Id].Path.ToString(), h.ExpectedMonthlyCredits));
         }
 
+        foreach (var e in idleEmployees.Where(Sees))
+        {
+            var place = (await scopes.ForRowAsync(organisationId, e.DivisionId, e.ProjectId, e.AppId, cancellationToken)).Path.ToString();
+            needs.Add(new IdleNeed("idle", e.Id, e.Id, $"{e.Name} has had no work for over {idle[e.Id].AfterDays} days",
+                "Release them to stop paying for an idle workforce: their memory is kept, so a rehire starts where they left off.", place));
+        }
+
         session.UseOrganisation(organisationId);
-        needs.AddRange(idleEmployees.Where(Sees).Select(e => new IdleNeed("idle", e.Id, e.Id, $"{e.Name} has had no work for over {idle[e.Id].AfterDays} days",
-            "Release them to stop paying for an idle workforce: their memory is kept, so a rehire starts where they left off.")));
         return needs;
     }
 
@@ -667,6 +679,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         var addresses = tree.Addresses(scope.Path);
         var paused = Paused(route);
         var notBuilt = (await NotBuiltAsync(scope.OrganisationId, [app], cancellationToken)).GetValueOrDefault(app.Id);
+        var deletable = await tree.DeletableAsync(scope, cancellationToken);
         session.UseOrganisation(scope.OrganisationId);
         // While Edge serves the holding page, the app is paused, not healthy, whatever it measured before (D66).
         var health = paused is null ? AppHealth(app.Status, measured) : "paused";
@@ -697,7 +710,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             new CostView(spent, cap is null ? null : CascadeService.NumberOf(JsonNode.Parse(cap.Entry.ValueJson))),
             new AppSettingsView(alwaysOn ? "always-on" : "sleep", access), runningCost, sharedWith, endUsers, app.Status, app.CurrentVersion, app.PublishedAt,
             idle is null ? TreeService.DefaultIdleMinutes : (int)(CascadeService.NumberOf(JsonNode.Parse(idle.Entry.ValueJson)) ?? TreeService.DefaultIdleMinutes),
-            paused, notBuilt);
+            paused, notBuilt, deletable, idle?.Entry.Path);
     }
 
     // ---------------------------------------------------------------- credits

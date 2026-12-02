@@ -109,7 +109,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Needs:** Builder.
 - **Level:** Advanced · **Learn first:** APP-04 · **What you learn:** a sleeping app costs least, and how soon it sleeps is yours to choose.
 - **Steps:**
-  1. Under the running choices, **"Sleeps after this many idle minutes"** holds the current value, with "From 1 to 1,440 (a day)."
+  1. Under the running choices, **"Sleeps after this many idle minutes"** holds the current value, with "From 1 to 1,440 (a day)." Beside it, where the value comes from, as autonomy and secrets say it: "Set here", "From {level}" for a level above, or "The default" (real-stack 11).
   2. Type a number and press **"Save"**, on the field's own row. "It sleeps after <n> idle minutes now." appears under the field and its button, with the hint "From 1 to 1,440 (a day)."
 - **You know it worked when:** the message shows, and "Underneath" in technical mode reads the new value.
 - **Variations and refusals:**
@@ -272,7 +272,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Level:** Advanced · **Learn first:** TREE-09 · **What you learn:** an app that has run is archived, not deleted.
 - **Steps:** as TREE-09. Once deleted the org chart opens.
 - **You know it worked when:** the app is gone from the chart.
-- **Variations and refusals:** an app that holds anything the page can see — published versions, the work building it or that tried to, this month's spending — shows **"Delete <App>"** off, with "Only an empty app can be deleted, and <App> holds … Archive it instead to stop it being served." beside it, so a delete is never confirmed and then refused. Anything else the control plane still refuses is shown with **"Archive it instead"**. MCP has no delete tool.
+- **Variations and refusals:** an app the control plane says cannot be deleted now (`deletable`, the delete tried and rolled back) — published versions, the work building it or that tried to, this month's spending, or any other work or credit history — shows **"Delete <App>"** off, with "Only an empty app can be deleted, and <App> holds … Archive it instead to stop it being served." beside it, so a delete is never confirmed and then refused. Anything else the control plane still refuses is shown with **"Archive it instead"**. MCP has no delete tool.
 - **Where:** `AppManage.tsx`, `NodeControls.tsx` (DeleteNode); `DELETE /api/apps/{id}`.
 - **Reachable from:** UI; API.
 - **Covered by tests:** `ManageView.test.tsx` ("shows the refusal to delete what has history, and archives it instead", "asks before deleting an app in plain English: an app, not a app").
@@ -445,12 +445,12 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Needs:** APP-01
 - **Level:** Core
 - **Learn first:** APP-01
-- **What you learn:** every change is recorded with who made it (an employee, a person or the factory), and one version is live.
+- **What you learn:** every change is recorded with who made it (an employee, a person or Endgame itself), and one version is live.
 - **You know it worked when:** a list of versions appears, one of them marked "Live now".
 - **Steps:**
   1. The section reads "Any version can be brought back." and shows a skeleton.
-  2. Up to 10 versions are listed, newest first: only versions that were live — each build or change that published, each restore — never a failed or cancelled change's work, which stays on that run's own branch for "Try again". Each shows its plain title (what the person asked for; "Brought back an earlier version" for a restore), the author (an employee's name links to their page; otherwise "The factory" or the person's name), the time ago, and "Live now" on the one the server marks live — "Current version" (grey) while the app is down, stopped or paused, since it serves nobody then — with **"Bring back"** at the right of every other row.
-  3. The first version, made by the factory, is among them ("Court booking: first version"). Should the server ever send an entry with no plain title (an older control plane), normal mode folds it behind **"Show every saved step (<n> more)"** ("Show only the changes" folds it again), and "Live now" moves to the newest titled version beneath a folded one; an older control plane's titles are read from each first line, a title that names files falls back to "A change by <name>", and its bookkeeping is told by its wording.
+  2. Up to 10 versions are listed, newest first: only versions that were live — each build or change that published, each restore — never a failed or cancelled change's work, which stays on that run's own branch for "Try again". Each shows its plain title (what the person asked for; "Brought back an earlier version" for a restore), the author (an employee's name links to their page; otherwise "Endgame" or the person's name), the time ago, and "Live now" on the one the server marks live — "Current version" (grey) while the app is down, stopped or paused, since it serves nobody then — with **"Bring back"** at the right of every other row.
+  3. The first version, made by Endgame itself (its author reads "Endgame", never "The factory"), is among them ("Court booking: first version"). Should the server ever send an entry with no plain title (an older control plane), normal mode folds it behind **"Show every saved step (<n> more)"** ("Show only the changes" folds it again), and "Live now" moves to the newest titled version beneath a folded one; an older control plane's titles are read from each first line, a title that names files falls back to "A change by <name>", and its bookkeeping is told by its wording.
   4. "Show earlier versions" loads 10 more. It reads "Loading…" while it waits.
 - **Variations and refusals:**
   - With no versions: "No versions yet" with "The first version appears here once it is built."

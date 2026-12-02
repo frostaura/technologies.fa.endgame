@@ -91,7 +91,7 @@ describe("a long run", () => {
     // The part sent back three times ended the run: it says so, and the part's own words are said once, in its heading.
     expect(parts[2]?.textContent).toContain("Did not succeed");
     const open2 = within(screen.getByRole("list", { name: "Steps: Part 2 of 5" }));
-    expect(open2.getAllByText("Checked and failed: this part").length).toBe(4);
+    expect(open2.getAllByText(/^Checked and failed: (?!this part)\S/).length).toBe(4);
     // A whole part's lines are a screenful, not hundreds.
     expect(steps.querySelectorAll("li").length).toBeLessThan(120);
     // No agent's id is ever read out as words.
@@ -99,7 +99,8 @@ describe("a long run", () => {
 
     // A folded part opens on request.
     fireEvent.click(within(parts[1] as HTMLElement).getByRole("button", { expanded: false }));
-    expect(screen.getByText("Checked again, by a second checker: this part")).toBeTruthy();
+    expect(screen.getByText(/^Checked again, by a second checker: (?!this part)\S/)).toBeTruthy();
+    expect(steps.textContent).not.toMatch(/this part/);
   }, 30_000);
 
   it("draws technical mode, with its every event, only for the parts that are open", async () => {

@@ -83,8 +83,10 @@ describe("a headline figure", () => {
 
 describe("spent against an estimate", () => {
   it("never raises an alarm against an estimate too small to measure", () => {
-    expect(spentAgainst(0.1, 0, true)).toMatchObject({ label: "Spent", caption: "Under 1 credit, as estimated", meter: null, over: false });
-    expect(spentAgainst(3, 0.4, false)).toMatchObject({ label: "Spent so far", caption: "Estimated under 1 credit", meter: null });
+    expect(spentAgainst(0.1, 0.1, true)).toMatchObject({ label: "Spent", caption: "Under 1 credit, as estimated", meter: null, over: false });
+    expect(spentAgainst(3, 0.4, false)).toMatchObject({ label: "Spent so far", caption: "Estimated 0.4", meter: null });
+    // "As estimated" only within 10%: 0.05 against 0.03 is the real pair (real-stack 7 #9).
+    expect(spentAgainst(0.05, 0.03, true)).toMatchObject({ label: "Spent", caption: "Estimated 0.03, cost 0.05", meter: null, over: false });
   });
 
   it("draws a bar only while the work is under way, red only past a real estimate", () => {

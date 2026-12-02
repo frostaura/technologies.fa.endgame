@@ -14,6 +14,8 @@ export interface ShellTalk {
   /** The page's conversation, as its launcher names it ("Talk to {the level}"), or null when the page has none. */
   label: string | null;
   open: () => void;
+  /** The page's conversation says whether an answer waits in it, so Talk can carry the waiting dot. */
+  setWaiting?: (waiting: boolean) => void;
 }
 
 export const ShellTalkContext = createContext<ShellTalk | null>(null);

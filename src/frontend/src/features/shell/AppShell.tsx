@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Ellipsis, MessageCircle } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { Popover } from "@/components/ui/popover";
@@ -20,7 +20,7 @@ import { OrganisationSwitcher } from "@/features/account/OrganisationSwitcher";
 import { MorePages, PhoneHeader, PhoneNav } from "./PhoneShell";
 import { barless } from "./phoneModel";
 import { AccountMenu, CreditsPill, ModeToggle, SignOut, SystemLink } from "./shellControls";
-import { TalkInSheet } from "./talk";
+import { TalkIcon, TalkInSheet } from "./talk";
 import { DockLayoutContext, useDockState } from "../conversation/dockLayout";
 import { askToOpenTalkOnArrival, ShellTalkContext, takeOpenTalkOnArrival } from "./talkContext";
 
@@ -124,7 +124,9 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const shell = useMemo(() => ({ compact, target: talkTarget, label: talkLabel, open: openTalk }), [compact, talkTarget, talkLabel, openTalk]);
+  // Whether an answer waits in the page's conversation: its dock says so, and Talk's icon carries the dot (conversation 12).
+  const [talkWaiting, setTalkWaiting] = useState(false);
+  const shell = useMemo(() => ({ compact, target: talkTarget, label: talkLabel, open: openTalk, setWaiting: setTalkWaiting }), [compact, talkTarget, talkLabel, openTalk]);
 
   // A desktop docks the conversation at the window's right edge, full height under a header that stays put (ARCH-012).
   // A page that also has side cards keeps them in the page column: beside the page from 3xl, under it below that.
@@ -227,7 +229,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
                 {wideHeader && <ModeToggle />}
                 {me && <OrganisationSwitcher compact className="min-w-0 max-w-56 shrink" />}
                 {creditsScope && <CreditsPill scope={creditsScope} />}
-                {tablet && <TalkHere label={talkLabel} open={talkOpen} onOpen={openTalk} home={home} />}
+                {tablet && <TalkHere label={talkLabel} open={talkOpen} onOpen={openTalk} home={home} waiting={talkWaiting && !!talkLabel} />}
                 {org && <NotificationsBell organisation={org.slug} />}
                 {tablet && me && (
                   <button
@@ -326,7 +328,8 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
             the same width as beside a collapsed pane, so moving between pages never jumps sideways, and the conversation is
             one press away — the organisation's, opened on the org chart.
           */}
-          {viewport === "desktop" && !docked && maybeSignedIn && (
+          {/* With no organisation (a first run, someone not invited) there is no conversation to open: no rail (desktop 7 #44). */}
+          {viewport === "desktop" && !docked && maybeSignedIn && (meLoading || !!org) && (
             <aside aria-label="Conversation pane" data-dock="rail-only" className="sticky top-chrome z-20 flex h-dock w-dock-rail shrink-0 flex-col self-start border-l bg-surface">
               <button
                 type="button"
@@ -371,7 +374,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
             <MorePages onClose={closeMenu} />
           </Popover>
         )}
-        {phone && <PhoneNav creditsScope={creditsScope ?? null} talkLabel={talkLabel} talkOpen={talkOpen} onTalk={openTalk} />}
+        {phone && <PhoneNav creditsScope={creditsScope ?? null} talkLabel={talkLabel} talkOpen={talkOpen} onTalk={openTalk} waiting={talkWaiting && !!talkLabel} />}
       </div>
     </ShellTalkContext.Provider>
   );
@@ -419,7 +422,7 @@ function SidePanel({ children, beside = "lg", below = false }: { children: React
  * conversation it goes to the org chart and opens its conversation there, as the phone's bar does — so the
  * header's icons are the same on every page.
  */
-function TalkHere({ label, open, onOpen, home }: { label: string | null; open: boolean; onOpen: () => void; home: string }) {
+function TalkHere({ label, open, onOpen, home, waiting = false }: { label: string | null; open: boolean; onOpen: () => void; home: string; waiting?: boolean }) {
   const go = () => {
     if (label) {
       onOpen();
@@ -428,7 +431,7 @@ function TalkHere({ label, open, onOpen, home }: { label: string | null; open: b
     askToOpenTalkOnArrival();
     navigate(home);
   };
-  const name = label ?? "Talk: open the conversation on the org chart";
+  const name = `${label ?? "Talk: open the conversation on the org chart"}${waiting ? ", an answer is waiting for you" : ""}`;
   return (
     // An icon, as the bell beside it is: the bar has no room for another word on a tablet.
     <button
@@ -440,8 +443,32 @@ function TalkHere({ label, open, onOpen, home }: { label: string | null; open: b
       aria-expanded={label ? open : undefined}
       className="flex size-11 shrink-0 items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink"
     >
-      <MessageCircle aria-hidden className="size-5" />
+      <TalkIcon waiting={waiting} />
     </button>
+  );
+}
+
+/**
+ * The current place, in ink. Where the row is short the trail cuts it first (it is the h1 in full), and then its whole
+ * name is its tooltip — measured, so a cut by CSS is never a name half-read with nothing to hover (desktop 7).
+ */
+function LastCrumb({ label, whole }: { label: string; whole: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setCut(el.scrollWidth > el.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [label]);
+  return (
+    <span ref={ref} data-last-crumb="" aria-current="page" title={cut || label !== whole ? whole : undefined} className="min-w-0 truncate font-medium text-ink">
+      {label}
+    </span>
   );
 }
 
@@ -485,10 +512,10 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
                 <Link href={crumb.href} className="min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover touch:min-h-touch touch:leading-touch">
                   {label}
                 </Link>
+              ) : last ? (
+                <LastCrumb label={label} whole={crumb.label} />
               ) : (
-                <span aria-current={last ? "page" : undefined} className={cn("min-w-0 truncate", last && "font-medium text-ink")}>
-                  {label}
-                </span>
+                <span className="min-w-0 truncate">{label}</span>
               )}
             </li>
           );

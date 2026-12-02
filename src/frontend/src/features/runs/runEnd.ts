@@ -4,9 +4,16 @@ import { PART_START } from "./timeline";
 
 /** How work's end is said on its page: the plan's state once it ended, where failed work stopped, a declined conversation. */
 
-/** Whether a conversation asked for something and every answer it got was a decline (so nothing it asked for was done). */
-export function conversationDeclined(approvals: readonly { answer: string | null }[]): boolean {
-  const answered = approvals.filter((a) => a.answer !== null && a.answer !== EXPIRED);
+/** The question every run whose estimate needs a yes asks before it begins (`RunExecutor`): "Start this work? Estimated …". */
+const START_ASK = /^Start this work\?/;
+
+/**
+ * Whether work asked for something and every answer it got was a decline (so nothing it asked for was done). Agreeing to
+ * start is not an answer about what was asked: a change whose start was agreed and whose one real ask was declined is
+ * "Declined by you", never a green "Finished" (real-stack 12).
+ */
+export function conversationDeclined(approvals: readonly { answer: string | null; question?: string }[]): boolean {
+  const answered = approvals.filter((a) => a.answer !== null && a.answer !== EXPIRED && !START_ASK.test(a.question ?? ""));
   return answered.length > 0 && answered.every((a) => answerWord(a.answer) === "declined");
 }
 
@@ -34,13 +41,7 @@ export function planState(plan: Pick<DerivedPlan, "accepted">, terminal: boolean
  * declined, or any work whose answered asks were all declined and one of them stopped it (real-stack 12: "making the app
  * public was not done" under a green "Finished").
  */
-export function askDeclinedEnd(kind: string, approvals: readonly { answer: string | null; onDecline?: "continues" | "stops" }[]): boolean {
+export function askDeclinedEnd(kind: string, approvals: readonly { answer: string | null; question?: string; onDecline?: "continues" | "stops" }[]): boolean {
   if (!conversationDeclined(approvals)) return false;
   return kind === "conversation" || approvals.some((a) => a.answer !== null && a.answer !== EXPIRED && answerWord(a.answer) === "declined" && a.onDecline === "stops");
-}
-
-/** The earlier of a run's own start and its first event's time: no step is ever shown before the work began (real-stack 8). */
-export function firstAt(startedAt: string, events: readonly { at: string }[]): string {
-  const first = events[0]?.at;
-  return first && Date.parse(first) < Date.parse(startedAt) ? first : startedAt;
 }

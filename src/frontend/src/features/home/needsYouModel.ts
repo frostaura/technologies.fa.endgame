@@ -1,6 +1,8 @@
 import { formatCredits, formatNumber, tidyCreditAmounts } from "@/lib/format";
 import { firstSentence, plainDetail, shortTitle } from "@/lib/plain";
-import type { NeedsYou, VerdictOutcome } from "@/store/types";
+import { covers } from "@/lib/roles";
+import type { NeedsYou, Tree, VerdictOutcome } from "@/store/types";
+import type { Selection } from "@/store/uiSlice";
 
 const SAYS: Record<VerdictOutcome, string> = { build: "build", change: "change", "do-not-build": "do not build" };
 
@@ -85,4 +87,16 @@ function cardLines(item: NeedsYou): { headline: string; line: string } {
     case "idle":
       return { headline: shortTitle(item.title, 90), line: meaningfulLine(item.detail) ?? "Let it go, or give it work." };
   }
+}
+
+/**
+ * What home shows as waiting at a place: at the top, everything; below it, what waits at the place and beneath it, by each
+ * need's own `scope` (desktop 7 #2) — or, from a control plane whose needs do not say where they wait, everything, labelled
+ * "Needs you across {organisation}".
+ */
+export function waitingAt(tree: Tree, at: Selection | null): { items: NeedsYou[]; across: string | null; here: string | null } {
+  const org = tree.organisation;
+  if (!at || !org) return { items: tree.needsYou, across: null, here: null };
+  if (tree.needsYou.some((n) => !n.scope)) return { items: tree.needsYou, across: org.name, here: null };
+  return { items: tree.needsYou.filter((n) => !!n.scope && covers(at.scope, n.scope)), across: null, here: at.trail[at.trail.length - 1] ?? null };
 }

@@ -35,19 +35,26 @@ export function NotificationsBell({ organisation }: { organisation: string }) {
           — so it always ends on a whole item, with "See all" in reach. */}
       <Popover id={panelId} anchor={trigger} open={open} onClose={close} role="dialog" aria-label="Notifications" className="w-dock overflow-hidden p-0">
         {open && (
-          <>
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
-              <h2 className={SIDE_TITLE}>Notifications</h2>
-              <Link href={paths.notifications()} onClick={close} className={ACTION_LINK}>
-                See all
-              </Link>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
-              <ErrorBoundary name="Your notifications">
-                <NotificationFeed organisation={organisation} limit={8} compact onNavigate={close} />
-              </ErrorBoundary>
-            </div>
-          </>
+          // ONE header (desktop 7 #9): the title, the count with "Mark all read", and "See all" — the list scrolls under it.
+          <ErrorBoundary name="Your notifications">
+            <NotificationFeed
+              organisation={organisation}
+              limit={8}
+              compact
+              onNavigate={close}
+              head={(status) => (
+                <div data-bell-head="" className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2.5">
+                  <h2 className={SIDE_TITLE}>Notifications</h2>
+                  <span className="flex min-w-0 items-center gap-x-3">
+                    {status}
+                    <Link href={paths.notifications()} onClick={close} className={cn(ACTION_LINK, "whitespace-nowrap")}>
+                      See all
+                    </Link>
+                  </span>
+                </div>
+              )}
+            />
+          </ErrorBoundary>
         )}
       </Popover>
     </div>

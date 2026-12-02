@@ -30,7 +30,7 @@ import { AppShell, type Crumb } from "../shell/AppShell";
 import { ConversationDock } from "./ConversationDock";
 import { AddDivision, OrgChart } from "./OrgChart";
 import { QuickLinks, type QuickLink } from "./QuickLinks";
-import { needLines } from "./needsYouModel";
+import { needLines, waitingAt } from "./needsYouModel";
 import { employeeFigures, organisationSelection, scopedTree, scopeSummary, sharedNames, workerActivity, workerLabel } from "./treeModel";
 
 /** The two graphs load when their tab is first chosen: the org chart opens without them. */
@@ -92,7 +92,9 @@ export function HomeView() {
     <AppShell
       crumbs={crumbs}
       talk={
-        tree && activeSelection && tree.divisions.length > 0
+        // An organisation with nothing in it yet still has its conversation: it is where its first idea is asked for
+        // (conversation 13), so the pane never waits on a division.
+        tree && activeSelection
           ? {
               label: `Talk to ${activeSelection.trail[activeSelection.trail.length - 1] ?? tree.organisation?.name ?? "Endgame"}`,
               content: (
@@ -256,8 +258,9 @@ function Organisation({
         )}
       </section>
 
-      {/* What waits is the whole organisation's (an item says no place of its own): below the top it says so (desktop 2). */}
-      <NeedsYouStrip items={tree.needsYou} canAct={starts} across={isRootSelected ? null : org.name} />
+      {/* Below the top, what waits is what waits at the place chosen and beneath it: every need says where it waits (desktop 2).
+          From a control plane that does not say, the whole organisation's, said so. */}
+      <NeedsYouStrip {...waitingAt(tree, isRootSelected ? null : at)} canAct={starts} />
 
       <ManageLinks tree={tree} selection={at} home={root} />
 
@@ -336,14 +339,14 @@ function needHref(item: NeedsYou): string {
   }
 }
 
-function NeedsYouStrip({ items, canAct = true, across = null }: { items: NeedsYou[]; canAct?: boolean; across?: string | null }) {
+function NeedsYouStrip({ items, canAct = true, across = null, here = null }: { items: NeedsYou[]; canAct?: boolean; across?: string | null; here?: string | null }) {
   const technical = useAppSelector((st) => st.ui.mode) === "technical";
   const phone = useViewport() === "phone";
   if (items.length === 0) {
     return (
       <p data-state="empty" className={cn("flex items-center gap-2 text-success-text", RISE, stagger(1))}>
         <Icon name="health" />
-        Nothing needs you right now: no verdict, approval or hire is waiting, and no one is idle.
+        {here ? `Nothing in ${here} needs you right now: no verdict, approval or hire waits here, and no one here is idle.` : "Nothing needs you right now: no verdict, approval or hire is waiting, and no one is idle."}
       </p>
     );
   }

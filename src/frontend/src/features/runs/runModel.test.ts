@@ -149,8 +149,11 @@ describe("describeEvent", () => {
     expect(accuracy(100, 117)).toBe("17% over");
     expect(accuracy(50, 50)).toBe("on the estimate");
     // An estimate under a credit is too small to score as a percentage ("217% over" says nothing).
-    expect(accuracy(0.05, 0.1585)).toBe("under 1 credit, as estimated");
-    expect(accuracy(0.5, 1.4)).toBe("estimated under 1 credit");
+    // "As estimated" only within 10% of it; otherwise the real pair, never "as estimated" beside 67% over (real-stack 7 #9).
+    expect(accuracy(0.05, 0.052)).toBe("under 1 credit, as estimated");
+    expect(accuracy(0.03, 0.05)).toBe("estimated 0.03, cost 0.05");
+    expect(accuracy(0.05, 0.1585)).toBe("estimated 0.05, cost 0.16");
+    expect(accuracy(0.5, 1.4)).toBe("estimated 0.5, cost 1.4");
   });
 
   it("writes a step's credits with the one formatter: never \"1 credits\", never more than two decimals", () => {

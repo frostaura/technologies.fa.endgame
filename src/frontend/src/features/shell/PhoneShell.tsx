@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { nowhereStore } from "@/lib/nowhere";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, House, MessageCircle } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, House } from "lucide-react";
 import { BottomNav, type NavItem } from "@/components/BottomNav";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -22,6 +22,7 @@ import { crumbShort } from "./crumbs";
 import { isTypingField, phoneTab } from "./phoneModel";
 import { ModeToggle, SignOut } from "./shellControls";
 import { askToOpenTalkOnArrival } from "./talkContext";
+import { TalkIcon } from "./talk";
 
 /**
  * The phone's header: one row. The way up a level (or the mark, at the top), where you are — the
@@ -288,7 +289,7 @@ function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; cla
  * The phone's bottom bar: the org chart, the conversation, what is new, the balance and everything
  * else. "Talk" opens this page's conversation; a page without one goes to the org chart and opens its.
  */
-export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { creditsScope: string | null; talkLabel: string | null; talkOpen: boolean; onTalk: () => void }) {
+export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk, waiting = false }: { creditsScope: string | null; talkLabel: string | null; talkOpen: boolean; onTalk: () => void; waiting?: boolean }) {
   const { pathname } = useLocation();
   const active = useActiveOrganisation();
   const org = active.organisation;
@@ -305,8 +306,8 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk }: { credit
     {
       key: "talk",
       label: "Talk",
-      icon: <MessageCircle className="size-5" />,
-      name: talkLabel ?? "Talk: open the conversation on the org chart",
+      icon: <TalkIcon waiting={waiting} />,
+      name: `${talkLabel ?? "Talk: open the conversation on the org chart"}${waiting ? ", an answer is waiting for you" : ""}`,
       current: talkOpen,
       onClick: () => {
         if (talkLabel) onTalk();

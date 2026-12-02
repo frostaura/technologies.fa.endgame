@@ -201,9 +201,9 @@ describe("history", () => {
     expect(within(list).getByText("Fix ownership check on book status update")).toBeTruthy();
     expect(within(list).getByText("Replace the Notes screens with the Books screens")).toBeTruthy();
     // D38: the factory's own bookkeeping is folded behind "Show every saved step" in normal mode.
-    expect(within(list).queryByText("The factory recorded its progress")).toBeNull();
+    expect(within(list).queryByText("Endgame recorded its progress")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show every saved step (1 more)" }));
-    expect(within(screen.getByRole("list", { name: "Versions" })).getByText("The factory recorded its progress")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Versions" })).getByText("Endgame recorded its progress")).toBeTruthy();
     expect(within(list).getAllByRole("link", { name: "Theo" })[0]?.getAttribute("href")).toBe("/employees/e1");
     expect(within(list).getByText("Live now")).toBeTruthy();
     expect(list.textContent).not.toMatch(/f2a84f83|web\/src/);
@@ -467,6 +467,28 @@ describe("after the real-stack walk", () => {
     const del = await screen.findByRole("button", { name: /^Delete Ledger/ });
     expect((del as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/Only an empty app can be deleted, and Ledger web holds its published versions/)).toBeTruthy();
+  });
+
+  it("goes by the control plane's deletable: refused even when the page sees nothing held, offered when it says yes (console-small 15)", async () => {
+    stub({ "GET /api/apps/a1": json({ ...APP, version: null, publishedAt: null, notBuilt: null, status: "draft", cost: { ...APP.cost, monthCredits: 0 }, deletable: false }) });
+    renderWithStore(<AppView appId="a1" />);
+    const del = await screen.findByRole("button", { name: /^Delete Ledger/ });
+    expect((del as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/holds its work and credit history/)).toBeTruthy();
+    cleanup();
+    stub({ "GET /api/apps/a1": json({ ...APP, deletable: true }) });
+    renderWithStore(<AppView appId="a1" />);
+    expect(((await screen.findByRole("button", { name: /^Delete Ledger/ })) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("says where its idle minutes come from (real-stack 7 #11)", async () => {
+    stub({ "GET /api/apps/a1": json({ ...APP, idleMinutes: 30, idleMinutesSetAt: "acme/tools" }) });
+    renderWithStore(<AppView appId="a1" />);
+    expect((await screen.findAllByText(/^From /)).some((e) => e.getAttribute("data-idle-source") === "above")).toBe(true);
+    cleanup();
+    stub({ "GET /api/apps/a1": json({ ...APP, idleMinutes: 20, idleMinutesSetAt: APP.scope }) });
+    renderWithStore(<AppView appId="a1" />);
+    await waitFor(() => expect(document.querySelector("[data-idle-source=here]")).not.toBeNull());
   });
 
   it("replaces the rename note with the delete refusal, worded plainly", async () => {

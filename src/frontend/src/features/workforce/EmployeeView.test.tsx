@@ -74,7 +74,7 @@ describe("EmployeeView", () => {
       repairsNotCharged: { credits: 0, calls: 0 },
       cost: { toDateCredits: 3.2, monthCredits: 3.2 },
       contractors: { engaged: 0, working: 0, toDateCredits: 0, monthCredits: 0 },
-      estimates: { pieces: 1, withinPercent: 0, under: 1, over: 0, largestMissPercent: 83.8, typicalGapPercent: -83.8, typically: "under" },
+      estimates: { pieces: 1, withinPercent: 0, under: 1, over: 0, largestMissPercent: 83.8, typicalGapPercent: null, typically: null, enoughToSay: false },
     };
     const tasks = [
       { id: "t7", scope: "acme/tools", runId: "b1", parentTaskId: null, title: "Check: Members book a court.", description: "", status: "done", holderRunId: null, holderEmployeeId: null, employeeId: "e1", claimedAt: "t", estimateCredits: null, actualCredits: null, dependsOn: [], createdAt: "t", updatedAt: "t" },
@@ -85,7 +85,7 @@ describe("EmployeeView", () => {
     expect(record.textContent).toContain("3 of 3");
     expect(record.textContent).toContain("4 judgements of others’ work");
     // One scored piece is said as that piece, never as what usually happens (real-stack 7 #10).
-    expect(record.textContent).toContain("Only 1 piece scored: 84% under its estimate");
+    expect(record.textContent).toContain("Only 1 piece of work scored so far; the largest miss was 84%.");
     expect(record.textContent).not.toContain("Within 0%");
     expect(await screen.findByRole("link", { name: "Check: Members book a court." })).toBeTruthy();
     expect(screen.queryByText(/has not taken on any tasks/)).toBeNull();

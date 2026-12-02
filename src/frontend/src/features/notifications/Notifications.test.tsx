@@ -7,7 +7,7 @@ import { NOTIFICATIONS } from "@/test/breadth";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { AppShell } from "../shell/AppShell";
 import { NotificationsView } from "./NotificationsView";
-import { byDay, curlyQuotes, excerpt, isRecovered, needsYouNow, noticeOrder, noticeTime, noticeTitle, notificationHref, notificationLines, phoneShown, plainFigures, refusalTitle } from "./notificationModel";
+import { byDay, curlyQuotes, excerpt, isRecovered, needsYouNow, noticeOrder, noticeTime, noticeTitle, notificationHref, notificationLines, phoneShown, plainFigures, recoveredLine, refusalTitle } from "./notificationModel";
 
 const CREDITS = { scope: "acme", balance: 5, month: { spent: 0, ai: 0, hosting: 0 }, monthsLeftAtPace: null, budgets: [], estimates: null, notCharged: { credits: 0, repairs: 0 }, overdraft: null, topUps: [] };
 
@@ -313,14 +313,32 @@ describe("one order in the bell and on the page (desktop 8, small 3, real-stack 
   const feed: NotificationItem[] = [
     { ...base, id: "new-info", kind: "hire", severity: "info", title: "Hire Lark?", subject: null, createdAt: at(12), read: false, resolved: false },
     { ...base, id: "old-urgent", kind: "budget.cap", severity: "urgent", title: "A budget reached its cap", subject: null, createdAt: at(3), read: false, resolved: false },
-    { ...base, id: "crashed-recovered", kind: "app.crashed", severity: "urgent", title: "Pager stopped working", subject: { kind: "app", id: "a1" }, createdAt: at(5), read: false, resolved: false },
+    { ...base, id: "crashed-recovered", kind: "app.crashed", severity: "urgent", title: "Pager stopped working, and has recovered", subject: { kind: "app", id: "a1" }, createdAt: at(5), read: true, resolved: true, resolvedAt: at(6) },
     { ...base, id: "mid-info", kind: "verdict", severity: "info", title: "A verdict is waiting: Pager", subject: null, createdAt: at(8), read: true, resolved: false },
   ];
-  it("puts what needs you first, then the newest; an app working again needs no one", () => {
-    expect(noticeOrder(feed, new Set(["a1"])).map((n) => n.id)).toEqual(["old-urgent", "new-info", "mid-info", "crashed-recovered"]);
-    expect(noticeOrder(feed).map((n) => n.id)).toEqual(["crashed-recovered", "old-urgent", "new-info", "mid-info"]);
-    expect(needsYouNow(feed[2] as NotificationItem, new Set(["a1"]))).toBe(false);
-    expect(isRecovered(feed[2] as NotificationItem, new Set(["a1"]))).toBe(true);
+  it("puts what needs you first, then the newest; an app the control plane says recovered needs no one", () => {
+    expect(noticeOrder(feed).map((n) => n.id)).toEqual(["old-urgent", "new-info", "mid-info", "crashed-recovered"]);
+    expect(needsYouNow(feed[2] as NotificationItem)).toBe(false);
+    expect(isRecovered(feed[2] as NotificationItem)).toBe(true);
+    expect(isRecovered({ ...(feed[2] as NotificationItem), resolved: false })).toBe(false);
+  });
+  it("says when a recovered app came back, and nothing when that is not known (real-stack 7)", () => {
+    const now = new Date(2026, 10, 25, 18);
+    const back = new Date(2026, 10, 25, 14, 5).toISOString();
+    const crash = feed[2] as NotificationItem;
+    expect(recoveredLine({ ...crash, resolvedAt: back }, now)).toBe("Recovered at 14:05");
+    expect(recoveredLine({ ...crash, resolvedAt: new Date(2026, 10, 23, 9, 30).toISOString() }, now)).toBe("Recovered on 23 November at 09:30");
+    expect(recoveredLine({ ...crash, resolvedAt: null }, now)).toBeNull();
+  });
+  it("tags a recovered app's notice Working again, says when, and never Answered", async () => {
+    stub(json({ organisation: "acme", unread: 0, notifications: [{ ...(feed[2] as NotificationItem), resolvedAt: new Date().toISOString() }] }));
+    renderWithStore(<NotificationsView />);
+    const row = await within(await screen.findByRole("main")).findByText("Pager stopped working, and has recovered");
+    const li = row.closest("li") as HTMLElement;
+    expect(li.textContent).toContain("Working again");
+    expect(li.textContent).toMatch(/Recovered at \d\d:\d\d/);
+    expect(li.textContent).not.toContain("Answered");
+    expect(li.textContent).not.toContain("Needs you");
   });
   it("lists the bell's rows in the page's order", async () => {
     stub(json({ organisation: "acme", unread: 3, notifications: feed }));
@@ -336,12 +354,19 @@ describe("one order in the bell and on the page (desktop 8, small 3, real-stack 
     );
     fireEvent.click(await screen.findByRole("button", { name: /^Notifications, \d+ unread$/ }));
     const panel = screen.getByRole("dialog", { name: "Notifications" });
+    // One header (desktop 7 #9): the count and "Mark all read" sit in it, never in a second row under it.
+    const head = panel.querySelector("[data-bell-head]") as HTMLElement;
+    await waitFor(() => expect(head.textContent).toMatch(/\d+ unread/));
+    expect(within(head).getByRole("button", { name: "Mark all read" })).toBeTruthy();
+    expect(within(panel).getAllByRole("button", { name: "Mark all read" })).toHaveLength(1);
     const bell = [...panel.querySelectorAll("li[data-notification]")].map((li) => li.getAttribute("data-notification"));
     expect(bell.length).toBeGreaterThan(1);
     expect(page.slice(0, bell.length)).toEqual(bell);
-    expect(page[0]).toBe("crashed-recovered");
+    expect(page[0]).toBe("old-urgent");
   });
   it("words a red-line refusal as a refusal", () => {
     expect(refusalTitle("A verdict is waiting: Track where staff go")).toBe("Refused over a red line: Track where staff go");
+    // Worded so at the source, it is kept as it is, never "Refused over a red line: Refused over…".
+    expect(refusalTitle("Refused over a red line: Track where staff go")).toBe("Refused over a red line: Track where staff go");
   });
 });

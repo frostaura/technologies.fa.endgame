@@ -1,6 +1,7 @@
 import type { BadgeTone } from "@/components/ui/badge";
 import type { IconName } from "@/components/iconNames";
 import { capitalise, formatNumber, plural } from "@/lib/format";
+import { treeSpendShown } from "@/lib/spend";
 import type { AppAccess, AppHealth, AppRunning, EmployeeDetail, ProjectStage, Tree, TreeApp, Worker } from "@/store/types";
 import type { Selection } from "@/store/uiSlice";
 
@@ -338,7 +339,9 @@ export function scopeSummary(tree: Tree, selection: Selection | null): ScopeSumm
   const p = d && projSlug ? d.projects.find((x) => x.slug === projSlug) : undefined;
   const a = p && appSlug ? p.apps.find((x) => x.slug === appSlug) : undefined;
   const count = (n: number, one: string, many: string) => ({ value: formatNumber(n), label: n === 1 ? one : many });
-  const month = monthFigure;
+  // Every level's spending as shown, by the one rule the Credits page reads (`treeSpendShown`, console-desktop 7 #37).
+  const shown = treeSpendShown(tree);
+  const month = (credits: number) => monthFigure(credits);
 
   if (selection?.kind === "employee" && selection.employeeId) {
     const pool = [...org.workers, ...tree.divisions.flatMap((x) => [...x.workers, ...x.projects.flatMap((y) => [...y.workers, ...y.apps.flatMap((z) => z.workers)])])];
@@ -346,17 +349,17 @@ export function scopeSummary(tree: Tree, selection: Selection | null): ScopeSumm
     const place = selection.trail[selection.trail.length - 2] ?? org.name;
     return { kind: `Employee in ${place}`, name: w?.name ?? selection.trail[selection.trail.length - 1] ?? "", figures: [], line: w ? [w.role, w.activity ? activityLine(w.name, w.activity) : null].filter(Boolean).join(" · ") || null : null };
   }
-  if (a && p) return { kind: `App in ${p.name}`, name: a.name, line: null, figures: [{ ...(a.visitsToday !== null ? count(a.visitsToday, "visit", "visits") : { value: "—", label: "visits" }), caption: "today" }, month(a.spend.monthCredits)] };
+  if (a && p) return { kind: `App in ${p.name}`, name: a.name, line: null, figures: [{ ...(a.visitsToday !== null ? count(a.visitsToday, "visit", "visits") : { value: "—", label: "visits" }), caption: "today" }, month(shown.of(a))] };
   if (p && d) {
     const people = employeesIn([p.workers, ...p.apps.map((x) => x.workers)]);
-    return { kind: `Project in ${d.name}`, name: p.name, line: null, figures: [count(p.apps.length, "app", "apps"), count(people, "employee", "employees"), month(p.spend.monthCredits)] };
+    return { kind: `Project in ${d.name}`, name: p.name, line: null, figures: [count(p.apps.length, "app", "apps"), count(people, "employee", "employees"), month(shown.of(p))] };
   }
   if (d) {
     const apps = d.projects.reduce((n, x) => n + x.apps.length, 0);
     const people = employeesIn([d.workers, ...d.projects.flatMap((x) => [x.workers, ...x.apps.map((y) => y.workers)])]);
-    return { kind: `Division in ${org.name}`, name: d.name, line: null, figures: [count(d.projects.length, "project", "projects"), count(apps, "app", "apps"), count(people, "employee", "employees"), month(d.spend.monthCredits)] };
+    return { kind: `Division in ${org.name}`, name: d.name, line: null, figures: [count(d.projects.length, "project", "projects"), count(apps, "app", "apps"), count(people, "employee", "employees"), month(shown.of(d))] };
   }
-  return { kind: "Organisation", name: org.name, line: null, figures: orgFigures(countTree(tree), org.spend.monthCredits) };
+  return { kind: "Organisation", name: org.name, line: null, figures: orgFigures(countTree(tree), shown.organisation ?? org.spend.monthCredits) };
 }
 
 /**

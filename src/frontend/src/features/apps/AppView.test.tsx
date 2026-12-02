@@ -18,7 +18,7 @@ const APP: AppDetail = {
   telemetry: { visitsToday: 12, requestsToday: 90, errorsToday: 0, latencyP50Ms: 120, latencyP95Ms: 1500, lastVisitAt: null },
   cost: { monthCredits: 33, capCredits: 100 },
   settings: { running: "sleep", access: "private" },
-  runningCost: { state: "estimated", windowDays: 14, minimumHours: 24, measuredHours: 58, basis: "Measured over the last 14 days: awake 8 of the 58 hours measured, using 448 MB while awake, 2 GB stored and about 59,586 requests a month.", prices: "Today's prices: 0.2 credits an awake hour, 0.4 per GB of memory an awake hour, 10 per GB stored a month and 20 per million requests.", sleep: { credits: 10, awakeHoursPerMonth: 99.3, basis: "Awake about 99 hours a month, as it was 8 of the 58 hours measured in the last 14 days, using 448 MB while awake, with 2 GB stored and about 59,586 requests a month." }, alwaysOn: { credits: 80, awakeHoursPerMonth: 720, basis: "Awake all 720 hours of a month at the 448 MB it uses while awake, with the same 2 GB stored and about 59,586 requests a month." }, measured: { awakeHours: 8, memoryMb: 448, storageMb: 2048, requestsPerMonth: 59586 } },
+  runningCost: { state: "estimated", windowDays: 14, minimumHours: 24, measuredHours: 58, basis: "Measured over the last 3 days: awake 8 of the 58 hours measured, using 448 MB while awake, 2 GB stored and about 59,586 requests a month.", prices: "Today's prices: 0.2 credits an awake hour, 0.4 per GB of memory an awake hour, 10 per GB stored a month and 20 per million requests.", sleep: { credits: 10, awakeHoursPerMonth: 99.3, basis: "Awake about 99 hours a month, as it was 8 of the 58 hours measured in the last 3 days, using 448 MB while awake, with 2 GB stored and about 59,586 requests a month." }, alwaysOn: { credits: 80, awakeHoursPerMonth: 720, basis: "Awake all 720 hours of a month at the 448 MB it uses while awake, with the same 2 GB stored and about 59,586 requests a month." }, measured: { awakeHours: 8, memoryMb: 448, storageMb: 2048, requestsPerMonth: 59586 } },
   sharedWith: 0,
   endUsers: 0,
   status: "sleeping",
@@ -252,11 +252,11 @@ describe("AppView", () => {
     const always = screen.getByRole("radio", { name: /Always on/ }).closest("label") as HTMLElement;
     expect(always.textContent).toContain("About 80 credits a month.");
     expect(always.textContent).toContain("Awake all 720 hours of a month.");
-    // What both were measured on is said once, under the choices, over the days the hours cover (real-stack 2): 58 hours are
-    // two days measured, never "the last 14 days".
+    // What both were measured on is said once, under the choices, in the control plane's words over the days the hours
+    // cover (real-stack 2): 58 hours are the last 3 days, never "the last 14 days".
     expect(screen.getAllByText(/hours measured|of 58 hours/)).toHaveLength(1);
-    expect(screen.getByText(/Measured over the 2 days measured so far: awake 8 of 58 hours, using 448 MB while awake, 2 GB stored/)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/58 hours measured in the last 14 days/);
+    expect(screen.getByText(/Measured over the last 3 days: awake 8 of the 58 hours measured, using 448 MB while awake, 2 GB stored/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/the last 14 days/);
     expect(screen.getByText(/Today's prices: 0\.2 credits an awake hour/)).toBeTruthy();
     expect(screen.queryByText(/Not enough history yet/)).toBeNull();
   });

@@ -47,7 +47,7 @@ const TONE: Record<BookStatus, "neutral" | "info" | "good"> = {
 };
 
 const formatWhen = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(
     new Date(iso),
   );
 

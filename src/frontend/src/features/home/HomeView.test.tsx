@@ -443,6 +443,22 @@ describe("choosing a place on home scopes the page to it (desktop 2, real-stack 
     expect(screen.queryByRole("link", { name: /Add a division/ })).toBeNull();
     expect(within(screen.getByRole("region", { name: "Needs you" })).getByText("Needs you across Acme")).toBeTruthy();
   });
+  it("shows only what waits at the place chosen, by each need's own scope (desktop 7 #2)", async () => {
+    const needs: Tree["needsYou"] = [
+      { kind: "verdict", id: "n1", ideaId: "i1", title: "Research says change “Pager”", verdict: "change", detail: "Read it, or overrule.", scope: "acme/tools" },
+      { kind: "approval", id: "n2", runId: "r1", approvalId: "a1", title: "Make Soup public?", detail: null, scope: "acme/kitchen" },
+    ];
+    stub(json({ ...TWO, needsYou: needs }));
+    renderWithStore(<HomeView />);
+    const chart = await screen.findByRole("region", { name: "Organisation chart" });
+    expect(within(screen.getByRole("region", { name: "Needs you" })).getAllByRole("link")).toHaveLength(2);
+    fireEvent.click(within(chart).getByRole("button", { name: /Tools/ }));
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "Needs you" })).getAllByRole("link")).toHaveLength(1));
+    const strip = screen.getByRole("region", { name: "Needs you" });
+    expect(strip.textContent).toContain("Pager");
+    expect(strip.textContent).not.toContain("Soup");
+    expect(within(strip).queryByText(/Needs you across/)).toBeNull();
+  });
   it("gives a chosen employee their own figures", async () => {
     const record = employeeDetailFixture();
     stub(json(TREE), { "GET /api/employees/w1": json(employeeDetailFixture({ id: "w1" })) });

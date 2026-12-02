@@ -120,3 +120,13 @@ describe("what a filled job draft can get wrong (round five)", () => {
     expect(draftProblem({ ...draft, budget: " 400 " })).toBeNull();
   });
 });
+
+describe("a note the control plane folded (real-stack 7 #22, with the shared lane's memory lines)", () => {
+  it("says Endgame merged it, never a review that did not happen", async () => {
+    const { entryOrigin } = await import("./workforceModel");
+    const entry = { id: "m1", sourceRunId: null } as unknown as Parameters<typeof entryOrigin>[0];
+    const change = (by: string) => [{ id: "c1", memoryId: "m1", action: "merged", by, userId: null, runId: null, detail: null, at: "2026-12-01T00:00:00Z" }] as unknown as Parameters<typeof entryOrigin>[1];
+    expect(entryOrigin(entry, change("platform"))).toBe("Merged by Endgame");
+    expect(entryOrigin(entry, change("review"))).toBe("Merged at a review");
+  });
+});

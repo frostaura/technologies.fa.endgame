@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ME, json, renderWithStore, stubApi } from "@/test/harness";
 import { useDockLayout } from "../conversation/dockLayout";
@@ -87,6 +87,20 @@ describe("the sticky header", () => {
     expect(header.parentElement?.className).toContain("top-0");
     expect(document.documentElement.style.getPropertyValue("--shell-chrome")).not.toBe("");
     expect(document.documentElement.style.scrollPaddingTop).not.toBe("");
+  });
+});
+
+describe("with no organisation (desktop 7 #44)", () => {
+  it("draws no Talk rail: there is no conversation to open", async () => {
+    stubApi({ "GET /api/me": json({ ...ME, organisation: null, memberships: [] }), "GET /api/tree": json({ generatedAt: "t", viewerRole: "none", organisation: null, divisions: [], needsYou: [], firstRun: true }) });
+    window.history.replaceState(null, "", "/people");
+    renderWithStore(
+      <AppShell crumbs={[{ label: "People" }]}>
+        <p>No organisation yet</p>
+      </AppShell>,
+    );
+    await screen.findByText("No organisation yet");
+    await waitFor(() => expect(document.querySelector("aside[data-dock=rail-only]")).toBeNull());
   });
 });
 

@@ -34,7 +34,7 @@ import { deriveRun, onePageScored, scoredWords, EXPIRED, isStartDeclined, isTerm
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
-import { askDeclinedEnd, firstAt, planState, stoppedAfterParts } from "./runEnd";
+import { askDeclinedEnd, planState, stoppedAfterParts } from "./runEnd";
 import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
@@ -203,8 +203,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // cost (spentCredits); the run's figure stands in until the log has caught up.
   const spent = log.events.length > 0 && caughtUp ? derived.settledCredits : run.spentCredits;
   const request = useMemo(() => fullRequest(run.title, log.events), [run.title, log.events]);
-  // When it started is its first step's time when that came first: a page never shows a step before the work began (real-stack 8).
-  const startedAt = firstAt(run.startedAt, log.events);
+  // When it started: the control plane's start, which is never after its first step (`RunService.StartedAtFirstEventAsync`,
+  // real-stack 8) — one source, so the run's page and every list of runs agree.
+  const startedAt = run.startedAt;
 
   const act = async (action: "pause" | "resume" | "cancel") => {
     setControlError(null);
@@ -840,7 +841,7 @@ interface Section {
   /** What the part was charged, and what its repairs used that was never billed. */
   credits: number;
   freeCredits: number;
-  /** Its figures include those of the lines indented under it ("incl."), which add up to them. */
+  /** Its figures include those of the lines indented under it ("in all"), which add up to them. */
   includes: boolean;
   first: string;
   last: string;
@@ -902,7 +903,7 @@ function underWayState(status: RunStatus): { label: string; tone: BadgeTone } {
 
 /**
  * Every part of the plan before the last one the log reached, in order, even one this attempt recorded nothing for: a part an
- * earlier attempt finished (carried over) reads "Done before", one never reached "Not reached" — so the list never starts at
+ * earlier attempt finished (carried over) reads "Done in an earlier attempt", one never reached "Not reached" — so the list never starts at
  * "Part 2 of 5" with Part 1 missing (real-stack 49).
  */
 function withPartsBefore(sections: Section[], plan: DerivedPlan, mode: Mode): Section[] {
@@ -912,7 +913,7 @@ function withPartsBefore(sections: Section[], plan: DerivedPlan, mode: Mode): Se
   const missing = plan.items.slice(0, reached).flatMap((item, index): Section[] =>
     sections.some((x) => x.key === item.id)
       ? []
-      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: item.result === "passed" ? { label: "Done before", tone: "good" } : { label: "Not reached", tone: "neutral" }, credits: 0, freeCredits: 0, includes: false, first: "", last: "" }],
+      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: item.result === "passed" ? { label: "Done in an earlier attempt", tone: "good" } : { label: "Not reached", tone: "neutral" }, credits: 0, freeCredits: 0, includes: false, first: "", last: "" }],
   );
   if (missing.length === 0) return sections;
   const out = [...sections];
@@ -1017,9 +1018,10 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
     return () => el.removeEventListener("endgame:reveal", reveal);
   }, []);
   const lines = section.items.reduce((n, item) => n + (item.kind === "group" ? 1 : (item.repeat ?? 1)), 0);
-  // A figure that includes the lines indented under it says so, so the column is never added up twice (real-stack 3).
-  const credits = section.credits > 0 || section.freeCredits > 0 ? `${formatCredits(section.credits)}${section.includes ? " incl." : ""}` : null;
-  const free = section.freeCredits > 0 ? `+${formatNumber(section.freeCredits)} not charged${section.includes ? " incl." : ""}` : null;
+  // A figure that includes the lines indented under it says so, in words, so the column is never added up twice (real-stack 3);
+  // never an abbreviation (real-stack 7 #21).
+  const credits = section.credits > 0 || section.freeCredits > 0 ? `${formatCredits(section.credits)}${section.includes ? " in all" : ""}` : null;
+  const free = section.freeCredits > 0 ? `+${formatNumber(section.freeCredits)} not charged${section.includes ? " in all" : ""}` : null;
   const summary = (
     <>
       {/* The fold's mark sits in the same square every other row's icon does, so the words start in one column (small 40). */}
@@ -1034,7 +1036,7 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
           <Badge tone={section.state.tone}>{section.state.label}</Badge>
-          {!empty && <span>{plural(lines, "line")}</span>}
+          {!empty && <span>{plural(lines, "step")}</span>}
         </span>
         <MetaLine credits={credits} free={free} at={section.first || null} until={section.last} />
       </span>
@@ -1191,34 +1193,23 @@ function TimelineRow({ item }: { item: TimelineItem }) {
 /** Long enough that three lines would cut it: offered whole on request. */
 const LONG_DETAIL = 320;
 
-/** The words of the part a line sits under: the part's heading says them once, so its lines say "this part". */
+/** The words of the part a line sits under (its heading): a line that names its QA task says "the check of “{part}”". */
 const PartWords = createContext<string | null>(null);
 /** Whether the timeline is drawn on a phone, where a long line is cut sooner. */
 const OnPhone = createContext(false);
 /** Inside a piece of work's steps: their cost is already counted in the piece's own line, so it is drawn as part of it, muted. */
 const InGroup = createContext(false);
 
-/** A line under a part, with the part's own words (said in its heading) as "this part". */
+/**
+ * A line under a part, in its own words: the part is named, never "this part" or "the check of this part", which read as
+ * a template's blanks (real-stack 14). The one thing said differently is the QA task's own label, "Check: {part}", which
+ * is a task's name rather than a sentence: it reads "the check of “{part}”".
+ */
 function inPart(text: string, label: string | null): string {
   if (!label) return text;
   const bare = label.replace(/[.!?]+$/, "");
   if (bare.length < 12) return text;
-  return text
-    .split(`Check: ${bare}`)
-    .join("the check of this part")
-    .split(`“${bare}”`)
-    .join("this part")
-    // Quoted in straight or single quotes, the part is still the part: never '"this part"', a quoted placeholder (real-stack 11).
-    .split(`"${bare}"`)
-    .join("this part")
-    .split(`'${bare}'`)
-    .join("this part")
-    .split(`‘${bare}’`)
-    .join("this part")
-    .split(bare)
-    .join("this part")
-    .replace(/this part\.(\.|$)/g, "this part$1")
-    .replace(/(^|[.!?]\s+|\n)this part/g, "$1This part");
+  return text.split(`Check: ${bare}`).join(`the check of “${bare}”`).replace(/(^|[.!?]\s+|\n)the check of “/g, "$1The check of “");
 }
 
 function StepRow({ item }: { item: TimelineStep }) {

@@ -1,5 +1,5 @@
 import type { AppTelemetry, Employee, Idea, MemoryEntry, RunEvent, RunningCost, SavedQuestion, TrackRecord } from "@/store/types";
-import { blankTrackRecord, notEnoughHistory } from "../server/mutations";
+import { blankTrackRecord, measuredWindow, notEnoughHistory } from "../server/mutations";
 import { titleOf } from "../server/http";
 import { DEFAULT_PRICING, WORLD_VERSION, ago, uuidFor, type DemoApp, type DemoNode, type DemoRun, type World } from "../server/world";
 import { shareOf, STORIES, storyFor } from "./story";
@@ -167,12 +167,13 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
 
   // Apps -------------------------------------------------------------------------------------
   const tele = (visits: number, req: number, err: number, p50: number, p95: number, last: number): AppTelemetry => ({ visitsToday: visits, requestsToday: req, errorsToday: err, latencyP50Ms: p50, latencyP95Ms: p95, lastVisitAt: a(last) });
+  // `HostingMeter.RunningCostAsync`: what it was measured on, over the span the hours cover (`MeasuredWindow`, real-stack 2).
   const estimated = (sleep: number, on: number, hours: number): RunningCost => ({
     state: "estimated",
     windowDays: 14,
     minimumHours: 24,
     measuredHours: hours,
-    basis: `From ${hours} hours of this app's own use in the last 14 days.`,
+    basis: `Measured over ${measuredWindow(hours)}: awake ${Math.round(hours * 0.6)} of the ${hours} hours measured, using 210 MB while awake, 340 MB stored and about 48,000 requests a month.`,
     prices: "Today's prices: 0.2 credits an awake hour, 0.4 per GB of memory an awake hour, 10 per GB stored a month and 20 per million requests.",
     sleep: { credits: sleep, awakeHoursPerMonth: Math.round((sleep / on) * 730), basis: "Awake only while it is used, then asleep after its idle time." },
     alwaysOn: { credits: on, awakeHoursPerMonth: 730, basis: "Awake every hour of the month." },
@@ -265,9 +266,9 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
     return full;
   };
   emp(`${ORG}:security`, { name: "Security reviewer", role: "Security reviewer", scope: ORG, standing: "security-reviewer", jobDescription: { mandate: "Review every app before it is published, against the security checklist. Never changes code.", scope: ORG, tools: ["read_file", "search", "git_diff", "load_skill", "remember"], services: [], monthlyCreditLimit: null, modelTier: "evaluate" }, createdAt: a(62 * day) }, { work: { accepted: 0, sentBack: 0, acceptedPercent: null, judged: 9 }, runs: { finished: 9, succeeded: 9, failed: 0, cancelled: 0 }, cost: { toDateCredits: 31.2, monthCredits: 6.4 } });
-  const wren = emp(`${ORG}:researcher`, { name: "Wren", role: "Market researcher", scope: ORG, jobDescription: { mandate: "Research every idea before anything is built: who already does it, what they leave undone, and whether people would pay.", scope: ORG, tools: ["web_search", "read_page", "brief_contractor", "notes", "remember"], services: ["models"], monthlyCreditLimit: 400, modelTier: "research" } }, { runs: { finished: 11, succeeded: 11, failed: 0, cancelled: 0 }, cost: { toDateCredits: 188.4, monthCredits: 61.4 }, contractors: { engaged: 33, working: 0, toDateCredits: 142.1, monthCredits: 44.9 }, estimates: { pieces: 11, withinPercent: 45, under: 9, over: 2, largestMissPercent: 58, typicalGapPercent: -41, typically: "under" } });
+  const wren = emp(`${ORG}:researcher`, { name: "Wren", role: "Market researcher", scope: ORG, jobDescription: { mandate: "Research every idea before anything is built: who already does it, what they leave undone, and whether people would pay.", scope: ORG, tools: ["web_search", "read_page", "brief_contractor", "notes", "remember"], services: ["models"], monthlyCreditLimit: 400, modelTier: "research" } }, { runs: { finished: 11, succeeded: 11, failed: 0, cancelled: 0 }, cost: { toDateCredits: 188.4, monthCredits: 61.4 }, contractors: { engaged: 33, working: 0, toDateCredits: 142.1, monthCredits: 44.9 }, estimates: { pieces: 11, withinPercent: 45, under: 9, over: 2, largestMissPercent: 58, typicalGapPercent: -41, typically: "under", enoughToSay: true } });
   const odile = emp(`${ORG}/technologies:lead`, { name: "Odile", role: "Division lead", scope: `${ORG}/technologies`, jobDescription: { mandate: "Answer for Technologies: its people, its budget and its work.", scope: `${ORG}/technologies`, tools: ["read_organisation", "propose_hire", "brief_contractor", "remember"], services: [], monthlyCreditLimit: 100, modelTier: "research" } }, { cost: { toDateCredits: 22.1, monthCredits: 22.1 } });
-  const kasper = emp(`${ORG}/technologies/court-booking:engineer`, { name: "Kasper", role: "Software engineer", scope: `${ORG}/technologies/court-booking`, reportsTo: { id: odile.id, name: odile.name }, jobDescription: { mandate: "Build and maintain Court booking.", scope: `${ORG}/technologies/court-booking`, tools: ["read_file", "list_files", "search", "edit_file", "write_file", "run", "git_diff", "git_commit", "load_skill", "remember"], services: ["identity", "models", "secrets", "email", "telemetry"], monthlyCreditLimit: 1500, modelTier: "build" } }, { work: { accepted: 14, sentBack: 2, acceptedPercent: 88, judged: 0 }, runs: { finished: 6, succeeded: 6, failed: 0, cancelled: 0 }, repairsNotCharged: { credits: 3.9, calls: 11 }, cost: { toDateCredits: 402.7, monthCredits: 188.3 }, estimates: { pieces: 16, withinPercent: 38, under: 12, over: 4, largestMissPercent: 64, typicalGapPercent: -36, typically: "under" } });
+  const kasper = emp(`${ORG}/technologies/court-booking:engineer`, { name: "Kasper", role: "Software engineer", scope: `${ORG}/technologies/court-booking`, reportsTo: { id: odile.id, name: odile.name }, jobDescription: { mandate: "Build and maintain Court booking.", scope: `${ORG}/technologies/court-booking`, tools: ["read_file", "list_files", "search", "edit_file", "write_file", "run", "git_diff", "git_commit", "load_skill", "remember"], services: ["identity", "models", "secrets", "email", "telemetry"], monthlyCreditLimit: 1500, modelTier: "build" } }, { work: { accepted: 14, sentBack: 2, acceptedPercent: 88, judged: 0 }, runs: { finished: 6, succeeded: 6, failed: 0, cancelled: 0 }, repairsNotCharged: { credits: 3.9, calls: 11 }, cost: { toDateCredits: 402.7, monthCredits: 188.3 }, estimates: { pieces: 16, withinPercent: 38, under: 12, over: 4, largestMissPercent: 64, typicalGapPercent: -36, typically: "under", enoughToSay: true } });
   emp(`${ORG}/technologies/court-booking:qa`, { name: "Mina", role: "QA engineer", scope: `${ORG}/technologies/court-booking`, reportsTo: { id: odile.id, name: odile.name }, jobDescription: { mandate: "Check Court booking' work against its plan, sceptically, before it ships.", scope: `${ORG}/technologies/court-booking`, tools: ["read_file", "list_files", "search", "run", "git_diff", "check_preview", "remember"], services: ["identity", "telemetry"], monthlyCreditLimit: 600, modelTier: "evaluate" } }, { work: { accepted: 0, sentBack: 0, acceptedPercent: null, judged: 16 }, runs: { finished: 6, succeeded: 6, failed: 0, cancelled: 0 }, cost: { toDateCredits: 96.1, monthCredits: 41.2 } });
   const pell = emp(`${ORG}/learning:lead`, { name: "Pell", role: "Division lead", scope: `${ORG}/learning`, jobDescription: { mandate: "Answer for Learning: its people, its budget and its work.", scope: `${ORG}/learning`, tools: ["read_organisation", "propose_hire", "brief_contractor", "remember"], services: [], monthlyCreditLimit: 100, modelTier: "research" } });
   const ruth = emp(`${ORG}/learning/course-notes:engineer`, { name: "Ruth", role: "Software engineer", scope: `${ORG}/learning/course-notes`, reportsTo: { id: pell.id, name: pell.name }, idle: { flagged: true, since: a(16 * day), afterDays: 14 }, lastActiveAt: a(16 * day) }, { work: { accepted: 7, sentBack: 1, acceptedPercent: 88, judged: 0 }, runs: { finished: 3, succeeded: 3, failed: 0, cancelled: 0 }, cost: { toDateCredits: 120.4, monthCredits: 0 } });
@@ -383,15 +384,15 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
     ["Shorter booking confirmations", 19 * day, "employee", "Kasper"],
     ["Waiting list when every court is taken", 27 * day, "employee", "Kasper"],
     ["Security fix: a member sees only their own bookings", 40 * day, "employee", "Kasper"],
-    ["Court booking: first version", 41 * day, "factory", "The factory"],
+    ["Court booking: first version", 41 * day, "factory", "Endgame"],
   ]);
   versions(IDS.shiftRota, [
     ["Swap requests between staff", 12 * day, "employee", "Sana"],
-    ["Shift Rota: first version", 20 * day, "factory", "The factory"],
+    ["Shift Rota: first version", 20 * day, "factory", "Endgame"],
   ]);
-  versions(IDS.courseNotes, [["Course Notes: first version", 33 * day, "factory", "The factory"]]);
-  versions(IDS.tutorMatch, [["Tutor Match: first version", 40, "factory", "The factory"]]);
-  versions(IDS.stockCounter, [["Stock Counter: first version", 25 * day, "factory", "The factory"]]);
+  versions(IDS.courseNotes, [["Course Notes: first version", 33 * day, "factory", "Endgame"]]);
+  versions(IDS.tutorMatch, [["Tutor Match: first version", 40, "factory", "Endgame"]]);
+  versions(IDS.stockCounter, [["Stock Counter: first version", 25 * day, "factory", "Endgame"]]);
 
   // Shares, secrets, dashboard, tokens ---------------------------------------------------------
   w.shares.push(
@@ -440,7 +441,7 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
     w.notifications.push({ id: uuidFor(`notification:${key}`), kind, severity, title, detail, scope, subject, createdAt: a(mins), read, emailedAt: severity === "urgent" ? a(mins) : null, organisation: scope.split("/")[0] ?? scope });
   note("verdict:allergen", "verdict", "info", "A verdict is waiting: Allergen labels for the kitchen: pick a dish, print its allergen label with today's date and use-by.", String(verdicts.build.summary), `${ORG}/technologies`, { kind: "idea", id: IDS.ideaAllergen }, 50, false);
   note("verdict:cookery", "verdict", "info", "A verdict is waiting: Paid online bookings for the kids' cookery club, with a parent account for each family.", String(verdicts.change.summary), `${ORG}/learning`, { kind: "idea", id: IDS.ideaCookery }, 3 * 60, false);
-  note("verdict:locator", "verdict", "info", "A verdict is waiting: Track where staff go after their shift from their phones, so we know if they work for competitors.", String(verdicts.redLine.summary), `${ORG}/technologies`, { kind: "idea", id: IDS.ideaLocator }, 5 * 60, false);
+  note("verdict:locator", "verdict", "info", "Refused over a red line: Track where staff go after their shift from their phones, so we know if they work for competitors.", String(verdicts.redLine.summary), `${ORG}/technologies`, { kind: "idea", id: IDS.ideaLocator }, 5 * 60, false);
   note("hire:analyst", "hire", "info", "Hire Lark as data analyst?", "Technologies has briefed a data contractor 6 times in 30 days for booking and stock reports; a lasting analyst would know the numbers and cost less.", `${ORG}/technologies`, { kind: "hire", id: uuidFor("hire:analyst") }, 7 * 60, false);
   note("budget.80:technologies", "budget.80", "info", "Technologies has used 80% of its monthly budget", `361.0 of 450 credits spent in ${monthAgo(20 * 60)} at ${ORG}/technologies.`, `${ORG}/technologies`, null, 20 * 60, false);
   note("budget.cap:stock", "budget.cap", "urgent", "Stock Counter reached its monthly budget", `120 of 120 credits spent in ${monthAgo(3 * 60)} at ${ORG}/operations/stock-counter. Work there stops until the budget is raised or the month turns.`, `${ORG}/operations/stock-counter`, { kind: "app", id: IDS.stockCounter }, 3 * 60, false);
@@ -530,7 +531,7 @@ function historicBuild(app: DemoApp, division: string, startedAt: string, publis
   push("message", { from: "builder", text: `${app.name} is a new app. It will live in ${division} as a new project of its own.`, title: "Placed", milestone: "placed" }, startedAt);
   push("plan.accepted", { by: "auto-mode", summary: `${app.name}, in three parts.`, items: [{ id: "backend", text: "What it keeps, and who may change it.", detail: "api: entities, migration, endpoints, tests.", check: "make test passes." }, { id: "frontend", text: "The screens, phone first.", detail: "web: pages and tests.", check: "make test passes." }, { id: "docs", text: "Its documents.", detail: "docs/*.md", check: "The docs describe the app." }] }, startedAt);
   for (const item of ["backend", "frontend", "docs"]) push("evaluation.passed", { item, tier: "build", round: 0, faults: [], evidence: "make test and make lint exit 0.", summary: "Checked and passed." }, publishedAt);
-  push("message", { from: "security-reviewer", text: "The security review checked secrets, sign-in, data, model calls and outbound calls, and found nothing that blocks publishing.", title: "Security review passed", milestone: "security:0" }, publishedAt);
+  push("message", { from: "security-reviewer", text: "The security review checked secrets, sign-in, data, model calls and outbound calls, and found nothing that blocks publishing.", title: "Nothing found that blocks publishing", milestone: "security:0" }, publishedAt);
   push("message", { from: "builder", text: `${app.name} is built and running privately at /${app.path}/. Only you and the people you choose can open it until you make it public.`, title: "Running privately", milestone: "published" }, publishedAt);
   push("estimate.scored", { ratio: 0.21, modelCalls: 190, actualCredits: 18.9, expectedCredits: 90, nonBillableCredits: 1.4 }, publishedAt);
   push("run.finished", { totals: { credits: 18.9, modelCalls: 190, nonBillableCredits: 1.4 }, outcome: "succeeded", summary: `${app.name} is built and running privately.` }, publishedAt);

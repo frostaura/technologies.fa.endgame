@@ -27,7 +27,8 @@ function Author({ v }: { v: AppVersion }) {
       </Link>
     );
   }
-  return <span>{v.author.kind === "factory" ? "The factory" : v.author.name}</span>;
+  // The platform itself is Endgame, as the control plane names it (`AppVersionService.FactoryName`), never "The factory".
+  return <span>{v.author.kind === "factory" ? (v.author.name ?? "Endgame") : v.author.name}</span>;
 }
 
 /**

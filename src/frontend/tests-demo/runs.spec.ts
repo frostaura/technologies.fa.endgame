@@ -328,7 +328,7 @@ for (const scenario of ["build-failed", "run-long", "build-published"]) {
     // The card and the line over the steps say one figure each, from the same calls.
     expect(await tile("Spent")).toBe(together);
     expect(await tile("Not charged"), "Not charged disagrees with what the parts' repairs add up to").toBe(repairs);
-    // The parts' own figures add up to the line's, as shown; a part that includes lines under it says "incl." and they add up to it.
+    // The parts' own figures add up to the line's, as shown; a part that includes lines under it says "in all" and they add up to it.
     const parts = await page.locator("ol[aria-label='Steps'] > li[data-part]").evaluateAll((lis) =>
       lis.map((li) => {
         const metas = [...li.querySelectorAll("[data-meta-line]")].map((m) => m.textContent ?? "");

@@ -14,7 +14,9 @@ export function shownSpend<N>(node: N, children: (n: N) => N[], raw: (n: N) => n
   if (known !== undefined) return known;
   const kids = children(node);
   const direct = raw(node) - kids.reduce((n, c) => n + raw(c), 0);
-  const total = kids.length ? sumShown(Math.max(0, direct), ...kids.map((k) => shownSpend(k, children, raw, memo))) : roundShown(raw(node));
+  const rounded = kids.length ? sumShown(Math.max(0, direct), ...kids.map((k) => shownSpend(k, children, raw, memo))) : roundShown(raw(node));
+  // Spending too small to round to a hundredth is still spending: it stays itself, so it reads "<0.01", never "0".
+  const total = rounded === 0 && raw(node) > 0 ? raw(node) : rounded;
   memo.set(node, total);
   return total;
 }

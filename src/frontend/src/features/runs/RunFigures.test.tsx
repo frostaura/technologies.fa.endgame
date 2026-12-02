@@ -58,7 +58,7 @@ const FAILED: [string, Record<string, unknown>?][] = [
   ["run.finished", { outcome: "failed", summary: "'The screens for a phone' still did not work after 3 rounds of repair.", totals: { credits: 14.15, nonBillableCredits: 0 } }],
 ];
 
-/** The figure a meta line shows ("10:00 · 8.5 credits incl. · +0.33 not charged"): credits, and not charged. */
+/** The figure a meta line shows ("10:00 · 8.5 credits in all · +0.33 not charged"): credits, and not charged. */
 function figures(line: Element): { credits: number; free: number } {
   const text = line.textContent ?? "";
   const credits = Number(/([\d.,]+) credits?/.exec(text)?.[1]?.replace(/,/g, "") ?? 0);
@@ -100,7 +100,8 @@ describe("a run's figures agree with each other", () => {
       const children = lines.slice(1).map(figures);
       if (children.some((c) => c.credits > 0)) {
         // The parent says it includes them, and they add up to it, exactly as shown.
-        expect(first.textContent).toContain("incl.");
+        expect(first.textContent).toContain("in all");
+        expect(first.textContent).not.toContain("incl.");
         expect(Math.round(children.reduce((n, c) => n + c.credits, 0) * 100) / 100).toBe(head.credits);
         expect(Math.round(children.reduce((n, c) => n + c.free, 0) * 100) / 100).toBe(head.free);
       }
@@ -108,8 +109,8 @@ describe("a run's figures agree with each other", () => {
     const header = /together ([\d.,]+) credits/.exec(screen.getByTestId("parts-add-up").textContent ?? "")?.[1];
     expect(Number(header)).toBe(Math.round(partsSum * 100) / 100 >= 10 ? Math.round(partsSum) : Math.round(partsSum * 100) / 100);
     expect(cardValue("Spent")).toContain(header ?? "?");
-    // The closing line quotes no placeholder: the part it names is "this part", never '"this part"'.
-    expect(document.body.textContent).not.toMatch(/[“"']this part[”"']/);
+    // No line says "this part": every part is named (real-stack 14).
+    expect(document.body.textContent).not.toMatch(/this part/);
   });
 
   it("scores a stopped run over its estimate in the card and the step alike (real-stack 2), and never as a saving (small 35)", async () => {

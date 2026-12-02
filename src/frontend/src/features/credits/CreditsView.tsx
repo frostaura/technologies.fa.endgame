@@ -2,7 +2,7 @@ import { Link } from "@/components/Link";
 import { TAP_LINE } from "@/lib/touch";
 import { Bar, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { balanceState } from "@/lib/balance";
-import { estimateFigure, estimateHeadline, estimateSpread } from "@/lib/estimates";
+import { enoughToSay, estimateFigure, estimateHeadline, estimateSpread } from "@/lib/estimates";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { formatCredits, formatDate, formatNumber, percent, plural, signedNumber } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
@@ -160,7 +160,12 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           <section aria-label="How the month went" className="flex flex-col gap-2.5">
             <StatRow cols={2} className="max-sm:grid-cols-1 3xl:grid-cols-1">
               {credits.estimates && credits.estimates.pieces > 0 ? (
-                <Stat label="Estimates against what it cost" value={estimateFigure(credits.estimates)} caption={`Across ${plural(credits.estimates.pieces, "piece")} of work`} />
+                <Stat
+                  label="Estimates against what it cost"
+                  value={estimateFigure(credits.estimates)}
+                  tone={enoughToSay(credits.estimates) ? undefined : "muted"}
+                  caption={enoughToSay(credits.estimates) ? `Across ${plural(credits.estimates.pieces, "piece")} of work` : estimateHeadline(credits.estimates)}
+                />
               ) : (
                 <Stat label="Estimates against what it cost" value={NO_VALUE} tone="muted" caption="Not scored yet" />
               )}
