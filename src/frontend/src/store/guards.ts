@@ -291,6 +291,17 @@ export const runGuard: Guard<Run> = obj<Run>({
   detail: withDefault(ns, null),
   firstEstimateCredits: optional(nn),
   planEstimateCredits: optional(nn),
+  stopped: optional(
+    nullable(
+      obj<NonNullable<Run["stopped"]>>({
+        how: oneOf(["failed", "budget", "cancelled"] as const),
+        spentCredits: withDefault(num, 0),
+        estimateCredits: withDefault(nn, null),
+        overEstimate: withDefault(bool, false),
+        words: s,
+      }),
+    ),
+  ),
 });
 
 export const runEventGuard: Guard<RunEvent> = obj<RunEvent>({ seq: num, type: s, at: s, payload: withDefault(record, {}) });

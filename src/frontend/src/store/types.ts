@@ -362,6 +362,19 @@ export interface Run {
   firstEstimateCredits?: number | null;
   /** The re-estimate from the plan, null until the plan is made (R2-8). `estimateCredits` is the latest of the two. */
   planEstimateCredits?: number | null;
+  /**
+   * How far a run that stopped before finishing got (failed, its budget ran out, cancelled), said by the control plane as
+   * the page shows its figures: "Stopped after 19 credits (estimate 15)". Null for any other run; absent from an older one.
+   */
+  stopped?: RunStopped | null;
+}
+
+export interface RunStopped {
+  how: "failed" | "budget" | "cancelled";
+  spentCredits: number;
+  estimateCredits: number | null;
+  overEstimate: boolean;
+  words: string;
 }
 
 export interface RunEvent {

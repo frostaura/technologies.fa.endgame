@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RunEvent } from "@/store/types";
-import { accuracy, deriveRun, describeEvent, isTerminal, lastSeq, mergeEvents } from "./runModel";
+import { accuracy, deriveRun, describeEvent, isTerminal, lastSeq, mergeEvents, scoredWords } from "./runModel";
+import { stoppedView } from "@/demo/server/tryAgain";
 
 let at = 0;
 const e = (seq: number, type: string, payload: Record<string, unknown> = {}): RunEvent => ({ seq, type, at: `2026-11-24T10:00:${String(at++ % 60).padStart(2, "0")}Z`, payload });
@@ -210,5 +211,22 @@ describe("a task's state is true to the run's events (real-stack 46)", () => {
       e(5, "run.finished", { outcome: "cancelled" }),
     ]);
     expect(run.tasks.map((t) => t.outcome)).toEqual(["sent-back", undefined, "ended"]);
+  });
+});
+
+describe("a stopped run says how far it got in the control plane's words (real-stack 8, #15)", () => {
+  it("uses run.stopped.words for the cost slot and the step that scored it, the one source", () => {
+    const said = "Cancelled after 0.36 credits (estimate 20)";
+    expect(scoredWords({ estimated: 20, actual: 0.36 }, true, said).sentence).toBe(said);
+    expect(scoredWords({ estimated: 15, actual: 18.51 }, true, "Stopped after 19 credits (estimate 15)").caption).toBe("Stopped after 19 credits (estimate 15)");
+  });
+
+  it("the demo says it as StoppedView.Of does, and the page's own words agree with it", () => {
+    const base = { id: "r", kind: "build", title: "t", scope: "/x", startedAt: "", finishedAt: "", lastSeq: 0, ideaId: null, employeeId: null, conversationId: null, outcome: null, summary: null, createdAt: "", canTryAgain: true } as const;
+    const failed = stoppedView({ ...base, status: "failed", estimateCredits: 15, spentCredits: 18.511679, budgetExhausted: false });
+    expect(failed).toEqual({ how: "failed", spentCredits: 18.511679, estimateCredits: 15, overEstimate: true, words: "Stopped after 19 credits (estimate 15)" });
+    expect(scoredWords({ estimated: 15, actual: 18.511679 }, true).caption).toBe(failed?.words);
+    expect(stoppedView({ ...base, status: "failed", estimateCredits: 12, spentCredits: 7.4649, budgetExhausted: true })?.words).toBe("Stopped when the budget ran out, after 7.46 credits (estimate 12)");
+    expect(stoppedView({ ...base, status: "finished", estimateCredits: 12, spentCredits: 7, budgetExhausted: false })).toBeNull();
   });
 });

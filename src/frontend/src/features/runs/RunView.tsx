@@ -316,10 +316,11 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const notChargedShown = partsShown && read.sections ? addShown(read.sections.map((x) => x.freeCredits)) : derived.notCharged;
   // The score is said from the same spent figure, in the card and in the step that scored it (real-stack 1).
   const scored = useMemo(() => (derived.scored ? onePageScored(derived.scored, spentShown) : null), [derived.scored, spentShown]);
-  const { timeline, sections } = useMemo(() => withScoredSentence(read, scored, planDeclined), [read, scored, planDeclined]);
+  const saidStopped = run.stopped?.words ?? null;
+  const { timeline, sections } = useMemo(() => withScoredSentence(read, scored, planDeclined, saidStopped), [read, scored, planDeclined, saidStopped]);
   const cost = (
     <div className="flex flex-col gap-2">
-      <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
+      <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} said={saidStopped} />
       <CreditsNote />
     </div>
   );
@@ -585,15 +586,15 @@ function StoppedPanel({ run, derived, declined }: { run: Run; derived: DerivedRu
 const STOPPED_EARLY = "Stopped early";
 
 /** The timeline and its parts, with the step that scored the estimate said from the page's own figures. */
-function withScoredSentence(read: { timeline: Timeline; sections: Section[] | null }, scored: { estimated: number; actual: number } | null, unbuilt = false): { timeline: Timeline; sections: Section[] | null } {
+function withScoredSentence(read: { timeline: Timeline; sections: Section[] | null }, scored: { estimated: number; actual: number } | null, unbuilt = false, said: string | null = null): { timeline: Timeline; sections: Section[] | null } {
   if (!scored) return read;
   // A plan declined before building is not scored, in the step as in the cost's slot (desktop 5).
   const fix = (items: TimelineItem[]): TimelineItem[] =>
-    items.map((item) => (item.kind === "group" ? { ...item, items: fix(item.items) } : item.scored ? { ...item, detail: unbuilt ? "Not built, so not scored" : scoredWords(scored, item.scored.stopped).sentence } : item));
+    items.map((item) => (item.kind === "group" ? { ...item, items: fix(item.items) } : item.scored ? { ...item, detail: unbuilt ? "Not built, so not scored" : scoredWords(scored, item.scored.stopped, said).sentence } : item));
   return { timeline: { ...read.timeline, items: fix(read.timeline.items) }, sections: read.sections?.map((x) => ({ ...x, items: fix(x.items) })) ?? null };
 }
 
-function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, declined, unbuilt = false, finished, stopped = false }: { estimate: number | null; planned: number | null; spent: number; reserved: number; scored: { estimated: number; actual: number } | null; notCharged: number; declined: boolean; unbuilt?: boolean; finished: boolean; stopped?: boolean }) {
+function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, declined, unbuilt = false, finished, stopped = false, said = null }: { said?: string | null; estimate: number | null; planned: number | null; spent: number; reserved: number; scored: { estimated: number; actual: number } | null; notCharged: number; declined: boolean; unbuilt?: boolean; finished: boolean; stopped?: boolean }) {
   // Every figure as it is shown, and every percentage taken between figures as shown, so "65% of 12" is never 7.46 of 11.5
   // (real-stack 1).
   const shownPlan = planned !== null ? roundShown(planned) : null;
@@ -622,7 +623,7 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
   const spentFigure = spentAgainst(spent, against, finished);
   // Captions are one line in a quarter of the row: a few words, with the figure they compare against.
   const spentCaption = against === null ? "Each call at its own cost" : against >= ESTIMATE_FLOOR ? `${share(spent, against)}% of ${formatNumber(against)}${replanned !== null ? " planned" : ""}` : spentFigure.caption;
-  const scoredShown = scored ? scoredWords(scored, stopped) : null;
+  const scoredShown = scored ? scoredWords(scored, stopped, said) : null;
   // Four slots, always, in the same order: what was estimated, what is spent, the third figure (held now; scored once done), and what was not charged.
   return (
     // Two by two wherever the page column is narrow (a phone, a 1024 laptop beside the conversation: small 1) and in the side
