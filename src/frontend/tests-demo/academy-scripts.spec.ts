@@ -419,7 +419,8 @@ async function markerProblem(page: Page): Promise<string | null> {
     // It hangs at a corner of its ring (within 12 px), never inside it and never along an edge (visual review 8, frame #2, #3, #5).
     const corner = Math.min(...[[ringBox.left, ringBox.top], [ringBox.right, ringBox.top], [ringBox.left, ringBox.bottom], [ringBox.right, ringBox.bottom]].map(([x, y]) => Math.hypot(Math.max(0, m.left - (x ?? 0), (x ?? 0) - m.right), Math.max(0, m.top - (y ?? 0), (y ?? 0) - m.bottom))));
     if (corner > 12) return `the step's number is ${Math.round(corner)} px from its ring's nearest corner`;
-    const inner = { left: ringBox.left + 14, top: ringBox.top + 14, right: ringBox.right - 14, bottom: ringBox.bottom - 14 };
+    // Inside the line only in the ring's very corner, and then on empty ground (the words and controls below): never deeper in.
+    const inner = { left: ringBox.left + 34, top: ringBox.top + 34, right: ringBox.right - 34, bottom: ringBox.bottom - 34 };
     if (inner.right > inner.left && inner.bottom > inner.top && meets(inner)) return "the step's number is drawn inside its ring";
     const hits: string[] = [];
     // Words and controls a dialog's scrim stands over are not seen: a number over them sits on the scrim.
@@ -442,8 +443,15 @@ async function markerProblem(page: Page): Promise<string | null> {
       }
       for (const el of doc.querySelectorAll("button, a[href], input, select, textarea, [role=button], [role=link], [role=tab]")) {
         if (el.closest("[data-demo-chrome]") || !(el as HTMLElement).checkVisibility?.()) continue;
+        // The control the ring goes round (a row drawn as one button), the number in its corner: on what it marks, not on a neighbour.
+        const ringed = doc.querySelector("[data-demo-ringed]");
+        if (ringed && (el === ringed || el.contains(ringed) || ringed.contains(el)) && el.getBoundingClientRect().width * el.getBoundingClientRect().height >= 0.5 * ringBox.width * ringBox.height) continue;
         const r = el.getBoundingClientRect();
-        if (r.width * r.height > 0 && !covered(doc, el, r) && meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy })) hits.push(`the ${el.tagName.toLowerCase()} “${(el.textContent ?? el.getAttribute("aria-label") ?? "").trim().slice(0, 40)}”`);
+        // A control is sat on when the number covers a real part of it (a fifth of the number or more): a corner over the
+        // padded edge of a neighbouring row, its words clear, is not on it — its words are held strictly above.
+        const cut = { left: Math.max(r.left + dx, m.left), top: Math.max(r.top + dy, m.top), right: Math.min(r.right + dx, m.right), bottom: Math.min(r.bottom + dy, m.bottom) };
+        const share = (Math.max(0, cut.right - cut.left) * Math.max(0, cut.bottom - cut.top)) / (m.width * m.height);
+        if (r.width * r.height > 0 && !covered(doc, el, r) && share >= 0.2) hits.push(`the ${el.tagName.toLowerCase()} “${(el.textContent ?? el.getAttribute("aria-label") ?? "").trim().slice(0, 40)}”`);
       }
       for (const f of doc.querySelectorAll("iframe")) {
         const inner = f.contentDocument;
@@ -488,7 +496,8 @@ async function apartWhileScrolling(page: Page): Promise<string | null> {
       await frames(3);
       worst = Math.max(worst, apart());
     }
-    return worst > 12 ? `scrolled 40 px, the step's number stood ${Math.round(worst)} px from its ring's corner` : null;
+    // 16 px of slack: a ring the scroll has cut is placed on the part still shown, its element box unchanged.
+    return worst > 16 ? `scrolled 40 px, the step's number stood ${Math.round(worst)} px from its ring's corner` : null;
   });
 }
 

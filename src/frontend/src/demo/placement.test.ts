@@ -225,13 +225,24 @@ describe("the step's number and what shows", () => {
     expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
   });
 
-  it("with no room outside, sits on the ring's own corner, half out, clear of the words in it — never deeper in", () => {
+  it("with no room outside, sits on the ring's own corner, half out, clear of the words in it", () => {
     // Rows set tight above and below a card the width of a phone: the corner itself, over the ring's padding.
     const ring = box(22, 140, 368, 222);
     const words = [box(16, 100, 380, 126), box(16, 226, 380, 260), box(80, 160, 200, 178), box(80, 186, 160, 204), box(34, 158, 66, 190)];
     const at = markerAt(ring, box(0, 0, 390, 640), words);
     if (!at) throw new Error("no number");
     expect(at).toEqual({ left: ring.left - MARKER / 2, top: ring.top - MARKER / 2 });
+  });
+
+  it("with every corner outside taken, sits in the ring's own top-right corner on empty ground, never on a neighbour's link (frame #2)", () => {
+    const ring = box(9, 140, 381, 222);
+    const words = [box(0, 100, 390, 138), box(0, 224, 390, 260), box(30, 160, 200, 178), box(30, 186, 160, 204)];
+    const at = markerAt(ring, box(0, 0, 390, 640), words);
+    if (!at) throw new Error("no number");
+    const b = mbox(at);
+    expect(words.every((w) => overlap(w, b) === 0)).toBe(true);
+    expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
+    expect(b.right).toBeLessThanOrEqual(ring.right);
   });
 
   it("where every place is taken, still carries its number at a corner, the place it covers least (frame #2)", () => {
