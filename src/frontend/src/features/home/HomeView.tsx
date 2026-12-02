@@ -263,12 +263,12 @@ function Organisation({
 
       {empty ? (
         // One empty state, in the chart's place, with the one thing to do (console-desktop 7, console-small 24).
-        <section aria-label="Organisation chart" data-state="empty" className={cn("flex flex-col items-center gap-4 rounded-lg border bg-surface px-6 py-14 text-center shadow-card sm:px-10", RISE)}>
+        <section aria-label="Organisation chart" data-state="empty" className={cn("mx-auto flex w-full max-w-welcome flex-col items-center gap-4 rounded-lg border bg-surface px-6 py-14 text-center shadow-card sm:px-10", RISE)}>
           <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-primary-tint">
             <Icon name="division" className="size-7 text-primary" />
           </span>
           <h2 className="font-display text-xl font-semibold text-ink">{org.name} has nothing in it yet</h2>
-          <p className="max-w-prose text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
+          <p className="max-w-prose text-pretty text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
           <Link href={paths.start()} className={buttonVariants()}>
             Describe your first idea
           </Link>
@@ -441,7 +441,8 @@ function NeedCard({ item, technical, redLine }: { item: NeedsYou; technical: boo
       <Badge tone={style.tone} className="self-start">
         {style.badge}
       </Badge>
-      <span className="line-clamp-2 break-words text-base font-semibold">{lines.headline}</span>
+      {/* Three lines before a headline is cut, so a long one is read whole on touch, where there is no tooltip (small 13). */}
+      <span className="line-clamp-3 break-words text-base font-semibold" title={lines.headline}>{lines.headline}</span>
       <span className="line-clamp-2 break-words text-ink-body">{lines.line}</span>
       {technical && lines.technical && <code className="break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
     </Link>

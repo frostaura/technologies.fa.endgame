@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, CircleAlert } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { Fold } from "@/components/Fold";
+import { Disclosure, Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
 import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
 import { Icon } from "@/components/Icon";
@@ -251,7 +251,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         busy={controlState.isLoading}
         onConfirm={() => void act("cancel")}
         onCancel={() => setConfirmCancel(false)}
-        className="max-sm:-order-1"
+        className="order-3 max-sm:-order-1 page-medium:order-none"
       />
     ) : null;
 
@@ -321,8 +321,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const trace = <Trace timeline={timeline} sections={sections} mode={mode} stream={log.stream} status={status} replaying={!caughtUp} />;
   // Beside a long page, the parts as an index: where the work is, or where it stopped, a press away from anywhere on the page.
   const index = caughtUp && sections && derived.plan && sections.length > 1 ? <PartsIndex sections={withPartsAhead(sections, derived.plan, mode, terminal)} /> : null;
-  const lead = !!endCard;
-  const waiting = derived.approvals.length > 0;
+  const closedAsks = derived.approvals.some((a) => a.answer === EXPIRED);
+  const lead = !!endCard || closedAsks;
+  const waiting = derived.approvals.some((a) => a.answer === null);
 
   return (
     <>
@@ -334,7 +335,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       <header className={cn("flex flex-col gap-2 max-sm:contents", RISE)}>
         {/* Pause and Cancel are small and sit beside the title; what a finished build leads to (two buttons naming the app) sits
             under it, so a long title is never squeezed into a third of the row beside them (real-stack 22). */}
-        <div data-run-heading="" className={cn("flex flex-col gap-x-6 gap-y-3 max-sm:contents", terminal ? "" : "page-medium:flex-row page-medium:items-end page-medium:justify-between")}>
+        {/* Narrower than the controls' row, the heading lets go of its box so one order holds at every width: the title, what
+            was asked, then the controls (small 18, real-stack 47). */}
+        <div data-run-heading="" className={cn("contents gap-x-6 gap-y-3", terminal ? "" : "page-medium:flex page-medium:flex-row page-medium:items-end page-medium:justify-between")}>
           <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 page-medium:flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {/* Followed live: the breathing dot sits inside the status it belongs to, never loose beside it (desktop 6, small 17). */}
@@ -354,10 +357,10 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
               {curlyQuotes(shortRunName(run.title))}
             </h1>
           </div>
-          {actions && <div data-run-controls="" className="shrink-0 max-sm:-order-1">{actions}</div>}
+          {actions && <div data-run-controls="" className={cn("order-2 shrink-0 max-sm:-order-1", !terminal && "page-medium:order-none")}>{actions}</div>}
         </div>
         {cancelCard}
-        <div data-run-request="" className="flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
+        <div data-run-request="" className="order-1 flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
           {request && <Request text={curlyQuotes(request)} />}
           <p className="text-sm text-ink-muted">
             Started {formatDate(startedAt)}, {formatTime(startedAt)}
@@ -404,6 +407,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         {lead && (
           <div data-split-lead="" className="contents page-split:col-start-1 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
             {endCard && <div className="order-1 flex min-w-0 flex-col">{endCard}</div>}
+            {closedAsks && <Approvals runId={run.id} approvals={derived.approvals} only="expired" />}
           </div>
         )}
         {/* What waits for an answer heads the column that stays in view, so Approve and Decline never scroll away while the
@@ -411,7 +415,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         <div data-split-side="" className="contents page-split:sticky page-split:top-chrome page-split:-mt-6 page-split:pt-6 page-split:col-start-2 page-split:row-span-2 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
           {waiting && (
             <div data-split-decision="" className="contents page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
-              <Approvals runId={run.id} approvals={derived.approvals} planBelow={!!derived.plan && !derived.plan.accepted} />
+              <Approvals runId={run.id} approvals={derived.approvals} planBelow={!!derived.plan && !derived.plan.accepted} only="pending" />
             </div>
           )}
           <div className="order-2 flex min-w-0 flex-col">{cost}</div>
@@ -627,9 +631,9 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
  * The approvals the work waits on, each answerable; and those its end closed before anyone answered (R3-2), shown closed
  * with that said, so a question nobody answered is never left looking like one still waiting.
  */
-function Approvals({ runId, approvals, planBelow = false }: { runId: string; approvals: DerivedApproval[]; planBelow?: boolean }) {
-  const pending = approvals.filter((a) => a.answer === null);
-  const expired = approvals.filter((a) => a.answer === EXPIRED);
+function Approvals({ runId, approvals, planBelow = false, only }: { runId: string; approvals: DerivedApproval[]; planBelow?: boolean; only: "pending" | "expired" }) {
+  const pending = only === "pending" ? approvals.filter((a) => a.answer === null) : [];
+  const expired = only === "expired" ? approvals.filter((a) => a.answer === EXPIRED) : [];
   const phone = useViewport() === "phone";
   const ref = useRef<HTMLElement>(null);
   const [outOfView, setOutOfView] = useState(false);
@@ -669,13 +673,25 @@ function Approvals({ runId, approvals, planBelow = false }: { runId: string; app
           ))}
         </section>
       )}
-      {expired.length > 0 && (
-        <section aria-label="No longer waiting" className="flex flex-col gap-3">
+      {/* Asks the work's end closed come after how it ended, and several are one line that opens (real-stack 25): a cancelled
+          run never leads with three stale cards above its outcome. */}
+      {expired.length > 1 ? (
+        <section aria-label="No longer waiting" className="order-1 flex flex-col">
+          <Disclosure title={`${formatNumber(expired.length)} asks closed before anyone answered`} summary="The work ended first, so none of them was needed">
+            <div className="flex flex-col gap-3">
+              {expired.map((a) => (
+                <ApprovalCard key={a.id} runId={runId} approval={a} />
+              ))}
+            </div>
+          </Disclosure>
+        </section>
+      ) : expired.length === 1 ? (
+        <section aria-label="No longer waiting" className="order-1 flex flex-col gap-3">
           {expired.map((a) => (
             <ApprovalCard key={a.id} runId={runId} approval={a} />
           ))}
         </section>
-      )}
+      ) : null}
     </>
   );
 }

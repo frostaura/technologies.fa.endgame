@@ -43,6 +43,14 @@ describe("the System page in normal mode (console-desktop 49)", () => {
     expect(screen.queryByRole("heading", { name: "While it is not answering" })).toBeNull();
   });
 
+  it("shows no figures to count when no part is listed, never two dashes (small 32)", async () => {
+    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json(CREDITS), "GET /api/system/status": json({ ...STATUS, services: [] }) });
+    renderWithStore(<SystemRoute />);
+    expect(await screen.findByRole("heading", { name: "Endgame could not list its parts" })).toBeTruthy();
+    expect(screen.queryByText("Parts answering")).toBeNull();
+    expect(screen.queryByText("—")).toBeNull();
+  });
+
   it("is a failure, not a quiet system, when the check cannot be read, and switches to the technical view", async () => {
     stubApi({ "GET /api/me": json(ME), "GET /api/credits": json(CREDITS), "GET /api/system/status": problem(503, "Unavailable") });
     renderWithStore(<SystemRoute />);

@@ -254,7 +254,8 @@ test("a build waiting on its plan at 2560: the question and its answer side by s
   const card = page.getByTestId("approval-card");
   const words = await card.getByText("Accept this plan?").boundingBox();
   const approve = await card.getByRole("button", { name: "Approve" }).boundingBox();
-  expect(words && approve && approve.x > words.x + 400, "Approve stands beside the question, not under it").toBe(true);
+  // The card heads the sticky column beside the steps (desktop 25): the answer still stands beside the question.
+  expect(words && approve && approve.x >= words.x + words.width, "Approve stands beside the question, not under it").toBe(true);
   // The run's tag and the card's say one thing in one tone (small 18).
   const tones = await page.locator("main").getByText(/^(Waiting for you|Needs you)$/).evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e.closest("[class*='bg-']") ?? e).backgroundColor))]);
   expect(tones).toHaveLength(1);
@@ -300,7 +301,8 @@ test("a plan's decline that stops the work is asked twice, then the plan no long
 test("a build that failed part-way scores no saving against its estimate (console-small 32)", async ({ page }) => {
   await open(page, "build-failed", 1512);
   const cost = page.getByRole("region", { name: "Cost" });
-  await expect(cost.getByText(/Stopped at .* of 90/)).toBeVisible();
+  await expect(cost.getByText("Stopped early")).toBeVisible();
+  await expect(cost.getByText(/At .* of 90/)).toBeVisible();
   await expect(cost.getByText(/% under/)).toHaveCount(0);
 });
 
