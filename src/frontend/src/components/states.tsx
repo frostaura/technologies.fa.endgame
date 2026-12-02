@@ -150,14 +150,16 @@ export function NotFoundPage({ title, children, links }: { title: string; childr
   useEffect(() => nowhereStore.enter(), []);
   return (
     // On a phone the card sits a third of the way down, not floating mid-screen above an empty half (console-small 6 #50).
-    <section aria-label={title} className="flex flex-1 items-center justify-center py-10 max-sm:items-start max-sm:pt-16">
+    // Anchored near the top on a phone, never floating mid-screen (console-small 8 #40, #33 round seven).
+    <section aria-label={title} className="flex flex-1 items-center justify-center py-10 max-sm:items-start max-sm:pt-4">
       <div className="flex w-full max-w-form flex-col items-start gap-4 rounded-lg border bg-surface px-8 py-10 shadow-card max-sm:px-5 max-sm:py-7">
         <img src="/brand/endgame-mark.svg" alt="" width={40} height={40} className="size-10" />
         <h1 className={TITLE}>{title}</h1>
         <div className="text-ink-body">{children}</div>
-        <nav aria-label="Where to go instead" className="flex flex-wrap gap-2 pt-1">
+        {/* On a phone the places stack, each the card's width: never a lone button left on a second row. */}
+        <nav aria-label="Where to go instead" className="flex flex-wrap gap-2 pt-1 max-sm:w-full max-sm:flex-col">
           {to.map((l, i) => (
-            <Link key={l.href} href={l.href} className={buttonVariants({ variant: i === 0 ? "primary" : "soft" })}>
+            <Link key={l.href} href={l.href} className={buttonVariants({ variant: i === 0 ? "primary" : "secondary" })}>
               {l.label}
             </Link>
           ))}

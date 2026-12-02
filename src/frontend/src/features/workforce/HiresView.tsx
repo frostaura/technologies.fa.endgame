@@ -446,7 +446,8 @@ function LetGo({ scope, tree }: { scope: string; tree: Tree | undefined }) {
                   </span>
                   <span className="text-sm text-ink-body">
                     {e.role} · was at {scopeName(tree, e.scope)}
-                    {e.releasedAt ? ` · ${formatDate(e.releasedAt)}` : ""}
+                    {/* A date is never broken across lines ("26 / Nov 2026", console-small 8 #27). */}
+                    {e.releasedAt && <span className="whitespace-nowrap">{` · ${formatDate(e.releasedAt)}`}</span>}
                   </span>
                 </Link>
               </li>

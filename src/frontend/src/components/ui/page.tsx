@@ -88,7 +88,7 @@ export function Welcome({ label, mark, title, action, state, className, children
           {mark}
         </span>
       )}
-      <h1 className={cn(TITLE, "text-balance")}>{title}</h1>
+      <h1 className={cn(TITLE, "sm:text-balance")}>{title}</h1>
       {/* One line of words is centred under the title; more than one paragraph reads from one left edge, never as a
           centred block (console-small 7 #34, the page for a person with no role). */}
       {children && <div className={cn("flex max-w-prose flex-col gap-3 text-pretty text-base text-ink-body", Children.toArray(children).length > 1 && "self-stretch text-left")}>{children}</div>}

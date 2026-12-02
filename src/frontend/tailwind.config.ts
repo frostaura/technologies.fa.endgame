@@ -133,6 +133,9 @@ const config: Config = {
           // One right edge per figure column: a bar or a note under the number ends where the number ends.
           [`.tbl-frame[data-at="${at}"] [data-kind="figure"] > .tbl-value`]: { display: "flex", flexDirection: "column", alignItems: "flex-end" },
           [`.tbl-frame[data-at="${at}"] [data-kind="action"]`]: { display: "flex", justifyContent: "flex-end" },
+          // A gutter after a right-aligned figure, so the next column never reads as the number's own word ("300 Over budget",
+          // console-desktop 8 #21): the column after it starts a step further on, its header with it.
+          [`.tbl-frame[data-at="${at}"] [data-kind="figure"] + [data-kind]:not([data-kind="figure"]):not([data-kind="action"])`]: { paddingLeft: theme("spacing.6") },
           // Words standing where a field's words start (a role not changed here, beside rows whose role is a select).
           [`.tbl-frame[data-at="${at}"] [data-field-text]`]: { paddingInline: theme("spacing.3") },
         },

@@ -26,7 +26,7 @@ import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { LINK } from "@/components/ui/layout";
 import { AppShell } from "../shell/AppShell";
 import { CapControl, NarrowerLimit, NarrowerLimits, OwnLimit, TopUpRequests } from "./CreditsActions";
-import { capAbove, foldLoneApps, monthShown, reconcileSpent, monthSoFar, noCapLine, paceLine, type BudgetRowLine } from "./creditsModel";
+import { capAbove, tighterAbove, foldLoneApps, monthShown, reconcileSpent, monthSoFar, noCapLine, paceLine, type BudgetRowLine } from "./creditsModel";
 
 /**
  * A level's name that opens its page (an app, an employee): in the row's own ink, underlined only on hover, so the tree
@@ -102,7 +102,8 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           testId="budgets-spent"
           title={spent.length === 1 ? `${spent[0]?.name} has spent its budget for the month` : `${plural(spent.length, "part")} of ${credits.budgets[0]?.name ?? "the organisation"} have spent their budgets for the month`}
           action={
-            <Button size="sm" variant="quiet" onClick={() => document.querySelector(`[data-scope="${CSS.escape(spent[0]?.scope ?? "")}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            // A quiet button's words start where the banner's words start (console-small 8 #32): pulled back by its own padding.
+            <Button size="sm" variant="quiet" className="-ml-3" onClick={() => document.querySelector(`[data-scope="${CSS.escape(spent[0]?.scope ?? "")}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
               {isAdmin ? (spent.length === 1 ? "Change its cap" : "See the caps") : "See the budgets"}
             </Button>
           }
@@ -315,6 +316,7 @@ function BudgetRow({
   const used = percent(line.spentCredits, line.capCredits);
   const over = capped && line.spentCredits >= (line.capCredits ?? 0);
   const above = capped ? null : capAbove(lines, line);
+  const binds = tighterAbove(lines, line);
   const href = line.appId ? paths.app(line.appId) : line.employeeId ? paths.employee(line.employeeId) : null;
   const top = line.depth <= 1 && line.level !== "employee";
   return (
@@ -357,7 +359,11 @@ function BudgetRow({
       <Cell col="cap">
         <span className="whitespace-nowrap tabular-nums">
           {capped ? (
-            <span className={cn("font-semibold", over && "text-attention-text")}>{formatNumber(line.capCredits ?? 0)}</span>
+            <span className="flex flex-col items-end">
+              <span className={cn("font-semibold", over && "text-attention-text")}>{formatNumber(line.capCredits ?? 0)}</span>
+              {/* Its own cap, when a cap above is lower and holds it first: the cap that really binds, said under it. */}
+              {binds && <span className="text-xs text-ink-muted" title={`${binds.name} is capped at ${formatNumber(binds.capCredits ?? 0)}, so this can never reach its own cap`}>{`Held to ${formatNumber(binds.capCredits ?? 0)}`}</span>}
+            </span>
           ) : above ? (
             // The same weight as a cap of its own, in body ink (console-desktop 24): the arrow says it is held from above.
             <span aria-label={noCapLine(lines, line)} title={noCapLine(lines, line)} className="font-semibold text-ink-body">
@@ -377,7 +383,10 @@ function BudgetRow({
 
 /** What a row's cap says: its own, the one above that holds it, or none — one figure style, the difference in its caption. */
 function capOf(lines: BudgetLine[], line: BudgetLine): { value: string; note: string | null; title: string | null; own: boolean } {
-  if (line.capCredits !== null) return { value: formatNumber(line.capCredits), note: null, title: null, own: true };
+  if (line.capCredits !== null) {
+    const binds = tighterAbove(lines, line);
+    return { value: formatNumber(line.capCredits), note: binds ? `Held to ${formatNumber(binds.capCredits ?? 0)} by ${binds.name}` : null, title: null, own: true };
+  }
   const above = capAbove(lines, line);
   const title = noCapLine(lines, line);
   return above ? { value: formatNumber(above.capCredits ?? 0), note: `From ${above.name}`, title, own: false } : { value: NO_VALUE, note: "None above", title, own: false };

@@ -252,7 +252,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
         stacked cards (console-desktop 7 #12, real-stack 7 #24): it is a table at every desktop width. On a phone the grid
         steps aside (`contents`), so the conversation's launcher can take its place near the top.
       */}
-      <div className={cn("grid grid-cols-1 items-start gap-6 max-sm:contents page-split:grid-cols-2 page-split:grid-rows-[auto_1fr]", RISE, stagger(2))}>
+      <div className={cn("grid grid-cols-1 items-start gap-6 max-sm:contents page-split:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] page-split:grid-rows-[auto_1fr]", RISE, stagger(2))}>
         <ErrorBoundary name="Recent work">
           <RecentWork employee={employee} runs={trackRecord.runs} led={detail.recentRuns ?? []} />
         </ErrorBoundary>
@@ -799,7 +799,7 @@ const WORK_COLUMNS: Column[] = [
   { key: "work", header: "Work", kind: "grow", track: "minmax(0, 1fr)" },
   { key: "status", header: "Status", kind: "status", track: "8.5rem" },
   { key: "when", header: "When", kind: "date", track: "9.5rem" },
-  { key: "credits", header: "Credits", kind: "figure", track: "8rem" },
+  { key: "credits", header: "Credits", kind: "figure", track: "10rem" },
 ];
 
 /**

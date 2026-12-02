@@ -56,7 +56,9 @@ function Origin({ setAtPath, scope, tree, fallback }: { setAtPath: string | null
  */
 function UseInherited({ busy, onClick, root }: { busy: boolean; onClick: () => void; root: boolean }) {
   return (
-    <Button size="sm" variant="quiet" disabled={busy} onClick={onClick}>
+    // Its words, not its padding, line up with the words around it: ending on the rows' right edge from sm (console-desktop 8
+    // #30), starting where the "Set here" line starts on a phone (console-small 8 #35).
+    <Button size="sm" variant="quiet" disabled={busy} onClick={onClick} className="max-sm:-ml-3 sm:-mr-3">
       {root ? "Use the default" : "Use the inherited setting"}
     </Button>
   );
@@ -147,7 +149,8 @@ function ModeAndCheckpoints({ autonomy, tree, admin }: { autonomy: Autonomy; tre
   return (
     <>
       <section aria-labelledby="mode-title" className={cn("flex flex-col gap-3", RISE, stagger(1))}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Its controls end where the cards' words end (their px-5), so every "Use the default" shares one right edge. */}
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:pr-5">
           <h2 id="mode-title" className={SECTION}>
             How it works
           </h2>

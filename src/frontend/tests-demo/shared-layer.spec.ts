@@ -198,7 +198,7 @@ test.describe("a phone (375 × 812, round four)", () => {
   });
 
   test("figures in a row of tiles stand on one line when one label wraps", async ({ page }) => {
-    await open(page, "default", "/credits");
+    await open(page, "account");
     const tops = await page.locator("[data-stat-row]").first().locator("[data-stat-value]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(tops.length).toBeGreaterThan(1);
     expect(new Set(tops).size, `value tops ${tops.join(", ")}`).toBe(1);
@@ -256,10 +256,24 @@ test.describe("round five: one confirmation layout, a header that stays, a bar t
       const card = page.locator("[data-confirm]").first();
       await expect(card).toBeVisible();
       expect(await card.getAttribute("data-pointer"), `${c.name}: a pointer`).not.toBeNull();
-      const choices = await card.locator("[data-confirm-choices] > button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), h: Math.round(r.height) })));
+      const choices = await card.locator("[data-confirm-choices] > button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), w: Math.round(r.width) })));
       expect(choices).toHaveLength(2);
-      expect(choices[0]?.top, `${c.name}: the choices side by side`).toBe(choices[1]?.top);
-      expect((await card.boundingBox())?.width ?? 9999, `${c.name}: no wider than a form`).toBeLessThanOrEqual(641);
+      // One rule, read on the card's own box (`confirmAt.pair`, 18rem): side by side where two fit, else stacked, each the
+      // card's full width — never wrapped unevenly.
+      const room = await card.evaluate((el) => el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight));
+      if (room >= 288) expect(choices[0]?.top, `${c.name}: the choices side by side`).toBe(choices[1]?.top);
+      else expect(choices[0]?.w, `${c.name}: stacked, one width`).toBe(choices[1]?.w);
+      // One width: its column's (round nine) — never a box of its own size floating at one side of it.
+      const fit = await card.evaluate((el) => {
+        let col = el.parentElement;
+        while (col && getComputedStyle(col).display === "contents") col = col.parentElement;
+        const c = col?.getBoundingClientRect();
+        const s = col ? getComputedStyle(col) : null;
+        const r = el.getBoundingClientRect();
+        const inner = c && s ? c.width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth) : 0;
+        return { card: Math.round(r.width), column: Math.round(inner) };
+      });
+      expect(Math.abs(fit.card - fit.column), `${c.name}: the column's width`).toBeLessThanOrEqual(1);
     }
   });
 
@@ -513,4 +527,83 @@ test.describe("round eight: the shared layer, measured (console-desktop 7, conso
     }
     await context.close();
   });
+});
+
+/**
+ * Round nine (console-desktop 8 #1–#3, HIGH and twice-surviving MED): a confirmation never leaves the card or column it
+ * belongs to, never runs under the docked pane or the collapsed rail, and never opens an empty band beside itself. The
+ * rule, in the primitive: the card is its column's width, and its own box is the container its layout reads.
+ */
+test.describe("round nine: a confirmation stays inside its column", () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [1512, 900],
+    [1920, 1080],
+    [2560, 1300],
+  ] as const) {
+    test(`at ${width}, Decline and Cancel stay in their columns, clear of the pane, with no empty band`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const [scenario, name] of [
+        ["build-waiting-on-plan", "Decline"],
+        ["build-running", "Cancel"],
+      ] as const) {
+        await open(page, scenario);
+        await page.getByRole("main").getByRole("button", { name, exact: true }).first().click();
+        const card = page.locator("[data-confirm]").first();
+        await expect(card).toBeVisible();
+        const m = await card.evaluate((el) => {
+          let col = el.parentElement;
+          while (col && getComputedStyle(col).display === "contents") col = col.parentElement;
+          const r = el.getBoundingClientRect();
+          const c = (col as HTMLElement).getBoundingClientRect();
+          const main = document.querySelector("main")?.getBoundingClientRect();
+          const pane = document.querySelector('aside[aria-label="Conversation pane"]')?.getBoundingClientRect();
+          const question = el.querySelector("p")?.getBoundingClientRect();
+          return { left: r.left, right: r.right, colLeft: c.left, colRight: c.right, mainRight: main?.right ?? 0, paneLeft: pane && pane.width > 0 ? pane.left : Infinity, questionLeft: question?.left ?? 0 };
+        });
+        expect(m.left, `${scenario}: inside its column on the left`).toBeGreaterThanOrEqual(m.colLeft - 0.5);
+        expect(m.right, `${scenario}: inside its column on the right`).toBeLessThanOrEqual(m.colRight + 0.5);
+        expect(m.right, `${scenario}: never under the pane or the rail`).toBeLessThanOrEqual(Math.min(m.mainRight, m.paneLeft) + 0.5);
+        // No band of white beside it: the card starts where its column starts, and its question starts at its own left.
+        expect(m.left - m.colLeft, `${scenario}: no empty band beside it`).toBeLessThanOrEqual(24);
+        expect(m.questionLeft - m.left, `${scenario}: the question leads the card`).toBeLessThanOrEqual(24);
+      }
+    });
+  }
+});
+
+/**
+ * Round nine (console-small 8 #26, twice surviving): every link standing on its own is a thumb's height on a phone — a link
+ * among a sentence's words counts its grown tap area (`::after`), which is what a thumb meets.
+ */
+test.describe("round nine: every standalone link is a thumb's height", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+  for (const [scenario, route] of [
+    ["s4-hiring", undefined],
+    ["quiet", "/secrets?scope=northwind"],
+    ["s4-employee-long-record", undefined],
+    ["quiet", "/credits"],
+    ["quiet", "/people?scope=northwind"],
+  ] as const) {
+    test(`${scenario} ${route ?? ""}`, async ({ page }) => {
+      await open(page, scenario, route);
+      const small = await page.locator("main").evaluate((main) => {
+        const out: string[] = [];
+        for (const a of main.querySelectorAll<HTMLElement>("a[href]")) {
+          if (a.closest("[hidden], [aria-hidden=true]")) continue;
+          let r = a.getBoundingClientRect();
+          if (r.width === 0) continue;
+          const after = getComputedStyle(a, "::after");
+          if (after.position === "absolute" && after.content !== "none") {
+            const top = parseFloat(after.top);
+            const bottom = parseFloat(after.bottom);
+            r = top === 0 && a.offsetParent ? (a.offsetParent as HTMLElement).getBoundingClientRect() : new DOMRect(r.x, r.y + top, r.width, r.height - top - bottom);
+          }
+          if (r.height < 43.5) out.push(`${Math.round(r.height)} ${(a.textContent ?? "").trim().slice(0, 40)}`);
+        }
+        return out;
+      });
+      expect(small).toEqual([]);
+    });
+  }
 });

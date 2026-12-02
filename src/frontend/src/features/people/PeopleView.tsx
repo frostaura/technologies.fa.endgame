@@ -137,8 +137,9 @@ const COLUMNS: Record<"member" | "invitation", Column[]> = {
     { key: "person", header: "Person", kind: "grow" },
     { key: "role", header: "Role", kind: "text", track: ROLE },
     { key: "where", header: "Set at", kind: "text", track: WHERE },
-    { key: "since", header: "Their invitation", kind: "date", track: SINCE },
-    { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
+    // The invitation's state is a sentence: it takes the room an empty action column would leave (console-desktop 8 #21).
+    { key: "since", header: "Their invitation", kind: "date", track: "minmax(7.5rem, 2fr)" },
+    { key: "action", header: "Action", kind: "action", hideHeader: true, track: "auto" },
   ],
 };
 
@@ -300,11 +301,13 @@ function MemberRow({
     >
       <Cell col="person" primary>
         <div className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold" title={member.displayName}>
+          {/* Whole names and addresses, wrapped where they must be, never cut while a column beside them has room
+              (console-desktop 8 #35, real-stack 8 #41). */}
+          <span className="break-words font-semibold">
             {member.displayName}
             {self && <span className="font-normal text-ink-muted"> (you)</span>}
           </span>
-          <span className="truncate text-sm text-ink-body" title={member.email}>
+          <span className="break-words text-sm text-ink-body">
             {member.email}
           </span>
           {technical && <code className="break-all font-mono text-xs text-ink-muted">{member.membershipId}</code>}

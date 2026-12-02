@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BudgetLine } from "@/store/types";
-import { capAbove, foldLoneApps, monthSoFar, noCapLine, paceLine } from "./creditsModel";
+import { capAbove, tighterAbove, foldLoneApps, monthSoFar, noCapLine, paceLine } from "./creditsModel";
 
 describe("paceLine", () => {
   it("never says about 0 months", () => {
@@ -39,6 +39,13 @@ describe("the cap that holds a row", () => {
   it("says so when nothing above has one, instead of pointing at a cap that does not exist", () => {
     expect(capAbove(lines, lines[4] as BudgetLine)).toBeNull();
     expect(noCapLine(lines, lines[0] as BudgetLine)).toBe("No cap here or above it");
+  });
+
+  it("names the lower cap above that holds a row's own cap first, so an unreachable cap is never shown alone (real-stack 8 #28)", () => {
+    const high = [row("acme", "organisation", null, "Acme"), row("acme/labs", "division", 300, "Labs"), row("acme/labs/x", "employee", 1500, "Theo"), row("acme/labs/x", "employee", 100, "Nadia")];
+    expect(tighterAbove(high, high[2] as BudgetLine)?.name).toBe("Labs");
+    expect(tighterAbove(high, high[3] as BudgetLine)).toBeNull();
+    expect(tighterAbove(high, high[1] as BudgetLine)).toBeNull();
   });
 });
 

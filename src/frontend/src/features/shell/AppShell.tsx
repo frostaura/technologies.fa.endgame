@@ -230,7 +230,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
               sideways between pages; only the page column below is capped.
             */}
             <div className="flex w-full flex-nowrap items-center gap-2 px-4 py-3 sm:px-8 xl:gap-3">
-              <Link href={paths.home()} aria-label="Endgame home" className="mr-1 flex min-h-touch min-w-touch shrink-0 items-center gap-2.5 rounded-xs text-ink">
+              <Link href={paths.home()} aria-label="Endgame home" className="-ml-2 flex min-h-touch min-w-touch shrink-0 items-center gap-2.5 rounded-xs px-2 text-ink">
                 <img src="/brand/endgame-mark.svg" alt="" width={30} height={30} className="size-8" />
                 <span className={cn("font-display text-lg font-bold tracking-tight", trail.length > 0 && "hidden xl:inline")}>Endgame</span>
               </Link>

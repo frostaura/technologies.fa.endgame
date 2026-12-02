@@ -35,8 +35,10 @@ export function OperatorHome() {
           wrapping at a reading measure inside a 1,450 px card with the figures stranded at its far edge (console-desktop 7 #39). */}
       <section aria-label="God mode" className={cn("grid grid-cols-1 items-center gap-x-12 gap-y-8 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10 page-wide:grid-cols-2", RISE)}>
         <div className="flex min-w-0 flex-col items-start gap-4">
-          <span className="text-sm font-semibold text-ink-muted">God mode</span>
-          <h1 className={cn(TITLE, "text-balance")}>You run Endgame for FrostAura. Every organisation is one step away.</h1>
+          {/* The house eyebrow, as every other page's (console-small 8 #39); the headline wraps naturally on a phone, balanced
+              only where it has the room, so its lines never stop short of the card's edge as if broken by hand. */}
+          <span className="text-eyebrow font-semibold uppercase text-ink-muted">God mode</span>
+          <h1 className={cn(TITLE, "sm:text-balance")}>You run Endgame for FrostAura. Every organisation is one step away.</h1>
           <p className="max-w-prose text-ink-body">List them, set one up for an invited Owner, top one up or enter it. Each entry is written where that organisation&rsquo;s Owner can read it.</p>
           <Link href={paths.operator()} className={buttonVariants()}>
             Every organisation
