@@ -53,6 +53,8 @@ export function HostedAppShell({
             href={props.addressOf("")}
             onFollow={() => props.navigate("")}
             data-testid="nav-home"
+            // On its own home page the app's name is where you are, not a way somewhere (the controls sweep).
+            aria-current={here === "" ? "page" : undefined}
             className={HOME_LINK}
           >
             <span className="truncate">{props.appName}</span>

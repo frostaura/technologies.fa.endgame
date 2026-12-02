@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useId } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -78,6 +78,7 @@ export function AutonomyView() {
   // The role at this level, as the server resolves it: the deepest grant wins (PPL-01).
   const role = effectiveRole(tree.data, me.data, scope);
   const admin = role === "admin" || role === "owner";
+  const readOnly = useId();
 
   return (
     <AppShell crumbs={[...(org ? [{ label: org.name, href: paths.home() }] : []), ...(org && scope !== org.slug ? [{ label: name, href: paths.manage(scope) }] : []), { label: "Autonomy" }]} aside={<CascadeAside />}>
@@ -102,7 +103,12 @@ export function AutonomyView() {
           )
         }
       />
-      {!admin && view.kind === "loaded" && <Alert role="note" title="You can read these. An Admin or the Owner sets them." />}
+      {!admin && view.kind === "loaded" && (
+        // The reason every control below is disabled for this person (each names it: the controls sweep).
+        <div id={readOnly}>
+          <Alert role="note" title="You can read these. An Admin or the Owner sets them." />
+        </div>
+      )}
       {view.kind === "loading" && (
         <Loading label="Loading the autonomy settings" className="flex flex-col gap-4">
           <Skeleton className="h-32 rounded-md" />
@@ -114,7 +120,7 @@ export function AutonomyView() {
         <>
           {view.stale && <Stale reason={view.stale.reason} />}
           <ErrorBoundary name="Autonomy and checkpoints">
-            <ModeAndCheckpoints autonomy={view.data} tree={tree.data} admin={admin} />
+            <ModeAndCheckpoints autonomy={view.data} tree={tree.data} admin={admin} why={admin ? undefined : readOnly} />
           </ErrorBoundary>
           <ErrorBoundary name="The rule sets">
             <RuleSets autonomy={view.data} tree={tree.data} admin={admin} />
@@ -125,7 +131,7 @@ export function AutonomyView() {
   );
 }
 
-function ModeAndCheckpoints({ autonomy, tree, admin }: { autonomy: Autonomy; tree: Tree | undefined; admin: boolean }) {
+function ModeAndCheckpoints({ autonomy, tree, admin, why }: { autonomy: Autonomy; tree: Tree | undefined; admin: boolean; why?: string }) {
   const [set, setState] = useSetAutonomyMutation();
   const [clear, clearState] = useClearAutonomyMutation();
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +174,7 @@ function ModeAndCheckpoints({ autonomy, tree, admin }: { autonomy: Autonomy; tre
                 type="button"
                 role="radio"
                 aria-checked={on}
+                aria-describedby={why}
                 disabled={!admin || busy}
                 onClick={() => !on && void run(() => set({ scope, autonomy: m.value }).unwrap())}
                 className={cn(
@@ -196,7 +203,7 @@ function ModeAndCheckpoints({ autonomy, tree, admin }: { autonomy: Autonomy; tre
             const value = autonomy.checkpoints[c.key] ?? { on: false, setAtPath: null };
             return (
               <li key={c.key} className="grid grid-cols-lead-grow items-start gap-x-4 gap-y-1 border-b px-5 py-4 last:border-b-0 sm:grid-cols-lead-grow-end sm:items-center">
-                <Switch label={c.label} on={value.on} disabled={!admin || busy} onChange={(on) => void run(() => set({ scope, checkpoints: { [c.key]: on } }).unwrap())} />
+                <Switch label={c.label} on={value.on} disabled={!admin || busy} describedBy={why} onChange={(on) => void run(() => set({ scope, checkpoints: { [c.key]: on } }).unwrap())} />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-medium">{c.label}</span>
                   <span className="text-sm text-ink-body">{c.detail}</span>
@@ -219,13 +226,14 @@ function ModeAndCheckpoints({ autonomy, tree, admin }: { autonomy: Autonomy; tre
   );
 }
 
-function Switch({ label, on, disabled, onChange }: { label: string; on: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+function Switch({ label, on, disabled, describedBy, onChange }: { label: string; on: boolean; disabled: boolean; describedBy?: string; onChange: (on: boolean) => void }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       aria-label={label}
+      aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => onChange(!on)}
       className={cn("relative inline-flex h-8 w-14 min-w-touch shrink-0 items-center rounded-full bg-clip-padding p-1 transition-colors disabled:opacity-60 phone:h-auto touch:min-h-touch phone:border-y-touch phone:border-transparent", on ? "bg-primary" : "bg-border-strong")}

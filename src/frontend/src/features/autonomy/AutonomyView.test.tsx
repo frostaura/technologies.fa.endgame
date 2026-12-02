@@ -100,6 +100,10 @@ describe("AutonomyView", () => {
     renderWithStore(<AutonomyView />);
     expect(await screen.findByText(/An Admin or the Owner sets them/)).toBeTruthy();
     expect((screen.getByRole("switch", { name: "Before work starts" }) as HTMLButtonElement).disabled).toBe(true);
+    // Disabled, each control names why: the note at the top (the controls sweep).
+    const why = document.getElementById(screen.getByRole("switch", { name: "Before work starts" }).getAttribute("aria-describedby") ?? "");
+    expect(why?.textContent).toMatch(/An Admin or the Owner sets them/);
+    for (const radio of screen.getAllByRole("radio")) expect(radio.getAttribute("aria-describedby")).toBe(why?.id);
     expect(screen.queryByRole("button", { name: "Set rules here" })).toBeNull();
   });
 

@@ -44,7 +44,15 @@ export function SecretsView() {
   const here = names[names.length - 1] ?? scope;
   const parts = scope.split("/");
 
-  const crumbs: Crumb[] = [...names.map((label, i) => ({ label, href: paths.secrets(parts.slice(0, i + 1).join("/")) })), { label: "Secrets" }];
+  // Each level above goes to its own secrets; the level shown goes to that place itself (the org chart, or Manage at it) —
+  // as a link to these same secrets it did nothing, and the phone's "Up to …" with it (the controls sweep).
+  const crumbs: Crumb[] = [
+    ...names.map((label, i) => {
+      const at = parts.slice(0, i + 1).join("/");
+      return { label, href: i < names.length - 1 ? paths.secrets(at) : at.includes("/") ? paths.manage(at) : paths.home() };
+    }),
+    { label: "Secrets" },
+  ];
   // One outcome on the page at a time: the next action, anywhere on it, replaces the last one's words.
   const [notice, setNotice] = useState<Notice>(null);
 

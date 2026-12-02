@@ -1,4 +1,4 @@
-import { clock } from "./server/engine";
+import { clock, setClock } from "./server/engine";
 import { answering, getSession, getWorld, goto, holdAnswers, holdingAnswers, reset, seekTo } from "./host";
 import { approveWhileWaiting, deviceAsking, newScreen, pressed } from "./device";
 import { currentAddress } from "@/lib/router";
@@ -6,6 +6,7 @@ import { breakpoints } from "@/lib/tokens";
 import { currentViewport } from "@/lib/useViewport";
 import { clearSpotlight, clipFor, coveringLayer, forgetSteps, hideCursor, moveCursor, pageRect, ringState, showSpotlight, subjectOf } from "./overlay";
 import { snapScroll, type Box } from "./placement";
+import { PERSONAS, SCENARIOS, resolveRoute } from "./world/scenarios";
 
 /**
  * The academy bridge (ARCH-009): a small postMessage protocol through which a parent frame drives
@@ -813,9 +814,9 @@ async function settleBeforeHolding() {
 export function runClock(args: ClockArgs) {
   if (args.release) holdAnswers(false);
   if (args.hold) holdAnswers(true);
-  if (args.speed !== undefined && args.speed > 0) clock.speed = args.speed;
-  if (args.pause) clock.playing = false;
-  if (args.play) clock.playing = true;
+  if (args.speed !== undefined && args.speed > 0) setClock({ speed: args.speed });
+  if (args.pause) setClock({ playing: false });
+  if (args.play) setClock({ playing: true });
   if (args.seek !== undefined) seekTo(args.seek);
 }
 
@@ -955,6 +956,31 @@ export const endgameDemo = {
   },
   inspect,
   state,
+  /**
+   * Every scenario and persona the demo knows, as its registry holds them (`world/scenarios*.ts`): a scenario's own start
+   * route with what it features filled in, and the persona it is meant for. For tests that walk every scenario
+   * (`tests-demo/controls.spec.ts`); `{app}`-style placeholders in `routes` are resolved the same way.
+   */
+  catalogue(routes: string[] = []) {
+    const fallback = SCENARIOS.get("default");
+    return {
+      scenarios: [...SCENARIOS.values()].map((s) => ({ name: s.name, route: resolveRoute(s.route ?? fallback?.route ?? "/", [s]), persona: s.persona ?? null })),
+      personas: [...PERSONAS.keys()],
+      routes: routes.map((r) => resolveRoute(r, fallback ? [fallback] : [])),
+      world: (() => {
+        const w = getWorld();
+        return {
+          nodes: w.nodes.map((n) => ({ path: n.path, level: n.level })),
+          apps: w.apps.map((a) => ({ id: a.id, path: a.path })),
+          runs: w.runs.map((r) => ({ id: r.run.id, kind: r.run.kind, status: r.run.status })),
+          ideas: w.ideas.map((i) => ({ id: i.id, status: i.status })),
+          employees: w.employees.map((e) => ({ id: e.id, kind: e.kind, status: e.status })),
+          hires: w.hires.map((h) => ({ id: h.id, status: h.status })),
+          names: [...new Set([...w.nodes.map((n) => n.name), ...w.apps.map((a) => a.name), ...w.employees.map((e) => e.name), ...w.users.map((u) => u.displayName), ...w.organisations.map((o) => o.name)])].filter(Boolean),
+        };
+      })(),
+    };
+  },
   /** What the ring shows now (drawn, its box, the part in view, the area it is cut to): for the academy's checks. */
   ring: ringState,
   /** Resolves once nothing on the screen is still loading (at most `ms`). */

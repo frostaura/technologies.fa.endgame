@@ -19,7 +19,18 @@ function Outbound() {
   useEffect(() => {
     const on = (e: Event) => setHref((e as CustomEvent<string>).detail);
     window.addEventListener("endgame-demo-outbound", on);
-    return () => window.removeEventListener("endgame-demo-outbound", on);
+    // A reset, a new scenario or persona is a fresh start: the notice from before goes with it, so a link out pressed
+    // next shows its own notice anew rather than leaving the old one standing, unchanged (the controls sweep).
+    let world = getStore();
+    const off = onHostChange(() => {
+      if (getStore() === world) return;
+      world = getStore();
+      setHref(null);
+    });
+    return () => {
+      window.removeEventListener("endgame-demo-outbound", on);
+      off();
+    };
   }, []);
   if (!href) return null;
   return (

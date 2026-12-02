@@ -213,11 +213,13 @@ test.describe("a phone (375 × 812, round four)", () => {
   });
 });
 
-test("a first run's three tabs share the bar evenly, with no hole", async ({ browser }) => {
+test("a first run's tabs share the bar evenly, with no hole", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
   await open(page, "default", undefined, "first-run");
   const widths = await page.locator("[data-bottom-nav] li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
-  expect(widths).toHaveLength(3);
+  // Home and More: with no organisation there is no conversation, so no Talk (it did nothing: the controls sweep).
+  await expect(page.locator("[data-bottom-nav]").getByRole("button", { name: /^Talk/ })).toHaveCount(0);
+  expect(widths).toHaveLength(2);
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
   await page.close();
 });
@@ -378,8 +380,10 @@ test.describe("round eight: the shared layer, measured (console-desktop 7, conso
     expect(luminance(off.fill)).toBe(1);
     expect(luminance(off.text) - luminance(secondary.text)).toBeGreaterThan(0.15);
     expect(luminance(off.edge)).toBeGreaterThan(luminance(secondary.edge) + 0.2);
-    // Manage's disabled "Save the name" against its enabled neighbours: the same rule on another page.
-    const save = await look(page.getByRole("main").getByRole("button", { name: "Save the name" }));
+    // People's "Invite", disabled until an address is typed: the same rule on another page. (Manage's "Save the name" was
+    // this check's subject until it became enabled once its field holds a name, as ARCH-011's one rule says.)
+    await open(page, "quiet", "/people?scope=northwind");
+    const save = await look(page.getByRole("main").getByRole("button", { name: "Invite", exact: true }));
     expect(save.disabled).toBe(true);
     expect(luminance(save.text)).toBeCloseTo(luminance(off.text), 2);
     // Filled in, the primary is the solid accent within a frame or two — never a pale accent that reads as disabled.

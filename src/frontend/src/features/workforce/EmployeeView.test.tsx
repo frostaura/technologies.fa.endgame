@@ -269,6 +269,8 @@ describe("EmployeeView", () => {
     expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Let go" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/A standing hire is never let go/)).toBeTruthy();
+    // Disabled, it says why: the note under the group is its description (the controls sweep).
+    expect(screen.getByRole("button", { name: "Let go" }).getAttribute("aria-describedby")).toBe(screen.getByText(/A standing hire is never let go/).id);
   });
 
   it("lets an employee go only after confirming, and offers a rehire once released", async () => {

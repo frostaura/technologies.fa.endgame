@@ -89,23 +89,25 @@ function alignClass(a: Align): string {
 
 /** A fenced block, scrolled sideways rather than wrapped, with a button that copies it. */
 function CodeBlock({ text, lang }: { text: string; lang: string | null }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      setCopied("yes");
     } catch {
-      // The clipboard can be refused (an insecure page, a denied permission): the text is still there to select.
+      // The clipboard can be refused (an insecure page, a denied permission): it says so, and the text is still there to
+      // select — a press that did nothing read as a broken button (the controls sweep).
+      setCopied("failed");
     }
+    setTimeout(() => setCopied(null), 2400);
   };
   return (
     <div data-code="" className="min-w-0 overflow-hidden rounded-xs border bg-surface">
       <div className="flex items-center justify-between gap-2 border-b bg-ground py-0.5 pl-3 pr-1 text-xs text-ink-muted">
         <span className="font-mono">{lang ?? "text"}</span>
-        <button type="button" onClick={() => void copy()} aria-label={copied ? "Copied" : "Copy the code"} className="flex min-h-touch min-w-touch items-center justify-center gap-1 rounded-xs px-2 hover:bg-surface hover:text-ink">
-          {copied ? <Check aria-hidden className="size-4 text-success" /> : <Copy aria-hidden className="size-4" />}
-          <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+        <button type="button" onClick={() => void copy()} aria-label={copied === "yes" ? "Copied" : copied === "failed" ? "Not copied: select the code to copy it" : "Copy the code"} className="flex min-h-touch min-w-touch items-center justify-center gap-1 rounded-xs px-2 hover:bg-surface hover:text-ink">
+          {copied === "yes" ? <Check aria-hidden className="size-4 text-success" /> : <Copy aria-hidden className="size-4" />}
+          <span aria-live="polite">{copied === "yes" ? "Copied" : copied === "failed" ? "Select it to copy" : "Copy"}</span>
         </button>
       </div>
       <pre className="overflow-x-auto p-3 font-mono text-sm leading-relaxed">{text}</pre>

@@ -177,6 +177,9 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
   // An app that stopped and has recovered: the control plane settled it and says when (real-stack 7).
   const recovered = isRecovered(item);
   const back = recoveredLine(item);
+  // The bell's list opens the whole feed for a notice with nothing of its own to open; the feed itself has nowhere to send it.
+  const target = notificationHref(item);
+  const href = !compact && target === paths.notifications() ? null : target;
   const read = async () => {
     setProblem(null);
     try {
@@ -212,17 +215,23 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
           line under it; the tags and "Mark read" last. Where the page is wide, the tags, the time and "Mark read" are one
           group at the end of the title's row. */}
       <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3 page-wide:grid-cols-measure-end page-split:grid-cols-grow-end">
-        <Link
-          href={notificationHref(item)}
-          onClick={() => {
-            if (unread) void read();
-            onNavigate?.();
-          }}
-          // Worked by touch the title is a thumb's height: its words at the top with even room above and below one line.
-          className={cn("col-start-1 row-start-1 min-w-0 break-words after:absolute after:inset-0 after:content-[''] hover:text-primary-hover", compact ? "col-span-2" : "col-span-2 page-wide:col-span-1 page-split:col-span-2", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
-        >
-          {lines.title}
-        </Link>
+        {href === null ? (
+          // A notice about nothing it could open (no subject the console has a page for): on the feed itself its title is
+          // words, not a link back to the page it is on, which did nothing when pressed (the controls sweep).
+          <span className={cn("col-start-1 row-start-1 min-w-0 break-words", compact ? "col-span-2" : "col-span-2 page-wide:col-span-1 page-split:col-span-2", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}>{lines.title}</span>
+        ) : (
+          <Link
+            href={href}
+            onClick={() => {
+              if (unread) void read();
+              onNavigate?.();
+            }}
+            // Worked by touch the title is a thumb's height: its words at the top with even room above and below one line.
+            className={cn("col-start-1 row-start-1 min-w-0 break-words after:absolute after:inset-0 after:content-[''] hover:text-primary-hover", compact ? "col-span-2" : "col-span-2 page-wide:col-span-1 page-split:col-span-2", TAP, "touch:items-start touch:py-2.5", unread ? "font-semibold text-ink" : "font-medium text-ink-body")}
+          >
+            {lines.title}
+          </Link>
+        )}
         {(lines.line || back) && (
           // Under a title padded to a thumb's height, pulled up so its gap is the gap below it, not twice that (small 31).
           <p className="col-span-2 row-start-2 mt-1 max-w-prose touch:-mt-1.5 break-words text-sm text-ink-body page-wide:col-span-1 page-split:col-span-2">

@@ -369,6 +369,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
     budget: useId(),
     rehire: useId(),
     cap: useId(),
+    letGoWhy: useId(),
   };
 
   const run = async (work: () => Promise<unknown>, what: string) => {
@@ -467,6 +468,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
         </Button>
       }
       note={employee.standing !== null ? "A standing hire is never let go: every organisation keeps one." : null}
+      noteId={ids.letGoWhy}
     >
       <Button variant={item} aria-expanded={open === "reassign"} onClick={() => toggle("reassign")} disabled={busy}>
         Reassign
@@ -496,7 +498,8 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
           Pause
         </Button>
       )}
-      <Button variant="danger-outline" data-menu-danger="" aria-expanded={open === "release"} onClick={() => toggle("release")} disabled={busy || employee.standing !== null}>
+      {/* Disabled for a standing hire, with the reason it reads (the note under the group). */}
+      <Button variant="danger-outline" data-menu-danger="" aria-expanded={open === "release"} onClick={() => toggle("release")} disabled={busy || employee.standing !== null} aria-describedby={employee.standing !== null ? ids.letGoWhy : undefined}>
         Let go
       </Button>
     </ActionGroup>
@@ -623,7 +626,7 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
 const BUTTON_MENU =
   "gap-0.5 [&>*]:w-full [&>*]:justify-start [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-3 [&>button]:font-normal [&>button]:text-ink [&>button:hover]:bg-ground [&>[data-menu-danger]]:mt-1 [&>[data-menu-danger]]:text-attention-text [&>[data-menu-danger]]:rounded-none [&>[data-menu-danger]]:border-t-border [&>[data-menu-danger]:hover]:bg-attention-tint";
 
-function ActionGroup({ first, note, children }: { first: ReactNode; note?: string | null; children: ReactNode }) {
+function ActionGroup({ first, note, noteId, children }: { first: ReactNode; note?: string | null; noteId?: string; children: ReactNode }) {
   const phone = useViewport() === "phone";
   const [menu, setMenu] = useState(false);
   const id = useId();
@@ -662,7 +665,11 @@ function ActionGroup({ first, note, children }: { first: ReactNode; note?: strin
           children
         )}
       </div>
-      {note && <span className="text-sm text-ink-muted">{note}</span>}
+      {note && (
+        <span id={noteId} className="text-sm text-ink-muted">
+          {note}
+        </span>
+      )}
     </div>
   );
 }

@@ -103,7 +103,7 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           title={spent.length === 1 ? `${spent[0]?.name} has spent its budget for the month` : `${plural(spent.length, "part")} of ${credits.budgets[0]?.name ?? "the organisation"} have spent their budgets for the month`}
           action={
             // A quiet button's words start where the banner's words start (console-small 8 #32): pulled back by its own padding.
-            <Button size="sm" variant="quiet" className="-ml-3" onClick={() => document.querySelector(`[data-scope="${CSS.escape(spent[0]?.scope ?? "")}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            <Button size="sm" variant="quiet" className="-ml-3" onClick={() => showRow(spent[0]?.scope ?? "")}>
               {isAdmin ? (spent.length === 1 ? "Change its cap" : "See the caps") : "See the budgets"}
             </Button>
           }
@@ -523,4 +523,15 @@ function OverdraftAside({ credits, organisation, role }: { credits: Credits; org
       </section>
     </>
   );
+}
+
+/**
+ * Brings a budget's row into view: the fold it sits in (a phone's folded list) is asked to open first, as the academy's
+ * spotlight asks it (`endgame:reveal`) — on a phone the row was folded away and the button did nothing (the controls sweep).
+ */
+function showRow(scope: string) {
+  const row = document.querySelector<HTMLElement>(`[data-scope="${CSS.escape(scope)}"]`);
+  if (!row) return;
+  row.dispatchEvent(new CustomEvent("endgame:reveal", { bubbles: true }));
+  requestAnimationFrame(() => requestAnimationFrame(() => row.scrollIntoView({ behavior: "smooth", block: "center" })));
 }

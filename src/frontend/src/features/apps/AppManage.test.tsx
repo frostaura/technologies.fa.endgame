@@ -89,6 +89,8 @@ describe("what the app may spend", () => {
     const offers = await screen.findAllByRole("button", { name: "Set its own" });
     fireEvent.click(offers[offers.length - 1] as HTMLElement);
     const form = within(screen.getByRole("form", { name: "Set its ai allowance" }));
+    // Empty, Save is off until a figure is typed (it did nothing when pressed: the controls sweep).
+    expect((form.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(form.getByLabelText("Credits a month"), { target: { value: "80" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({ scope: APP.scope, kind: "setting", key: "app_models.monthly_credits", value: 80 }));
@@ -103,6 +105,9 @@ describe("the app page by role", () => {
     expect(await screen.findByText("A Builder or above changes how it runs.")).toBeTruthy();
     expect(screen.getByText("An Admin or the Owner chooses who can open it.")).toBeTruthy();
     for (const radio of screen.getAllByRole("radio")) expect((radio as HTMLInputElement).disabled).toBe(true);
+    // Each locked group names why, from the note at its foot (the controls sweep).
+    expect(screen.getByRole("group", { name: /Running/ }).getAttribute("aria-describedby")).toBe(screen.getByText("A Builder or above changes how it runs.").id);
+    expect(screen.getByRole("group", { name: /Who can open it/ }).getAttribute("aria-describedby")).toBe(screen.getByText("An Admin or the Owner chooses who can open it.").id);
     expect(screen.getByText("An Admin or the Owner sees which secrets it is given, and adds or changes them.")).toBeTruthy();
     expect(screen.getByText("Ledger web is shared with 2 people.")).toBeTruthy();
     expect(screen.getByText("It sleeps after 15 idle minutes. A Builder or above changes it.")).toBeTruthy();
@@ -116,6 +121,17 @@ describe("the app page by role", () => {
     fireEvent.change(await screen.findByLabelText("Sleeps after this many idle minutes"), { target: { value: "30" } });
     fireEvent.click(within(screen.getByRole("form", { name: "Idle minutes before it sleeps" })).getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/It was not changed: This needs the builder role\. It still sleeps after 15 idle minutes\./)).toBeTruthy();
+  });
+
+  it("keeps Save enabled with the idle minutes unchanged, and says so when sent (the controls sweep)", async () => {
+    const api = stub();
+    renderWithStore(<AppView appId="a1" />);
+    await screen.findByLabelText("Sleeps after this many idle minutes");
+    const save = within(screen.getByRole("form", { name: "Idle minutes before it sleeps" })).getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(await screen.findByText("It sleeps after 15 idle minutes already: type another number to change it.")).toBeTruthy();
+    expect(api.calls.some((c) => c.path.endsWith("/settings"))).toBe(false);
   });
 
   it("refuses idle minutes outside 1 to 1,440 before asking", async () => {

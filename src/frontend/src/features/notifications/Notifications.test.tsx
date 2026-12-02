@@ -90,6 +90,25 @@ describe("NotificationsView", () => {
   });
 });
 
+describe("a notice with nothing of its own to open (the controls sweep)", () => {
+  const FEED = {
+    organisation: "acme",
+    unread: 0,
+    notifications: [{ id: "s1", kind: "security.finding", severity: "urgent", title: "The security review found 1 problem", detail: "", scope: "acme", subject: null, createdAt: "2026-11-25T02:08:25Z", read: true, emailedAt: null, resolved: false }],
+  };
+
+  it("is words on the feed's own page, never a link back to the page it is on", async () => {
+    window.history.replaceState(null, "", "/notifications");
+    stub(json(FEED));
+    renderWithStore(<NotificationsView />);
+    const main = await screen.findByRole("main");
+    const list = await within(main).findByRole("list", { name: "Notifications" });
+    const row = list.querySelector('[data-notification="s1"]') as HTMLElement;
+    expect(within(row).getByText("The security review found 1 problem")).toBeTruthy();
+    expect(within(row).queryByRole("link")).toBeNull();
+  });
+});
+
 describe("an answered notice (D40)", () => {
   const ANSWERED = {
     organisation: "acme",

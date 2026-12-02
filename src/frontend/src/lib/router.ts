@@ -66,6 +66,22 @@ export function navigate(target: string, options: { replace?: boolean } = {}) {
   for (const listener of listeners) listener();
 }
 
+/** Two console addresses that open the same screen: the same path (a trailing "/" aside) and the same query, in any order. */
+export function sameAddress(a: string, b: string): boolean {
+  const norm = (x: string) => {
+    const u = new URL(x, "http://console.local");
+    const q = [...u.searchParams.entries()].sort(([k1, v1], [k2, v2]) => k1.localeCompare(k2) || v1.localeCompare(v2));
+    return `${u.pathname.replace(/(.)\/$/, "$1")}?${new URLSearchParams(q).toString()}`;
+  };
+  return norm(a) === norm(b);
+}
+
+/** Whether a console address is the one on screen now (re-read on every change of address). */
+export function useIsHere(target: string): boolean {
+  const href = useSyncExternalStore(subscribe, snapshot, () => "/");
+  return target.startsWith("/") && !target.startsWith("//") && sameAddress(target, href);
+}
+
 export function useLocation(): { pathname: string; search: URLSearchParams } {
   const href = useSyncExternalStore(subscribe, snapshot, () => "/");
   const url = new URL(href, "http://console.local");

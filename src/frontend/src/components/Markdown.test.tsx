@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Markdown } from "./Markdown";
 
 afterEach(cleanup);
@@ -47,5 +47,14 @@ describe("Markdown", () => {
     render(<Markdown text={"```bash\nmake test\n```"} />);
     expect(screen.getByRole("button", { name: "Copy the code" })).toBeTruthy();
     expect(screen.getByText("bash")).toBeTruthy();
+  });
+
+  it("says so when the clipboard refuses a copy, never doing nothing (the controls sweep)", async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error("denied")));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<Markdown text={"```bash\nmake test\n```"} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy the code" }));
+    expect(await screen.findByRole("button", { name: "Not copied: select the code to copy it" })).toBeTruthy();
+    expect(screen.getByText("Select it to copy")).toBeTruthy();
   });
 });

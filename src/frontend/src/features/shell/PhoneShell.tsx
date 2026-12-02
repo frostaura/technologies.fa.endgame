@@ -171,13 +171,36 @@ function useTyping() {
   useEffect(() => {
     const root = document.documentElement;
     const check = () => setTyping(isTypingField(document.activeElement));
+    // A press that takes the focus from a field (a form's "Not now" under it) is held until it has been released: the bar
+    // and header coming back at the press moved the page under the finger, so the button it pressed was no longer under
+    // it when the finger lifted, and the first tap did nothing (the controls sweep).
+    let pressing = false;
+    const down = () => {
+      pressing = true;
+    };
+    const up = () => {
+      pressing = false;
+      window.setTimeout(check, 0);
+    };
     // Focus moving from one field to the next passes through the body: read where it landed once it has.
-    const later = () => window.setTimeout(check, 0);
-    document.addEventListener("focusin", check);
+    const later = () =>
+      window.setTimeout(() => {
+        if (!pressing) check();
+      }, 0);
+    // Into a field: at once. Out of one: after the press that moved the focus has finished — a tap's mouseup and click
+    // follow its focus change in the same task, so redrawing at the focus change moved the button before its click.
+    const enter = () => (isTypingField(document.activeElement) ? check() : later());
+    document.addEventListener("focusin", enter);
     document.addEventListener("focusout", later);
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
     return () => {
-      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusin", enter);
       document.removeEventListener("focusout", later);
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
       root.removeAttribute("data-typing");
       root.style.removeProperty("--nav-safe");
     };
@@ -363,20 +386,26 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk, waiting = 
   const tab = talkOpen || more || nowhere ? null : phoneTab(pathname, search);
   const items: NavItem[] = [
     { key: "home", label: "Home", icon: <House className="size-5" />, href: home, current: tab === "home" },
-    {
-      key: "talk",
-      label: "Talk",
-      icon: <TalkIcon waiting={waiting} />,
-      name: `${talkLabel ?? "Talk: open the conversation on the org chart"}${waiting ? ", an answer is waiting for you" : ""}`,
-      current: talkOpen,
-      onClick: () => {
-        if (talkLabel) onTalk();
-        else {
-          askToOpenTalkOnArrival();
-          navigate(home);
-        }
-      },
-    },
+    // With no organisation (a fresh install, no role anywhere, an operator with none of their own) there is no
+    // conversation to open: "Talk" took you to a home with none and did nothing (the controls sweep).
+    ...(talkLabel || org
+      ? [
+          {
+            key: "talk",
+            label: "Talk",
+            icon: <TalkIcon waiting={waiting} />,
+            name: `${talkLabel ?? "Talk: open the conversation on the org chart"}${waiting ? ", an answer is waiting for you" : ""}`,
+            current: talkOpen,
+            onClick: () => {
+              if (talkLabel) onTalk();
+              else {
+                askToOpenTalkOnArrival();
+                navigate(home);
+              }
+            },
+          },
+        ]
+      : []),
     ...(org
       ? [
           {

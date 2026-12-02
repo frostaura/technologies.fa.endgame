@@ -102,6 +102,16 @@ describe("AssistantsView", () => {
     expect(within(apps).getByText(address(`${window.location.origin}/mcp/apps/a1`))).toBeTruthy();
   });
 
+  it("says so when the clipboard refuses an address, and shows it to select (the controls sweep)", async () => {
+    stub(json(TOKENS));
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn(() => Promise.reject(new Error("denied"))) } });
+    renderWithStore(<AssistantsView />);
+    const apps = await screen.findByRole("list", { name: "App addresses" });
+    fireEvent.click(within(apps).getByRole("button", { name: "Copy the address for Ledger web" }));
+    expect(await within(apps).findByText("It could not be copied; select the address below and copy it by hand.")).toBeTruthy();
+    expect(within(apps).getByRole("button", { name: "Hide the address for Ledger web" })).toBeTruthy();
+  });
+
   it("makes a key no higher than the person's role and shows it once, never in the store", async () => {
     const made = { token: "egp_secret_value_shown_once", accessToken: { ...TOKENS[0], id: "t3", name: "Desk assistant", role: "admin" } };
     // The server keeps what it made: the console invalidates its list after a create and refetches it, and on a fast

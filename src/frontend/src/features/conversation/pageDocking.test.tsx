@@ -98,4 +98,17 @@ describe("an app's page", () => {
     expect(within(pane).getByRole("button", { name: "Open the conversation again" })).toBeTruthy();
     expect(pane.getAttribute("aria-busy")).not.toBe("true");
   });
+
+  it("has no conversation for an app outside the organisation read, never one named by its slug (the controls sweep)", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/tree": json(TREE),
+      "GET /api/apps/a1": json({ ...APP, scope: "elsewhere/tools/ledger/web" }),
+    });
+    renderWithStore(<AppView appId="a1" />);
+    await screen.findByRole("heading", { level: 1, name: "Ledger web" });
+    expect(screen.queryByRole("heading", { name: /^Talking to/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Talk to web" })).toBeNull();
+  });
 });

@@ -115,12 +115,28 @@ describe("God mode", () => {
     expect(within(card).getByRole("button", { name: "Overdraft limit" }).getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("keeps Save the prices enabled with nothing changed, and says so when sent (the controls sweep)", async () => {
+    const api = stub();
+    renderWithStore(<OperatorView />);
+    await screen.findByLabelText("Margin");
+    const save = screen.getByRole("button", { name: "Save the prices" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(await screen.findByText("These are the prices already: change a figure to set new ones.")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog", { name: "Confirm the new prices" })).toBeNull();
+    expect(api.calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
   it("refuses a margin below one and asks before changing the prices", async () => {
     const api = stub({ "PUT /api/operator/pricing": json({ ...PRICING, pricing: { ...PRICING.pricing, margin: 1.2 }, source: "stored", updatedAt: "2026-11-25T03:00:00Z" }) });
     renderWithStore(<OperatorView />);
     const margin = await screen.findByLabelText("Margin");
     fireEvent.change(margin, { target: { value: "0.9" } });
     expect(screen.getByText(/At least 1.0/)).toBeTruthy();
+    // Off while a figure is wrong, naming the problem beside it as its reason (the controls sweep).
+    const save = screen.getByRole("button", { name: "Save the prices" });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(/At least 1.0/);
     fireEvent.change(margin, { target: { value: "1.2" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the prices" }));
     fireEvent.click(within(screen.getByRole("alertdialog", { name: "Confirm the new prices" })).getByRole("button", { name: "Change the prices" }));

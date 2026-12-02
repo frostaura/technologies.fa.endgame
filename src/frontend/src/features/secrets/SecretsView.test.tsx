@@ -50,6 +50,14 @@ describe("SecretsView", () => {
     expect(screen.queryByRole("region", { name: "Add a secret" })).toBeNull();
   });
 
+  it("leads its trail up to each level's secrets, and from the level shown to that place itself, never to this page (the controls sweep)", async () => {
+    stub(json(LIST));
+    renderWithStore(<SecretsView />);
+    const trail = await screen.findByRole("navigation", { name: "Where you are" });
+    expect(within(trail).getByRole("link", { name: "Acme" }).getAttribute("href")).toBe("/secrets?scope=acme");
+    expect(within(trail).getByRole("link", { name: "Tools" }).getAttribute("href")).toBe("/tree?scope=acme%2Ftools");
+  });
+
   it("says plainly when nothing applies", async () => {
     stub(json({ scope: "acme/tools", effective: [], setBelow: [] }));
     renderWithStore(<SecretsView />);
