@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeNames, readableReply, splitTables } from "./replyModel";
+import { placeNames, plainWords, readableReply, splitTables } from "./replyModel";
 
 describe("a reply's tables (conversation 22)", () => {
   it("cuts a reply into its prose and its tables, each cell its own words, right-aligned columns as figures", () => {
@@ -34,5 +34,17 @@ describe("a reply as a person reads it (real-stack 13, conversation 18)", () => 
   it("lets other code break only after / . _, and leaves fenced code alone", () => {
     expect(readableReply("See `src/Designer.cs`.", names)).toBe("See `src/​Designer.​cs`.");
     expect(readableReply("```\nfrostaura/community\n```", names)).toBe("```\nfrostaura/community\n```");
+  });
+});
+
+describe("words said in the console's own words (real-stack 18)", () => {
+  const tree = {
+    organisation: { slug: "frostaura", name: "FrostAura" },
+    divisions: [{ slug: "community", name: "Community", projects: [{ slug: "book-club", name: "Club reading list", apps: [{ slug: "web", name: "Web" }] }] }],
+  };
+  it("says an app named only 'Web' by its project's name, and never 'the factory'", () => {
+    expect(plainWords("Change Web: let members join a waitlist", tree)).toBe("Change Club reading list: let members join a waitlist");
+    expect(plainWords("I have asked the factory to start.", tree)).toBe("I have asked Endgame's builders to start.");
+    expect(plainWords("It lives at frostaura/community/book-club/web now.", tree)).toBe("It lives at Club reading list now.");
   });
 });

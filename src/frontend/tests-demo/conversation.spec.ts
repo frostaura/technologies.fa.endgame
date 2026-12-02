@@ -792,3 +792,19 @@ test.describe("round eight", () => {
     expect(hits).toEqual([true, true]);
   });
 });
+
+test("an assistant's app names are whole in the side panel, never cut (real-stack 46)", async ({ page }) => {
+  for (const [w, h] of [
+    [1512, 900],
+    [1920, 1080],
+    [375, 812],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(`${SUB}?scenario=quiet&persona=owner&embed=1#/assistants`);
+    await page.waitForFunction(() => !!(window as unknown as { endgameDemo?: unknown }).endgameDemo);
+    await expect(page.locator("[data-address-name]").first()).toBeVisible();
+    const cut = await page.locator("[data-address-name]").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    expect(cut, `${w}: names cut`).toEqual([]);
+    await noSideways(page);
+  }
+});

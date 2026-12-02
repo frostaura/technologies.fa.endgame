@@ -3,7 +3,7 @@ import { Markdown } from "@/components/Markdown";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { cn } from "@/lib/utils";
-import { placeNames, readableReply, splitTables } from "./replyModel";
+import { plainWords, splitTables } from "./replyModel";
 
 /**
  * A reply's words (ARCH-012): its markdown, with every table in it drawn as the house `Table` (ARCH-011) rather than a
@@ -14,8 +14,7 @@ import { placeNames, readableReply, splitTables } from "./replyModel";
 export function ReplyText({ text: said, className }: { text: string; className?: string }) {
   // Places said by their names, code broken only at its joins (real-stack 13, conversation 18).
   const tree = useActiveTree().data;
-  const names = useMemo(() => placeNames(tree), [tree]);
-  const text = useMemo(() => readableReply(said, names), [said, names]);
+  const text = useMemo(() => plainWords(said, tree), [said, tree]);
   const chunks = splitTables(text);
   const box = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLSpanElement>(null);

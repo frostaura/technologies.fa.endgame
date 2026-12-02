@@ -20,6 +20,7 @@ import { TryAgain } from "../runs/TryAgain";
 import { isTerminal } from "../runs/runModel";
 import { useRunStream } from "../runs/useRunStream";
 import { CardApproval } from "./CardApproval";
+import { plainWords } from "./replyModel";
 import { answeredAt, receiptsOf, type Receipt } from "./turnModel";
 import { declinedSentence, deriveWork, partStateLabel, sentenceCase, tallySentence, TASK_ROLE_LABEL, type PartState, type Researcher, type WorkPart, type WorkTask, type WorkView } from "./workModel";
 
@@ -35,13 +36,14 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
   const log = useRunStream(runId);
   const mode = useAppSelector((s) => s.ui.mode);
   const run = useGetRunQuery(runId).data;
+  const tree = useActiveTree().data;
   // One pass over the log per batch of events (the stream stores them every 50 ms), never per event.
   const work = useMemo(() => deriveWork(log.events, mode), [log.events, mode]);
   const status: RunStatus | null = work.run.status ?? run?.status ?? null;
   const done = isTerminal(status);
   const what = kind || (run?.kind === "research" ? "research" : run?.kind ?? "");
   const research = what === "research" || work.researchers.length > 0 || (what === "retry" && run?.kind === "research");
-  const title = run?.title ? sentenceCase(shortRunName(run.title).replace(/^(Build|Research|Change|Conversation|Task): /, "")) : research ? "Research" : "The work";
+  const title = run?.title ? sentenceCase(plainWords(shortRunName(run.title), tree).replace(/^(Build|Research|Change|Conversation|Task): /, "")) : research ? "Research" : "The work";
   const asked = run?.title ? fullRequest(run.title, log.events) : null;
   const estimate = work.run.plannedEstimateCredits ?? work.run.firstEstimateCredits ?? run?.estimateCredits ?? null;
   const spent = done && run ? run.spentCredits : work.run.settledCredits;

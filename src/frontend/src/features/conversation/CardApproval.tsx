@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Hand, MessageCircleQuestion } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -7,10 +7,12 @@ import { Textarea } from "@/components/ui/field";
 import { describeError } from "@/lib/queryState";
 import { TAP } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { useAppSelector } from "@/store";
 import { useAnswerApprovalMutation } from "@/store/api";
 import { answeredText, EXPIRED, EXPIRED_NOTE, type DerivedApproval } from "../runs/runModel";
 import { declineWords } from "./approvalModel";
+import { plainWords } from "./replyModel";
 import { pinFits, pinQuestion, PIN_HEIGHT } from "./approvalPin";
 
 /** A detail longer than this reads as a paragraph: three lines show, the rest a press away. */
@@ -35,7 +37,10 @@ const LONG_QUESTION = 140;
  * the thread's foot, OUTSIDE the thread, which ends above it, so nothing is ever drawn under it; the moment the section
  * comes into sight the bar gives way. It never takes more than 40% of the thread's room (`approvalPin.ts`).
  */
-export function CardApproval({ runId, approval, standalone = false }: { runId: string; approval: DerivedApproval; standalone?: boolean }) {
+export function CardApproval({ runId, approval: asked, standalone = false }: { runId: string; approval: DerivedApproval; standalone?: boolean }) {
+  // Said in the console's words: places by their names, never "Change Web:" or "the factory" (real-stack 18).
+  const tree = useActiveTree().data;
+  const approval = useMemo(() => ({ ...asked, question: plainWords(asked.question, tree) }), [asked, tree]);
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
   const [answer, state] = useAnswerApprovalMutation();
   const [optimistic, setOptimistic] = useState<"approve" | "reject" | null>(null);

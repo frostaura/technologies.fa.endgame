@@ -37,7 +37,7 @@ card inside a page. A page hands it to the shell (`AppShell`'s `talk`, built by
 | A desktop window under 1,200 px (`DRAWER_UNTIL`) | The rail on every page, never stored as open; pressed, the pane opens over the page's right edge as a drawer (`dock` wide) with the page dimmed behind it, closed by Escape, a press on the page or its ×, its focus on the message box — so the page keeps all of its width and no word breaks |
 | Side cards beside a docked pane | In the page column: beside the page from `3xl` (1,600 px), under it two across from 1,024 to 1,599 px; with the pane collapsed, beside it from `lg`. Real pages (app, employee, run, verdict) pass both `aside` and `talk`; the app page's side cards are only "Running" and "Who can open it"; every verdict has the pane (an idea not placed yet talks to the organisation), so verdicts keep one layout |
 | Collapsed | A 3.5 rem rail at the window's edge, the whole rail one press, flush under one border: the avatar, a chat mark, "Talk to {name}" read up the rail, typing dots while a reply is written, the work under way as a live dot and "{n} at work" read up the rail under the name (never a bare digit, clear of both edges), an amber "Needs you" read up it while a question of this conversation waits for an answer, and an unread marker when a reply finished while it was closed |
-| Full width | The page is hidden; header, thread and composer share one column with the same edges — `prose`, widening to `4xl` (56 rem) from `xl` and `5xl` (64 rem) from `3xl` so a wide screen is used (the composer has no gutter of its own: `flush`) — and the work under way is a count in the header below `xl`, never an edge-to-edge strip; from `xl`, always, a panel the pane's whole height at its right edge (`aside`, `aside-wide` from `3xl`, on the ground under a rule) lists who is at work here, the work the conversation started (each a press from its card), the files sent here and things to ask. The page being out of sight, the header's trail names the conversation: the page's own trail — the place the conversation is about — then "Conversation", that place being the way back to the page |
+| Full width | The page is hidden; header, thread and composer share one column with the same edges — `prose`, widening to `4xl` (56 rem) from `xl` — ONE reading column whose right edge the header, the thread's cards (which fill it there), and the composer share (the composer has no gutter of its own: `flush`) — and the work under way is a count in the header below `xl`, never an edge-to-edge strip; from `xl`, always, a panel the pane's whole height at its right edge (`aside`, `aside-wide` from `3xl`, on the ground under a rule) lists who is at work here, the work the conversation started (each a press from its card), the files sent here and things to ask. The page being out of sight, the header's trail names the conversation: the page's own trail — the place the conversation is about — then "Conversation", that place being the way back to the page |
 | Tablet (640–1,023 px) | A drawer from the right (`Sheet side="side"`, `dock` wide), opened from the header's chat icon (on a page with no subject the icon goes home and opens the drawer there); the composer is always on screen. Pages may also place `TalkLauncher` |
 | Phone (and a phone on its side) | The full-screen sheet, from the bottom bar's "Talk" or the page's launcher. Its header is one compact design at every size: the avatar, the level's line, then "Talking to {name}" on one line with the work under way as a count beside it ("2 at work"), at least 56 px (48 on its side), with one close only — the sheet's; the "also happening" strip is that count. Its foot is padded by what an on-screen keyboard covers, read from the visual viewport (`useKeyboardInset`), so the composer stays above the keyboard |
 | A low window (`low:`, under 800 px tall: 1,366×700) | The docked pane's header is one line (the title first, the level's × beside it), the "also happening" strip folds into a count in the header, and the cost line shows while the composer is in use, so a work card can be seen whole. A phone on its side (`short:`): the box and its tools (icons) on one row, the cost line while in use |
@@ -61,13 +61,13 @@ never Approve, which one stray Enter would press (`useWaitingAbove`, `scrollToWa
 per-device convenience, not state.
 
 The **empty state** sits at the thread's foot, by the composer (as the loading placeholders do), and says who answers here and what it can do at this level, then three suggested
-prompts as content-sized chips, built from the scope's real data; never canned filler.
+prompts as content-sized chips, built from the scope's real data (an organisation with nothing in it yet: what it could build first, how to divide it, what researching costs); never canned filler. Where it is taller than the thread it opens on its heading, never with "Ask about …" scrolled away. The "also happening" strip lists only work at the pane's level and beneath it.
 
 ### A turn, in a fixed order
 
 Each message a person sent, then everything its run said and did, always in this order:
 the answerer's name → one steps row ("*n* steps · what they were ▾", ONE line cut with an ellipsis, whole in its
-tooltip, "See how it got there ↗" at its end; a single step is not a fold, more open the list beneath) → the reply (tables as the house `Table`, a card per
+tooltip, "See how it got there" right after it (it opens in this tab: no new-tab arrow); a single step is not a fold, more open the list beneath) → the reply (tables as the house `Table`, a card per
 row below 36 rem: `ReplyText`; a code span one quiet run, never a box per line) → each approval it asked for — waiting, the question
 itself; answered, a **receipt** (what was proposed, Approved/Declined, by whom from
 `approval.answered.byName`, when, the note) → what was said after the answer, in a bubble of its
@@ -106,7 +106,7 @@ above the composer, outside the thread.
   the tray — opens large over the whole window (`Lightbox`), Escape closing only the picture. "+n more" is a quiet link. Uploaded as soon as they are added (`POST /api/conversations/attachments`), sent with
   the message by id. A refused file keeps its chip in its error state, a whole row with its reason in full, so
   several refusals stand together; an image where the answerer reads text only is marked on its
-  chip too. A send (Send or Enter) while one uploads is held — "It sends as soon as the files are added…" — and goes the moment they are.
+  chip too. A send (Send or Enter) while one uploads is held — "It sends as soon as the files are added…" — and goes the moment they are. So is one sent before the message's cost has been read (the pane just opened): never swallowed.
 - **"What it can use here"** (`GET /api/conversations/capabilities`): who answers and how
   strongly it thinks; the tools it may use, in the hire page's plain names; the work it can start
   here; the skills the builders here load; the platform services the apps here have; web search as
@@ -151,10 +151,15 @@ under the plan (`CardApproval`): the question, three lines of what approving doe
 same growing box), Approve, Decline, and what declining does, said once — the approval's own "If you decline, …" sentence where
 it has one (`declineWords`). The conversation's own checkpoints, standing alone in the thread, are the
 same section in a card headed like a work card (its mark, "A question", "Waiting for you"). In a card the section is in the
-card's flow; nothing large is pinned: while its Approve and Decline are below what can be seen, a ONE-ROW bar (the question,
-Approve, Decline; 56 px) is held at the thread's foot inside the card, only while the card's head is clear above it and the
-bar is at most 40% of the thread, and the thread keeps that room at its foot for focus (`approvalPin.ts`); an answer given there stays on the card as a receipt
-(Approved or Declined, by you, when, the note). A finished card folds its plan to the header and track (its
+card's flow, and exactly ONE Approve is in sight at a time: while the section's Approve and Decline are out of sight below,
+a bar (Approve, Decline; the question beside them only while the section's own question is out of sight too, two lines at
+most, cut only at a whole word; else "Your answer") is docked at the thread's foot OUTSIDE the thread (`[data-pin-slot]`),
+which ends above it, so nothing is drawn under it; it gives way the moment the section's own buttons would be in sight, on
+one line measured from where the thread ends without it, so it never flickers, and is at most 40% of the thread's room; the
+thread's foot keeps a bar's height of padding while an answer is wanted (`approvalPin.ts`). An answer given there brings
+the card's head into view and stays on the card as a receipt (Approved or Declined, by you, when, the note). A plan a person
+declined ends neutral — the tag "Declined", one plain sentence, the note said once in the receipt, no red callout and no
+retry button on the card (the whole run offers it). A finished card folds its plan to the header and track (its
 Show/Hide toggle in the same place open or folded), then **one outcome**: the sentence — a failure as a
 titled callout naming the part that did not pass (a part whose check needs a look in amber, never as a failure) — then Open {app} / Read the verdict / Try again at
 natural width and the link "See the whole run", the same on every card; the cost is the meter's. Other work at the level sits in the "also happening" strip, not in the thread.

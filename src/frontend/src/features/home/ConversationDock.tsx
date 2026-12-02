@@ -37,6 +37,8 @@ import { answerWaiting, scrollToWaiting, useWaitingAbove } from "../conversation
 import { WorkCard } from "../conversation/WorkCard";
 import { CardApproval } from "../conversation/CardApproval";
 import { ReplyText } from "../conversation/ReplyText";
+import { plainWords } from "../conversation/replyModel";
+import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { deriveWork } from "../conversation/workModel";
 
 /** What "@" carried here from another page: the words, so they are not lost on the way (ARCH-012). */
@@ -909,6 +911,7 @@ function Bubble({ lines, live }: { lines: SaidLine[]; live: boolean }) {
 
 /** An approval the turn asked for, once answered: what was proposed, the answer, by whom and when, and the note. */
 function ReceiptRow({ receipt }: { receipt: Receipt }) {
+  const tree = useActiveTree().data;
   const when = answeredAt(receipt.at);
   const word = receipt.answer === "approved" ? "Approved" : receipt.answer === "rejected" ? "Declined" : "No longer waiting";
   return (
@@ -917,7 +920,7 @@ function ReceiptRow({ receipt }: { receipt: Receipt }) {
         {receipt.answer === "approved" ? <Check className="size-3.5" strokeWidth={3} /> : <X className="size-3.5" strokeWidth={3} />}
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="line-clamp-2 text-ink-body">{receipt.question}</p>
+        <p className="line-clamp-2 text-ink-body">{plainWords(receipt.question, tree)}</p>
         <p className="text-xs text-ink-muted">
           <span className="font-semibold text-ink">{word}</span>
           {receipt.by && ` by ${receipt.by}`}
