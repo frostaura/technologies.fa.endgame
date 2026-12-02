@@ -265,7 +265,9 @@ The step's number hangs at a corner of the ring, by one rule (`markerPlaces`, `m
 top-left corner, else beside it, else on the corner itself (half outside the line, over the ring's
 own padding), then the same three at the top-right, bottom-left and bottom-right corners — the first
 with 6 px of clear ground round it (off words, controls and the console's edge), then the first with
-a hair's room, then the one it covers least. It never goes inside the ring and never wanders along
+a hair's room; where none outside is clear, the ring's own corner on empty ground, kept to the ringed row's own edge in a
+list of rows set edge to edge (a phone's pages for a level), then over or under a corner slid out to the frame's edge (a
+phone's cost line under the composer's tools); only then the one it covers least. It never goes inside the ring and never wanders along
 an edge; it is bounded by the screen the console shows (the window less its bars), not by a card that
 clips its own overflow. Ring and number are placed in the same frame and neither is eased, so they
 move as one while the console scrolls (visual review 8, frame #2, #3, #5); a ring cut to a sliver

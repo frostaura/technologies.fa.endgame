@@ -271,6 +271,8 @@ export const layout = {
     /** The conversation pane docked at the right: narrow, wide, and collapsed to a rail (ARCH-012). */
     dock: "26rem",
     "dock-wide": "34rem",
+    /** The wide pane on a very wide screen (the `4xl` tier, 2,000 px up): it scales with the window, about 30% of it, never past 720 px. */
+    "dock-xwide": "min(30vw, 45rem)",
     "dock-rail": "3.5rem",
     form: "40rem",
     /** A page that is one message (`Welcome`: a first run, no role yet), centred at a reading width. */

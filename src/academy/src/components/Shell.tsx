@@ -111,7 +111,8 @@ export function Shell({ children, operator = false, player = false }: { children
       </Sheet>
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">{children}</main>
       {/* The player fills the window under the header on a wide screen; its footer would only be scrolled to by accident. */}
-      <footer className={`border-t bg-ground ${player ? "split:hidden short:block" : ""}`} data-print="hide">
+      {/* A lesson's fixed controls on a phone or tablet: their room is the footer's padding (`--pager-room`), in its grey. */}
+      <footer className={`border-t bg-ground ${player ? "split:hidden short:block" : ""}`} style={{ paddingBottom: "var(--pager-room, 0px)" }} data-print="hide">
         {/* The brand line and the links share one top edge; on a narrow screen the links are a tidy two-column list. */}
         <div className={`${ui.container} flex flex-col gap-4 py-6 text-sm text-ink-muted lg:flex-row lg:items-start lg:justify-between lg:gap-10`}>
           <span className="flex min-h-touch items-center gap-2"><Mark className="h-5 w-5" /> The Endgame Academy, built from the product's own flow documents.</span>

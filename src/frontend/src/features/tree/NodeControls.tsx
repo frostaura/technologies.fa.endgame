@@ -117,7 +117,12 @@ export function ArchiveNode({ level, id, name, archived, published, tree, onArch
  * Deletes a node with nothing attached. The control plane refuses one with children, work or credit
  * history (409) and says so, in plain words in normal mode, with archiving offered instead.
  */
-export function DeleteNode({ level, id, name, tree, onDeleted, holds = null }: { level: ManagedLevel; id: string; name: string; tree: TreeArg; onDeleted: () => void; holds?: string | null }) {
+/**
+ * `keptBecause`: the control plane's own words for why it cannot be deleted now (`deletable` false), the one answer Manage and an
+ * app's page read; where it is not given, the console's reading of what it holds (`holds`) says it.
+ */
+export function DeleteNode({ level, id, name, tree, onDeleted, holds = null, keptBecause = null }: { level: ManagedLevel; id: string; name: string; tree: TreeArg; onDeleted: () => void; holds?: string | null; keptBecause?: string | null }) {
+  const whyNot = keptBecause ?? (holds ? `Only an empty ${word(level)} can be deleted, and ${name} holds ${holds}. Archive it instead to stop it being served.` : null);
   const [remove, state] = useDeleteNodeMutation();
   const [update, archiving] = useUpdateNodeMutation();
   const [confirming, setConfirming] = useState(false);
@@ -150,12 +155,12 @@ export function DeleteNode({ level, id, name, tree, onDeleted, holds = null }: {
         Offered only where it can apply (console-desktop 6 #11): a part that still holds something cannot be deleted, so the
         control is off and says why beside it. The control stays in place while its confirmation asks (#10).
       */}
-      <Button size="sm" variant="danger-outline" className="self-start" aria-expanded={confirming} aria-describedby={holds ? `${id}-why-not` : undefined} disabled={state.isLoading || holds !== null} onClick={() => setConfirming((x) => !x)}>
+      <Button size="sm" variant="danger-outline" className="self-start" aria-expanded={confirming} aria-describedby={whyNot ? `${id}-why-not` : undefined} disabled={state.isLoading || whyNot !== null} onClick={() => setConfirming((x) => !x)}>
         Delete {name}
       </Button>
-      {holds && (
+      {whyNot && (
         <p id={`${id}-why-not`} className="max-w-prose text-sm text-ink-muted">
-          Only an empty {word(level)} can be deleted, and {name} holds {holds}. Archive it instead to stop it being served.
+          {whyNot}
         </p>
       )}
       {confirming && (

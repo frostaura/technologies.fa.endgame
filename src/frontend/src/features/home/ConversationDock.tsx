@@ -14,15 +14,17 @@ import { TAP } from "@/lib/touch";
 import { ARRIVAL, useFollowLatest } from "@/lib/useFollowLatest";
 import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store";
+import { busyHere, type Busy } from "./busyModel";
+import { CollapsedRail, TypingDots } from "./CollapsedRail";
 import { useControlRunMutation, useEstimateMessageQuery, useGetConversationCapabilitiesQuery, useGetConversationQuery, useGetMeQuery, useGetRunQuery, useStartConversationMutation } from "@/store/api";
 import type { ConversationAttachment, MessageNarrowing, Tree } from "@/store/types";
+import { placeLine, TRAIL_SEPARATOR } from "@/features/shell/crumbs";
 import { conversationKey, messageQueued, messageSettled, selected, type ChatMessage, type Selection } from "@/store/uiSlice";
 import { isTerminal } from "../runs/runModel";
 import { shortRunName } from "../runs/runHeading";
 import { sentenceCase } from "../conversation/workModel";
 import { useRunStream } from "../runs/useRunStream";
 import { distinctReplies, noticesToShow, withoutClosingRepeats } from "./conversationModel";
-import { activeWork, activityLine } from "./treeModel";
 import { ShellTalkContext, useInSheet } from "../shell/talkContext";
 import { SentAttachments } from "../conversation/AttachmentChips";
 import { Composer } from "../conversation/Composer";
@@ -246,7 +248,7 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
         {full && <FullWidthOutline asked={[...earlier.flatMap((t) => (t.owner ? [{ text: t.owner.text, at: t.owner.at }] : [])), ...messages.map((m) => ({ text: m.text, at: null }))]} />}
         {/* The conversation's own column; full width on a wide window, the panel beside it runs the pane's height (conversation 1). */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <PaneHeader selection={selection} name={name} inSheet={inSheet} onEmployeePage={onEmployeePage} busy={busy} onGo={go} full={full} quiet={earlier.length > 0 || messages.length > 0} />
+        <PaneHeader tree={tree} selection={selection} name={name} inSheet={inSheet} onEmployeePage={onEmployeePage} busy={busy} onGo={go} full={full} quiet={earlier.length > 0 || messages.length > 0} />
 
         <div data-pane-column="" className={cn("flex min-h-0 min-w-0 flex-1 flex-col", full && cn("mx-auto w-full px-4 xl:px-0", FULL_COLUMN, FULL_CARDS))}>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -557,14 +559,6 @@ function dayChange(before: string | null, at: string | null): string | null {
   return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 }
 
-interface Busy {
-  id: string;
-  name: string;
-  line: string;
-  /** Their run waits on a person's yes: an amber, still dot rather than the pulsing one of work under way (conversation #28). */
-  waiting: boolean;
-}
-
 /** A row's dot in the "at work" lists: pulsing in the accent while at work, still and amber while waiting for you. */
 function BusyDot({ waiting, pulse = true, className }: { waiting: boolean; pulse?: boolean; className?: string }) {
   return (
@@ -576,29 +570,6 @@ function BusyDot({ waiting, pulse = true, className }: { waiting: boolean; pulse
   );
 }
 
-/** Who is at work at this level, each in a sentence that says what they are doing in the right verb. */
-function busyHere(tree: Tree, selection: Selection): Busy[] {
-  const roles = new Map<string, string | null>();
-  const visit = (workers: { id: string; standing: string | null }[]) => workers.forEach((w) => roles.set(w.id, w.standing));
-  visit(tree.organisation?.workers ?? []);
-  for (const d of tree.divisions) {
-    visit(d.workers);
-    for (const p of d.projects) {
-      visit(p.workers);
-      for (const a of p.apps) visit(a.workers);
-    }
-  }
-  // Only the work at this level and beneath it: an app's pane never says what someone elsewhere is doing (console-desktop 23).
-  const here = new Set(contentsOf(tree, selection.scope).employees.map((e) => e.worker.id));
-  return activeWork(tree)
-    .filter((w) => (selection.employeeId ? w.id === selection.employeeId : here.has(w.id)))
-    .map((w) => {
-      // The security reviewer reviews whatever the work is: never "is building" (finding 13).
-      const reviewing = roles.get(w.id) === "security-reviewer";
-      const subject = w.activity.replace(/^[A-Za-z ]+:\s+/, "");
-      return { id: w.id, name: w.name, waiting: w.waiting, line: reviewing && !w.waiting ? `${w.name} is reviewing: ${subject}` : activityLine(w.name, w.activity) };
-    });
-}
 
 /** The levels above the one being talked to, each a way back up, and the level itself. */
 function scopeCrumbs(selection: Selection): { label: string; selection: Selection }[] {
@@ -631,7 +602,7 @@ function levelWay(selection: Selection): { label: string; selection: Selection }
  * beside the title, opened in the one popover (never a band of its own over the thread). In a phone's or a tablet's sheet
  * it is one compact design at every size, with one close only, the sheet's (conversation 11).
  */
-function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full, quiet }: { selection: Selection; name: string; inSheet: boolean; onEmployeePage: boolean; busy: Busy[]; onGo: (s: Selection) => void; full: boolean; quiet: boolean }) {
+function PaneHeader({ tree, selection, name, inSheet, onEmployeePage, busy, onGo, full, quiet }: { tree: Tree; selection: Selection; name: string; inSheet: boolean; onEmployeePage: boolean; busy: Busy[]; onGo: (s: Selection) => void; full: boolean; quiet: boolean }) {
   const dock = useDockLayout();
   const hint =
     selection.kind === "organisation"
@@ -641,7 +612,7 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
         : selection.kind === "employee"
           ? `Only ${name} hears and answers this.`
           : `About ${name} and everything in it.`;
-  const level = <LevelLine selection={selection} onGo={onGo} className={inSheet ? "short:hidden" : "low:hidden"} />;
+  const level = <LevelLine tree={tree} selection={selection} onGo={onGo} className={inSheet ? "short:hidden" : "low:hidden"} />;
   // An employee talked to away from their own page: their name in the title is their record, one press away.
   const record = selection.kind === "employee" && selection.employeeId && !onEmployeePage ? paths.employee(selection.employeeId) : null;
   const title = (
@@ -729,17 +700,21 @@ function PaneHeader({ selection, name, inSheet, onEmployeePage, busy, onGo, full
  * organisation talks to the whole organisation again). The nearest level keeps its name whole; the levels between give
  * way first, cut with an ellipsis, the full way up in the line's tooltip. No bare × sits in it.
  */
-function LevelLine({ selection, onGo, className }: { selection: Selection; onGo: (s: Selection) => void; className?: string }) {
+function LevelLine({ tree, selection, onGo, className }: { tree: Tree; selection: Selection; onGo: (s: Selection) => void; className?: string }) {
   const way = levelWay(selection);
+  // The whole way up said as every line beside the trail says a place (`placeLine`, ARCH-011's trail): the same levels from the
+  // organisation, the trail's separator, a place named like its parent once (console-desktop 8 #14).
+  const up = selection.kind === "employee" ? selection.scope : selection.scope.split("/").slice(0, -1).join("/");
+  const line = placeLine(tree, up);
   return (
-    <nav aria-label="What this conversation is about" className={cn("flex min-h-5 min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-xs text-ink-muted", className)} data-level="" title={way.map((c) => c.label).join(" / ") || undefined}>
+    <nav aria-label="What this conversation is about" className={cn("flex min-h-5 min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-xs text-ink-muted", className)} data-level="" data-place-line={line || undefined} title={line || undefined}>
       <span className="shrink-0 text-eyebrow font-semibold uppercase">{LEVEL[selection.kind]}</span>
       {way.length > 0 && <span aria-hidden className="shrink-0">·</span>}
       {way.map((c, i) => (
         <span key={c.selection.scope} className={cn("flex min-w-0 items-center gap-1.5", i === way.length - 1 && way.length > 1 ? "min-w-24 shrink" : i === 0 ? "min-w-16 shrink" : "min-w-8 shrink")}>
           {i > 0 && (
             <span aria-hidden className="shrink-0">
-              /
+              {TRAIL_SEPARATOR}
             </span>
           )}
           <button
@@ -804,61 +779,6 @@ function BusyCount({ busy, compact = false }: { busy: Busy[]; compact?: boolean 
         </ul>
       </Popover>
     </div>
-  );
-}
-
-/**
- * The pane collapsed to its rail: one press anywhere on it opens the conversation. It runs the window's height flush, under
- * one border (conversation 4): who it is, a chat mark, its name read up the rail, typing dots while a reply is written,
- * the number at work here as a badge under the name, and a marker when a reply arrived while it was closed.
- */
-function CollapsedRail({ selection, name, live, busy, runIds, onOpen }: { selection: Selection; name: string; live: boolean; busy: number; runIds: string[]; onOpen: () => void }) {
-  const [unread, setUnread] = useState(false);
-  const waiting = useAppSelector((s) => answerWaiting(s.runs, runIds));
-  const was = useRef(live);
-  useEffect(() => {
-    // A reply that finished while the pane was closed is news.
-    if (was.current && !live) setUnread(true);
-    was.current = live;
-  }, [live]);
-  return (
-    <section aria-label="Conversation" data-variant="collapsed" className="flex h-full flex-col">
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`Open the conversation with ${name}${waiting ? ": an answer is waiting for you" : unread ? ": a new reply" : ""}${busy > 0 ? `, ${busy} at work here` : ""}`}
-        title={`Talk to ${name}`}
-        // Pressable all over: a hover tint that reads against the white rail, as the thread's suggestion rows do (conversation 32).
-        className="flex h-full w-full flex-col items-center gap-3 py-4 text-ink-muted transition-colors hover:bg-primary-tint hover:text-ink motion-reduce:transition-none"
-      >
-        <span className="relative">
-          <Avatar name={name} seed={selection.employeeId ?? selection.scope} size="sm" shape={selection.kind === "employee" ? "round" : "square"} />
-          {unread && <span data-unread="" className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-surface bg-primary" />}
-        </span>
-        <MessageCircle aria-hidden className="size-5 text-primary" />
-        {waiting && (
-          // An answer waits: said on the rail in the waiting tone, read up it like the name (conversation 5).
-          <span data-rail-waiting="" title="An answer is waiting for you" className="flex flex-col items-center gap-1.5 text-warn-text">
-            <span aria-hidden className="size-2 rounded-full bg-warn" />
-            <span className="text-vertical whitespace-nowrap text-xs font-semibold">Needs you</span>
-          </span>
-        )}
-        <span className="text-vertical max-h-64 truncate text-sm font-semibold text-ink">Talk to {name}</span>
-        {live && (
-          <span className="flex flex-col items-center gap-1 text-xs" role="img" aria-label="A reply is being written">
-            <TypingDots />
-          </span>
-        )}
-        {busy > 0 && (
-          // The work under way, said as such: a live dot, the count and "at work" under it — never a bare digit (conversation 8).
-          // Read up the rail like the name, clear of both its edges (conversation 4, console-desktop 12).
-          <span data-rail-busy="" title={`${busy} at work here`} className="flex flex-col items-center gap-1.5 text-primary-hover">
-            <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
-            <span className="text-vertical whitespace-nowrap text-xs font-semibold tabular-nums">{busy} at work</span>
-          </span>
-        )}
-      </button>
-    </section>
   );
 }
 
@@ -1331,16 +1251,6 @@ function StoppedMark({ onRetry }: { onRetry?: () => void }) {
         </>
       )}
     </p>
-  );
-}
-
-export function TypingDots({ label }: { label?: string }) {
-  return (
-    <span aria-hidden={label ? undefined : true} role={label ? "status" : undefined} aria-label={label} className="flex gap-1">
-      <span className="size-1.5 animate-bob rounded-full bg-primary motion-reduce:animate-none" />
-      <span className="size-1.5 animate-bob rounded-full bg-primary animate-delay-1 motion-reduce:animate-none" />
-      <span className="size-1.5 animate-bob rounded-full bg-primary animate-delay-2 motion-reduce:animate-none" />
-    </span>
   );
 }
 

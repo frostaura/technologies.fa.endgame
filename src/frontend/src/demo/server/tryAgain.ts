@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/format";
 import type { Idea, RetryEstimate, Run, TryAgainOffer } from "@/store/types";
 import { append } from "./engine";
 import { clampWords, conflict, invalid, problem, Refusal } from "./http";
@@ -66,7 +67,19 @@ export function runView(world: World, r: DemoRun): Run {
     detail: text(finished.detail),
     firstEstimateCredits: first ? (first.payload.credits as number) : null,
     planEstimateCredits: plan ? (plan.payload.credits as number) : null,
+    stopped: stoppedView(r.run),
   };
+}
+
+/** `StoppedView.Of`: how far a run that stopped before finishing got, as the page shows its figures (real-stack 8, #15). */
+export function stoppedView(run: Run): Run["stopped"] {
+  if (run.status !== "failed" && run.status !== "cancelled") return null;
+  const how = run.status === "cancelled" ? "cancelled" : run.budgetExhausted ? "budget" : "failed";
+  const figure = formatNumber(run.spentCredits);
+  const opening = how === "cancelled" ? "Cancelled after" : how === "budget" ? "Stopped when the budget ran out, after" : "Stopped after";
+  const estimate = run.estimateCredits;
+  const against = estimate !== null ? ` (estimate ${formatNumber(estimate)})` : "";
+  return { how, spentCredits: run.spentCredits, estimateCredits: estimate, overEstimate: estimate !== null && run.spentCredits > estimate, words: `${opening} ${figure} ${figure === "1" ? "credit" : "credits"}${against}` };
 }
 
 /** The idea as `ReadModels.IdeaAsync` reads it: research that stopped reads "failed", with the offer to try again. */

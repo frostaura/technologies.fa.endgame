@@ -206,9 +206,17 @@ function NodePanel({
               {node.archived ? <Badge tone="neutral">Archived</Badge> : <Badge tone="good">Active</Badge>}
             </span>
             <h2 className="break-words font-display text-2xl font-semibold">{node.name}</h2>
-            <span className="text-sm text-ink-muted">
-              Its address: <AddressPath path={node.scope} />
-            </span>
+            {/* Where people open an app, never the slug path it is filed under (real-stack 8 #35); a division or a project is not
+                opened at an address of its own, so it shows none. */}
+            {node.level === "app" && node.address ? (
+              <span className="text-sm text-ink-muted">
+                Its address: <AddressPath path={node.address} />
+              </span>
+            ) : node.level === "organisation" ? (
+              <span className="text-sm text-ink-muted">
+                Its address: <AddressPath path={node.scope} />
+              </span>
+            ) : null}
             {technical && <code className="break-all font-mono text-xs text-ink-muted">{node.id}</code>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -296,6 +304,8 @@ function NodePanel({
                   name={node.name}
                   tree={tree}
                   holds={child && children.length > 0 ? `${children.length} ${children.length === 1 ? child : plural(child)}` : null}
+                  deletable={node.deletable}
+                  keptBecause={node.keptBecause}
                   onDeleted={() => onSelect(node.parent ?? node.scope)}
                 />
               ) : (
@@ -337,12 +347,15 @@ const article = (word: string) => (word === "app" || word === "organisation" ? "
 const plural = (level: ManagedLevel) => `${level}s`;
 
 /**
- * Delete, as Manage offers it: for an app, the same rule and words as the app's own page — the control plane's `deletable`
- * and what the app holds (`appHolds`) — so the two pages never disagree on whether it can go (console-small 8 #19,
- * real-stack 8 #34). Other levels go by what they hold here until the tree carries `deletable` for them too.
+ * Delete, as Manage offers it: at every level the control plane's own answer — the tree's `deletable` and `keptBecause`, the
+ * same answer an app's page reads — so the two pages never disagree on whether it can go (console-small 8 #19, real-stack 8
+ * #34). From an older control plane that sends neither, an app goes by its page's reading (`appHolds`) and the other levels
+ * by what they hold here.
  */
-function ManagedDelete(props: { level: ManagedLevel; id: string; name: string; tree: TreeArg; holds: string | null; onDeleted: () => void }) {
-  const app = useGetAppQuery(props.id, { skip: props.level !== "app" });
+function ManagedDelete(props: { level: ManagedLevel; id: string; name: string; tree: TreeArg; holds: string | null; deletable?: boolean | null; keptBecause?: string | null; onDeleted: () => void }) {
+  const told = typeof props.deletable === "boolean";
+  const app = useGetAppQuery(props.id, { skip: props.level !== "app" || told });
+  if (told) return <DeleteNode {...props} holds={null} keptBecause={props.deletable ? null : (props.keptBecause ?? `Only an empty ${props.level} can be deleted. Archive it instead.`)} />;
   const holds = props.level === "app" ? (app.data ? appHolds(app.data) : "its work and credit history") : props.holds;
   return <DeleteNode {...props} holds={holds} />;
 }

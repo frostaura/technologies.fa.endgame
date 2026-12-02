@@ -439,7 +439,9 @@ export function Composer(p: ComposerProps) {
           className={cn("block min-h-8 w-full min-w-0 resize-none touch:min-h-touch bg-transparent p-0 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0", p.inSheet ? "max-h-composer-sheet" : "max-h-composer")}
         />
         </div>
-        <div className="flex items-center gap-0.5 px-2 pb-2 short:shrink-0 short:pb-1.5">
+        {/* In a phone's sheet the tools start a little further in, under the box's words, so the cost line's ring has its
+            corner clear of "Attach" for the academy's number (academy allow-list, round nine). */}
+        <div className={cn("flex items-center gap-0.5 pb-2 short:shrink-0 short:pb-1.5", p.inSheet ? "pl-3 pr-2" : "px-2")}>
           <input
             ref={fileInput}
             type="file"

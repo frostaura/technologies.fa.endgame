@@ -11,6 +11,7 @@ import { sentence } from "../content/text.ts";
 import type { ScriptStep } from "../content/scripts.ts";
 import { printedWidthMm } from "../theme/tokens.ts";
 import { ui } from "../components/ui.ts";
+import { Glyphs } from "../components/InfoGlyph.tsx";
 
 /** The page numbers each flow landed on, set by `tools/render-pdf.ts` on its second pass (`window.__pages`). */
 function pagesOf(): Record<string, number> {
@@ -47,26 +48,6 @@ function Shot({ pic, alt, step }: { pic: Paper; alt: string; step: string }) {
       data-css-width={pic.width ?? 0}
     />
   );
-}
-
-/**
- * "ℹ" as terminal output prints it: no monospace face carries the glyph, and Chromium drew it from a serif fallback as a
- * bold "i" (round eight, academy, second pass 38). On paper it is drawn — an "i" in a ring, in the line's own colour.
- */
-function InfoGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" className="inline-block h-3 w-3 align-middle" role="img" aria-label="ℹ">
-      <circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M8 7v4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="8" cy="4.6" r="1" fill="currentColor" />
-    </svg>
-  );
-}
-
-/** A run of code with every "ℹ" drawn (`InfoGlyph`). */
-function Glyphs({ text }: { text: string }) {
-  if (!text.includes("ℹ")) return <>{text}</>;
-  return <>{text.split("ℹ").flatMap((part, i) => (i ? [<InfoGlyph key={`g${i}`} />, part] : [part]))}</>;
 }
 
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));

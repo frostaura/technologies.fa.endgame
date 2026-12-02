@@ -522,6 +522,9 @@ function judged(o: Pick<Pipeline, "requirements">, item: Part, unmet: { id: stri
     });
 }
 
+/** `RunOptions.MaxRepairRounds`: how many repair rounds a part is allowed ("Sent back for repair, round 2 of 3"). */
+const REPAIR_ROUNDS = 3;
+
 /** `BuildWorkflow.CheckDone`: a check task's own line says only that it is finished; the judgement beside it says how. */
 function checkDone(item: Part, passed: boolean, round: number, last: boolean): string {
   const of = `The check of “${item.text.replace(/\.$/, "")}”${round === 0 ? "" : ` after repair ${round}`} is finished`;
@@ -540,11 +543,18 @@ function checkTask(s: Script, run: DemoRun, projectPath: string, qa: Pipeline["q
   });
   s.event("task.created", { taskId: id, title });
   s.event("task.claimed", { taskId: id, employeeId: qa.id, holder: qa.name, holderKind: "employee", summary: title });
-  return (passed: boolean, last = false) => {
-    s.event("task.done", { taskId: id, summary: checkDone(item, passed, round, last) });
+  return (passed: boolean, last = false, noRepair = "Did not pass, with no repair rounds left") => {
+    // `RunStepWords`: a check that did not pass is finished as failed, never "done", with its outcome and a short step line;
+    // one that passed says "Checked — passed". Every check carries its part, round and rounds (real-stack review 8, #16, #17).
+    const said = { taskId: id, summary: checkDone(item, passed, round, last), part: item.id, round, rounds: REPAIR_ROUNDS };
+    if (passed) s.event("task.done", { ...said, step: "Checked — passed" });
+    else {
+      const step = last ? noRepair : `Sent back for repair, round ${round + 1} of ${REPAIR_ROUNDS}`;
+      s.event("task.failed", { ...said, outcome: last ? "did-not-pass" : "sent-back", step, reason: step });
+    }
     s.effect((w) => {
       const t = w.tasks.find((x) => x.id === id);
-      if (t) Object.assign(t, { status: "done", holderRunId: null, holderEmployeeId: null, updatedAt: new Date().toISOString() });
+      if (t) Object.assign(t, { status: passed ? "done" : "failed", holderRunId: null, holderEmployeeId: null, updatedAt: new Date().toISOString() });
       return ["Tasks"];
     });
   };
@@ -793,14 +803,14 @@ function pipeline(s: Script, world: World, run: DemoRun, o: Pipeline) {
         const what = item.text.replace(/\.$/, "");
         if (look) {
           const reading = "run of the page’s own tests";
-          s.event("evaluation.failed", { item: item.id, text: item.text, tier: "build-t1", round: 1, requirements: judged(o, item, unmet && { ...unmet, evidence: "The checker found it working in the running app; the page's own tests still fail the same way." }), failing: unmetId ? [`${unmetId}:not-met`] : ["item:faults"], faults: [fault.fault], evidence: "The checker found it working in the running app; the page's own tests still fail the same way.", final: true, needsLook: true, trigger: { kind: "tests", tests: ["web/src/bookings/BookingPage.test.tsx > shows the waiting list"] }, summary: `Not sent back for repair: the check needs a look. The checker found it working, the factory's own ${reading} disagreed twice, and the repair between found nothing in the app to change, so nothing in it was shown not to work: ${what}.` });
-          finishRecheck(false, true);
-          s.event("task.failed", { taskId, reason: `Stopped: the check needs a look. The checker found it working, the factory's own ${reading} disagreed twice, and the repair between found nothing in the app to change, so it was not sent to another repair. ${what}.` });
+          s.event("evaluation.failed", { item: item.id, text: item.text, tier: "build-t1", round: 1, requirements: judged(o, item, unmet && { ...unmet, evidence: "The checker found it working in the running app; the page's own tests still fail the same way." }), failing: unmetId ? [`${unmetId}:not-met`] : ["item:faults"], faults: [fault.fault], evidence: "The checker found it working in the running app; the page's own tests still fail the same way.", final: true, needsLook: true, trigger: { kind: "tests", tests: ["web/src/bookings/BookingPage.test.tsx > shows the waiting list"] }, summary: `Not sent back for repair: the check needs a look. The checker found it working, Endgame's own ${reading} disagreed twice, and the repair between found nothing in the app to change, so nothing in it was shown not to work: ${what}.` });
+          finishRecheck(false, true, "Not sent for repair: the check needs a look");
+          s.event("task.failed", { taskId, reason: `Stopped: the check needs a look. The checker found it working, Endgame's own ${reading} disagreed twice, and the repair between found nothing in the app to change, so it was not sent to another repair. ${what}.` });
           s.effect((w, r) => {
             const t = w.tasks.find((x) => x.id === taskId);
             if (t) t.status = "failed";
             setStage(w, projectPath, prefix === "change" ? "live" : "paused", prefix === "change" ? null : "The build stopped: a part's check needs a look.");
-            stop(w, r, `"${what}" was stopped because the check needs a look: the checker who used the app found it working, the factory’s own run of the page’s own tests disagreed twice, and the repair between found nothing in the app to change. Nothing in it was shown not to work, so it was not sent to another repair on a stronger model, and the app was not ${prefix === "change" ? "changed" : "published"}. Technical mode shows the calls the check read. Its work so far is saved and the repair was not charged; “Try again” carries on from it.`, `'${item.detail}' stopped before another repair round: the check needs a look.`);
+            stop(w, r, `"${what}" was stopped because the check needs a look: the checker who used the app found it working, Endgame’s own run of the page’s own tests disagreed twice, and the repair between found nothing in the app to change. Nothing in it was shown not to work, so it was not sent to another repair on a stronger model, and the app was not ${prefix === "change" ? "changed" : "published"}. Technical mode shows the calls the check read. Its work so far is saved and the repair was not charged; “Try again” carries on from it.`, `'${item.detail}' stopped before another repair round: the check needs a look.`);
             return ["Tasks", "Tree", "App", "Run", "Idea"];
           }, `${prefix}:failed`);
           failed = true;
@@ -1289,7 +1299,7 @@ defineScript("conversation", (world, run) => {
     const request = text.replace(/^(please|can you|could you|could we)\s+/i, "").trim();
     const target = atApp ? scope : (world.apps.find((a) => a.path.startsWith(`${scope}/`) && lower.includes(a.name.toLowerCase()))?.path ?? scope);
     const name = appAt(world, target)?.name ?? node(world, target)?.name ?? "the app";
-    said([`I can ask the factory to change ${appAt(world, target)?.name ?? "the app"}: a plan for it first, then each part built and checked in the running app, and everything it does now checked again before the new version goes out. It needs your yes.`]);
+    said([`I can ask Endgame’s builders to change ${appAt(world, target)?.name ?? "the app"}: a plan for it first, then each part built and checked in the running app, and everything it does now checked again before the new version goes out. It needs your yes.`]);
     // `ChangeAppTool.ApprovalTitle`: the app by its name, the owner's own words quoted, no "?" after them (`AgentLoop.Question`).
     s.approval({ title: `Change ${name}: ${ownerWords(request)}`, detail: `Approving starts this change to ${name}: its estimate is shown first, then a plan, the change built and checked in the running app, and a new version. If you decline, nothing changes.`, technical: `change_app: ${target}: ${request}. No rule allows change_app here. Checkpoint: change_app.`, onApprove: { kind: "change-app", scope: target, request }, onDecline: "continues" }, "conversation:approval");
     afterAnswer({ started: "The change has started. Its estimate is shown first in its own work, then the plan, each part as it is built and checked, and the new version.", declined: "Understood — I have not asked for the change. Nothing about the app has changed.", refused: (why) => `The change could not be started: ${why} Nothing about the app has changed.` });

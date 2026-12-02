@@ -114,6 +114,11 @@ export interface TreeApp {
   notBuilt?: NotBuilt | null;
   /** The app's own status: draft, building, running, sleeping, stopped, failed or archived. */
   status?: string | null;
+  /** Whether `DELETE` would succeed now (one trial delete, rolled back), and why not in words: Manage and the app's page read one answer. */
+  deletable?: boolean | null;
+  keptBecause?: string | null;
+  /** Where people open it, never the slug path it is filed under (real-stack 8 #35). */
+  address?: string | null;
 }
 
 export interface ProjectProgress {
@@ -146,6 +151,9 @@ export interface TreeProject {
   archived?: boolean;
   /** Its build stopped before anything was published; `stage` is "not-built". */
   notBuilt?: NotBuilt | null;
+  /** Whether `DELETE` would succeed now (one trial delete, rolled back), and why not in words: Manage and the app's page read one answer. */
+  deletable?: boolean | null;
+  keptBecause?: string | null;
 }
 
 export interface TreeDivision {
@@ -159,6 +167,9 @@ export interface TreeDivision {
   role?: MemberRole | null;
   /** Archived: kept, but its apps are not served. */
   archived?: boolean;
+  /** Whether `DELETE` would succeed now (one trial delete, rolled back), and why not in words: Manage and the app's page read one answer. */
+  deletable?: boolean | null;
+  keptBecause?: string | null;
 }
 
 /**
@@ -362,6 +373,19 @@ export interface Run {
   firstEstimateCredits?: number | null;
   /** The re-estimate from the plan, null until the plan is made (R2-8). `estimateCredits` is the latest of the two. */
   planEstimateCredits?: number | null;
+  /**
+   * How far a run that stopped before finishing got (failed, its budget ran out, cancelled), said by the control plane as
+   * the page shows its figures: "Stopped after 19 credits (estimate 15)". Null for any other run; absent from an older one.
+   */
+  stopped?: RunStopped | null;
+}
+
+export interface RunStopped {
+  how: "failed" | "budget" | "cancelled";
+  spentCredits: number;
+  estimateCredits: number | null;
+  overEstimate: boolean;
+  words: string;
 }
 
 export interface RunEvent {
@@ -531,6 +555,8 @@ export interface AppDetail {
   notBuilt?: NotBuilt | null;
   /** Whether deleting it would succeed now: the control plane's own answer; null from an older one (console-small 15). */
   deletable?: boolean | null;
+  /** Why it cannot be deleted, in the words Manage uses; null when it can (real-stack 8 #34). */
+  keptBecause?: string | null;
 }
 
 /** One running choice's monthly figure and what it assumes. */
@@ -648,6 +674,12 @@ export interface BudgetLine {
   appId: string | null;
   /** On an employee's row: the employee, whose cap is set on its record. Its spend counts the contractors it briefs. */
   employeeId?: string | null;
+  /** The cap that really holds the row: the smallest of its own and every cap above it (an employee's, its node's too). */
+  effectiveCapCredits?: number | null;
+  /** The path whose cap that is; null when it is the row's own. Absent from an older control plane. */
+  effectiveCapFrom?: string | null;
+  /** Its own cap is larger than one above it, so it can never be reached. */
+  capUnreachable?: boolean;
 }
 
 export interface Credits {
@@ -664,6 +696,11 @@ export interface Credits {
   heldCredits: number;
   /** What can still be spent: the balance plus the overdraft limit. */
   available: number;
+  /**
+   * The same, as the console shows it: the balance and the overdraft each rounded by the one rule, then summed — so a total
+   * beside them is their sum. Absent from an older control plane.
+   */
+  availableShown?: number;
   /** True while the organisation has never been topped up: it has no credits until FrostAura adds them (D63). */
   neverToppedUp?: boolean;
   /** Where "this month" starts (the calendar month, UTC): spent, the budgets, the repairs and the estimates are read from it. */

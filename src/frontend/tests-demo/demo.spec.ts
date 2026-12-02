@@ -145,7 +145,7 @@ test("the academy bridge: ready, goto, highlight, act to step-done, clock, reset
 
   await send("g1", "goto", { route: "/", persona: "owner", scenario: "established" });
   await reply("goto:g1");
-  await send("h1", "highlight", { text: "Whole organisation", note: "On load the selection is the whole organisation." });
+  await send("h1", "highlight", { selector: "[data-org-head]", note: "On load the selection is the whole organisation." });
   await reply("highlight:h1");
   await expect(frame.locator("[data-demo-spotlight]")).toHaveCount(1);
 
@@ -177,7 +177,7 @@ test("managing the tree, your account, choosing where an idea goes, and switchin
   await page.getByRole("button", { name: /^Events/ }).first().click();
   // A part that still holds something is not offered for deletion: Delete is off and says why (console-desktop 6 #11).
   await expect(page.getByRole("button", { name: /^Delete Events/ })).toBeDisabled();
-  await expect(page.getByText(/^Only an empty division can be deleted, and Events holds/).first()).toBeVisible();
+  await expect(page.getByText(/^Only an empty division can be deleted, and this one holds/).first()).toBeVisible();
   await page.getByRole("button", { name: /^Operations/ }).first().click();
   await page.getByRole("button", { name: "Add a project" }).click();
   await page.getByLabel(/^Name/).last().fill("Lost Property");
@@ -237,4 +237,41 @@ test("a reset puts the console back as a first visit has it: Normal mode, nothin
   await demo(page, "goto", { route: "/", persona: "owner", scenario: "quiet" });
   await expect(page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Normal" })).toHaveAttribute("aria-pressed", "true");
   expect(problems).toEqual([]);
+});
+
+// Round nine: New idea's box lost a key when React restored a controlled value mid-word while the demo ticked (small 42).
+// Every other box a person types a sentence into is held to the same: typed at full speed while the world plays, five
+// times each, every key kept.
+for (const [what, route, box] of [
+  ["the conversation's composer", "/", "[data-composer] textarea"],
+  ["a secret's value", "/secrets", "aside textarea, aside input[type=password]"],
+  ["the people invite", "/people", "input[type=email]"],
+] as const) {
+  test(`typing fast into ${what} keeps every key`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${SUB}?persona=owner&scenario=default#${route}`);
+    const field = page.locator(box).first();
+    await expect(field).toBeVisible();
+    const text = "The quick brown fox jumps over the lazy dog, again and again, 0123456789";
+    for (let i = 0; i < 5; i++) {
+      await field.click();
+      await field.fill("");
+      await page.keyboard.type(text, { delay: 0 });
+      await expect(field).toHaveValue(text);
+    }
+  });
+}
+
+test("typing fast into an app's change box keeps every key", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${SUB}?persona=owner&scenario=app-busy`);
+  const field = page.locator("main textarea").first();
+  await expect(field).toBeVisible();
+  const text = "Let members book two courts at once for a doubles evening, 0123456789";
+  for (let i = 0; i < 5; i++) {
+    await field.click();
+    await field.fill("");
+    await page.keyboard.type(text, { delay: 0 });
+    await expect(field).toHaveValue(text);
+  }
 });

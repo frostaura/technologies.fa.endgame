@@ -16,6 +16,10 @@ import { selected } from "@/store/uiSlice";
 import { highestGrant } from "@/lib/roles";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useGetMeQuery } from "@/store/api";
+import type { Tree } from "@/store/types";
+import type { Selection } from "@/store/uiSlice";
+import { busyHere } from "../home/busyModel";
+import { CollapsedRail } from "../home/CollapsedRail";
 import { GodModeBand } from "./GodModeBand";
 import { NotificationsBell } from "./NotificationsBell";
 import { OrganisationSwitcher } from "@/features/account/OrganisationSwitcher";
@@ -171,6 +175,8 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
   // Read only for a page that names its scope: the pages that do already read the tree, so this is the same cached read.
   const tree = useActiveTree({ skip: !scope });
+  // The organisation's tree for the rail a page with no conversation keeps (who is at work there): the same cached read.
+  const orgTree = useActiveTree({ skip: !org || viewport !== "desktop" || !!talk });
   // A scope in another organisation the person belongs to (an app of their second organisation) starts the trail at THAT
   // organisation, by its name, never at the one the switcher is on.
   const scopeOrg = scope?.split("/")[0];
@@ -322,7 +328,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
               aria-label="Conversation pane"
               aria-busy="true"
               data-dock="reserved"
-              className={cn("sticky top-chrome z-20 flex h-dock shrink-0 flex-col self-start border-l bg-surface", dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide" : "w-dock")}
+              className={cn("sticky top-chrome z-20 flex h-dock shrink-0 flex-col self-start border-l bg-surface", dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide 4xl:w-dock-xwide" : "w-dock")}
             >
               {!dock.collapsed && (
                 <Loading label="Loading the conversation" className="flex flex-col gap-3 p-5">
@@ -341,6 +347,21 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
           {/* With no organisation (a first run, someone not invited) there is no conversation to open: no rail (desktop 7 #44). */}
           {viewport === "desktop" && !docked && maybeSignedIn && (meLoading || !!org) && (
             <aside aria-label="Conversation pane" data-dock="rail-only" className="sticky top-chrome z-20 flex h-dock w-dock-rail shrink-0 flex-col self-start border-l bg-surface">
+              {/* The same rail a collapsed pane draws (desktop #32): the organisation's avatar, the chat mark, "Talk to {org}" and
+                  who is at work — pressed, the org chart's conversation opens. Until the organisation is known, the plain rail. */}
+              {org && orgTree.data?.organisation ? (
+                <CollapsedRail
+                  selection={orgSelection(orgTree.data)}
+                  name={orgTree.data.organisation.name}
+                  live={false}
+                  busy={busyHere(orgTree.data, orgSelection(orgTree.data)).length}
+                  runIds={NO_RUNS}
+                  onOpen={() => {
+                    askToOpenTalkOnArrival();
+                    navigate(home);
+                  }}
+                />
+              ) : (
               <button
                 type="button"
                 onClick={() => {
@@ -354,6 +375,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
                 <MessageCircle aria-hidden className="size-5 text-primary" />
                 <span className="text-vertical whitespace-nowrap text-sm font-semibold text-ink">Talk</span>
               </button>
+              )}
             </aside>
           )}
           {docked && talk && (
@@ -364,7 +386,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
                 className={cn(
                   "sticky top-chrome z-20 flex h-dock shrink-0 flex-col self-start bg-surface",
                   dock.full ? "flex-1" : "border-l",
-                  dock.full ? "" : dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide" : "w-dock",
+                  dock.full ? "" : dock.collapsed ? "w-dock-rail" : dock.wide ? "w-dock-wide 4xl:w-dock-xwide" : "w-dock",
                 )}
               >
                 {talk.content}
@@ -533,4 +555,13 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
       </ol>
     </nav>
   );
+}
+
+/** No run of its own: a page with no conversation has nothing that waits on an answer here. */
+const NO_RUNS: string[] = [];
+
+/** The organisation as the conversation's level: what the rail on a page with no conversation talks to. */
+function orgSelection(tree: Tree): Selection {
+  const org = tree.organisation;
+  return { scope: org?.slug ?? "", kind: "organisation", trail: [org?.name ?? ""] };
 }

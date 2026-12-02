@@ -47,6 +47,21 @@ describe("the cap that holds a row", () => {
     expect(tighterAbove(high, high[3] as BudgetLine)).toBeNull();
     expect(tighterAbove(high, high[1] as BudgetLine)).toBeNull();
   });
+
+  it("goes by the control plane's effectiveCapFrom and capUnreachable where given: the smallest cap above, not the nearest (round nine)", () => {
+    // Acme 300 over Labs 500: the row under Labs is held by Acme's 300, which the nearest-cap reading would have missed.
+    const told = [
+      { ...row("acme", "organisation", 300, "Acme"), effectiveCapCredits: 300, effectiveCapFrom: null, capUnreachable: false },
+      { ...row("acme/labs", "division", 500, "Labs"), effectiveCapCredits: 300, effectiveCapFrom: "acme", capUnreachable: true },
+      { ...row("acme/labs/x", "project", null, "X"), effectiveCapCredits: 300, effectiveCapFrom: "acme", capUnreachable: false },
+    ];
+    expect(capAbove(told, told[2] as BudgetLine)?.name).toBe("Acme");
+    // Read by the console alone (an older control plane), the nearest cap was named instead.
+    const older = told.map((l) => row(l.scope, l.level, l.capCredits, l.name));
+    expect(capAbove(older, older[2] as BudgetLine)?.name).toBe("Labs");
+    expect(tighterAbove(told, told[1] as BudgetLine)?.name).toBe("Acme");
+    expect(tighterAbove(told, told[0] as BudgetLine)).toBeNull();
+  });
 });
 
 describe("a project that is its one app (console-desktop 24, real-stack 35)", () => {

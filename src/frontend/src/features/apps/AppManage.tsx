@@ -306,7 +306,7 @@ export function AppItself({ app, canChange, isAdmin }: { app: AppDetail; canChan
       {(canChange || isAdmin) && (
         <div className="flex min-w-0 flex-wrap items-start gap-2">
           {canChange && <ArchiveNode level="app" id={app.id} name={app.name} archived={archived} published={app.version !== null || app.publishedAt !== null} tree={tree} />}
-          {isAdmin && <DeleteNode level="app" id={app.id} name={app.name} tree={tree} holds={appHolds(app)} onDeleted={() => navigate(entered ? paths.homeOf(entered) : paths.home())} />}
+          {isAdmin && <DeleteNode level="app" id={app.id} name={app.name} tree={tree} holds={appHolds(app)} keptBecause={app.deletable === false ? (app.keptBecause ?? null) : null} onDeleted={() => navigate(entered ? paths.homeOf(entered) : paths.home())} />}
         </div>
       )}
       <Link href={paths.manage(app.scope, entered)} className={cn(LINK_ALONE, "self-start text-sm")}>

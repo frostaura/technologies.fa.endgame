@@ -194,13 +194,14 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     return () => ro.disconnect();
   }, [mode, total]);
 
-  // On a phone or tablet the controls are fixed to the bottom edge: the page leaves their height
-  // free under its last line, so the footer is never under them.
+  // On a phone or tablet the controls are fixed to the bottom edge: the room for them is the footer's own (`--pager-room`,
+  // read by the Shell's footer), so the page ends on the grey footer, never on a white band under it (academy 8 #27).
   useEffect(() => {
     if (mode !== "phone" && mode !== "tablet") return;
-    document.body.style.paddingBottom = `${pagerH}px`;
+    const root = document.documentElement;
+    root.style.setProperty("--pager-room", `${pagerH}px`);
     return () => {
-      document.body.style.paddingBottom = "";
+      root.style.removeProperty("--pager-room");
     };
   }, [mode, pagerH]);
 

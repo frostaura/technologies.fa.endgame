@@ -60,6 +60,9 @@ export function overdraftLimit(credits: Pick<Credits, "overdraft">): number {
  * own node first. Null when nothing above has a cap.
  */
 export function capAbove(lines: BudgetLine[], line: BudgetLine): BudgetLine | null {
+  // The control plane's own answer, where it gives one: the path whose cap holds the row (`effectiveCapFrom`), the smallest on
+  // its chain — not merely the nearest (round nine).
+  if (line.effectiveCapFrom !== undefined) return line.effectiveCapFrom === null ? null : (lines.find((l) => l.scope === line.effectiveCapFrom && l.level !== "employee") ?? null);
   const chain = line.level === "employee" ? [line.scope, ...ancestors(line.scope)] : ancestors(line.scope);
   for (const scope of chain) {
     const holder = lines.find((l) => l.scope === scope && l.level !== "employee" && l.capCredits !== null);
@@ -74,6 +77,8 @@ export function capAbove(lines: BudgetLine[], line: BudgetLine): BudgetLine | nu
  */
 export function tighterAbove(lines: BudgetLine[], line: BudgetLine): BudgetLine | null {
   if (line.capCredits === null) return null;
+  // The control plane says it once (`capUnreachable`, with `effectiveCapFrom` naming the cap that holds it).
+  if (line.capUnreachable !== undefined) return line.capUnreachable ? (lines.find((l) => l.scope === line.effectiveCapFrom && l.level !== "employee") ?? null) : null;
   const chain = (line.level === "employee" ? [line.scope, ...ancestors(line.scope)] : ancestors(line.scope))
     .map((scope) => lines.find((l) => l.scope === scope && l.level !== "employee" && l.capCredits !== null))
     .filter((l): l is BudgetLine => !!l);

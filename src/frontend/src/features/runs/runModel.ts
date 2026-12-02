@@ -312,6 +312,12 @@ export function deriveRun(events: readonly RunEvent[]): DerivedRun {
           task.status = "done";
           task.note = str(p, "summary");
           if (task.note && FOUND_PROBLEMS.test(task.note)) task.outcome = FINAL_FAIL.test(task.note) ? "did-not-pass" : "sent-back";
+        } else if (str(p, "outcome") === "sent-back" || str(p, "outcome") === "did-not-pass") {
+          // A check that did not pass, as the control plane now finishes it (task.failed with its `outcome`, real-stack 8 #17):
+          // a judged check — sent back, or not passed with no repair left — never "a task that did not succeed".
+          task.status = "done";
+          task.note = str(p, "summary") ?? str(p, "reason");
+          task.outcome = str(p, "outcome") as TaskOutcome;
         } else {
           task.status = "failed";
           task.note = str(p, "reason");
@@ -641,10 +647,10 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
 export const CHECK_LINES = {
   rechecked: "Checked again by a second checker, at no charge.",
   stoppedEarly: "Stopped early: the same requirement failed the same way three times.",
-  needsLook: "The check needs a look: the checker found it working, the factory’s own reading of its calls disagreed twice, and the repair between found nothing in the app to change. Nothing in it was shown not to work, so no stronger model was tried.",
+  needsLook: "The check needs a look: the checker found it working, Endgame’s own reading of its calls disagreed twice, and the repair between found nothing in the app to change. Nothing in it was shown not to work, so no stronger model was tried.",
   shownByTest: (title: string | null) => (title ? `Shown by the screen's own test: “${title}”.` : "Shown by the screen's own test."),
   needsLookForm:
-    "The check needs a look: the checker found it working, the factory’s own run of the page’s tests disagreed twice, and the repair between found nothing in the app to change. Nothing in it was shown not to work, so no stronger model was tried.",
+    "The check needs a look: the checker found it working, Endgame’s own run of the page’s tests disagreed twice, and the repair between found nothing in the app to change. Nothing in it was shown not to work, so no stronger model was tried.",
   /** Code ran the page's own tests and a form field's bad-input test failed (`form:<field>:broken`, R7-1). */
   formBroke: "Its form did not hold up when a field was given a bad value, such as a date no calendar has: the page must stay whole and say what is wrong beside the field.",
   /** A form field with no bad-input test that passed (`form:<field>:untested`). */
@@ -658,7 +664,7 @@ const FAILED_HOW: Record<string, string> = {
   "not-met": "it does not work yet.",
   unshown: "the checker said it works, but nothing it gave shows it in the running app.",
   unchecked: "it was not checked in the running app.",
-  overruled: "the checker found it working; only the factory’s own reading of its calls disagreed.",
+  overruled: "the checker found it working; only Endgame’s own reading of its calls disagreed.",
 };
 
 /** The requirements a "check needs a look" judgement was decided over (`trigger`), each with the calls code read. */
@@ -813,7 +819,11 @@ const PUBLIC_ONLY = /[^.!?]*\bonce you make the app public\b[^.!?]*[.!?]/i;
  * part-way did not do what was estimated, so being under it is no saving and is not scored (small 35); being over it is, and
  * the figure is shown in both places (real-stack 2).
  */
-export function scoredWords(raw: { estimated: number; actual: number }, stopped: boolean): { value: string | null; caption: string; sentence: string } {
+/**
+ * `said`: the control plane's own words for how far a stopped run got (`run.stopped.words`, "Stopped after 19 credits
+ * (estimate 15)", "Cancelled after 0.36 credits (estimate 20)"): where it is given, the page says those, the one source.
+ */
+export function scoredWords(raw: { estimated: number; actual: number }, stopped: boolean, said: string | null = null): { value: string | null; caption: string; sentence: string } {
   // Every figure as it is shown, and the percentage between the figures shown, so "65% of 12" never sits on 11.5 (real-stack 1).
   const scored = { estimated: roundShown(raw.estimated), actual: roundShown(raw.actual) };
   const word = accuracy(scored.estimated, scored.actual);
@@ -822,7 +832,7 @@ export function scoredWords(raw: { estimated: number; actual: number }, stopped:
   const cost = formatNumber(scored.actual);
   // Stopped under its estimate: not scored, said as what it is, never a lone "—" that reads as a placeholder (small 19).
   if (stopped && (tiny || scored.actual <= scored.estimated))
-    return { value: "Stopped early", caption: `After ${cost} (estimate ${est})`, sentence: `Stopped after ${withUnit(cost)} (estimate ${est})` };
+    return { value: "Stopped early", caption: `After ${cost} (estimate ${est})`, sentence: said ?? `Stopped after ${withUnit(cost)} (estimate ${est})` };
   // Too small to score as a percentage: "As estimated" within 10%, otherwise the pair itself under "Too small", said once —
   // never a dash beside two real figures (real-stack 7 #9, real 18).
   if (tiny) {
@@ -832,7 +842,7 @@ export function scoredWords(raw: { estimated: number; actual: number }, stopped:
   return {
     value: word === "on the estimate" ? "Exact" : word,
     // Never "Stopped at 19 of 15", which read as an impossible fraction (real 15).
-    caption: stopped ? `Stopped after ${withUnit(cost)} (estimate ${est})` : `Cost ${cost} against ${est}`,
+    caption: stopped ? (said ?? `Stopped after ${withUnit(cost)} (estimate ${est})`) : `Cost ${cost} against ${est}`,
     sentence: `Estimated ${est}, cost ${cost} (${word})${stopped ? ", and it stopped before it finished" : ""}`,
   };
 }

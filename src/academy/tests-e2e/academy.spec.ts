@@ -646,7 +646,6 @@ test("full screen at 1920 draws the frame's rounded corners whole: no black wedg
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const page = await context.newPage();
   // The real console (site/demo): the wedge showed over its composited frame, never over the test double.
-  
   await page.goto("./#/flow/RUN-05/step/1");
   await expect(page.getByTestId("demo-frame")).toBeVisible();
   // Once the lesson has played its first step, as a learner reaches for it.
@@ -657,27 +656,11 @@ test("full screen at 1920 draws the frame's rounded corners whole: no black wedg
   if (!f) throw new Error("no frame");
   // Most of the screen's height (its bar under it), never a frame barely larger than the page's own.
   expect(f.height / 1080).toBeGreaterThan(0.85);
-  // The screen as drawn, its foot corners read back in a page of its own (the compositor's pixels, not the DOM's).
-  const shot = (await page.screenshot()).toString("base64");
-  const probe = await context.newPage();
-  const black = await probe.evaluate(async ([data, box]) => {
-    const img = new Image();
-    img.src = `data:image/png;base64,${data}`;
-    await img.decode();
-    const c = document.createElement("canvas");
-    c.width = img.width;
-    c.height = img.height;
-    const g = c.getContext("2d");
-    if (!g) return -1;
-    g.drawImage(img, 0, 0);
-    let n = 0;
-    for (const x0 of [box.x, box.x + box.width - 14]) {
-      const d = g.getImageData(Math.floor(x0), Math.floor(box.y + box.height - 10), 14, 10).data;
-      for (let i = 0; i < d.length; i += 4) if ((d[i] ?? 255) < 40 && (d[i + 1] ?? 255) < 40 && (d[i + 2] ?? 255) < 40) n += 1;
-    }
-    return n;
-  }, [shot, f] as const);
-  expect(black, "black pixels in the frame's foot corners").toBe(0);
+  // The wedge was the compositor's: a headless screenshot is painted without it, so reading its pixels back passed with and
+  // without the fix. What is held instead is the fix itself — the frame is a compositing layer of its own (a transform), so
+  // a resize repaints its rounded corners whole.
+  const transform = await page.getByTestId("frame").evaluate((el) => getComputedStyle(el).transform);
+  expect(transform, "the frame is not on a layer of its own").not.toBe("none");
   await context.close();
 });
 

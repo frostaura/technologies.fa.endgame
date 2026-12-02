@@ -82,8 +82,8 @@ export function longBuildRun(scope: string): DemoRun {
   push("run.started", { holder: "runner-1" }, 1);
   push("message", { kind: "workflow.step", agent: "workflow", step: "placement", data: { name: "Outings", appId: uuidFor("app:long:outings"), appPath: `${scope}/outings/web`, projectPath: `${scope}/outings`, newApp: true } });
   say("builder", "Placed", "Outings is a new app. It will live in Learning as a new project of its own, as the project Outings.", "placed");
-  say("runner", "Theo is proposed", "The factory proposes hiring Theo as a software engineer, at up to 1500 credits a month. It waits for you; the work goes ahead meanwhile.");
-  say("runner", "Nadia is proposed", "The factory proposes hiring Nadia as a QA engineer, at up to 600 credits a month. It waits for you; the work goes ahead meanwhile.");
+  say("runner", "Theo is proposed", "Endgame proposes hiring Theo as a software engineer, at up to 1500 credits a month. It waits for you; the work goes ahead meanwhile.");
+  say("runner", "Nadia is proposed", "Endgame proposes hiring Nadia as a QA engineer, at up to 600 credits a month. It waits for you; the work goes ahead meanwhile.");
   begin("planner", "Plan the app now, then reply with the JSON object.", "plan");
   work("planner", "plan", 30, 0.11);
   reply("planner", '{"headline":"Five parts, each built then checked in the running app."}');
@@ -104,7 +104,13 @@ export function longBuildRun(scope: string): DemoRun {
     push("task.claimed", { taskId: id, employeeId: null, holder: "QA engineer", holderKind: "role", summary: `Check: ${p.text}` });
     return () => {
       const of = `The check of “${p.text.replace(/\.$/, "")}”${round === 0 ? "" : ` after repair ${round}`} is finished`;
-      push("task.done", { taskId: id, summary: passed ? `${of}: it works.` : last ? `${of}: it still does not work, and no repair follows.` : `${of}: it goes back for repair, at no charge.` });
+      const said = { taskId: id, part: p.id, round, rounds: 3 };
+      // `RunStepWords`: a check that did not pass finishes failed, with its outcome and its step line (real-stack review 8, #17).
+      if (passed) push("task.done", { ...said, summary: `${of}: it works.`, step: "Checked — passed" });
+      else {
+        const step = last ? "Did not pass, with no repair rounds left" : `Sent back for repair, round ${round + 1} of 3`;
+        push("task.failed", { ...said, summary: last ? `${of}: it still does not work, and no repair follows.` : `${of}: it goes back for repair, at no charge.`, outcome: last ? "did-not-pass" : "sent-back", step, reason: step });
+      }
     };
   };
 

@@ -255,6 +255,35 @@ describe("ManageView", () => {
     expect((screen.getByRole("button", { name: "Delete Ledger web" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("reads the tree's deletable and keptBecause at every level, and an app's address instead of its slug path (real-stack 8 #34, #35)", async () => {
+    const kept = "Only an empty division can be deleted, and this one has work, history or credits of its own. Archive it instead.";
+    const told = {
+      ...TREE,
+      divisions: [
+        { ...TREE.divisions[0], deletable: false, keptBecause: "Only an empty division can be deleted, and this one holds 1 project. Archive it instead.", projects: [{ ...project, deletable: false, keptBecause: "Only an empty project can be deleted, and this one holds 1 app. Archive it instead.", apps: [{ ...app, deletable: true, keptBecause: null, address: "https://acme.host.test/tools/ledger/web/" }] }] },
+        // Empty, yet kept: only the control plane knows it has history — the console's own count would have offered Delete.
+        { ...TREE.divisions[1], deletable: false, keptBecause: kept },
+      ],
+    };
+    window.history.replaceState(null, "", "/tree?scope=acme/old");
+    stub({ "GET /api/tree": json(told) });
+    renderWithStore(<ManageView />);
+    const del = await screen.findByRole("button", { name: "Delete Old things" });
+    expect((del as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(kept)).toBeTruthy();
+    // A division is opened at no address of its own: none is shown.
+    expect(screen.queryByText(/^Its address:/)).toBeNull();
+    cleanup();
+
+    window.history.replaceState(null, "", "/tree?scope=acme/tools/ledger/web");
+    const fetched = stub({ "GET /api/tree": json(told) });
+    renderWithStore(<ManageView />);
+    await waitFor(() => expect((screen.getByRole("button", { name: "Delete Ledger web" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByText(/^Its address:/).textContent).toBe("Its address: https://acme.host.test/tools/ledger/web/");
+    // The tree's answer is the one source: the app's own read is not asked for it.
+    expect(fetched.fetch.mock.calls.some(([u]) => String(u).includes("/api/apps/a1"))).toBe(false);
+  });
+
   it("reactivates an archived division as active", async () => {
     window.history.replaceState(null, "", "/tree?scope=acme/old");
     const api = stub({ "PATCH /api/divisions/d2": json({ id: "d2", level: "division", slug: "old", name: "Old things", path: "acme/old", status: "active", createdAt: "t" }) });

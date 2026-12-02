@@ -214,7 +214,7 @@ how to write one); one whose test failed fails it `form:<id>:broken` ("The form 
 dive-when: … failed when code ran the app's front-end tests…"). Both are the builder's to fix — never a second look — and
 go to repair with "Fix the page, not the test". Over an evaluator that said it all works the failure is `overruled`, with the
 tests that decided it as its trigger, so the escalation guard below stops a part whose repair changed only tests and whose
-form fault then repeats, rather than escalating it (the console then says "the factory’s own run of the page’s tests
+form fault then repeats, rather than escalating it (the console then says "Endgame’s own run of the page’s tests
 disagreed twice"); with `SameFailureThrice` it cannot loop. A part with no form is not asked, and its tests are not run for
 it; nor is the check of what worked before (`keep`). It is a check of test results, never of the evidence's wording: the
 fixtures are the fragile and robust pages with the reports vitest wrote when their suites were really run against the kit

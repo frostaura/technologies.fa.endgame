@@ -245,6 +245,35 @@ describe("the step's number and what shows", () => {
     expect(b.right).toBeLessThanOrEqual(ring.right);
   });
 
+  it("in a list of rows set edge to edge, sits on the ringed row's own ground, never on the edge of the row above (ORG-06 on a phone)", () => {
+    // The phone's pages for a level: each row a link 44 px tall, the row above ending on the pixel the ringed one starts.
+    const above = box(17, 133, 373, 177);
+    const row = box(17, 178, 373, 222);
+    const below = box(17, 223, 373, 267);
+    const ring = box(9, 170, 381, 229);
+    const words = [Object.assign(box(61, 146, 120, 164), { text: true }), Object.assign(box(61, 191, 110, 209), { text: true }), Object.assign(box(61, 236, 220, 254), { text: true })];
+    const at = markerAt(ring, box(0, 0, 390, 640), [above, row, below, ...words], MARKER, () => true, row);
+    if (!at) throw new Error("no number");
+    const b = mbox(at);
+    expect(overlap(above, b)).toBe(0);
+    expect(overlap(below, b)).toBe(0);
+    expect(words.every((w) => overlap(w, b) === 0)).toBe(true);
+    expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
+  });
+
+  it("over a line too low to hold it, under a row of controls, slides out to the frame's edge at the corner (TALK-01 on a phone)", () => {
+    // The cost line under the composer's tools: "Attach" over its left end, Send over its right.
+    const ring = box(9, 604, 381, 631);
+    const attach = box(29, 553, 82, 597);
+    const send = box(321, 553, 365, 597);
+    const words = [Object.assign(box(20, 612, 370, 628), { text: true }), Object.assign(box(36, 580, 74, 594), { text: true })];
+    const at = markerAt(ring, box(0, 0, 390, 640), [attach, send, ...words]);
+    if (!at) throw new Error("no number");
+    const b = mbox(at);
+    expect([attach, send, ...words].every((w) => overlap(w, b) === 0)).toBe(true);
+    expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
+  });
+
   it("where every place is taken, still carries its number at a corner, the place it covers least (frame #2)", () => {
     const ring = box(0, 0, 390, 640);
     const at = markerAt(ring, box(0, 0, 390, 640), [box(0, 0, 390, 640)]);

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { platformHost, useCreateIdeaMutation, useCreateOrganisationMutation, useEstimateIdeaMutation, useGetAutonomyQuery, useGetCreditsQuery, useGetMeQuery, useGetSuggestionsQuery } from "@/store/api";
 import type { Autonomy, IdeaEstimate, MemberRole, Tree } from "@/store/types";
 import { isArchived } from "../tree/treeManage";
-import { NEVER_TOPPED_UP, exampleIdeas, nextSteps, researchPromise, roomFor, shortfall } from "./startModel";
+import { NEVER_TOPPED_UP, exampleIdeas, nextSteps, researchPromise, roomFor, shortfall, shownRoom } from "./startModel";
 import { AppShell } from "../shell/AppShell";
 
 /** Things an idea commonly has to respect, offered as one-tap constraints. They are the owner's words, sent as text. */
@@ -212,7 +212,7 @@ export function StartView() {
                 <legend className="mb-2.5 font-medium">
                   Anything it must respect? <span className="font-normal text-ink-muted">Optional</span>
                 </legend>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2" data-constraints="">
                   {CONSTRAINT_OPTIONS.map((c) => {
                     const on = chosen.includes(c);
                     return (
@@ -462,7 +462,7 @@ function Costs({ scope, estimate }: { scope: string; estimate: number | null }) 
       <Stat
         plain
         label="Can be spent here"
-        value={c.neverToppedUp ? "0" : Number.isFinite(room) ? formatNumber(Math.floor(room)) : NO_VALUE}
+        value={c.neverToppedUp ? "0" : Number.isFinite(room) ? formatNumber(shownRoom(c, room)) : NO_VALUE}
         caption={c.neverToppedUp ? "none added yet" : overdraft ? "overdraft included" : "credits left here"}
       />
       {c.estimates && c.estimates.pieces > 0 && (

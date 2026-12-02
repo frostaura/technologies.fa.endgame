@@ -89,7 +89,10 @@ describe("a check is the QA engineer's own task (a561732)", () => {
     const r = w.runs.find((x) => x.run.id === IDS.runBuildReadingList);
     const done = r?.events.filter((e) => e.type === "task.done").map((e) => String(e.payload.summary)) ?? [];
     expect(done).toContain("The check of “Keep the club's books: add one, read the list newest first, and change a book's status — signed-in members only” is finished: it works.");
-    expect(done.some((d) => /^The check of “The screens: .*” is finished: it goes back for repair, at no charge\.$/.test(d))).toBe(true);
+    // A check that did not pass finishes failed, never done (real-stack review 8, #17), with its outcome and step line.
+    const failed = r?.events.filter((e) => e.type === "task.failed").map((e) => e.payload) ?? [];
+    expect(done.some((d) => /goes back for repair/.test(d))).toBe(false);
+    expect(failed.find((p) => /^The check of “The screens: .*” is finished: it goes back for repair, at no charge\.$/.test(String(p.summary)))).toMatchObject({ outcome: "sent-back", step: "Sent back for repair, round 1 of 3", round: 0, rounds: 3 });
     expect(done.some((d) => /^The check of “The screens: .*” after repair 1 is finished: it works\.$/.test(d))).toBe(true);
     expect(done.filter((d) => d.startsWith("Built and handed over: "))).toHaveLength(3);
     expect(done.some((d) => d.startsWith("Checked and working"))).toBe(false);

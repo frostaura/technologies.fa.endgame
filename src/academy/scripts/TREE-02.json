@@ -57,7 +57,7 @@
         },
         {
           "wait": {
-            "text": "Its address: northwind/field-trips"
+            "selector": "section[aria-label='Division: Field Trips']"
           }
         }
       ],

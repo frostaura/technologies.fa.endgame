@@ -50,7 +50,7 @@
         }
       ],
       "highlight": {
-        "text": "Members sign in",
+        "selector": "[data-constraints]",
         "note": "The idea in your own words, then any one-tap constraint it must respect."
       }
     },

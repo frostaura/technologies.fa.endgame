@@ -326,7 +326,9 @@ test.describe("home on a phone", () => {
   });
 
   test("Manage names the part, and its address breaks only after a slash (console-small 25, 26)", async ({ page }) => {
-    await open(page, "default", "/tree?scope=northwind%2Ftechnologies%2Fcourt-booking");
+    // The app: a project or a division is opened at no address of its own, so it shows none (real-stack 8 #35); an app shows
+    // where people open it, a long address that must still break only after a "/".
+    await open(page, "default", "/tree?scope=northwind%2Ftechnologies%2Fcourt-booking%2Fweb");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Manage Court booking");
     const broken = await page.getByText(/^Its address:/).evaluate((el) => {
       const r = document.createRange();
@@ -390,15 +392,19 @@ for (const [width, height] of [
 // Round six: the banner, the bell, the notifications and the System page. Round seven: the banner's figures are one compact
 // group by the name, not spread a screen apart (desktop 4), and its month figure says it is spending (desktop 3).
 for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 1300]] as const) {
-  test(`at ${width} the banner's figures are one even, compact group labelled as what they are, under its header row (desktop 1, 3, 4)`, async ({ page }) => {
+  test(`at ${width} the banner's figures spread evenly across the card, labelled as what they are, under its header row (desktop 1, 3, 4)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, "default");
     const figures = await page.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => ({ left: b.left, right: b.right })));
     const lefts = figures.map((f) => f.left);
     const gaps = lefts.slice(1).map((l, i) => l - (lefts[i] ?? 0));
     expect(Math.max(...gaps) - Math.min(...gaps), "the figures are not evenly spread").toBeLessThan(4);
-    expect(Math.max(...gaps), "the figures float far apart").toBeLessThan(200);
+    // Round nine (desktop 8 #8): the figures spread across the room the card gives them, never a compact group over 35–55%
+    // of empty card — the band takes what the people beside it leave, and the figures share it evenly.
     const band = page.locator("[data-org-figures]");
+    const [bandBox, cardBox] = [await band.boundingBox(), await page.getByRole("region", { name: "Organisation", exact: true }).boundingBox()];
+    expect((bandBox?.width ?? 0) / (cardBox?.width ?? 1), "the figures are held to part of the card").toBeGreaterThan(0.5);
+    expect((lefts.at(-1) ?? 0) - (lefts[0] ?? 0), "the figures bunch at the band's left").toBeGreaterThan(0.6 * (bandBox?.width ?? 0));
     await expect(band.getByText("Spent this month")).toBeVisible();
     // "New idea" is the card's header row's, at its right: above the figures, never a row of its own or adrift (desktop 1).
     const button = await page.locator("[data-new-idea]").boundingBox();
