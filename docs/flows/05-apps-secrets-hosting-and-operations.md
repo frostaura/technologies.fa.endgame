@@ -631,15 +631,15 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **You know it worked when:** "<NAME> is saved. Its value is sealed and will not be shown." appears and the name is listed with "Set here".
 - **Steps:**
   1. The person reads "It applies to <where> and everything beneath it. Saving a name that already applies here replaces it."
-  2. They type a Name (placeholder "STRIPE_API_KEY"). The field upper-cases as they type and turns spaces and hyphens into underscores.
+  2. They type a Name (placeholder "e.g. STRIPE_API_KEY", in the body face so it never reads as a name typed in). The field upper-cases as they type and turns spaces and hyphens into underscores.
   3. They type a Value in a password field.
-  4. They press "Save the secret" (greyed out while both fields are empty). The button reads "Replace the secret" if that name is already set here, and "Saving…" while it waits.
+  4. They press "Save the secret" (greyed out until both the Name and the Value hold something; replacing a set secret, until the Value does). The button reads "Replace the secret" if that name is already set here, and "Saving…" while it waits.
   5. The value field is cleared at once. The name joins the list (optimistic). The value is sealed with envelope encryption.
   6. The confirmation appears and the Name field is cleared.
 - **Variations and refusals:**
   - Name empty: "Give it a name."
   - Name invalid: "Use capital letters, digits and underscores, starting with a letter, for example STRIPE_API_KEY."
-  - Value empty: "Type the value to store."
+  - Value empty, once the Name is left: "Type the value to store." beside the field, and "Save the secret" stays off.
   - The server refuses an empty value ("A secret's value is a non-empty string.") or one over 16,384 characters.
   - Any refusal: "<NAME> was not saved: <reason> Nothing changed; type the value again to retry." and the row is removed again.
 - **Where:** `SecretsView.tsx` (AddSecret, SecretForm); `store/sensitive.ts` `setSecret`; `PUT /api/secrets` (Admin); `CascadeService.SetAsync`

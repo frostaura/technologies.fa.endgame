@@ -138,16 +138,11 @@
                 },
                 "text": "STRIPE_API_KEY"
               }
-            },
-            {
-              "click": {
-                "text": "Save the secret"
-              }
             }
           ],
           "highlight": {
-            "text": "Type the value to store.",
-            "note": "A secret needs a value."
+            "text": "Save the secret",
+            "note": "A secret needs a value: “Save the secret” stays off until one is typed."
           }
         }
       ]
