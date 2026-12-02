@@ -35,7 +35,7 @@ for (const width of [375, 768, 1024, 1512, 1920, 2560]) {
     const problems = await open(page, "run-long", width, width < 640 ? 812 : 900);
     await noSideways(page);
     const h1 = page.getByRole("heading", { level: 1 });
-    await expect(h1).toHaveText("Build: A sign-up sheet for the rowing club's Saturday outings");
+    await expect(h1).toHaveText("Build: A sign-up sheet for the rowing club’s Saturday outings");
     // Two lines at most, never three.
     const lines = await h1.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
     expect(lines).toBeLessThanOrEqual(width < 640 ? 3 : 2);

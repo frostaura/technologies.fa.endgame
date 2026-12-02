@@ -27,8 +27,16 @@ export function meaningfulLine(detail: string | null, max = 150): string | null 
 export function needLines(item: NeedsYou, redLine: string | null = null): { headline: string; line: string; technical: string | null } {
   // A card raised before the plain-detail fix may carry a raw tool line as its detail: technical mode only (R2-5).
   const { detail, technical } = plainDetail(item.detail, item.kind === "approval" ? item.technical : null);
-  if (item.kind === "verdict" && redLine) return { ...refusedLines(item), technical: null };
-  return { ...cardLines({ ...item, detail } as NeedsYou), technical };
+  const lines = item.kind === "verdict" && redLine ? refusedLines(item) : cardLines({ ...item, detail } as NeedsYou);
+  return { headline: apostrophes(lines.headline), line: apostrophes(lines.line), technical: item.kind === "verdict" && redLine ? null : technical };
+}
+
+/**
+ * Apostrophes set as the typographic mark beside the curly quotes around them, so "“the kids' club”" never mixes the two
+ * (desktop 5): inside a word ("kids’s", "don’t") and after a plural's s ("the kids’ club").
+ */
+export function apostrophes(text: string): string {
+  return text.replace(/(\p{L})'(?=\p{L})/gu, "$1’").replace(/(\p{L}s)'(?=[\s,.;:!?”)]|$)/gu, "$1’");
 }
 
 /** The headline of a verdict research refused over a red line: nothing waits to be decided but dropping or changing it. */

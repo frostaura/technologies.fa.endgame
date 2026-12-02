@@ -1,7 +1,7 @@
 import { paths } from "@/lib/router";
 import { plainDetail } from "@/lib/plain";
 import type { NotificationItem } from "@/store/types";
-import { meaningfulLine } from "../home/needsYouModel";
+import { apostrophes, meaningfulLine } from "../home/needsYouModel";
 
 /** Where a notification takes the person: to what needs them. */
 export function notificationHref(n: NotificationItem): string {
@@ -89,6 +89,10 @@ function withoutRunKind(text: string): string {
  * so a title never mixes "straight" and “curly” marks.
  */
 export function curlyQuotes(text: string): string {
+  return apostrophes(curlyPairs(text));
+}
+
+function curlyPairs(text: string): string {
   let out = "";
   // How many double quotations are open; a straight mark inside one is a single quotation.
   let depth = 0;

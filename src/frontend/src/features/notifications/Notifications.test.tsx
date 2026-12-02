@@ -278,7 +278,8 @@ describe("a notice's title and line as the house writes them (real-stack 19)", (
 
   it("never mixes straight and curly marks", () => {
     expect(curlyQuotes('You declined "Accept this plan?"')).toBe("You declined “Accept this plan?”");
-    expect(curlyQuotes("Kasper's plan")).toBe("Kasper's plan");
+    expect(curlyQuotes("Kasper's plan")).toBe("Kasper’s plan");
+    expect(curlyQuotes("“the kids' club”")).toBe("“the kids’ club”");
   });
 
   it("writes the server's figures the console's way and leaves the place to the title", () => {

@@ -379,8 +379,8 @@ for (const [width, height] of [
 
 // Round six: the banner, the bell, the notifications and the System page. Round seven: the banner's figures are one compact
 // group by the name, not spread a screen apart (desktop 4), and its month figure says it is spending (desktop 3).
-for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
-  test(`at ${width} the banner's figures are one even, compact group labelled as what they are (desktop 3, 4)`, async ({ page }) => {
+for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 1300]] as const) {
+  test(`at ${width} the banner's figures are one even, compact group labelled as what they are, under its header row (desktop 1, 3, 4)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, "default");
     const figures = await page.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => ({ left: b.left, right: b.right })));
@@ -390,10 +390,18 @@ for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
     expect(Math.max(...gaps), "the figures float far apart").toBeLessThan(200);
     const band = page.locator("[data-org-figures]");
     await expect(band.getByText("Spent this month")).toBeVisible();
+    // "New idea" is the card's header row's, at its right: above the figures, never a row of its own or adrift (desktop 1).
+    const button = await page.locator("[data-new-idea]").boundingBox();
+    const card = await page.getByRole("region", { name: "Organisation" }).boundingBox();
+    const name = await page.getByRole("heading", { level: 1 }).boundingBox();
+    expect(button && name && button.y < name.y + name.height, "New idea is not on the name's row").toBe(true);
+    expect(button && card && card.x + card.width - (button.x + button.width), "New idea is not at the card's right").toBeLessThan(48);
+    expect(button && figures[0] && button.y + button.height <= (await band.boundingBox())!.y + 1, "New idea sits beside or under the figures").toBe(true);
     await expect(band.getByText("Credits", { exact: true })).toHaveCount(0);
   });
 
   test(`at ${width} the chart's columns end together and its projects are never stretched (desktop 1, 2, real-stack 20)`, async ({ page }) => {
+    test.skip(width < 1920, "the chart's balance is held where it has the room");
     await page.setViewportSize({ width, height });
     await open(page, "default", "/");
     const chart = page.getByRole("region", { name: "Organisation chart" });
@@ -417,6 +425,8 @@ for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
         return { tops, stretched };
       });
       expect(new Set(r.tops).size, "first project cards start at different heights").toBeLessThanOrEqual(1);
+      // Never more columns than projects: a lone project spans its division rather than leaving half of it empty (desktop 4).
+      expect(Number(await grid.getAttribute("data-project-columns")), "a division leaves an empty column beside its projects").toBeLessThanOrEqual(await grid.locator("article").count());
       expect(r.stretched, "a project card is stretched past its content").toBe(0);
     }
   });

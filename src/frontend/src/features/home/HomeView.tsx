@@ -212,10 +212,10 @@ function Organisation({
             </Link>
           )}
         </div>
-        {/* Its figures, in equal columns across the card's width under the name, so a wide card never bunches them at the left
-            with a screen of white before its button (desktop 1). An empty organisation shows no row of zeros. */}
+        {/* Its figures, in equal columns under the name, one compact group held to a readable width (desktop 4, round seven):
+            the button is the header row's, so no figure has to reach for it (desktop 1). An empty organisation shows no row of zeros. */}
         {!empty && figures.length > 0 && (
-          <div data-org-figures="">
+          <div data-org-figures="" className="max-w-4xl">
             <StatRow cols={figureColumns(figures.length)} label={`${summary.name} in figures`} className={cn(
                 // On a phone one grid of thirds, so a second row of two starts under the first row's columns, not on halves of
                 // its own (console-small 8).
