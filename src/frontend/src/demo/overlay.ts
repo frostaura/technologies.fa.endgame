@@ -653,7 +653,7 @@ function place() {
     // ring that filled its card left the number nowhere but inside it (visual review 8, frame #2: CRED-01 step 4).
     const seenIn = bars(tracked);
     const markerView = { left: 0, top: seenIn.top, right: view.width, bottom: seenIn.bottom };
-    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, holds(markerView, shown, 1) ? markerView : clip, avoid, MARKER, clearGround);
+    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, holds(markerView, shown, 1) ? markerView : clip, avoid, MARKER, clearGround, subject);
     placed = { key, at: now, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
       // page sets against its own edge (a bottom bar's labels) are where that ring has to run.

@@ -68,7 +68,7 @@
       "step": 4,
       "kind": "demo",
       "highlight": {
-        "text": "Approve",
+        "selector": "[data-card-approval] [data-approval-actions]",
         "note": "Approve it: the idea is recorded with its research estimate, and research is queued."
       }
     },

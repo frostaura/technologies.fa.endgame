@@ -212,7 +212,7 @@ export function StartView() {
                 <legend className="mb-2.5 font-medium">
                   Anything it must respect? <span className="font-normal text-ink-muted">Optional</span>
                 </legend>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2" data-constraints="">
                   {CONSTRAINT_OPTIONS.map((c) => {
                     const on = chosen.includes(c);
                     return (

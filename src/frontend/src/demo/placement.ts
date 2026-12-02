@@ -267,7 +267,7 @@ export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MA
  * count badge on "Operator access", over an "Open" button, on "Remove"): where no clear place
  * touches the ring outside, it is set inside the ring (below), so every ring carries its number.
  */
-export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true): { left: number; top: number } | null {
+export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true, subject?: Box): { left: number; top: number } | null {
   const candidates = markerPlaces(ring, size);
   const boxAt = (c: { left: number; top: number }): Box => ({ left: c.left, top: c.top, right: c.left + size, bottom: c.top + size });
   const inView = (c: { left: number; top: number }, edge: number) => c.left >= view.left + edge && c.top >= view.top + edge && c.left + size <= view.right - edge && c.top + size <= view.bottom - edge;
@@ -284,15 +284,23 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER,
   // A ring with no clear ground at any corner outside it (a card the width of a phone, rows set tight
   // round it): its own corner, inside the line, where that is empty ground — never on its words, nor on
   // a neighbour's link, where 90 phone steps put it once it could not go inside (visual review 8, frame #2).
-  const corners = innerCorners(ring, size);
+  const corners = innerCorners(ring, size, subject);
   // Inside, what the ring itself holds whole (the row it rings, drawn as one button) is its own ground: only words and small controls count.
   const mid = { x: (ring.left + ring.right) / 2, y: (ring.top + ring.bottom) / 2 };
   const small = avoid.filter((a) => (a as { text?: boolean }).text === true || !(a.left <= mid.x && a.right >= mid.x && a.top <= mid.y && a.bottom >= mid.y));
+  // Words keep a hair's room round the number; a neighbouring control only has to be off it — in a list of rows set edge to
+  // edge (a phone's pages for a level), the row above ends on the very pixel the ringed row starts.
   const clearIn = (c: { left: number; top: number }) => {
     const b = boxAt(c);
-    return small.every((a) => overlap(a, { left: b.left - 2, top: b.top - 2, right: b.right + 2, bottom: b.bottom + 2 }) === 0);
+    return small.every((a) => {
+      const room = (a as { text?: boolean }).text === true ? 2 : 0;
+      return overlap(a, { left: b.left - room, top: b.top - room, right: b.right + room, bottom: b.bottom + room }) === 0;
+    });
   };
   for (const c of corners) if (inView(c, 2) && clearIn(c)) return c;
+  // A line too low for the number inside it, the width of the frame, with a row of controls over it (a phone's cost line under
+  // the composer's tools): over or under a corner, slid out toward the frame's edge, still touching the corner.
+  for (const c of pulledPlaces(ring, view, size)) if (inView(c, 2) && clearIn(c)) return c;
   for (const c of candidates) if (inView(c, 2) && clear(c, 1)) return c;
   const shown = [...candidates, ...corners].filter((c) => inView(c, 2));
   if (!shown.length) {
@@ -334,16 +342,43 @@ export function markerPlaces(ring: Box, size = MARKER, gap = MARKER_GAP): { left
   ];
 }
 
-/** The ring's own corners, just inside its line: top-right first (a card's badge corner), then top-left, bottom-right, bottom-left. */
-export function innerCorners(ring: Box, size = MARKER): { left: number; top: number }[] {
-  const inset = RING_LINE + 3;
+/**
+ * Over and under each corner, slid outward as far as the view allows (2 px off its edge) — never further than the
+ * number's own width past the corner, so it still touches it.
+ */
+export function pulledPlaces(ring: Box, view: Box, size = MARKER, gap = MARKER_GAP): { left: number; top: number }[] {
+  const leftOf = Math.max(view.left + 2, ring.left - size + gap);
+  const rightOf = Math.min(view.right - 2 - size, ring.right - gap);
   return [
-    { left: ring.right - inset - size, top: ring.top + inset },
-    { left: ring.left + inset, top: ring.top + inset },
-    { left: ring.right - inset - size, top: ring.bottom - inset - size },
-    { left: ring.left + inset, top: ring.bottom - inset - size },
+    { left: leftOf, top: ring.top - size - gap },
+    { left: rightOf, top: ring.top - size - gap },
+    { left: leftOf, top: ring.bottom + gap },
+    { left: rightOf, top: ring.bottom + gap },
+  ];
+}
+
+/** The ring's own corners, just inside its line: top-right first (a card's badge corner), then top-left, bottom-right, bottom-left. */
+export function innerCorners(ring: Box, size = MARKER, subject?: Box): { left: number; top: number }[] {
+  const inset = RING_LINE + 3;
+  // Where the ring stands closer to its subject than the inset (a row in a list set edge to edge), the number keeps to the
+  // subject's own edge, so it sits on the ringed row and not on the edge of the row next to it — still within
+  // `INNER_REACH` of the ring's corner, so it reads as the ring's.
+  const near = (ringEdge: number, edge: number | undefined, inward: 1 | -1) =>
+    edge !== undefined && (edge - ringEdge) * inward > inset && (edge - ringEdge) * inward <= INNER_REACH ? edge : ringEdge + inward * inset;
+  const left = near(ring.left, subject?.left, 1);
+  const top = near(ring.top, subject?.top, 1);
+  const right = near(ring.right, subject?.right, -1);
+  const bottom = near(ring.bottom, subject?.bottom, -1);
+  return [
+    { left: right - size, top },
+    { left, top },
+    { left: right - size, top: bottom - size },
+    { left, top: bottom - size },
   ].filter((c) => c.left >= ring.left && c.top >= ring.top && c.left + size <= ring.right && c.top + size <= ring.bottom);
 }
+
+/** How far inside its ring's line the number may sit at a corner, each way: the academy's check holds it within 12 px of the corner. */
+export const INNER_REACH = 8;
 
 /** How far the number is from the nearest corner of its ring: 0 when it touches it (the academy's check holds it to 12 px). */
 export function cornerDistance(marker: Box, ring: Box): number {
