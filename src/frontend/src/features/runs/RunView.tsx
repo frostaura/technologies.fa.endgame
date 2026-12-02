@@ -1095,9 +1095,13 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
  * thousands of pixels of steps stays of use all the way down (desktop 1), and the part that stopped the work is found at once.
  */
 function PartsIndex({ sections }: { sections: Section[] }) {
+  // The part last gone to is marked here as where you are (`aria-current`): on a page short enough to show every part
+  // already, the press scrolled nowhere and opened nothing, and seemed to do nothing (the controls sweep, 1,920 wide).
+  const [at, setAt] = useState<string | null>(null);
   const go = (key: string) => {
     const part = document.querySelector<HTMLElement>(`li[data-part="${CSS.escape(key)}"]`);
     if (!part) return;
+    setAt(key);
     part.querySelector("[data-fold-body]")?.dispatchEvent(new Event("endgame:reveal"));
     part.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -1108,7 +1112,7 @@ function PartsIndex({ sections }: { sections: Section[] }) {
           <li key={s.key} className="border-t first:border-t-0">
             {/* A part with steps of its own is a press away; one the work never reached has nothing to go to, so it is a line. */}
             {s.items.length > 0 ? (
-              <button type="button" data-index-part={s.key} onClick={() => go(s.key)} className={INDEX_ROW}>
+              <button type="button" data-index-part={s.key} onClick={() => go(s.key)} aria-current={at === s.key ? "step" : undefined} className={cn(INDEX_ROW, at === s.key && "border-l-2 border-primary pl-3 text-primary-hover")}>
                 <IndexLine section={s} />
               </button>
             ) : (

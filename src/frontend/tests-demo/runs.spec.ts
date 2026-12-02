@@ -246,6 +246,8 @@ for (const [width, height] of [[1512, 900], [1920, 1080], [2560, 1300]] as const
     const part = page.locator("li[data-part]").filter({ hasText: "Part 1 of 5" }).first();
     await expect(part).toHaveAttribute("data-open", "true");
     await expect(part).toBeInViewport();
+    // And the index marks it as the part gone to, so a press on a part already in view still answers (the controls sweep).
+    await expect(index.locator("button[data-index-part]").filter({ hasText: "Part 1 of 5" })).toHaveAttribute("aria-current", "step");
   });
 }
 
