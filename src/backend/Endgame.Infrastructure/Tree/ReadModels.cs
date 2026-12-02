@@ -796,7 +796,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         return new CreditsView(scope.Path.ToString(), position.Balance, new MonthView(spent, ai, spent - ai), pace.MonthsLeft, budgets, estimates,
             new NotChargedView(notCharged, repairs), new OverdraftView(frostaura, own < 0 ? null : own, limits), topUps,
             position.HeldOrganisation, position.Balance + position.OverdraftLimit, topUps.Count == 0,
-            month, pace.Days, pace.DailyCredits);
+            month, pace.Days, pace.DailyCredits, CreditText.SumShown(position.Balance, position.OverdraftLimit));
     }
 
     /// <summary>The narrower overdraft limits (division, project, app) on the scope's chain above it and beneath it, in tree order.</summary>
@@ -836,23 +836,55 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         var divisions = await db.Divisions.AsNoTracking().Where(d => d.OrganisationId == org && (scope.DivisionId == null || d.Id == scope.DivisionId)).OrderBy(d => d.Name).ToListAsync(cancellationToken);
         var projects = await db.Projects.AsNoTracking().Where(p => p.OrganisationId == org && (scope.ProjectId == null || p.Id == scope.ProjectId)).OrderBy(p => p.Name).ToListAsync(cancellationToken);
         var apps = await db.Apps.AsNoTracking().Where(a => a.OrganisationId == org && (scope.AppId == null || a.Id == scope.AppId)).OrderBy(a => a.Name).ToListAsync(cancellationToken);
+        // The levels above the scope too: a cap set there holds everything beneath it.
+        var divisionsAll = await db.Divisions.AsNoTracking().Where(d => d.OrganisationId == org).ToListAsync(cancellationToken);
+        var projectsAll = await db.Projects.AsNoTracking().Where(p => p.OrganisationId == org).ToListAsync(cancellationToken);
         _ = month;
         var lines = new List<BudgetLineView>();
         var top = (int)scope.Level;
 
         decimal? Cap(Guid? d, Guid? p, Guid? a) => caps.FirstOrDefault(c => c.DivisionId == d && c.ProjectId == p && c.AppId == a) is { } c ? CascadeService.NumberOf(JsonNode.Parse(c.ValueJson)) : null;
 
+        var orgNode = scope.Nodes[0];
+        // Each level's cap with its path, from the organisation down, so every row can say which cap holds it (real-stack review 8, #28).
+        List<(decimal? Cap, string Path)> Chain(Guid? d, Guid? p, Guid? a)
+        {
+            var chain = new List<(decimal? Cap, string Path)> { (Cap(null, null, null), orgNode.Path) };
+            var division = d is null ? null : divisionsAll.FirstOrDefault(x => x.Id == d);
+            var project = p is null ? null : projectsAll.FirstOrDefault(x => x.Id == p);
+            var app = a is null ? null : apps.FirstOrDefault(x => x.Id == a);
+            if (division is not null)
+            {
+                chain.Add((Cap(d, null, null), $"{orgNode.Slug}/{division.Slug}"));
+            }
+
+            if (division is not null && project is not null)
+            {
+                chain.Add((Cap(d, p, null), $"{orgNode.Slug}/{division.Slug}/{project.Slug}"));
+            }
+
+            if (division is not null && project is not null && app is not null)
+            {
+                chain.Add((Cap(d, p, a), $"{orgNode.Slug}/{division.Slug}/{project.Slug}/{app.Slug}"));
+            }
+
+            return chain;
+        }
+
         void Add(string path, string name, NodeLevel level, decimal spent, decimal? cap, Guid? appId, Guid? d, Guid? p, Guid? a)
         {
-            lines.Add(new BudgetLineView(path, name, level.ToWire(), (int)level - top, spent, cap, appId));
+            var chain = Chain(d, p, a);
+            var (effective, from, unreachable) = BudgetLineView.Effective(cap, chain.Take(chain.Count - 1).ToList());
+            lines.Add(new BudgetLineView(path, name, level.ToWire(), (int)level - top, spent, cap, appId, null, effective, from, unreachable));
             foreach (var e in employees.Where(e => e.DivisionId == d && e.ProjectId == p && e.AppId == a).OrderBy(e => e.Name))
             {
                 var counted = contractorsOf[e.Id].Append(e.Id).ToHashSet();
-                lines.Add(new BudgetLineView(path, e.Name, "employee", (int)level - top + 1, spend.Where(s => s.EmployeeId is { } x && counted.Contains(x)).Sum(s => s.Credits), e.MonthlyCreditLimit, null, e.Id));
+                var (held, heldFrom, never) = BudgetLineView.Effective(e.MonthlyCreditLimit, chain);
+                lines.Add(new BudgetLineView(path, e.Name, "employee", (int)level - top + 1, spend.Where(s => s.EmployeeId is { } x && counted.Contains(x)).Sum(s => s.Credits), e.MonthlyCreditLimit, null, e.Id,
+                    held, heldFrom, never));
             }
         }
 
-        var orgNode = scope.Nodes[0];
         if (scope.Level == NodeLevel.Organisation)
         {
             Add(orgNode.Path, orgNode.Name, NodeLevel.Organisation, spend.Sum(s => s.Credits), Cap(null, null, null), null, null, null, null);

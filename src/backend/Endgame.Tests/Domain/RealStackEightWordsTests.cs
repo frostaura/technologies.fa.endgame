@@ -1,4 +1,5 @@
 using Endgame.Domain;
+using Endgame.Domain.Credits;
 using Endgame.Infrastructure.Tree;
 
 namespace Endgame.Tests.Domain;
@@ -40,5 +41,17 @@ public sealed class RealStackEightWordsTests
     {
         Assert.Equal(said, PlainWords.WithoutFactory(stored));
         Assert.DoesNotContain("the factory", PlainWords.WithoutFactory(stored), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>#45: "5,175 overdraft included" beside a balance of 4,976 and an overdraft of 200: the total was rounded on its own.</summary>
+    [Theory]
+    [InlineData(4975.6, 200, 5176)]
+    [InlineData(4975.4, 200, 5175)]
+    [InlineData(7.456, 0.5, 7.96)]
+    public void A_total_is_the_sum_of_the_parts_as_they_are_shown(double balance, double overdraft, double total)
+    {
+        var sum = CreditText.SumShown((decimal)balance, (decimal)overdraft);
+        Assert.Equal((decimal)total, sum);
+        Assert.Equal(CreditText.Shown((decimal)balance) + CreditText.Shown((decimal)overdraft), sum);
     }
 }

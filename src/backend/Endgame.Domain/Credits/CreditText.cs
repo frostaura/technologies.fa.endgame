@@ -28,4 +28,18 @@ public static class CreditText
     public static string Figure(decimal credits) =>
         Math.Abs(credits) >= 10 ? decimal.Round(credits, 0, MidpointRounding.AwayFromZero).ToString("#,0", CultureInfo.InvariantCulture) : Format(credits);
 
+    /// <summary>The value <see cref="Figure"/> shows: whole from 10, two decimals under it.</summary>
+    public static decimal Shown(decimal credits) =>
+        decimal.Round(credits, Math.Abs(credits) >= 10 ? 0 : 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// A total of figures that are shown beside it, as the sum of what is shown — each part rounded first — so "4,976 + 200"
+    /// is never said to make 5,175 (real-stack review 8, #45: the total was rounded down from 5,175.6 on its own).
+    /// </summary>
+    public static decimal SumShown(params decimal[] parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return parts.Sum(Shown);
+    }
+
 }

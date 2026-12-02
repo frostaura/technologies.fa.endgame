@@ -21,6 +21,9 @@ public sealed record WorkerView(Guid Id, string Name, string Role, string Kind, 
 // never works it out itself. Archived marks a division, project or app that is archived: kept, not served.
 
 /// <param name="Role">The viewer's effective role at the organisation itself; null when their grants all sit lower.</param>
+/// <param name="AvailableShown">What can be spent, as the sum of its parts as the console shows them — the balance and the
+/// overdraft each rounded first (<see cref="Domain.Credits.CreditText.SumShown"/>) — so a total beside "4,976" and "200" reads
+/// 5,176, never 5,175 (real-stack review 8, #45).</param>
 /// <param name="NeverToppedUp">True while the organisation has never been topped up: it has no credits, so its first piece of work waits for budget (D63).</param>
 public sealed record OrganisationNodeView(Guid Id, string Slug, string Name, string? Summary, SpendView Spend, IReadOnlyList<WorkerView> Workers, string? Role = null,
     bool NeverToppedUp = false);
@@ -275,7 +278,37 @@ public sealed record PublicAppView(
 
 /// <param name="EmployeeId">On an employee's row: the employee, whose cap is set on its own record.</param>
 /// <param name="SpentCredits">On an employee's row: its own spend and that of the contractors it briefs, which its cap also covers.</param>
-public sealed record BudgetLineView(string Scope, string Name, string Level, int Depth, decimal SpentCredits, decimal? CapCredits, Guid? AppId, Guid? EmployeeId = null);
+/// <param name="CapCredits">The cap set on this row itself; null when none is.</param>
+/// <param name="EffectiveCapCredits">
+/// The cap that actually holds this row: the smallest of its own and every cap on the levels above it (an employee's row also
+/// its node's), so a child's 1,500 under a 300 above it reads 300 (real-stack review 8, #28); null when no cap applies.
+/// </param>
+/// <param name="EffectiveCapFrom">The path of the level whose cap that is; null when it is the row's own.</param>
+/// <param name="CapUnreachable">True when the row's own cap can never be reached: a cap above it is smaller.</param>
+public sealed record BudgetLineView(string Scope, string Name, string Level, int Depth, decimal SpentCredits, decimal? CapCredits, Guid? AppId, Guid? EmployeeId = null,
+    decimal? EffectiveCapCredits = null, string? EffectiveCapFrom = null, bool CapUnreachable = false)
+{
+    /// <summary>
+    /// The cap that holds a row whose own cap is <paramref name="own"/>, under <paramref name="above"/> (each level above it, nearest
+    /// last, with its cap and path): the smallest; on a tie, the row's own, then the nearest level.
+    /// </summary>
+    public static (decimal? Cap, string? From, bool Unreachable) Effective(decimal? own, IReadOnlyList<(decimal? Cap, string Path)> above)
+    {
+        ArgumentNullException.ThrowIfNull(above);
+        decimal? cap = own;
+        string? from = null;
+        for (var i = above.Count - 1; i >= 0; i--)
+        {
+            if (above[i].Cap is { } c && (cap is null || c < cap))
+            {
+                cap = c;
+                from = above[i].Path;
+            }
+        }
+
+        return (cap, from, own is { } mine && cap < mine);
+    }
+}
 
 public sealed record MonthView(decimal Spent, decimal Ai, decimal Hosting);
 
@@ -333,7 +366,8 @@ public sealed record CreditsView(
     bool NeverToppedUp = false,
     DateTimeOffset? MonthFrom = null,
     int PaceDays = Endgame.Domain.Credits.CreditWindows.PaceDays,
-    decimal? DailyAtPace = null);
+    decimal? DailyAtPace = null,
+    decimal? AvailableShown = null);
 
 /// <param name="By">Who said it, by name: the person who sent it, or the employee who answered; null for Endgame's own assistant.</param>
 /// <param name="Code">A machine-readable reason on Endgame's own notices, such as <c>budget_exhausted</c>.</param>
