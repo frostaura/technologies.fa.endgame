@@ -31,7 +31,9 @@ import { expect, test, type Page } from "@playwright/test";
  * - (i) what the caption quotes is on the screen: each “quoted” phrase of the step's note can be read
  *   in the console when the step ends (frame #14, #16: captions describing a state not shown);
  * - (j) every ring carries its number (visual review 6, frame #2: 71 of 172 phone rings had none); a
- *   region that is the whole screen is ringed by nothing (frame #5), and says so (`whole`).
+ *   region that is the whole screen is ringed by nothing (frame #5), and says so (`whole`);
+ * - (k) the number hangs at a corner of its ring (within 12 px), never inside it, and stays there while
+ *   the console scrolls under them — ring and number move as one (visual review 8, frame #2, #3, #5).
  *
  * And, embedded in a page as the academy embeds it, at a phone's and a tablet's width, the lessons
  * whose console brings things into view by itself never scroll that page (frame #3).
@@ -309,7 +311,7 @@ for (const { script, variation, name } of plays) {
           else if (ring.crossed.length) failed = `the ring's line runs through ${ring.crossed.length} line(s) of words or controls, first at ${JSON.stringify(ring.crossed[0])}`;
           // (f) no bar of the console stands over the ring, and its number hangs on it.
           else if (ring.under.length) failed = `the ring is drawn over the console's ${ring.under.join(", ")}`;
-          else if (ring.marker && !touching(ring.marker, ring.visible)) failed = `the step's number (${JSON.stringify(ring.marker)}) is drawn apart from its ring (${JSON.stringify(ring.visible)})`;
+          else if (ring.marker && !touching(ring.marker, ring.visible, 8)) failed = `the step's number (${JSON.stringify(ring.marker)}) is drawn apart from its ring (${JSON.stringify(ring.visible)})`;
           // (j) no ring without its number.
           else if (!ring.marker || !ring.drawn?.marker) failed = `the ring carries no number`;
           // (d) not the step before again.
@@ -318,8 +320,10 @@ for (const { script, variation, name } of plays) {
           else if (ring.more && parked(ring.visible, { ...view, top: (ring.clip ?? view).top, bottom: Math.max((ring.clip ?? view).bottom, view.bottom - 72) }, ring.more)) failed = `the ring is parked low in the console (${Math.round(ring.visible.top)}–${Math.round(ring.visible.bottom)} of ${Math.round((ring.clip ?? view).top)}–${Math.round((ring.clip ?? view).bottom)}) with what it introduces hidden below`;
           else counted.rings += 1;
         }
-        // (h) the number, measured on the page: on nothing, and never without its ring.
+        // (h) the number, measured on the page: on nothing, at its ring's corner, and never without its ring.
         if (!failed) failed = await markerProblem(page);
+        // (k) the ring and its number move as one: scrolled under them, they stay together in the very next frames (frame #3).
+        if (!failed && !step.highlight?.none) failed = await apartWhileScrolling(page);
         // (i) what the caption quotes is on screen.
         if (!failed && note) {
           // A control the step itself pressed (and so left behind) is not owed to the screen.
@@ -328,6 +332,11 @@ for (const { script, variation, name } of plays) {
           if (missing.length) failed = `the caption quotes ${missing.map((q) => `“${q}”`).join(", ")}, which the console does not show`;
         }
         if (step.highlight?.none) counted.marked += 1;
+        // (l) a caption about someone's row rings that person's row: PPL-03 step 9 said "Sam's row" over Tobi's (visual review 8, frame #1).
+        if (!failed && note && ring.ring) {
+          const who = /\b([A-Z][a-z]+)['’]s row\b/.exec(note)?.[1];
+          if (who && !(await ringHolds(page, ring.ring, who))) failed = `the caption is about ${who}'s row, and the ring holds no “${who}”`;
+        }
         // (c) nothing over the console.
         if (!failed && (await page.locator("[data-demo-note]").count()) > 0) failed = "a caption bubble is drawn over the console";
         previous = { ring: step.highlight?.none ? null : ring.visible, note };
@@ -406,10 +415,13 @@ async function markerProblem(page: Page): Promise<string | null> {
     if (!m) return null;
     const ringBox = shownEl(document.querySelector("[data-demo-spotlight]"));
     if (!ringBox) return "the step's number shows with no ring";
-    // Set inside its ring on a white halo, where no clear ground touched the ring outside: inside the ring is all it owes.
-    if (mark?.hasAttribute("data-inside")) return m.left >= ringBox.left - 2 && m.right <= ringBox.right + 2 && m.top >= ringBox.top - 2 && m.bottom <= ringBox.bottom + 2 ? null : "the step's number, set inside its ring, is drawn outside it";
-    const hits: string[] = [];
     const meets = (r: DOMRect | { left: number; top: number; right: number; bottom: number }) => Math.min(r.right, m.right) - Math.max(r.left, m.left) > 1 && Math.min(r.bottom, m.bottom) - Math.max(r.top, m.top) > 1;
+    // It hangs at a corner of its ring (within 12 px), never inside it and never along an edge (visual review 8, frame #2, #3, #5).
+    const corner = Math.min(...[[ringBox.left, ringBox.top], [ringBox.right, ringBox.top], [ringBox.left, ringBox.bottom], [ringBox.right, ringBox.bottom]].map(([x, y]) => Math.hypot(Math.max(0, m.left - (x ?? 0), (x ?? 0) - m.right), Math.max(0, m.top - (y ?? 0), (y ?? 0) - m.bottom))));
+    if (corner > 12) return `the step's number is ${Math.round(corner)} px from its ring's nearest corner`;
+    const inner = { left: ringBox.left + 14, top: ringBox.top + 14, right: ringBox.right - 14, bottom: ringBox.bottom - 14 };
+    if (inner.right > inner.left && inner.bottom > inner.top && meets(inner)) return "the step's number is drawn inside its ring";
+    const hits: string[] = [];
     // Words and controls a dialog's scrim stands over are not seen: a number over them sits on the scrim.
     const covered = (doc: Document, el: Element, r: DOMRect) => {
       if (doc !== document) return false;
@@ -442,6 +454,57 @@ async function markerProblem(page: Page): Promise<string | null> {
     visit(document, 0, 0);
     return hits.length ? `the step's number sits on ${hits[0]}` : null;
   });
+}
+
+/**
+ * The ring and its number scrolled together: the ringed thing's scroll area (or the page) is moved
+ * 40 px, and three frames later the number is still at its ring's corner; then it is moved back. A
+ * ring eased into place trailed its number by up to 260 px through a smooth scroll and was left on
+ * empty space (visual review 8, frame #3: EMP-02 step 3, RUN-08 step 2).
+ */
+async function apartWhileScrolling(page: Page): Promise<string | null> {
+  return page.evaluate(async () => {
+    const frames = (n: number) => new Promise<void>((done) => { const tick = (k: number) => (k <= 0 ? done() : requestAnimationFrame(() => tick(k - 1))); tick(n); });
+    const el = document.querySelector("[data-demo-ringed]");
+    if (!el) return null;
+    let area: Element | null = el.parentElement;
+    while (area && area !== document.body && !(/(auto|scroll)/.test(getComputedStyle(area).overflowY) && area.scrollHeight > area.clientHeight + 40)) area = area.parentElement;
+    const scroller = area && area !== document.body ? area : document.scrollingElement;
+    if (!scroller) return null;
+    const room = scroller.scrollHeight - scroller.clientHeight;
+    if (room < 40) return null;
+    const by = scroller.scrollTop + 40 <= room ? 40 : -40;
+    const apart = () => {
+      const ring = document.querySelector<HTMLElement>("[data-demo-spotlight]");
+      const mark = document.querySelector<HTMLElement>("[data-demo-marker]");
+      if (!ring || !mark || ring.style.display === "none" || mark.style.display === "none") return 0;
+      const r = ring.getBoundingClientRect();
+      const m = mark.getBoundingClientRect();
+      return Math.min(...[[r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]].map(([x, y]) => Math.hypot(Math.max(0, m.left - (x ?? 0), (x ?? 0) - m.right), Math.max(0, m.top - (y ?? 0), (y ?? 0) - m.bottom))));
+    };
+    let worst = 0;
+    for (const step of [by, -by]) {
+      scroller.scrollBy({ top: step, behavior: "instant" });
+      await frames(3);
+      worst = Math.max(worst, apart());
+    }
+    return worst > 12 ? `scrolled 40 px, the step's number stood ${Math.round(worst)} px from its ring's corner` : null;
+  });
+}
+
+/** Whether words drawn inside the ring's box include these. */
+async function ringHolds(page: Page, ring: Box, words: string): Promise<boolean> {
+  return page.evaluate(([r, w]) => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.nodeValue?.includes(w)) continue;
+      range.selectNodeContents(n);
+      const b = range.getBoundingClientRect();
+      if (b.left >= r.left - 2 && b.right <= r.right + 2 && b.top >= r.top - 2 && b.bottom <= r.bottom + 2) return true;
+    }
+    return false;
+  }, [ring, words] as const);
 }
 
 /** The phrases a caption quotes (“…” or "…", three characters or more) that cannot be read on the console's screen. */

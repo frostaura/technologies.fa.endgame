@@ -157,11 +157,19 @@ const crossed = (ring: Box, content: Content[], clip: Box): Content[] => (crossi
 /** Words drawn under something else (the page behind a dialog the ring is in): no line can cross what is not seen. */
 function hidden(c: Content): boolean {
   const el = c.el;
-  if (!el || el.ownerDocument !== document) return false;
+  if (!el) return false;
   const x = Math.min(Math.max((c.left + c.right) / 2, 0), window.innerWidth - 1);
   const y = Math.min(Math.max((c.top + c.bottom) / 2, 0), window.innerHeight - 1);
   const hit = document.elementFromPoint(x, y);
   if (!hit || hit.closest("[data-demo-chrome]")) return false;
+  if (el.ownerDocument !== document) {
+    // Words in an Edge page's frame: hidden where the demo's own page draws something else over the
+    // frame there (the device's prompt and its scrim), so a dialog over a hosted page never takes the
+    // page's words behind it in as its neighbours (visual review 8, frame #4: ACC-04 step 3).
+    let frame: Element | null = el.ownerDocument.defaultView?.frameElement ?? null;
+    while (frame && frame.ownerDocument !== document) frame = frame.ownerDocument.defaultView?.frameElement ?? null;
+    return !!frame && hit !== frame && !frame.contains(hit);
+  }
   return !(hit === el || el.contains(hit) || hit.contains(el));
 }
 
@@ -340,7 +348,7 @@ function onPage(el: Element): boolean {
   return win === window || (win.frameElement !== null && onPage(win.frameElement));
 }
 
-let placed: { key: string; at: number; ring: Box; marker: { left: number; top: number; inside?: true } | null; crossed: Box[]; around: Box } | null = null;
+let placed: { key: string; at: number; ring: Box; marker: { left: number; top: number } | null; crossed: Box[]; around: Box } | null = null;
 /**
  * What the ring showed last, for the academy's checks (`endgameDemo.ring()`): its box, the part in
  * view, what it is cut to, what was named, the words its line runs through, and the number's place.
@@ -640,7 +648,12 @@ function place() {
     const shown = intersect(drawn, clip);
     // Round a dialog rung whole, the page behind its scrim is still under any number hung outside it: its words are avoided too.
     const avoid = panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)];
-    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, avoid, MARKER, clearGround);
+    // It may hang outside a card that clips its own overflow (a disclosure, a tile): it is drawn over the page, so the
+    // screen it is seen on (the window less the console's bars) is its bound, never the card's own edge, where a
+    // ring that filled its card left the number nowhere but inside it (visual review 8, frame #2: CRED-01 step 4).
+    const seenIn = bars(tracked);
+    const markerView = { left: 0, top: seenIn.top, right: view.width, bottom: seenIn.bottom };
+    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, holds(markerView, shown, 1) ? markerView : clip, avoid, MARKER, clearGround);
     placed = { key, at: now, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
       // page sets against its own edge (a bottom bar's labels) are where that ring has to run.
@@ -721,9 +734,6 @@ function place() {
   if (marker) {
     setShown(marker, !!at);
     if (at) Object.assign(marker.style, { left: `${at.left}px`, top: `${at.top}px` });
-    // Set inside the ring over what it holds: a white halo keeps the number apart from the words under it.
-    marker.toggleAttribute("data-inside", !!at?.inside);
-    for (const c of ["ring-4", "ring-surface"]) marker.classList.toggle(c, !!at?.inside);
   }
   last = { shown: true, ring: box, visible, clip, named, crossed: placed.crossed, marker: at ? { left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER } : null };
   frame = requestAnimationFrame(place);
@@ -747,7 +757,10 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
   // A faint wash of the accent inside the line: a ring never reads as one of the console's own selected options, which are the same blue edge on white (frame #33).
-  ring = layer("pointer-events-none fixed z-50 rounded-md border-2 border-primary bg-primary/5 outline outline-1 outline-surface motion-safe:transition-[left,top,width,height] motion-safe:duration-200");
+  // No transition on its place: the ring and its number move as one, in the same frame, as the page
+  // scrolls under them. An eased ring trailed its number by up to 260 px through a smooth scroll and
+  // was left on empty space (visual review 8, frame #3).
+  ring = layer("pointer-events-none fixed z-50 rounded-md border-2 border-primary bg-primary/5 outline outline-1 outline-surface");
   ring.setAttribute("data-demo-spotlight", "");
   setShown(ring, false);
   if (number !== null) {
