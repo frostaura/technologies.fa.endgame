@@ -757,7 +757,8 @@ async function perform(action: Action) {
         // goes as far in at most `WAIT_BUDGET` as it would in the time the script names.
         const real = quick() ? Math.min(action.wait, 50) : Math.min(action.wait, WAIT_BUDGET);
         const was = clock.speed;
-        if (real < action.wait) clock.speed = was * (action.wait / real);
+        // Played for the learner only: a catch-up's short wait keeps the clock as it is, as it always has.
+        if (!quick() && real < action.wait) clock.speed = was * (action.wait / real);
         try {
           await sleep(real);
         } finally {

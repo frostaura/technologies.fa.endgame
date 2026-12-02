@@ -534,10 +534,12 @@ test("PPL-04: the invitation is sent with the role its caption names, not a memb
     await d.goto({ route: s.start, persona: s.persona, scenario: s.scenario });
     const lena = () => [...document.querySelectorAll("label")].find((l) => l.textContent?.trim() === "Role for Lena Fischer");
     const lenaRole = () => (document.getElementById(lena()?.getAttribute("for") ?? "") as HTMLSelectElement | null)?.value;
+    for (let i = 0; i < 100 && (!lena() || !document.querySelector("input[type=email], input[name=email]")); i++) await new Promise((r) => setTimeout(r, 100));
     const before = lenaRole();
     for (const step of s.steps) if (step.act) await d.act(step.act);
     return { before, after: lenaRole(), text: document.body.innerText };
   }, script);
   expect(results.text).toMatch(/now hold Builder at Learning/);
+  expect(results.before).toBe("builder");
   expect(results.after).toBe(results.before);
 });

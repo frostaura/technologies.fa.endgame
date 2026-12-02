@@ -10,6 +10,11 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "First time here? Create your passkey"
           }
@@ -46,7 +51,14 @@
       "kind": "demo",
       "act": [
         {
-          "wait": 1200
+          "clock": {
+            "release": true
+          }
+        },
+        {
+          "wait": {
+            "text": "Endgame is invite-only"
+          }
         }
       ],
       "highlight": {
