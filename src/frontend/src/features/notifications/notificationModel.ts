@@ -216,8 +216,8 @@ export function byDay<T extends { createdAt: string }>(items: readonly T[], now:
 }
 
 /**
- * When a notice came, said the way its day group can agree with (real-stack 20): under "Today", how long ago; under
- * "Yesterday" or a date, the time of day — never "2 days ago" under "Yesterday".
+ * When a notice came, said the way its day group can agree with (real-stack 20): the time of day under every heading,
+ * never "2 days ago" under "Yesterday".
  */
 export function noticeTime(iso: string, now: Date = new Date()): string {
   const at = new Date(iso);

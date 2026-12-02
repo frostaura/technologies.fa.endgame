@@ -423,8 +423,8 @@ test.describe("round four", () => {
     for (const group of await groups.all()) {
       const day = (await group.locator("h2").textContent()) ?? "";
       for (const time of await group.locator("time").allTextContents()) {
-        if (day === "Today") expect(time).toMatch(/ago|just now/);
-        else expect(time, `${day}: ${time}`).toMatch(/^\d\d:\d\d$/);
+        // One way on every row, the clock under its day's heading (desktop 35): never "2 days ago" under "Yesterday".
+        expect(time, `${day}: ${time}`).toMatch(/^\d\d:\d\d$/);
       }
     }
     const row = page.getByRole("main").locator('li[data-notification][data-read="false"]').first();

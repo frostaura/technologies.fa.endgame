@@ -209,6 +209,8 @@ test("every address the console prints is the story world's host, never the page
   const pageOrigin = new URL(baseURL ?? "http://127.0.0.1").host;
   await page.goto(`${SUB}?persona=owner&scenario=established#/assistants`);
   await expect(page.getByText("https://endgame.example/mcp", { exact: true }).first()).toBeVisible();
+  // An app's address is shown on asking (a column of long addresses read as noise).
+  await page.getByRole("button", { name: /^Show the address for / }).first().click();
   await expect(page.getByText(/https:\/\/endgame\.example\/mcp\/apps\//).first()).toBeVisible();
   await demo(page, "goto", { route: "/apps/{app}", scenario: "app-busy" });
   await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Technical" }).click();

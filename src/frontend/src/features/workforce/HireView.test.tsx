@@ -127,7 +127,7 @@ describe("HireView", () => {
     renderWithStore(<HireView hireId="h1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
     const form = screen.getByRole("form", { name: "Confirm declining" });
-    expect(within(form).getByText(/^It will not be proposed again here for 30 days, until .*2026, however many more contractors are briefed\. You can still ask for this hire yourself before then\.$/)).toBeTruthy();
+    expect(within(form).getByText(/^It will not be proposed again here for 30 days, until .*\d{4}, however many more contractors are briefed\. You can still ask for this hire yourself before then\.$/)).toBeTruthy();
     fireEvent.click(within(form).getByRole("button", { name: "Yes, decline" }));
     expect(await screen.findByText(/^It will not be proposed again here before 27 Dec 2026\. You can ask for this hire yourself at any time\.$/)).toBeTruthy();
   });
