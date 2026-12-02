@@ -291,6 +291,9 @@ for (const width of [1280, 1920]) {
     expect((box?.y ?? 0) - ((cancelAfter?.y ?? 0) + (cancelAfter?.height ?? 0)), "a band opens above the confirmation").toBeLessThanOrEqual(24);
     const main = await page.getByRole("main").boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0), "the confirmation runs past the page column").toBeLessThanOrEqual((main?.x ?? 0) + (main?.width ?? 0));
+    // Round nine's two rules together: the full-column card and its place beside the request share the row, the request
+    // never squeezed to a sliver (it read one word a line), the card never wider than its half.
+    expect(request?.width ?? 0, "the request is squeezed beside the confirmation").toBeGreaterThanOrEqual(0.35 * (main?.width ?? 0));
   });
 }
 
@@ -314,6 +317,14 @@ for (const [width, height] of [
     expect(f.x + f.width, "the confirmation slides under the pane").toBeLessThanOrEqual(main.x + main.width);
     const cut = await confirm.evaluate((el) => [...el.querySelectorAll("p")].filter((p) => p.scrollWidth > p.clientWidth + 1).length);
     expect(cut, "a sentence of the confirmation is cut").toBe(0);
+    // Its column's width, never a narrow strip in a wide card (the side column's answer drew its box at 192 px), its two
+    // choices side by side.
+    // Measured against the card's widest column (one column in the side column; the answer's half where the card has two).
+    const column = await confirm.evaluate((el) => (el.closest("[data-testid=approval-card]") as HTMLElement).getBoundingClientRect().width);
+    const columns = await card.evaluate((el) => (getComputedStyle(el).display === "grid" ? 2 : 1));
+    expect(f.width, "the confirmation is narrower than its card's column").toBeGreaterThanOrEqual((0.8 * (column - 48)) / columns - 24);
+    const [yes, keep] = [await confirm.getByRole("button", { name: "Yes, decline" }).boundingBox(), await confirm.getByRole("button", { name: "Keep it" }).boundingBox()];
+    expect(Math.abs((yes?.y ?? 0) - (keep?.y ?? 1)), "the two choices are stacked").toBeLessThanOrEqual(1);
   });
 }
 

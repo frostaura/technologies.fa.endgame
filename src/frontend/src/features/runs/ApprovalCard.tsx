@@ -69,7 +69,7 @@ function OpenApproval({ runId, approval, compact, seePlan }: { runId: string; ap
             // its left third and white beside them (desktop 2). From `page-split` the card heads the 32 rem side column, where
             // two halves were 220 px each: the question was cut to two lines and Decline's confirmation ran out of the card and
             // under the pane (desktop 1, 6) — there it is one column, as it is on a phone.
-            "flex flex-col gap-3 rounded-md border border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8 page-split:flex page-split:flex-col [&>*]:max-w-prose"
+            "flex flex-col gap-3 rounded-md border border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8 page-split:flex page-split:flex-col page-split:items-stretch [&>*]:max-w-prose"
       }
     >
       <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3"}>

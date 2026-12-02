@@ -264,7 +264,10 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         busy={controlState.isLoading}
         onConfirm={() => void act("cancel")}
         onCancel={() => setConfirmCancel(false)}
-        className="order-3 max-sm:-order-1 page-medium:order-last page-medium:mt-0"
+        // Beside the request it takes the row's right half, never the whole row: ConfirmCard is its column's width, and in this
+        // row its column is that half — full width, it squeezed the request to a sliver (round nine: the shared lane's
+        // full-width card met the work lane's placement).
+        className="order-3 max-sm:-order-1 page-medium:order-last page-medium:mt-0 page-medium:w-auto page-medium:flex-1 page-medium:shrink"
       />
     ) : null;
 
@@ -377,7 +380,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
             request, so asking never opens an empty band the width of the page under the title (desktop 2). Narrower, the row lets
             go of its box and the card comes after the controls. */}
         <div data-run-request-row="" className="contents page-medium:flex page-medium:flex-row page-medium:items-start page-medium:justify-between page-medium:gap-6">
-        <div data-run-request="" className="order-1 flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
+        <div data-run-request="" className="order-1 flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4 page-medium:flex-1">
           {request && <Request text={curlyQuotes(request)} />}
           <p className="text-sm text-ink-muted">
             Started {formatDate(startedAt)}, {formatTime(startedAt)}
