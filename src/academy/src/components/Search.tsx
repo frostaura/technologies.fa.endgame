@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { searchFlows } from "../lib/data.ts";
+import { namedBy, searchFlows } from "../lib/data.ts";
 import { go, href } from "../lib/router.ts";
 import { snippet } from "../lib/snippet.ts";
 import { useProgress, stateOf } from "../lib/progress.ts";
@@ -11,8 +11,11 @@ import { ui } from "./ui.ts";
 /**
  * Instant search over titles, steps, on-screen labels, refusal messages and flow ids. `/` focuses
  * it from anywhere; arrows move through the results; Enter opens the row the learner moved to, or the
- * flow a query names by its exact id, and otherwise the results page for what was typed (round eight,
- * academy 11: Enter after a few words jumped into the first lesson); Escape closes. `inline` sets the
+ * one flow the query names beyond doubt — its exact id, its title word for word, or a sentence only its
+ * screen shows (a refusal pasted from the console, `namedBy`) — and otherwise the results page for what
+ * was typed (round eight, academy 11: Enter after a few words jumped into the first lesson). The row
+ * marked as chosen is always the one Enter opens: none until the learner picks one or the query names
+ * one, so the first arrow down picks the first row. Escape closes. `inline` sets the
  * results in the page's flow rather than over it (the phone's menu sheet, where there is no room to
  * drop a list over anything); `initial` is the query already shown (the results page); `onChoose` is
  * told when a result is opened.
@@ -22,7 +25,7 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
   // On the results page the box carries the query it shows, ready to refine.
   const [q, setQ] = useState(initial);
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(-1);
   // Whether the learner has picked a row (arrows, the pointer) since typing: only then does Enter open it.
   const [picked, setPicked] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -31,6 +34,14 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
   // Every match, so the way to the full list can say how many there are; the panel shows the first few.
   const all = useMemo(() => (q.trim().length >= 2 ? searchFlows(q, scope, 400) : []), [q, scope]);
   const hits = useMemo(() => all.slice(0, shown), [all, shown]);
+  // The flow the query names beyond doubt (its id or an alias, its title, a sentence only it shows), if any.
+  const named = useMemo(() => {
+    const typed = q.trim().toUpperCase();
+    const byCode = all.find((h) => h.flow.id === typed || h.flow.aliases.includes(typed))?.flow;
+    return byCode ?? (q.trim().length >= 2 ? namedBy(q, scope) : undefined);
+  }, [all, q, scope]);
+  // The row Enter opens, and so the one marked: the picked row, else the named flow's, else none.
+  const target = picked ? active : named ? hits.findIndex((h) => h.flow.id === named.id) : -1;
 
   useEffect(() => {
     // In the sheet, the header's own box already answers "/".
@@ -56,30 +67,27 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
     if (inline || initial) return;
     const clear = () => {
       setQ("");
-      setActive(0);
+      setActive(-1);
+      setPicked(false);
       setOpen(false);
     };
     window.addEventListener("hashchange", clear);
     return () => window.removeEventListener("hashchange", clear);
   }, [inline, initial]);
 
-  /** Enter: the row picked, else the flow whose id (or an alias of it) the query is, else the results page. */
+  /** Enter: the row picked, else the flow the query names beyond doubt, else the results page. */
   const enter = () => {
-    const typed = q.trim().toUpperCase();
-    const named = hits.findIndex((h) => h.flow.id === typed || h.flow.aliases.includes(typed));
-    if (picked) choose(active);
-    else if (named >= 0) choose(named);
-    else choose(-1);
+    if (picked) openFlow(hits[active]?.flow.id);
+    else openFlow(named?.id);
   };
 
-  const choose = (i: number) => {
-    const h = hits[i];
+  const openFlow = (id: string | undefined) => {
     setOpen(false);
     input.current?.blur();
     onChoose?.();
-    if (h) {
+    if (id) {
       setQ("");
-      go(`/flow/${h.flow.id}`);
+      go(`/flow/${id}`);
     } else if (q.trim()) go(`/search?q=${encodeURIComponent(q.trim())}${scope === "operator" ? "&scope=operator" : ""}`);
   };
 
@@ -98,12 +106,12 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
           aria-expanded={open && hits.length > 0}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={open && hits[active] ? `${listId}-${active}` : undefined}
+          aria-activedescendant={open && hits[target] ? `${listId}-${target}` : undefined}
           placeholder="Search flows"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
-            setActive(0);
+            setActive(-1);
             setPicked(false);
             setOpen(true);
           }}
@@ -114,11 +122,12 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
-              setActive((a) => Math.min(a + 1, Math.max(hits.length - 1, 0)));
+              // From the row already marked (none, or the named flow's), one row on.
+              setActive(Math.min(target + 1, Math.max(hits.length - 1, 0)));
               setPicked(true);
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
-              setActive((a) => Math.max(a - 1, 0));
+              setActive(Math.max(target - 1, 0));
               setPicked(true);
             } else if (e.key === "Enter") {
               e.preventDefault();
@@ -145,7 +154,8 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
                   type="button"
                   onClick={() => {
                     setQ(t);
-                    setActive(0);
+                    setActive(-1);
+                    setPicked(false);
                     input.current?.focus();
                   }}
                   className="inline-flex min-h-touch items-center whitespace-nowrap rounded-full border bg-surface px-3.5 text-sm font-medium text-ink-body hover:border-primary-line hover:bg-primary-tint hover:text-primary-link"
@@ -163,7 +173,7 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
           {hits.length ? (
             <ul id={listId} role="listbox" aria-label="Matching flows" className="py-1">
               {hits.map((h, i) => (
-                <li key={h.flow.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
+                <li key={h.flow.id} id={`${listId}-${i}`} role="option" aria-selected={i === target}>
                   <a
                     href={href(`/flow/${h.flow.id}`)}
                     tabIndex={-1}
@@ -176,7 +186,7 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
                       setActive(i);
                       setPicked(true);
                     }}
-                    className={`flex min-h-touch items-start gap-3 px-4 py-3 ${i === active ? "bg-ground" : ""}`}
+                    className={`flex min-h-touch items-start gap-3 px-4 py-3 ${i === target ? "bg-ground" : ""}`}
                   >
                     {/* The id in a fixed column; the title on up to two lines with the words searched for marked; the line it matched; then its path and, once begun, how far. */}
                     <span className={`${ui.id} mt-0.5 w-16 shrink-0 text-xs leading-5`}>{h.flow.id}</span>

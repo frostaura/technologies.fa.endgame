@@ -149,3 +149,39 @@ export function searchFlows(query: string, scope: "client" | "operator" | "all" 
     return f ? [{ ...h, flow: f }] : [];
   });
 }
+
+/** Words only, in lower case, padded with a space each side so a match is always of whole words. */
+const wordsOf = (text: string) => ` ${text.toLowerCase().split(/[\s,.;:!?()[\]{}"“”'‘’`*|/\\<>=+…·—–]+/u).filter(Boolean).join(" ")} `;
+const screenTexts = new Map<string, string>();
+/** What a flow says the screen shows — its labels, its steps, its refusals — as words (`namedBy`). */
+function screenOf(f: Flow): string {
+  let t = screenTexts.get(f.id);
+  if (t === undefined) {
+    const d = documentOf(f);
+    t = wordsOf([d.labels, d.steps, d.refusals].join(" "));
+    screenTexts.set(f.id, t);
+  }
+  return t;
+}
+
+/** The fewest words a query needs before it counts as a sentence seen on screen rather than a few words to search for. */
+export const MESSAGE_WORDS = 5;
+
+/**
+ * The one flow a query names beyond doubt, for Enter in the search box (ARCH-010, Search): the
+ * flow whose title it is, word for word, or — for a sentence of at least `MESSAGE_WORDS` words, such
+ * as a refusal pasted from the console — the one flow whose screen shows those words in that order.
+ * A few words ("passkey invitation"), a button that several flows press ("Sign in with a passkey"),
+ * or a sentence two flows show name nothing: those go to the results page.
+ */
+export function namedBy(query: string, scope: "client" | "operator" | "all" = "client"): Flow | undefined {
+  const q = wordsOf(query);
+  const words = q.trim() ? q.trim().split(" ").length : 0;
+  if (!words) return undefined;
+  const pool = scope === "all" ? content.flows : scope === "operator" ? operatorFlows : clientFlows;
+  const titled = pool.filter((f) => wordsOf(f.title) === q);
+  if (titled.length) return titled.length === 1 ? titled[0] : undefined;
+  if (words < MESSAGE_WORDS) return undefined;
+  const shown = pool.filter((f) => screenOf(f).includes(q));
+  return shown.length === 1 ? shown[0] : undefined;
+}
