@@ -34,6 +34,19 @@ describe("ConversationDock", () => {
     expect(composer && log.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("says the way up with the trail's own helper: the same levels and separator as every line beside the trail (desktop 8 #14)", async () => {
+    const deep: Tree = {
+      ...TREE,
+      divisions: [{ id: "d1", slug: "tools", name: "Tools", spend: { monthCredits: 0 }, workers: [], projects: [{ id: "p1", slug: "ledger", name: "Ledger", stage: "live", ideaId: null, note: null, progress: null, spend: { monthCredits: 0 }, workers: [], apps: [{ id: "a1", slug: "ledger", name: "Ledger", health: "healthy", running: "awake", access: "private", sharedWith: 0, visitsToday: null, lastVisitAt: null, spend: { monthCredits: 0 }, workers: [] }] }] }],
+    };
+    const { placeLine } = await import("@/features/shell/crumbs");
+    renderWithStore(<ConversationDock tree={deep} selection={{ scope: "acme/tools/ledger/ledger", kind: "app", trail: ["Acme", "Tools", "Ledger", "Ledger"] }} />);
+    const line = await screen.findByRole("navigation", { name: "What this conversation is about" });
+    // The app named like its project: said once, as the trail says it.
+    expect(line.getAttribute("title")).toBe(placeLine(deep, "acme/tools/ledger"));
+    expect(line.getAttribute("title")).toBe("Acme / Tools / Ledger");
+  });
+
   async function sendAndStream(emit: (es: FakeEventSource) => void) {
     stubApi({
       "GET /api/me": json(ME),

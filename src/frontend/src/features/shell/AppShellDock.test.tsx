@@ -90,6 +90,27 @@ describe("the sticky header", () => {
   });
 });
 
+describe("the rail on a page with no conversation (desktop #32)", () => {
+  it("is the collapsed pane's own rail: the organisation's name, read up it, and who is at work there", async () => {
+    const worker = { id: "e1", name: "Kasper", role: "Software engineer", kind: "employee", standing: null, activity: "Building: the club's books", waiting: false };
+    stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/tree": json({ generatedAt: "t", viewerRole: "owner", organisation: { id: "o1", slug: "acme", name: "Acme", summary: null, spend: { monthCredits: 0 }, workers: [worker] }, divisions: [], needsYou: [] }),
+    });
+    window.history.replaceState(null, "", "/people");
+    renderWithStore(
+      <AppShell crumbs={[{ label: "People" }]}>
+        <p>No pane here</p>
+      </AppShell>,
+    );
+    const rail = await screen.findByRole("complementary", { name: "Conversation pane" });
+    expect(rail.dataset.dock).toBe("rail-only");
+    await waitFor(() => expect(rail.querySelector("[data-variant=collapsed]")).not.toBeNull());
+    expect(rail.textContent).toContain("Talk to Acme");
+    expect(rail.querySelector("[data-rail-busy]")?.textContent).toBe("1 at work");
+  });
+});
+
 describe("with no organisation (desktop 7 #44)", () => {
   it("draws no Talk rail: there is no conversation to open", async () => {
     stubApi({ "GET /api/me": json({ ...ME, organisation: null, memberships: [] }), "GET /api/tree": json({ generatedAt: "t", viewerRole: "none", organisation: null, divisions: [], needsYou: [], firstRun: true }) });
