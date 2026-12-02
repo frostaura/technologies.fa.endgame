@@ -213,11 +213,13 @@ test.describe("a phone (375 × 812, round four)", () => {
   });
 });
 
-test("a first run's three tabs share the bar evenly, with no hole", async ({ browser }) => {
+test("a first run's tabs share the bar evenly, with no hole", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
   await open(page, "default", undefined, "first-run");
   const widths = await page.locator("[data-bottom-nav] li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
-  expect(widths).toHaveLength(3);
+  // Home and More: with no organisation there is no conversation, so no Talk (it did nothing: the controls sweep).
+  await expect(page.locator("[data-bottom-nav]").getByRole("button", { name: /^Talk/ })).toHaveCount(0);
+  expect(widths).toHaveLength(2);
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
   await page.close();
 });
