@@ -4,6 +4,7 @@ using Endgame.Domain.Runs;
 using Endgame.Infrastructure.Persistence;
 using Endgame.Infrastructure.Persistence.Records;
 using Endgame.Infrastructure.Tenancy;
+using Endgame.Infrastructure.Tree;
 using Microsoft.EntityFrameworkCore;
 
 namespace Endgame.Infrastructure.Runs;
@@ -14,7 +15,7 @@ public sealed record ApprovalView(Guid Id, Guid RunId, string Title, string Deta
     string? Technical = null);
 
 /// <summary>Checkpoints: a run raises one and waits; a person with rights over the run's scope answers it.</summary>
-public sealed class ApprovalService(EndgameDbContext db, TenantSession session, RunService runs, TimeProvider clock)
+public sealed class ApprovalService(EndgameDbContext db, TenantSession session, RunService runs, ScopeResolver scopes, TimeProvider clock)
 {
     public const int MaxTechnical = 4000;
 
@@ -112,12 +113,16 @@ public sealed class ApprovalService(EndgameDbContext db, TenantSession session, 
         session.UseOrganisation(organisationId);
         var rows = await db.Approvals.AsNoTracking().Where(a => a.OrganisationId == organisationId && a.RunId == runId).OrderBy(a => a.RequestedAt).ToListAsync(cancellationToken);
         var technical = await TechnicalAsync(db, organisationId, rows.Select(a => a.Id).ToList(), cancellationToken);
-        return rows.Select(a =>
+        var views = new List<ApprovalView>();
+        foreach (var a in rows)
         {
-            // Rows from before the plain-detail fix read as a new one would (R2-5).
+            // Rows from before the plain-detail fix read as a new one would (R2-5), and a change names its app (real-stack review 7, #18).
             var (title, detail, tech) = OlderApprovals.Plain(a.Title, a.Detail, technical.GetValueOrDefault(a.Id), scope);
-            return View(a) with { Title = title, Detail = detail, Technical = tech };
-        }).ToList();
+            views.Add(View(a) with { Title = await OlderApprovals.NamedAsync(title, tech, scopes, cancellationToken), Detail = detail, Technical = tech });
+        }
+
+        session.UseOrganisation(organisationId);
+        return views;
     }
 
     /// <summary>The technical detail each approval was raised with, read from its <c>approval.requested</c> event.</summary>

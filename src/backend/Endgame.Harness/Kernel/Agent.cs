@@ -68,6 +68,18 @@ public sealed record AgentDefinition
     /// <summary>What this agent's step is, in the owner's words ("Asked for the verdict again"): its heading on the run page.</summary>
     public string? Title { get; init; }
 
+    /// <summary>
+    /// Who does this step, by the name the owner knows them by ("Iris"), for the questions it asks the owner: "Let Iris search
+    /// the web to find …?", never "Let this step …" (real-stack review 7, #17). Null: the step is spoken of as "this step".
+    /// </summary>
+    public string? Worker { get; init; }
+
+    /// <summary>
+    /// What a web search in this step is for, as the rest of a sentence after "to" ("find what existing products leave
+    /// undone"): the owner reads it in the approval and in "You declined: …". Null: said from <see cref="Title"/>.
+    /// </summary>
+    public string? SearchPurpose { get; init; }
+
     /// <summary>When set, the agent tells the owner how it is getting on every so many actions (D29): honest counts, no file names.</summary>
     public ProgressReports? Progress { get; init; }
 

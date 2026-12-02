@@ -97,6 +97,25 @@ public static class Workforce
         return names;
     }
 
+    /// <summary>The name of an employee in the run's organisation, as the owner knows them; null when there is none or it cannot be read.</summary>
+    public static async Task<string?> NameOfAsync(RunContext run, Guid? employeeId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (employeeId is not { } id)
+        {
+            return null;
+        }
+
+        try
+        {
+            return (await run.ControlPlane.EmployeesAsync(run.Run.Scope.Split('/')[0], cancellationToken)).FirstOrDefault(e => e.Id == id)?.Name;
+        }
+        catch (ServiceProblemException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// The employee for a need: hired at once (auto-mode, within budget) or already on the payroll for the
     /// same need. Null when the hire waits for the owner: the work then goes ahead unattributed, and the

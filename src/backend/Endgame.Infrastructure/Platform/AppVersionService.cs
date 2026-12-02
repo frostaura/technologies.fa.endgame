@@ -317,7 +317,8 @@ public sealed class AppVersionService(
             result[c.Id] = EmployeeOf(c.AuthorEmail) is { } employee
                 ? new VersionAuthor("employee", employee, employees.GetValueOrDefault(employee, c.AuthorName))
                 : c.AuthorEmail.StartsWith(FactoryAuthor, StringComparison.OrdinalIgnoreCase)
-                    ? new VersionAuthor("factory", null, "The factory")
+                    // Endgame itself, as the console names it everywhere else, never "The factory" (real-stack review 7, #18).
+                    ? new VersionAuthor("factory", null, FactoryName)
                     : people.TryGetValue(c.AuthorEmail.ToLowerInvariant(), out var person)
                         ? new VersionAuthor("person", person.Id, person.DisplayName)
                         : new VersionAuthor("person", null, c.AuthorName);
@@ -325,6 +326,9 @@ public sealed class AppVersionService(
 
         return result;
     }
+
+    /// <summary>Who a commit made by the platform itself, with no employee, is credited to.</summary>
+    public const string FactoryName = "Endgame";
 
     private static Guid? EmployeeOf(string email)
     {

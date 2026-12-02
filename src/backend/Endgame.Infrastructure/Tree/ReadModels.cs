@@ -45,6 +45,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         session.UseOrganisation(organisationId);
         var run = await db.Runs.AsNoTracking().SingleOrDefaultAsync(r => r.OrganisationId == organisationId && r.Id == runId, cancellationToken)
             ?? throw EndgameProblem.NotFound("The run");
+        await Runs.RunService.StartedAtFirstEventAsync(db, run, cancellationToken);
         var scope = await scopes.ForRowAsync(run.OrganisationId, run.DivisionId, run.ProjectId, run.AppId, cancellationToken);
         var (estimates, spent) = await RunCostsAsync(organisationId, [runId], cancellationToken);
         var (detail, reason) = RunStatuses.IsTerminal(run.Status) ? await FinishedAsync(run, cancellationToken) : (null, null);
@@ -373,6 +374,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             // Rows from before the plain-detail fix read as a new one would (R2-5).
             var at = await scopes.ForRowAsync(organisationId, a.DivisionId, a.ProjectId, a.AppId, cancellationToken);
             var (title, detail, tech) = Runs.OlderApprovals.Plain(a.Approval.Title, a.Approval.Detail, technical.GetValueOrDefault(a.Approval.Id), at);
+            title = await Runs.OlderApprovals.NamedAsync(title, tech, scopes, cancellationToken);
             needs.Add(new ApprovalNeed("approval", a.Approval.Id, a.Approval.RunId, a.Approval.Id, title, detail.Length == 0 ? null : detail, tech));
         }
 
@@ -388,10 +390,17 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             .Where(h => h.OrganisationId == organisationId && h.Status == Domain.Workforce.HireStatuses.Proposed)
             .OrderBy(h => h.CreatedAt).ToListAsync(cancellationToken);
         var needs = new List<object>();
+        // Every open proposal's place, so the same role proposed in several places names each (real-stack review 7, #3).
+        var at = new Dictionary<Guid, ResolvedScope>();
+        foreach (var h in proposals)
+        {
+            at[h.Id] = await scopes.ForRowAsync(h.OrganisationId, h.DivisionId, h.ProjectId, h.AppId, cancellationToken);
+        }
+
+        var places = Work.HireText.PlacesToName(proposals.Select(h => (h.Id, h.Role, at[h.Id].Level == NodeLevel.Organisation ? null : (string?)at[h.Id].Node.Name)).ToList());
         foreach (var h in proposals.Where(Sees))
         {
-            var path = (await scopes.ForRowAsync(h.OrganisationId, h.DivisionId, h.ProjectId, h.AppId, cancellationToken)).Path.ToString();
-            needs.Add(new HireNeed("hire", h.Id, h.Id, Work.HireText.Question(h.Name, h.Role), await recurringFigures.ReasonAsync(h, cancellationToken), path, h.ExpectedMonthlyCredits));
+            needs.Add(new HireNeed("hire", h.Id, h.Id, Work.HireText.Question(h.Name, h.Role, places.GetValueOrDefault(h.Id)), await recurringFigures.ReasonAsync(h, cancellationToken), at[h.Id].Path.ToString(), h.ExpectedMonthlyCredits));
         }
 
         session.UseOrganisation(organisationId);
@@ -885,12 +894,15 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
 
         static decimal Miss((decimal Estimated, decimal Actual) p) => p.Estimated == 0 ? (p.Actual == 0 ? 0 : 1) : Math.Abs(p.Actual - p.Estimated) / p.Estimated;
         var within = pieces.Count(p => Miss(p) <= EstimateTolerance);
-        var gap = TypicalGap(pieces);
+        // Too few pieces to say what is usual: the counts stand, the "usually" does not (real-stack review 7, #10).
+        var enough = pieces.Count >= EstimatesView.MinimumPieces;
+        var gap = enough ? TypicalGap(pieces) : null;
         return new EstimatesView(pieces.Count, decimal.Round(100m * within / pieces.Count, 1),
             pieces.Count(p => p.Actual < p.Estimated && Miss(p) > EstimateTolerance), pieces.Count(p => p.Actual > p.Estimated && Miss(p) > EstimateTolerance),
             decimal.Round(pieces.Max(Miss) * 100m, 1),
             gap is { } typical ? decimal.Round(typical * 100m, 1) : null,
-            gap switch { null => null, var g when Math.Abs(g.Value) <= EstimateTolerance => "within", < 0 => "under", _ => "over" });
+            gap switch { null => null, var g when Math.Abs(g.Value) <= EstimateTolerance => "within", < 0 => "under", _ => "over" },
+            enough);
     }
 
     /// <summary>The median of (actual − estimate) / estimate over the pieces that had an estimate above zero: the typical gap, with its direction.</summary>

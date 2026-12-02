@@ -328,7 +328,7 @@ public sealed class AgentLoop
             else
             {
                 var answer = await services.Approvals.AskAsync(
-                    WebSearch.ApprovalTitle(agent.Title),
+                    WebSearch.ApprovalTitle(agent.Title, agent.Worker, agent.SearchPurpose),
                     "Your rules for this stage ask before the web is searched. If you decline, this step works without searching.",
                     ApprovalConsequence.Continues,
                     $"{WebSearch.Name}. {decision.Reason} Checkpoint: {decision.Checkpoint}.",
@@ -352,7 +352,7 @@ public sealed class AgentLoop
         {
             // Who refused it: the owner, answering no at an approval (with what they declined), or a rule that never asked (R6-1).
             verdict["by"] = ApprovalDetail.DeclinedByOwner(decision.Rule) ? "owner" : "rule";
-            verdict["declined"] = ApprovalDetail.DeclinedByOwner(decision.Rule) ? WebSearch.Declined(agent.Title) : null;
+            verdict["declined"] = ApprovalDetail.DeclinedByOwner(decision.Rule) ? WebSearch.Declined(agent.Title, agent.SearchPurpose) : null;
         }
 
         await events.WriteAsync(allowed ? HarnessEvents.ToolPermitted : HarnessEvents.ToolDenied, verdict, cancellationToken);
@@ -768,25 +768,40 @@ public static class WebSearch
     public const string CallId = "capability:web_search";
 
     /// <summary>
-    /// The approval's title: what approving does, in plain words, for the step it belongs to — named as what it is doing
-    /// ("…: looking for what they leave undone?"), never by its past-tense heading (R2-9).
-    /// </summary>
-    /// <summary>
     /// The approval's title for one search: what approving does, with the words it searches for in quotes ("Let the agent
     /// search the web for “court booking apps”"), at most 120 of them, cut at a word; with no words, the step's own title.
     /// </summary>
     public static string QueryTitle(string? query) =>
         string.IsNullOrWhiteSpace(query) ? "Let the agent search the web" : $"Let the agent search the web for “{Endgame.Domain.Words.Clamp(query, 120)}”";
 
-    public static string ApprovalTitle(string? step) =>
-        OutputText.Truncate(string.IsNullOrWhiteSpace(step) ? "Let this step search the web?" : $"Let this step search the web: {Doing(step.Trim().TrimEnd('.', '?'))}?", 300);
+    /// <summary>
+    /// The approval's title for a step's searching: one whole question naming who searches and what for (real-stack review 7,
+    /// #17): "Let Iris search the web to find what existing products leave undone?" with a <paramref name="purpose"/>; without
+    /// one, from the step's heading as what it is doing, never its past tense (R2-9): "Let Iris search the web while looking
+    /// for competitors?". With no <paramref name="worker"/>, the step is "this step".
+    /// </summary>
+    public static string ApprovalTitle(string? step, string? worker = null, string? purpose = null)
+    {
+        var who = string.IsNullOrWhiteSpace(worker) ? "this step" : worker.Trim();
+        if (!string.IsNullOrWhiteSpace(purpose))
+        {
+            return OutputText.Truncate($"Let {who} search the web to {purpose.Trim().TrimEnd('.', '?')}?", 300);
+        }
+
+        return OutputText.Truncate(string.IsNullOrWhiteSpace(step) ? $"Let {who} search the web?" : $"Let {who} search the web while {Doing(step.Trim().TrimEnd('.', '?'))}?", 300);
+    }
 
     /// <summary>
     /// What the owner declined when they answered no to <see cref="ApprovalTitle"/>, for "You declined: …" (R6-1): "search the
     /// web for what they leave undone", "search the web while weighing the evidence…", or "search the web for this step".
     /// </summary>
-    public static string Declined(string? step)
+    public static string Declined(string? step, string? purpose = null)
     {
+        if (!string.IsNullOrWhiteSpace(purpose))
+        {
+            return OutputText.Truncate($"search the web to {purpose.Trim().TrimEnd('.', '?')}", 300);
+        }
+
         if (string.IsNullOrWhiteSpace(step))
         {
             return "search the web for this step";

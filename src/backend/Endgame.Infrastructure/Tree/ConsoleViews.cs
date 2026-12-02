@@ -229,9 +229,15 @@ public sealed record MonthView(decimal Spent, decimal Ai, decimal Hosting);
 /// estimate; <paramref name="TypicalGapPercent"/> the typical gap with its sign — the median across scored pieces of
 /// (actual − estimate) / estimate, in percent (−84 is "usually 84% under the estimate"), null when no piece had an
 /// estimate above zero; <paramref name="Typically"/> says it in a word: <c>under</c>, <c>over</c>, or <c>within</c>
-/// when the typical gap is within 10% either way.
+/// when the typical gap is within 10% either way. Below <see cref="MinimumPieces"/> scored pieces nothing is typical yet:
+/// <paramref name="TypicalGapPercent"/> and <paramref name="Typically"/> are null and <paramref name="EnoughToSay"/> is false,
+/// so one piece 60% over is never "usually 60% over" (real-stack review 7, #10).
 /// </summary>
-public sealed record EstimatesView(long Pieces, decimal WithinPercent, long Under, long Over, decimal LargestMissPercent, decimal? TypicalGapPercent, string? Typically);
+public sealed record EstimatesView(long Pieces, decimal WithinPercent, long Under, long Over, decimal LargestMissPercent, decimal? TypicalGapPercent, string? Typically, bool EnoughToSay = true)
+{
+    /// <summary>The fewest scored pieces a "usually" may be said of.</summary>
+    public const int MinimumPieces = 5;
+}
 
 public sealed record NotChargedView(decimal Credits, long Repairs);
 

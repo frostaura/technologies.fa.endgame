@@ -185,8 +185,29 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
         session.UseOrganisation(organisationId);
         var run = await db.Runs.AsNoTracking().SingleOrDefaultAsync(r => r.OrganisationId == organisationId && r.Id == runId, cancellationToken)
             ?? throw EndgameProblem.NotFound("The run");
+        await StartedAtFirstEventAsync(db, run, cancellationToken);
         var scope = await scopes.ForRowAsync(run.OrganisationId, run.DivisionId, run.ProjectId, run.AppId, cancellationToken);
         return View(run, scope.Path.ToString());
+    }
+
+    /// <summary>
+    /// A run from before "Started" was its first event (real-stack review 7, #8) reads as a new one would: its first event's
+    /// time, when that came before the stored start. Changes only the row in hand, never the database.
+    /// </summary>
+    public static async Task StartedAtFirstEventAsync(EndgameDbContext db, RunRecord run, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(run);
+        if (run.StartedAt is not { } started)
+        {
+            return;
+        }
+
+        var first = await db.RunEvents.AsNoTracking().Where(e => e.OrganisationId == run.OrganisationId && e.RunId == run.Id && e.Seq == 1).Select(e => (DateTimeOffset?)e.At).SingleOrDefaultAsync(cancellationToken);
+        if (first is { } at && at < started)
+        {
+            run.StartedAt = at;
+        }
     }
 
     public const int MaxRunsPerList = 200;
@@ -268,6 +289,21 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
             session.UseOrganisation(organisationId);
         }
 
+        // A change approval from before apps were named by their place says the app's name, not "Web" (real-stack review 7, #18).
+        foreach (var view in views.Where(v => v.Type == RunEventTypes.ApprovalRequested))
+        {
+            if (view.Payload is JsonObject p && PayloadText(p, "title") is { } said && PayloadText(p, "technical") is { } line)
+            {
+                var named = await OlderApprovals.NamedAsync(said, line, scopes, cancellationToken);
+                if (!ReferenceEquals(named, said))
+                {
+                    p["title"] = named;
+                    p["question"] = named;
+                }
+            }
+        }
+
+        session.UseOrganisation(organisationId);
         return views;
     }
 
@@ -562,6 +598,16 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
         {
             case RunEventTypes.RunStarted:
                 await SetStatusAsync(org, run, RunStatuses.Running, now, cancellationToken);
+                // "Started" is the run's first event, never after it: an estimate or the owner's words logged while it waited
+                // in the queue came first (real-stack review 7, #8).
+                await using (var first = await db.CommandAsync("""
+                    UPDATE runs r SET started_at = f.first
+                    FROM (SELECT MIN(at) AS first FROM run_events WHERE organisation_id = @org AND run_id = @run) f
+                    WHERE r.organisation_id = @org AND r.id = @run AND f.first IS NOT NULL AND (r.started_at IS NULL OR f.first < r.started_at)
+                    """, cancellationToken, P("org", org), P("run", run)))
+                {
+                    await first.ExecuteNonQueryAsync(cancellationToken);
+                }
                 if (employeeId is { } starter)
                 {
                     // A paused employee stays paused: starting a run never resumes them.
@@ -625,6 +671,10 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
                 if (outcome is RunStatuses.Failed or RunStatuses.Cancelled)
                 {
                     await WithdrawUnbuiltHiresAsync(org, run, outcome, now, cancellationToken);
+                }
+                else
+                {
+                    await WithdrawPassedHiresAsync(org, run, now, cancellationToken);
                 }
 
                 _ = actor;
@@ -742,6 +792,43 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
                 .SetProperty(h => h.UpdatedAt, now), cancellationToken);
     }
 
+    /// <summary>
+    /// The reason a withdrawn stage hire gives once the build it was raised for has finished and published its app without
+    /// anyone hired (real-stack review 7, #3): "X is entering its build" is no longer true, so the proposal no longer waits.
+    /// </summary>
+    public static string PassedReason(string? appName) =>
+        $"Withdrawn: {appName ?? "the app"} was built, checked and published while this hire waited, so the need it was raised for has passed. A later change to it proposes a hire again if one is needed.";
+
+    /// <summary>
+    /// A build that finished and published its app withdraws the stage hires it raised that nobody answered (real-stack
+    /// review 7, #3): they asked for someone to take the app through its build and evaluation, and that has happened. A hire
+    /// for a new division or a recurring job is not about the build and stays. Withdrawn is declined by the platform.
+    /// </summary>
+    private async Task WithdrawPassedHiresAsync(Guid org, Guid run, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var build = await db.Runs.AsNoTracking().Where(r => r.OrganisationId == org && r.Id == run).Select(r => new { r.Kind, r.AppId, r.CreatedAt }).SingleAsync(cancellationToken);
+        if (build.Kind != RunKinds.Build || build.AppId is not { } placed)
+        {
+            return;
+        }
+
+        var app = await db.Apps.AsNoTracking().Where(a => a.OrganisationId == org && a.Id == placed).Select(a => new { a.Name, a.PublishedAt }).SingleOrDefaultAsync(cancellationToken);
+        if (app is null || PublishedNothing(app.PublishedAt, build.CreatedAt))
+        {
+            return;
+        }
+
+        await db.HireProposals
+            .Where(h => h.OrganisationId == org && h.RaisedByRunId == run && h.Status == Domain.Workforce.HireStatuses.Proposed && h.Trigger == Domain.Workforce.HireTriggers.Stage)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(h => h.Status, Domain.Workforce.HireStatuses.Declined)
+                .SetProperty(h => h.DecidedVia, IdeaDecisions.ByAutoMode)
+                .SetProperty(h => h.DecidedBy, (Guid?)null)
+                .SetProperty(h => h.DecidedAt, now)
+                .SetProperty(h => h.DecisionNote, PassedReason(app.Name))
+                .SetProperty(h => h.UpdatedAt, now), cancellationToken);
+    }
+
     /// <summary>The app a build's <c>placement</c> journal step placed it in (<c>workflow.step</c>, step <c>placement</c>, <c>data.appId</c>); null for any other event.</summary>
     public static Guid? PlacedApp(JsonObject? payload) =>
         payload is not null && payload["kind"] is JsonValue k && k.GetValueKind() == JsonValueKind.String && k.GetValue<string>() == "workflow.step"
@@ -784,6 +871,11 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
                 .SetProperty(r => r.DivisionId, place.DivisionId)
                 .SetProperty(r => r.ProjectId, place.ProjectId)
                 .SetProperty(r => r.AppId, place.AppId), cancellationToken);
+        if (build.Kind == RunKinds.Build && build.IdeaId is { } idea)
+        {
+            // What research learned about the idea is now about the app it became (real-stack review 7, #22).
+            await Work.MemoryService.MoveResearchAsync(db, org, idea, cancellationToken);
+        }
     }
 
     /// <summary>

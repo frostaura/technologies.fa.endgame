@@ -203,8 +203,10 @@ public sealed partial class EmployeeService(
     /// month, contractors, estimate accuracy. Work is the employee's wherever the run belongs: a judgement
     /// (<c>evaluation.*</c>) names whose work it judges (<c>employeeId</c>; an older one without it judges the run's owner)
     /// and who judged it (<c>judgedBy</c>); a task the employee claimed and finished that nobody judged counts as accepted,
-    /// and so does a finished run of its own with neither. A run counts when the employee worked in it: its owner, a task
-    /// claimed in it, or a model call charged to the employee.
+    /// and so does a finished run it led with neither — the same runs its "Recent work" lists (<see cref="LedRunsAsync"/>: its
+    /// own, a task claimed in it, a model call charged to it, or contractors it briefed for it), so "Work accepted 2 of 2"
+    /// never sits beside six finished pieces of research (real-stack review 7, #5). A run counts when the employee worked in
+    /// it: its owner, a task claimed in it, or a model call charged to the employee.
     /// </summary>
     public async Task<TrackRecordView> TrackRecordAsync(Guid organisationId, Guid employeeId, CancellationToken cancellationToken)
     {
@@ -224,6 +226,12 @@ public sealed partial class EmployeeService(
                  judged AS (
                      SELECT v.type FROM evaluations v
                      WHERE v.worker = @employeeText OR (v.worker IS NULL AND v.run_id IN (SELECT id FROM mine))),
+                 led AS (
+                     SELECT r.id, r.status FROM runs r
+                     WHERE r.organisation_id = @org AND (r.employee_id = @employee OR r.kind <> 'conversation') AND (r.employee_id = @employee
+                        OR EXISTS (SELECT 1 FROM tasks t WHERE t.organisation_id = r.organisation_id AND t.run_id = r.id AND t.employee_id = @employee)
+                        OR EXISTS (SELECT 1 FROM credit_entries c WHERE c.organisation_id = r.organisation_id AND c.run_id = r.id AND c.employee_id = @employee)
+                        OR EXISTS (SELECT 1 FROM employees b WHERE b.organisation_id = r.organisation_id AND b.brief_run_id = r.id AND b.briefed_by = @employee))),
                  done AS (SELECT t.id, t.run_id FROM tasks t WHERE t.organisation_id = @org AND t.employee_id = @employee AND t.status = 'done'),
                  briefed AS (SELECT id, status FROM employees WHERE organisation_id = @org AND briefed_by = @employee)
             SELECT
@@ -233,9 +241,9 @@ public sealed partial class EmployeeService(
                 (SELECT COUNT(*) FROM worked WHERE status = 'cancelled'),
                 (SELECT COUNT(*) FROM judged WHERE type = 'evaluation.passed')
                   + (SELECT COUNT(*) FROM done d WHERE NOT EXISTS (SELECT 1 FROM evaluations v WHERE v.task = d.id::text))
-                  + (SELECT COUNT(*) FROM mine WHERE status = 'succeeded'
-                       AND NOT EXISTS (SELECT 1 FROM evaluations v WHERE v.run_id = mine.id)
-                       AND NOT EXISTS (SELECT 1 FROM done d WHERE d.run_id = mine.id)),
+                  + (SELECT COUNT(*) FROM led WHERE status = 'succeeded'
+                       AND NOT EXISTS (SELECT 1 FROM evaluations v WHERE v.run_id = led.id)
+                       AND NOT EXISTS (SELECT 1 FROM done d WHERE d.run_id = led.id)),
                 (SELECT COUNT(*) FROM judged WHERE type = 'evaluation.failed'),
                 COALESCE((SELECT SUM(amount) FROM credit_entries WHERE organisation_id = @org AND employee_id = @employee AND kind IN ('settlement', 'hosting') AND billable), 0),
                 COALESCE((SELECT SUM(amount) FROM credit_entries WHERE organisation_id = @org AND employee_id = @employee AND kind IN ('settlement', 'hosting') AND billable AND created_at >= @month), 0),
