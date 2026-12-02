@@ -4,6 +4,8 @@ import QRCode from "qrcode";
 import { parseFlows } from "./parse-flows.ts";
 import { validateScripts, schemaPath } from "./validate-scripts.ts";
 import { buildIndex } from "../src/content/search.ts";
+import { choosePrints, type PictureMemo } from "./print-pictures.ts";
+import { printedPoints } from "./print-crop.ts";
 
 /**
  * The content pipeline: docs/flows/0*.md → typed JSON, the step scripts validated against it, the
@@ -37,6 +39,21 @@ export function readPrints(dir = path.join(root, "public/shots")): Record<string
   if (!existsSync(file)) return {};
   const index = JSON.parse(readFileSync(file, "utf8")) as { print?: Record<string, { file: string; whole: boolean }> };
   return Object.fromEntries(Object.entries(index.print ?? {}).filter(([, p]) => existsSync(path.join(dir, p.file))));
+}
+
+/**
+ * The print copies the PDFs print (`choosePrints`, tools/print-pictures.ts): none that shows almost
+ * nothing or whose words print too small, and none an earlier picture of its flow already shows.
+ * What the pixels said is kept in `src/generated/` by file name (each is named by its bytes), so a
+ * build reads only the copies it has not met.
+ */
+export function choosePrintCopies(dir = path.join(root, "public/shots")) {
+  const memoFile = path.join(out, "print-pictures.json");
+  const memo: PictureMemo = existsSync(memoFile) ? (JSON.parse(readFileSync(memoFile, "utf8")) as PictureMemo) : { empty: {}, repeats: {} };
+  const chosen = choosePrints(readPrints(dir), (f) => readFileSync(path.join(dir, f)), printedPoints, memo);
+  mkdirSync(out, { recursive: true });
+  writeFileSync(memoFile, JSON.stringify(memo));
+  return chosen;
 }
 
 /**
@@ -95,7 +112,10 @@ function main() {
   writeFileSync(path.join(out, "content.json"), JSON.stringify(content));
   writeFileSync(path.join(out, "scripts.json"), JSON.stringify(scripts.scripts));
   writeFileSync(path.join(out, "shots.json"), JSON.stringify(shots));
-  writeFileSync(path.join(out, "prints.json"), JSON.stringify(packPrints(readPrints())));
+  const prints = choosePrintCopies();
+  const why = (w: string) => prints.left.filter((l) => l.why === w).length;
+  if (prints.left.length) log(`  Print pictures: ${Object.keys(prints.kept).length} kept; left out ${why("empty")} that show almost nothing, ${why("small")} whose words print under 7 pt, ${why("repeat")} an earlier picture already shows.`);
+  writeFileSync(path.join(out, "prints.json"), JSON.stringify(packPrints(prints.kept)));
   writeFileSync(path.join(out, "search-index.json"), JSON.stringify(buildIndex(content.flows)));
   writeFileSync(
     path.join(out, "site.json"),

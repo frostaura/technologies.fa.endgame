@@ -35,6 +35,36 @@ describe("the print version", () => {
   });
 });
 
+describe("the print version's pages (round eight, academy 32, 34)", () => {
+  it("keeps 'You know it worked when' in one unbreakable block with the step or branch before it, never alone atop a page", () => {
+    for (const operator of [false, true]) {
+      const { container } = render(<PrintPage operator={operator} />);
+      const cards = [...container.querySelectorAll<HTMLElement>("[data-testid=print-worked]")];
+      expect(cards.length).toBeGreaterThan(10);
+      const alone = cards.filter((card) => {
+        const block = card.closest(".break-inside-avoid");
+        // The block holds more than the card: a step's words, a branch, or the picture a step shows.
+        return !block || block === card || !block.querySelector("li, ol, img");
+      });
+      // The card follows on its own only after what may split across a page: a step whose words run long (a list, a table) or a block of code.
+      const last = (card: HTMLElement) => card.closest(".break-inside-avoid")?.previousElementSibling;
+      const unexplained = alone.filter((card) => {
+        const before = last(card);
+        return !before?.querySelector("[data-words-end], [data-testid=print-code]") && !before?.matches("[data-testid=print-code]");
+      });
+      expect(unexplained.map((c) => c.closest("article")?.getAttribute("data-flow"))).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it("sets the cover and the closing page on the whole sheet, the named page that has no running head or number", () => {
+    const { container, getByTestId } = render(<PrintPage operator={false} />);
+    expect(container.querySelector(".print-doc")?.getAttribute("data-doc")).toBe("academy");
+    expect(container.querySelectorAll(".print-cover")).toHaveLength(2);
+    expect(getByTestId("print-closing").className).toContain("print-cover");
+  });
+});
+
 describe("the print version's lines (round five: 44, 45, 47)", () => {
   it("names every flow in the contents by its title alone: no two flows share one", () => {
     for (const operator of [false, true]) {

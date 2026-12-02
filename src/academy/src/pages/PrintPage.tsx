@@ -43,6 +43,8 @@ function Shot({ pic, alt, step }: { pic: Paper; alt: string; step: string }) {
       data-print-step={step}
       data-pixels={pic.pixels}
       data-cuts={pic.cuts ?? 0}
+      data-font={pic.font ?? 0}
+      data-css-width={pic.width ?? 0}
     />
   );
 }
@@ -131,9 +133,10 @@ export function PrintPage({ operator }: { operator: boolean }) {
     document.documentElement.dataset.print = "ready";
   }, [operator]);
   return (
-    <div className="print-doc bg-surface text-ink">
-      {/* The cover, on a grid: the title block, then the QR card under the subtitle with the address beside it. */}
-      <section className="print-page grid min-h-screen grid-rows-cover gap-10 p-12">
+    <div className="print-doc bg-surface text-ink" data-doc={operator ? "handbook" : "academy"}>
+      {/* The cover, on a grid as tall as the sheet (`print-cover`: no running head, no number): the mark at the top, the title
+          block in the middle, the QR card under the subtitle with the address beside it, the colophon at the foot. */}
+      <section className="print-page print-cover grid min-h-screen grid-rows-cover gap-10 p-12">
         <Mark className="h-14 w-14" />
         <div className="self-center">
           <p className="text-eyebrow font-semibold uppercase text-primary">{operator ? "FrostAura only" : "Endgame"}</p>
@@ -201,7 +204,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
               );
               // What the step shows, always under its words and set in from the step's number, so
               // every step reads the same way: its picture, or its terminal, request, code or e-mail.
-              const media = pic ? <Shot pic={pic} alt={alt} step={`${f.id}/${st.n}`} /> : sc && !found ? <PrintMedia step={sc} /> : null;
+              const media = pic ? <Shot pic={pic} alt={alt} step={`${f.id}/${st.n}`} /> : sc && !found && sc.kind !== "demo" && sc.kind !== "image" ? <PrintMedia step={sc} /> : null;
               // A picture never splits, and its caption travels with it: the line that says what it shows sits
               // over it in the same block, so the two never part across a page. The step's own words may end a
               // page with the picture opening the next; `tools/print-pack.ts` draws a picture a little smaller
@@ -227,6 +230,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
                 // The first step's words travel with the flow's heading; what it shows follows, and may start the next page.
                 words: <li key={st.n}>{words}</li>,
                 under,
+                pictured: !!pic,
               };
             });
             const variations = (scripts[f.id]?.variations ?? []).map((v, i) => {
@@ -249,6 +253,21 @@ export function PrintPage({ operator }: { operator: boolean }) {
             // item: Chromium honours "break-after: avoid" by pushing whole runs of blocks to the next
             // page, which left pages half empty; this keeps the pair together and nothing more.
             const first = steps[0];
+            // "You know it worked when" travels with what comes just before it — the last branch, or the last step — in one unbreakable
+            // block, so it never opens a page on its own and leaves the flow's last page a lone card (round eight, academy 32). The
+            // card is a light card, a hairline and the one accent for its eyebrow, as on the site.
+            const worked = f.workedWhen ? (
+              <div className="mt-5 rounded-md border bg-surface p-4" data-testid="print-worked">
+                <p className="text-eyebrow font-semibold uppercase text-primary">You know it worked when</p>
+                <p className="mt-1 text-sm text-ink-body"><Inline text={f.workedWhen} plainIds /></p>
+              </div>
+            ) : null;
+            const lastStep = steps.length > 1 ? steps[steps.length - 1] : undefined;
+            // A last step whose words run long (a list, a table), or that shows a block of code, may split across a page: the card
+            // then follows on its own.
+            const lastStepWhole = !!lastStep && !variations.length && !!worked && !(f.steps[f.steps.length - 1]?.children.length) && (!lastStep.under || lastStep.pictured);
+            const middle = lastStepWhole ? steps.slice(1, -1) : steps.slice(1);
+            const eyebrow = <p className="text-eyebrow font-semibold uppercase text-ink-muted">What else can happen · each plays live in the online academy</p>;
             return (
               <article key={f.id} id={`flow-${f.id}`} data-flow={f.id} className={`${n ? "mt-10 border-t pt-6" : "mt-6"}`}>
                 <div className="break-inside-avoid">
@@ -257,41 +276,68 @@ export function PrintPage({ operator }: { operator: boolean }) {
                   {f.whatYouLearn && <p className="mt-2 text-base text-ink-body"><Inline text={sentence(f.whatYouLearn)} plainIds /></p>}
                   {f.who && <p className="mt-2 text-xs text-ink-muted">Who: <Inline text={f.who} plainIds /> · Starts at: <Inline text={f.startsAt} plainIds /></p>}
                   {first && <ol className="mt-4">{first.words ?? first.item}</ol>}
+                  {/* A flow of one step with nothing to show: its card closes the same block. */}
+                  {steps.length === 1 && !first?.under && !variations.length && worked}
                 </div>
-                {first?.under && <div className="mt-2">{first.under}</div>}
-                {steps.length > 1 && <ol className="mt-4 space-y-4">{steps.slice(1).map((x) => x.item)}</ol>}
+                {first?.under && (
+                  <div className={steps.length === 1 && !variations.length && worked && first.pictured ? "mt-2 break-inside-avoid" : "mt-2"}>
+                    {first.under}
+                    {steps.length === 1 && !variations.length && first.pictured && worked}
+                  </div>
+                )}
+                {/* What a single step shows as a block of code stays free to run on across a page: the card follows it on its own. */}
+                {steps.length === 1 && !variations.length && first?.under && !first.pictured && worked && <div className="break-inside-avoid">{worked}</div>}
+                {middle.length > 0 && <ol className="mt-4 space-y-4">{middle.map((x) => x.item)}</ol>}
+                {lastStepWhole && lastStep && (
+                  <div className="mt-4 break-inside-avoid">
+                    <ol>{lastStep.item}</ol>
+                    {worked}
+                  </div>
+                )}
                 {variations.length > 0 && (
                   <div className="mt-6">
-                    <div className="break-inside-avoid">
-                      <p className="text-eyebrow font-semibold uppercase text-ink-muted">What else can happen · each plays live in the online academy</p>
-                      <ul className="mt-2">{variations[0]}</ul>
-                    </div>
-                    {variations.length > 1 && <ul className="mt-3 space-y-3">{variations.slice(1)}</ul>}
+                    {variations.length === 1 ? (
+                      <div className="break-inside-avoid">
+                        {eyebrow}
+                        <ul className="mt-2">{variations[0]}</ul>
+                        {worked}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="break-inside-avoid">
+                          {eyebrow}
+                          <ul className="mt-2">{variations[0]}</ul>
+                        </div>
+                        {variations.length > 2 && <ul className="mt-3 space-y-3">{variations.slice(1, -1)}</ul>}
+                        <div className="mt-3 break-inside-avoid">
+                          <ul>{variations[variations.length - 1]}</ul>
+                          {worked}
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
-                {/* As on the site: a light card, a hairline, the one accent for its eyebrow. It may open a page — its eyebrow says what it is —
-                    rather than drag the step before it over and leave that page half empty. */}
-                {f.workedWhen && (
-                  <div className="mt-5 break-inside-avoid rounded-md border bg-surface p-4">
-                    <p className="text-eyebrow font-semibold uppercase text-primary">You know it worked when</p>
-                    <p className="mt-1 text-sm text-ink-body"><Inline text={f.workedWhen} plainIds /></p>
-                  </div>
-                )}
+                {!variations.length && !lastStepWhole && steps.length > 1 && worked && <div className="break-inside-avoid">{worked}</div>}
               </article>
             );
           })}
         </section>
       ))}
-      {/* Set like the cover, everything from one left edge: the heading, the words, and the code with its address beside it. */}
-      <section className="print-page print-break flex min-h-screen flex-col justify-center gap-8 p-12" data-testid="print-closing">
-        <h2 className="font-display text-title font-bold">Keep learning, live</h2>
-        <p className="max-w-read text-lead text-ink-body">Open the academy for the interactive console beside every step.</p>
-        <div className="flex items-center gap-6 self-start rounded-lg border p-5">
-          <a href={site.siteUrl} aria-label={`Open ${site.siteUrl}`}>
-            <Qr />
-          </a>
-          <p className="font-mono text-sm text-ink"><Breakable text={site.siteUrl.replace(/^https?:\/\//, "")} /></p>
+      {/* The back cover, set like the front on the whole sheet: the mark, then in the middle the heading, the words and the code
+          with its address beside it, then the colophon — never a third of a page with the rest left blank (round eight, academy 34). */}
+      <section className="print-page print-break print-cover grid min-h-screen grid-rows-cover gap-10 p-12" data-testid="print-closing">
+        <Mark className="h-14 w-14" />
+        <div className="self-center">
+          <h2 className="font-display text-title font-bold">Keep learning, live</h2>
+          <p className="mt-6 max-w-read text-lead text-ink-body">Open the academy for the interactive console beside every step.</p>
+          <div className="mt-12 flex items-center gap-8 self-start rounded-lg border p-6">
+            <a href={site.siteUrl} aria-label={`Open ${site.siteUrl}`}>
+              <Qr />
+            </a>
+            <p className="font-mono text-sm text-ink"><Breakable text={site.siteUrl.replace(/^https?:\/\//, "")} /></p>
+          </div>
         </div>
+        <p className="text-sm text-ink-muted">Built from docs/flows, read from the product's code.</p>
       </section>
     </div>
   );

@@ -168,14 +168,55 @@
 
 /* Print: the print version lays every flow out as numbered steps; on screen pages, chrome goes. */
 @media print {
+  /* Every page past the cover carries the document's name at its head and its number at its foot, drawn in the page's own
+     margin boxes — never Chromium's header template, which prints on every page, the cover too (round eight, academy 34).
+     Each document is a named page of its own (`data-doc` on the print root), which names it. */
   @page {
     size: A4;
     margin: 14mm 0;
+    @top-left {
+      padding: 0 12.7mm;
+      vertical-align: middle;
+      font: 8.25pt "Inter Print", "Helvetica Neue", Arial, sans-serif;
+      color: rgb(var(--color-ink-muted));
+    }
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      padding: 0 12.7mm;
+      vertical-align: middle;
+      font: 8.25pt "Inter Print", "Helvetica Neue", Arial, sans-serif;
+      color: rgb(var(--color-ink-muted));
+    }
   }
-  /* The cover carries no running header or page number (round seven, academy 39): with no margin on
-     the first page there is nowhere for Chromium to draw them, and the cover fills the sheet. */
-  @page :first {
+  @page academy {
+    @top-left {
+      content: "The Endgame Academy";
+    }
+  }
+  @page handbook {
+    @top-left {
+      content: "The Endgame operator handbook · FrostAura only";
+    }
+  }
+  .print-doc[data-doc="academy"] {
+    page: academy;
+  }
+  .print-doc[data-doc="handbook"] {
+    page: handbook;
+  }
+  /* The cover and the closing page are the document's covers: the whole sheet, no running head, no number. */
+  @page cover {
     margin: 0;
+    @top-left {
+      content: none;
+    }
+    @bottom-right {
+      content: none;
+    }
+  }
+  .print-cover {
+    page: cover;
+    height: 296mm;
   }
   [data-print="hide"] {
     display: none !important;
