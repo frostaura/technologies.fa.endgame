@@ -347,7 +347,7 @@ test("on a phone, a path shows its progress and what is next, and a done flow is
   await expect(page.getByRole("img", { name: /1 of \d+ flows done/ })).toBeVisible();
   const row = page.locator("#main ol").getByRole("link", { name: /ID-01/ }).first();
   await expect(row).toContainText("Done");
-  await expect(page.locator("#main ol").getByText("Next up", { exact: true })).toBeVisible();
+  await expect(page.locator("#main ol").getByText("Next up", { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Continue with / })).toBeVisible();
   expect(await fitsWidth(page)).toBe(true);
   await context.close();

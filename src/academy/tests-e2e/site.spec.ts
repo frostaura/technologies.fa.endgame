@@ -503,7 +503,7 @@ test("on a phone a path's rows give the title the row's width, its marks on a li
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await page.goto("./#/path/Core");
-  const rows = await page.locator("main ol > li > a").evaluateAll((els) =>
+  const rows = await page.locator("main ol.divide-y > li > a").evaluateAll((els) =>
     els.slice(0, 6).map((a) => {
       const r = a.getBoundingClientRect();
       const title = a.querySelector("span.text-base")?.getBoundingClientRect();
@@ -511,6 +511,7 @@ test("on a phone a path's rows give the title the row's width, its marks on a li
       return { titleIndent: (title?.left ?? 999) - r.left, labelOnTitleLine: !!label && label.getBoundingClientRect().width > 0 && Math.abs(label.getBoundingClientRect().top - (title?.top ?? 0)) < 4 };
     }),
   );
+  expect(rows.length).toBe(6);
   for (const r of rows) {
     expect(r.titleIndent).toBeLessThanOrEqual(20);
     expect(r.labelOnTitleLine).toBe(false);

@@ -32,7 +32,7 @@ export function ShareCard({ className = "", size = "sm" }: { className?: string;
           <p className={`${ui.eyebrow} text-primary`}>Share it</p>
           <p className="mt-1.5 wrap-balance font-display text-lg font-semibold text-ink"><span className="hidden mouse:inline">Scan to follow along on your phone</span><span className="mouse:hidden">Send the academy to someone</span></p>
           {/* Small enough on a phone that the address keeps to one line (round seven, academy 23). */}
-          <p className="mt-2 font-mono text-address text-ink-muted sm:text-xs"><span className="whitespace-nowrap">{host}</span>{rest && <wbr />}<span className="whitespace-nowrap">{rest.replace(/\/$/, "")}</span></p>
+          <p className="mt-2 font-mono text-address text-ink-muted sm:text-xs"><span className="whitespace-nowrap">{host}</span>{rest && <wbr />}<span className="whitespace-nowrap">{rest}</span></p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={share} className={`${ui.quiet} mouse:hidden`}>Share</button>
             <button type="button" onClick={copy} className={ui.quiet} aria-live="polite">{copied ? "Link copied" : "Copy link"}</button>
