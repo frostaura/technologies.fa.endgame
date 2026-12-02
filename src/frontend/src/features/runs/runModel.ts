@@ -463,7 +463,7 @@ export interface TraceStep {
   seq: number;
   at: string;
   tone: StepTone;
-  icon: "plan" | "build" | "evaluate" | "research" | "contractors" | "credits" | "verdict" | "assistants" | "secrets" | "publish" | "health" | "employee" | "approval-asked" | "approval-answered";
+  icon: "plan" | "build" | "evaluate" | "research" | "contractors" | "credits" | "verdict" | "assistants" | "secrets" | "publish" | "health" | "employee" | "approval-asked" | "approval-answered" | "done" | "failed";
   title: string;
   detail: string | null;
   credits: string | null;
@@ -539,9 +539,14 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
       return { ...base, tone: "factory", icon: "plan", title: "Proposed the plan", detail: str(p, "summary") };
     case "plan.accepted":
       return { ...base, tone: "factory", icon: "plan", title: "The plan was agreed", detail: str(p, "summary") };
+    // A build's tasks and checks carry the control plane's short line for the step (`RunStepWords`, `step`): said as written,
+    // the part's words left to the part's heading, never repeated on row after row (real 16); a check that did not pass is
+    // finished failed and says what follows it, "Sent back for repair, round 2 of 3" (real 17).
     case "task.created":
+      if (!technical && str(p, "step")) return { ...base, tone: "structure", icon: "plan", title: str(p, "step") ?? "" };
       return { ...base, tone: "structure", icon: "plan", title: `New task: ${str(p, "title") ?? str(p, "summary") ?? "untitled"}` };
     case "task.claimed": {
+      if (!technical && str(p, "step")) return { ...base, tone: "people", icon: "employee", title: str(p, "step") ?? "", detail: null };
       // Who took it on and what it is, both named (`TaskService.ClaimAsync`): never "Someone took on a task".
       const holder = str(p, "holder");
       const summary = str(p, "summary");
@@ -549,9 +554,19 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
       return { ...base, tone: "people", icon: "employee", title, detail: null };
     }
     case "task.done":
-      return { ...base, tone: "money", icon: "health", title: "Task done", detail: str(p, "summary") };
-    case "task.failed":
-      return { ...base, tone: "attention", icon: "verdict", title: "A task did not succeed", detail: str(p, "reason") };
+      // A tick for work done and a cross for work that failed, never a heartbeat or a shield (small 22).
+      if (!technical && str(p, "step")) return { ...base, tone: "money", icon: "done", title: str(p, "step") ?? "", detail: null };
+      // A check whose finish sends the part back is no task "done": it reads as what follows it (real 17), as the control plane's
+      // own step line says it.
+      if (!technical && /goes back for repair|sent back for repair/i.test(str(p, "summary") ?? "")) return { ...base, tone: "quiet", icon: "build", title: "Sent back for repair", detail: null };
+      return { ...base, tone: "money", icon: "done", title: "Task done", detail: str(p, "summary") };
+    case "task.failed": {
+      const step = technical ? null : str(p, "step");
+      const reason = str(p, "reason");
+      // Sent back for repair is the work going on, said quietly; a part that did not pass is the failure it is.
+      if (step) return { ...base, tone: str(p, "outcome") === "sent-back" ? "quiet" : "attention", icon: str(p, "outcome") === "sent-back" ? "build" : "failed", title: step, detail: reason && reason !== step ? reason : null };
+      return { ...base, tone: "attention", icon: "failed", title: "A task did not succeed", detail: reason };
+    }
     case "model.requested":
       if (!technical) return null;
       return {
@@ -594,9 +609,9 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
     case "approval.answered":
       return { ...base, tone: "quiet", icon: "approval-answered", title: `You answered: ${answerWord(str(p, "answer"))}`, detail: str(p, "comment") ?? str(p, "note") };
     case "evaluation.passed":
-      return { ...base, tone: "money", icon: "evaluate", title: `Checked and passed: ${itemName(p, planItem, mode)}`, detail: evaluationDetail(p, mode) };
+      return { ...base, tone: "money", icon: "evaluate", title: (!technical && str(p, "step")) || `Checked and passed: ${itemName(p, planItem, mode)}`, detail: evaluationDetail(p, mode) };
     case "evaluation.failed":
-      return { ...base, tone: "attention", icon: "evaluate", title: `Checked and failed: ${itemName(p, planItem, mode)}`, detail: evaluationDetail(p, mode) };
+      return { ...base, tone: "attention", icon: "evaluate", title: (!technical && str(p, "step")) || `Checked and failed: ${itemName(p, planItem, mode)}`, detail: evaluationDetail(p, mode) };
     case "estimate.made":
       return { ...base, tone: "money", icon: "credits", title: str(p, "stage") === "plan" ? "Estimated the cost again, from the plan" : "Estimated the cost",
         // An estimate is not a charge: in the charges column it was added up with them (real-stack 3), so it is said in words.
@@ -805,14 +820,24 @@ export function scoredWords(raw: { estimated: number; actual: number }, stopped:
   const cost = formatNumber(scored.actual);
   // Stopped under its estimate: not scored, said as what it is, never a lone "—" that reads as a placeholder (small 19).
   if (stopped && (tiny || scored.actual <= scored.estimated))
-    return { value: "Stopped early", caption: `At ${cost} of ${est}`, sentence: `Stopped at ${cost} of an estimated ${est}` };
-  // Too small to score as a percentage: "as estimated" within 10%, otherwise the pair itself, said once (real-stack 7 #9).
-  if (tiny) return { value: null, caption: capitalise(word), sentence: withinTolerance(scored.estimated, scored.actual) ? `Estimated ${est}, cost ${cost} (${word})` : `Estimated ${est}, cost ${cost}` };
+    return { value: "Stopped early", caption: `After ${cost} (estimate ${est})`, sentence: `Stopped after ${withUnit(cost)} (estimate ${est})` };
+  // Too small to score as a percentage: "As estimated" within 10%, otherwise the pair itself under "Too small", said once —
+  // never a dash beside two real figures (real-stack 7 #9, real 18).
+  if (tiny) {
+    const within = withinTolerance(scored.estimated, scored.actual);
+    return { value: within ? "As estimated" : "Too small", caption: within ? capitalise(word) : `Estimated ${est}, cost ${cost}`, sentence: within ? `Estimated ${est}, cost ${cost} (${word})` : `Estimated ${est}, cost ${cost}` };
+  }
   return {
     value: word === "on the estimate" ? "Exact" : word,
-    caption: stopped ? `Stopped at ${cost} of ${est}` : `Cost ${cost} against ${est}`,
+    // Never "Stopped at 19 of 15", which read as an impossible fraction (real 15).
+    caption: stopped ? `Stopped after ${withUnit(cost)} (estimate ${est})` : `Cost ${cost} against ${est}`,
     sentence: `Estimated ${est}, cost ${cost} (${word})${stopped ? ", and it stopped before it finished" : ""}`,
   };
+}
+
+/** "19 credits", "1 credit": a figure already formatted, with its unit. */
+function withUnit(shown: string): string {
+  return `${shown} ${shown === "1" ? "credit" : "credits"}`;
 }
 
 export function accuracy(estimated: number, actual: number): string {
@@ -832,7 +857,7 @@ export function answeredText(decision: "approve" | "reject", onDecline: DerivedA
 
 /**
  * A page says one figure once (real-stack 1): the step that scored the estimate is said again from the figure the page shows
- * as spent, so "Spent 7.46" never sits beside "Stopped at 7.47 of 12".
+ * as spent, so "Spent 7.46" never sits beside "Stopped after 7.47 credits (estimate 12)".
  */
 export function onePageScored(scored: { estimated: number; actual: number }, spentShown: number): { estimated: number; actual: number } {
   return { estimated: roundShown(scored.estimated), actual: roundShown(spentShown) };

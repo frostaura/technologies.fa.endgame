@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronDown, CircleAlert } from "lucide-react";
+import { CheckCircle2, ChevronDown, CircleAlert, XCircle } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Disclosure, Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
@@ -39,7 +39,7 @@ import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
 import { curlyQuotes, fullRequest, kindWord, shortRunName } from "./runHeading";
-import { hasMarkdown, plainMarkdown, withoutTryAgain } from "./runWords";
+import { hasMarkdown, plainMarkdown, underPart, withoutTryAgain } from "./runWords";
 import { hasLooseTasks, partOfTask, partTasks, taskPhrases, taskState } from "./runTasks";
 
 const STATUS: Record<RunStatus, { label: string; tone: BadgeTone }> = {
@@ -1206,15 +1206,13 @@ const OnPhone = createContext(false);
 const InGroup = createContext(false);
 
 /**
- * A line under a part, in its own words: the part is named, never "this part" or "the check of this part", which read as
- * a template's blanks (real-stack 14). The one thing said differently is the QA task's own label, "Check: {part}", which
- * is a task's name rather than a sentence: it reads "the check of “{part}”".
+ * A line under a part: the part's words are its heading's, said once there, so a line under it says only what happened —
+ * "Theo took on the build", "Checked — did not pass", "Sent back for repair, at no charge (3 of 4 …)" — never the whole
+ * requirement again on row after row (real 16; round nine: one sentence is said once, in the header). Never "this part",
+ * which read as a template's blank (real-stack 14).
  */
 function inPart(text: string, label: string | null): string {
-  if (!label) return text;
-  const bare = label.replace(/[.!?]+$/, "");
-  if (bare.length < 12) return text;
-  return text.split(`Check: ${bare}`).join(`the check of “${bare}”`).replace(/(^|[.!?]\s+|\n)the check of “/g, "$1The check of “");
+  return underPart(text, label);
 }
 
 function StepRow({ item }: { item: TimelineStep }) {
@@ -1276,6 +1274,8 @@ function StepIcon({ icon }: { icon: TimelineStep["icon"] }) {
     const Hand = STATES[icon].icon;
     return <Hand aria-hidden className="size-4" />;
   }
+  if (icon === "done") return <CheckCircle2 aria-hidden className="size-4" />;
+  if (icon === "failed") return <XCircle aria-hidden className="size-4" />;
   return <Icon name={icon} className="size-4" />;
 }
 
@@ -1283,6 +1283,7 @@ const GROUP_STATUS: Record<TimelineGroup["status"], { label: string; tone: Badge
   working: { label: "Working", tone: "info" },
   done: { label: "Done", tone: "good" },
   stopped: { label: "Stopped", tone: "bad" },
+  failed: { label: "Did not pass", tone: "bad" },
 };
 
 /** A sub-agent's piece of the work: one line with its outcome, its own steps folded beneath. */

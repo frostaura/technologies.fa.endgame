@@ -113,10 +113,11 @@ describe("RunView", () => {
     expect(screen.getByText("Waiting for you")).toBeTruthy();
     expect(screen.getAllByText("Argue against it first.").length).toBe(2);
     expect(screen.getByText("Passed its check")).toBeTruthy();
-    // The steps are gathered under the part they are for; its lines name it too, never "this part" (real-stack 14).
+    // The steps are gathered under the part they are for; the part's heading names it once, its lines say what happened, never
+    // "this part" (real-stack 14, real 16).
     const part = screen.getByRole("list", { name: "Steps: Part 1 of 1" });
     expect(part.closest("[data-part]")?.textContent).toContain("Name the competitors");
-    expect(within(part).getByText(/^Checked and passed: Name the competitors/)).toBeTruthy();
+    expect(within(part).getByText(/^Checked — passed/)).toBeTruthy();
     expect(part.textContent).not.toMatch(/this part/);
     const tasks = screen.getByRole("list", { name: "Tasks" });
     expect(within(tasks).getByText("In progress")).toBeTruthy();
@@ -155,7 +156,7 @@ describe("RunView", () => {
     expect(within(plan).getByText("Keep the club's books and who added each")).toBeTruthy();
     expect(within(plan).getByText("Part 2 of 2 of the plan")).toBeTruthy();
     expect(plan.textContent).not.toMatch(/\.cs|\.tsx|make test|make lint|migration/);
-    expect(within(screen.getByRole("list", { name: "Steps: Part 2 of 2" })).getByText(/^Checked and passed: (?!this part)\S/)).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Steps: Part 2 of 2" })).getByText(/^Checked — passed/)).toBeTruthy();
     expect(screen.getByRole("list", { name: "Steps" }).textContent).not.toMatch(/\.tsx|Vitest|make /);
 
     act(() => void store.dispatch(modeSet("technical")));

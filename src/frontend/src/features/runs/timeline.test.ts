@@ -236,3 +236,38 @@ describe("technical mode's counts (desktop 30)", () => {
     expect(t.modelCalls).toBe(1);
   });
 });
+
+describe("a build's step log said once, in short lines (round nine, real 16, 17)", () => {
+  const plan = (id: string) => (id === "share" ? "A diver opens a trip's share link and ticks off items" : null);
+  const parts = [{ id: "share", text: "A diver opens a trip's share link and ticks off items" }];
+  function log(): RunEvent[] {
+    seq = 0;
+    return [
+      ev("run.started", {}),
+      ev("subagent.started", { subagent: "builder-share-0", title: "Build" }),
+      ev("subagent.finished", { subagent: "builder-share-0", summary: "Built it.", stopReason: "completed" }),
+      ev("task.claimed", { taskId: "t2", holder: "Nadia", summary: "Check: A diver opens a trip's share link and ticks off items", step: "Nadia took on the check", part: "share", round: 0, rounds: 3 }),
+      ev("subagent.started", { subagent: "evaluator-share-0", title: "Check" }),
+      ev("subagent.finished", { subagent: "evaluator-share-0", summary: "Checked it.", stopReason: "completed" }),
+      ev("evaluation.failed", { item: "share", round: 0, rounds: 3, step: "Checked — did not pass: “Tick off their own kit” was not shown working" }),
+      ev("task.failed", { taskId: "t2", step: "Sent back for repair, round 1 of 3", outcome: "sent-back", reason: "Sent back for repair, round 1 of 3" }),
+    ];
+  }
+  it("names a piece by what it did, never the part's words again", () => {
+    expect(factoryAgentTitle("builder-share-0", plan)).toBe("Built");
+    expect(factoryAgentTitle("evaluator-share-0", plan)).toBe("Checked");
+    expect(factoryAgentTitle("evaluator-share-1", plan)).toBe("Checked again, after repair 1");
+    expect(factoryAgentTitle("builder-share-1", plan)).toBe("Repaired, round 1");
+  });
+  it("says the control plane's step lines, and a check that did not pass is never a green Done", () => {
+    const t = buildTimeline(log(), "normal", plan, parts);
+    const lines = flat(t.items);
+    expect(lines).toContain("Nadia took on the check");
+    expect(lines).toContain("Checked — did not pass: “Tick off their own kit” was not shown working");
+    expect(lines).toContain("Sent back for repair, round 1 of 3");
+    expect(lines.join("\n")).not.toMatch(/Task done|took on: A diver/);
+    const check = groups(t.items).find((g) => g.agent === "evaluator-share-0");
+    expect(check?.status).toBe("failed");
+    expect(groups(t.items).find((g) => g.agent === "builder-share-0")?.status).toBe("done");
+  });
+});

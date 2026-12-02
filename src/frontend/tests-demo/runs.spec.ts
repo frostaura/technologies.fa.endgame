@@ -370,7 +370,7 @@ for (const scenario of ["build-failed", "run-long", "build-published"]) {
     if (scenario === "build-failed") {
       // A stopped build is never scored as a saving, in the card or in the step that scored it.
       await expect(page.getByText(/\(\d+% under\)/)).toHaveCount(0);
-      await expect(page.getByText("Stopped at 0.83 of an estimated 90")).toHaveCount(1);
+      await expect(page.getByText("Stopped after 0.83 credits (estimate 90)")).toHaveCount(1);
     }
   });
 }
