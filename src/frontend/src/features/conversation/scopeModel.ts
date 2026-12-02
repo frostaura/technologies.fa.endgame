@@ -80,6 +80,13 @@ export function suggestedPrompts(tree: Tree, selection: Selection): string[] {
     push("What are you working on, and what is next?");
     return out;
   }
+  // An organisation with nothing in it yet: what it can do first, from what it really is — nothing to report on (conversation 13).
+  if (selection.kind === "organisation" && tree.divisions.length === 0) {
+    push(`What could ${name} build first?`);
+    push(`How should ${name} be divided into divisions?`);
+    push("What does researching an idea cost, and how long does it take?");
+    return out;
+  }
   const here = contentsOf(tree, selection.scope);
   const down = here.apps.find((a) => a.app.health === "down");
   push(down ? `Why is ${down.app.name} down, and what would fix it?` : null);

@@ -63,9 +63,11 @@ function useChipTitles(box: RefObject<HTMLDivElement | null>, probe: RefObject<H
  * How a reply sets what sits inside its sentences: a code span is one quiet run with no box drawn round each line it
  * breaks onto (conversation 23, real-stack 57), a linked chip keeps no gap before the comma or full stop after it
  * (conversation 23, 29), and a chip is never wider than the reply: a long idea's name is cut with an ellipsis, never run
- * past the bubble or the screen (conversation 22).
+ * past the bubble or the screen (conversation 22). The cut is an overflow CLIP with a margin, never `overflow: hidden`, so
+ * the chip's invisible touch target (`CHIP_HIT`, 44 px tall) is not cut to the 26 px chip; on touch the lines of a list
+ * stand apart so two chips' targets never overlap (conversation 23).
  */
-const INLINE = "[&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_a[data-chip]]:inline-block [&_a[data-chip]]:max-w-full [&_a[data-chip]]:truncate [&_a[data-chip]]:align-bottom [&_a[data-chip]]:ml-0 [&_p_code]:border-0 [&_p_code]:bg-quiet [&_p_code]:px-0.5 [&_p_code]:py-0 [&_p_code]:box-decoration-slice [&_li_code]:border-0 [&_li_code]:bg-quiet [&_li_code]:px-0.5 [&_li_code]:py-0 [&_a[data-chip]]:mr-0";
+const INLINE = "[&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_a[data-chip]]:inline-block [&_a[data-chip]]:max-w-full [&_a[data-chip]]:text-ellipsis [&_a[data-chip]]:overflow-clip [&_a[data-chip]]:[overflow-clip-margin:0.75rem] [&_a[data-chip]]:align-bottom touch:[&_li+li]:mt-2.5 [&_a[data-chip]]:ml-0 [&_p_code]:border-0 [&_p_code]:bg-quiet [&_p_code]:px-0.5 [&_p_code]:py-0 [&_p_code]:box-decoration-slice [&_li_code]:border-0 [&_li_code]:bg-quiet [&_li_code]:px-0.5 [&_li_code]:py-0 [&_a[data-chip]]:mr-0";
 
 /** In a row drawn as a card, each figure ends at one right edge in tabular numerals, so a card's figures form a column (conversation 18). */
 const FIGURES = "[&_.tbl-cell[data-kind=figure]]:tabular-nums [&_.tbl-cell[data-kind=figure]>*:last-child]:text-right";

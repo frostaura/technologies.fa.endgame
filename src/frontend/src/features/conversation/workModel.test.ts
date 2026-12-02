@@ -186,3 +186,9 @@ describe("a check that needs a look (conversation 29)", () => {
     expect(w.done).toBe(0);
   });
 });
+
+describe("a part not begun (conversation 7)", () => {
+  it("is \"Not started\", never the \"Waiting\" a card waiting for you also says", () => {
+    expect(partStateLabel("waiting", 0)).toBe("Not started");
+  });
+});

@@ -291,6 +291,11 @@ describe("what the conversation reads from the tree", () => {
     expect(suggestedPrompts(TREE, ORG)).toEqual(["Why is Court booking down, and what would fix it?", "One thing waits for me. Which comes first?", "Why has Court booking cost 42 credits this month?"]);
   });
 
+  it("suggests what an organisation with nothing in it can do first (conversation 13)", () => {
+    const empty: Tree = { ...TREE, divisions: [], needsYou: [] };
+    expect(suggestedPrompts(empty, ORG)).toEqual(["What could Acme build first?", "How should Acme be divided into divisions?", "What does researching an idea cost, and how long does it take?"]);
+  });
+
   it("lists the employees and apps beneath a level for @, never the one already addressed", () => {
     const targets = targetsOf(contentsOf(TREE, "acme"), { scope: "acme" });
     expect(targets.map((t) => [t.kind, t.label, t.scope])).toEqual([
@@ -298,5 +303,21 @@ describe("what the conversation reads from the tree", () => {
       ["app", "Court booking", "acme/ops/courts/booking"],
     ]);
     expect(targetsOf(contentsOf(TREE, "acme"), { scope: "acme", employeeId: "e1" }).map((t) => t.label)).toEqual(["Court booking"]);
+  });
+});
+
+describe("the activity strip (console-desktop 23)", () => {
+  it("says only the work at the pane's own level and beneath it, never someone's elsewhere", async () => {
+    const busy = { ...WORKER, activity: "Building: the waitlist", status: "working" as const, idle: false };
+    const elsewhere = { ...WORKER, id: "e9", name: "Wren", role: "Market researcher", activity: "Researching: an idea", status: "working" as const, idle: false };
+    const tree: Tree = { ...TREE, organisation: { ...(TREE.organisation as NonNullable<Tree["organisation"]>), workers: [elsewhere] }, divisions: TREE.divisions.map((d) => ({ ...d, projects: d.projects.map((p) => ({ ...p, apps: p.apps.map((a) => ({ ...a, workers: [busy] })) })) })) };
+    renderWithStore(<ConversationDock tree={tree} selection={{ scope: "acme/ops/courts/booking", kind: "app", trail: ["Acme", "Operations", "Courts", "Court booking"] }} />);
+    const strip = await waitFor(() => {
+      const el = document.querySelector("[data-also-happening]");
+      if (!el) throw new Error("no strip");
+      return el;
+    });
+    expect(strip.textContent).toMatch(/Kasper/);
+    expect(strip.textContent).not.toMatch(/Wren/);
   });
 });

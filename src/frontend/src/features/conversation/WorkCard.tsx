@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowUpRight, Check, ChevronDown, Clock, Eye, History, LockKeyhole, Pause, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronDown, Clock, Eye, History, LockKeyhole, Pause, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Chip, PersonChip } from "@/components/ui/chip";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
@@ -21,7 +21,7 @@ import { isTerminal } from "../runs/runModel";
 import { useRunStream } from "../runs/useRunStream";
 import { CardApproval } from "./CardApproval";
 import { answeredAt, receiptsOf, type Receipt } from "./turnModel";
-import { deriveWork, partStateLabel, sentenceCase, tallySentence, TASK_ROLE_LABEL, type PartState, type Researcher, type WorkPart, type WorkTask, type WorkView } from "./workModel";
+import { declinedSentence, deriveWork, partStateLabel, sentenceCase, tallySentence, TASK_ROLE_LABEL, type PartState, type Researcher, type WorkPart, type WorkTask, type WorkView } from "./workModel";
 
 /**
  * Work a message started, live in the conversation (ARCH-012): what it is and who is doing it, how
@@ -80,7 +80,7 @@ export function WorkCard({ runId, kind }: { runId: string; kind?: string }) {
             {/* The status, once, on the eyebrow's line: the title below it has the card's whole width (conversation 33, 34). */}
             <div className="flex min-h-6 items-center justify-between gap-2">
               <span className="min-w-0 truncate text-eyebrow font-semibold uppercase text-ink-muted">{heading(what, research, done)}</span>
-              <StatusChip status={status} waiting={waiting} needsLook={status === "failed" && work.parts.some((p) => p.state === "needs-look") && !work.parts.some((p) => p.state === "failed")} />
+              <StatusChip status={status} waiting={waiting} declined={declinedHere(work, status)} needsLook={status === "failed" && work.parts.some((p) => p.state === "needs-look") && !work.parts.some((p) => p.state === "failed")} />
             </div>
             <Title title={title} asked={asked} />
             {/* Who, how long and what it cost share the title's left edge: one edge for all of the card's words (conversation 10). */}
@@ -154,8 +154,8 @@ function CardReceipt({ receipt, me }: { receipt: Receipt; me: string | null }) {
 function WholeRun({ runId }: { runId: string }) {
   return (
     <Link href={paths.run(runId)} className={cn("flex items-center gap-0.5 rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+      {/* It opens in this tab: no new-tab arrow (conversation 25). */}
       See the whole run
-      <ArrowUpRight aria-hidden className="size-3.5" />
     </Link>
   );
 }
@@ -204,7 +204,18 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-function StatusChip({ status, waiting, needsLook = false }: { status: RunStatus | null; waiting: boolean; needsLook?: boolean }) {
+/** Stopped because a person declined what it asked: a decision, not a failure (conversation 3). */
+function declinedHere(work: WorkView, status: RunStatus | null): boolean {
+  return status === "failed" && work.run.approvals.some((a) => a.answer === "rejected") && !work.parts.some((p) => p.state === "failed" || p.state === "needs-look");
+}
+
+function StatusChip({ status, waiting, declined = false, needsLook = false }: { status: RunStatus | null; waiting: boolean; declined?: boolean; needsLook?: boolean }) {
+  if (declined)
+    return (
+      <Badge tone="neutral" data-status-chip="" className="shrink-0">
+        Declined
+      </Badge>
+    );
   // Stopped because a part's check needs a person's look: said in amber, as its part and its outcome say it — never the failure red (conversation 6).
   const s = needsLook ? { label: "Needs a look", tone: "warn" as const } : (STATUS[waiting && !isTerminal(status) ? "waiting" : (status ?? "queued")] ?? STATUS.queued);
   return (
@@ -275,11 +286,12 @@ function Timing({ from, to, waitedMs, waitingSince }: { from: string | null; to:
   // A figure that says nothing (a card restored with every step at one moment) is left out.
   if (!Number.isFinite(worked) || (to && worked < 1000 && waited < 1000)) return null;
   // Nothing worked yet while it waits for you: only the wait is said, never a "Working 0 s" that reads as a stuck clock (conversation 31).
-  if (!to && worked < 1000)
+  // Ended having worked under a second (declined at its plan): "Waited for you", never "Worked 0 s".
+  if (worked < 1000)
     return waited >= 1000 ? (
       <span className="flex items-center gap-1 tabular-nums" data-timing="">
         <Clock aria-hidden className="size-3.5 shrink-0" />
-        Waiting for you {span(waited)}
+        {to ? "Waited for you" : "Waiting for you"} {span(waited)}
       </span>
     ) : null;
   return (
@@ -315,8 +327,11 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
   const stopped = status === "failed" || status === "cancelled";
   const reestimated = reestimate && (
     <span className="text-xs text-ink-muted" data-reestimate="">
-      Re-estimated after planning: about {formatCredits(reestimate.to)}
+      {/* The new figure is the meter's own line above: this says only that it moved, and from what, so it stays one short
+          line in the narrowest card (conversation 5). */}
+      Re-estimated after planning
       {reestimate.from !== null && <span className="whitespace-nowrap"> (was about {formatNumber(reestimate.from)})</span>}
+      <span className="sr-only">: about {formatCredits(reestimate.to)}</span>
       {reestimate.reason && <span className="sr-only"> {reestimate.reason}</span>}
     </span>
   );
@@ -353,7 +368,7 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
             <span data-used="" className={cn("absolute inset-y-0 left-0 transition-width duration-500 motion-reduce:transition-none", used)} style={{ width: `${over ? tick : Math.max(2, Math.min(1, spent / estimate) * 100)}%` }} />
             {over && <span data-overrun="" className="absolute inset-y-0 right-0 bg-attention" style={{ width: `${100 - tick}%` }} />}
           </span>
-          <span aria-hidden data-estimate-tick="" className={cn("absolute inset-y-0 w-0.5 rounded-full bg-ink", over ? "-translate-x-1/2" : "-translate-x-full")} style={{ left: `${tick}%` }} />
+          <span aria-hidden data-estimate-tick="" className={cn("absolute inset-y-1 w-px rounded-full bg-ink-muted", over ? "-translate-x-1/2" : "-translate-x-full")} style={{ left: `${tick}%` }} />
         </div>
         <span className={cn("text-xs tabular-nums", over ? "font-semibold text-attention-text" : "text-ink-muted")}>
           {formatNumber(spent)} of about {formatCredits(estimate)}
@@ -749,6 +764,17 @@ function Outcome({ work, runId, status, research }: { work: WorkView; runId: str
   const lookPart = lookAt >= 0 ? work.parts[lookAt] : undefined;
   // "Cancelled." said again under a card whose tag already says Cancelled says nothing.
   const restates = cancelled && !!outcome && /^(?:this work was )?cancelled\.?$/i.test(outcome.trim());
+  // Declined by a person: said in the ordinary voice, its first sentence only — the note is the receipt's, said once there —
+  // with no red box and no loud retry; the whole run offers it again (conversation 3).
+  if (declinedHere(work, status))
+    return (
+      <section aria-label="How it ended" data-result="declined" className="flex flex-col gap-2.5">
+        <p className="text-sm text-ink">{declinedSentence(outcome)} It can be tried again from the whole run.</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <WholeRun runId={runId} />
+        </div>
+      </section>
+    );
   return (
     <section aria-label="How it ended" data-result={status ?? ""} className="flex flex-col gap-2.5">
       {failed && lookPart ? (

@@ -224,7 +224,8 @@ export function Composer(p: ComposerProps) {
     event?.preventDefault();
     // Sent while the files are still being added: held, said so, and sent the moment they are — Enter is never
     // swallowed in silence (conversation 35).
-    if (p.files.uploading && !empty && !imagesRefused) {
+    // So is one sent while its cost is still being read (the pane just opened): never swallowed, sent once it is known.
+    if ((p.files.uploading || p.estimate.kind === "loading") && !empty && !imagesRefused) {
       setTriedEarly(true);
       return;
     }

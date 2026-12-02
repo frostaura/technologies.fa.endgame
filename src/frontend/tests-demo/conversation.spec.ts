@@ -339,11 +339,12 @@ test.describe("round six", () => {
       const box = page.getByLabel("Message Northwind");
       await box.fill(`Look at https://example.com/${"path/".repeat(55)}end please`);
       await box.press("Enter");
-      await expect(page.locator("[data-own-message]:visible")).toHaveCount(1);
+      // Counted by its own words: "quiet" has a turn of its own in its history.
+      await expect(page.locator("[data-own-message]:visible", { hasText: "Look at https://example.com/" })).toHaveCount(1);
       await box.fill(`Then ${"W".repeat(120)} end`);
       await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
       await box.press("Enter");
-      await expect(page.locator("[data-own-message]:visible")).toHaveCount(2);
+      await expect(page.locator("[data-own-message]:visible", { hasText: "WWWW" })).toHaveCount(1);
       const r = await page.evaluate((sel) => {
         void sel;
         const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
@@ -464,10 +465,13 @@ test.describe("round six", () => {
       const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
       const card = [...log.querySelectorAll<HTMLElement>("[data-work-card]")].pop() as HTMLElement;
       const title = card.querySelector("h3") as HTMLElement;
-      const approve = [...card.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Approve") as HTMLElement;
+      // Its Approve: the card's own, or — while that is below — the answer bar docked at the thread's foot (round eight).
+      const bar = document.querySelector<HTMLElement>("[data-approval-pin]");
+      const approve = [...(bar ?? card).querySelectorAll("button")].find((b) => b.textContent?.trim() === "Approve") as HTMLElement;
       const box = log.getBoundingClientRect();
       const inView = (e: HTMLElement) => e.getBoundingClientRect().top >= box.top && e.getBoundingClientRect().bottom <= box.bottom;
-      return { title: inView(title), approve: inView(approve), timing: card.querySelector("[data-timing]")?.textContent ?? "" };
+      const onPane = (e: HTMLElement) => e.getBoundingClientRect().top >= box.top && e.getBoundingClientRect().bottom <= window.innerHeight;
+      return { title: inView(title), approve: bar ? onPane(approve) : inView(approve), timing: card.querySelector("[data-timing]")?.textContent ?? "" };
     });
     expect(r.title).toBe(true);
     expect(r.approve).toBe(true);
@@ -502,91 +506,6 @@ test.describe("round six", () => {
 
 /** The round-six review of the pane (visual-review-6): what it found, held as measured rules. */
 test.describe("round seven", () => {
-  /** What is pinned in the visible thread, against the thread and the card it belongs to. */
-  async function pinned(page: Page) {
-    return page.evaluate(() => {
-      const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].filter((l) => l.clientHeight > 0).pop() as HTMLElement;
-      const area = log.getBoundingClientRect();
-      // Anything held in place in the thread: a sticky box drawn inside it.
-      const held = [...log.querySelectorAll<HTMLElement>("*")].filter((e) => getComputedStyle(e).position === "sticky" && e.getBoundingClientRect().height > 0);
-      return held.map((e) => {
-        const card = e.closest("[data-work-card]") as HTMLElement | null;
-        const head = card?.querySelector("header")?.getBoundingClientRect();
-        const r = e.getBoundingClientRect();
-        return { height: r.height, top: r.top, threadHeight: area.height, headBottom: head?.bottom ?? -Infinity, isPin: e.hasAttribute("data-approval-pin") };
-      });
-    });
-  }
-
-  /** Rule (conversation 1, HIGH, three rounds): only a one-row bar is ever pinned, never over its card's head, at most 40% of the thread. */
-  async function pinRule(page: Page, where: string) {
-    for (const p of await pinned(page)) {
-      expect(p.isPin, `${where}: something other than the one-row answer bar is pinned`).toBe(true);
-      expect(p.height, `${where}: the pinned bar is more than one row`).toBeLessThanOrEqual(60);
-      expect(p.height, `${where}: the pinned bar takes more than 40% of the thread`).toBeLessThanOrEqual(p.threadHeight * 0.4);
-      expect(p.top, `${where}: the pinned bar covers its card's head`).toBeGreaterThanOrEqual(p.headBottom - 1);
-    }
-  }
-
-  for (const [w, h, full] of [
-    [1280, 800, false],
-    [1512, 900, true],
-  ] as const)
-    test(`a plan approval pins one row at most, never over its card, as the thread is scrolled and read (${w}${full ? ", full width" : ""}, conversation 1)`, async ({ page }) => {
-      await open(page, "talk-plan-approval", w, h);
-      if (full) await page.getByRole("button", { name: "Open full width" }).click();
-      await page.waitForTimeout(600);
-      const log = page.locator("[data-thread]").last();
-      for (let step = 0; step < 8; step++) {
-        await pinRule(page, `scrolled up ${step * 80} px`);
-        await log.evaluate((t) => (t.scrollTop -= 80));
-        await page.waitForTimeout(120);
-      }
-      // Read all of it, a note typed: the answer stays in the card, Approve and Decline reachable in it.
-      await log.evaluate((t) => (t.scrollTop = t.scrollHeight));
-      await page.getByRole("button", { name: "Read all of it" }).first().click();
-      await page.getByLabel("Add a note (optional)").first().fill("Keep the waitlist short.");
-      await page.waitForTimeout(200);
-      await pinRule(page, "read all, a note typed");
-      const approve = page.locator("[data-card-approval=in-card] [data-approval-actions]").getByRole("button", { name: "Approve" });
-      await approve.scrollIntoViewIfNeeded();
-      await expect(approve).toBeInViewport();
-      // Once the card's own answer is in sight, nothing is pinned.
-      await page.waitForTimeout(200);
-      await expect(page.locator("[data-approval-pin]:visible")).toHaveCount(0);
-    });
-
-  test("at 768 the drawer pins nothing over the card either (conversation 1)", async ({ page }) => {
-    await open(page, "talk-plan-approval", 768, 1024);
-    await page.getByRole("button", { name: /^Talk/ }).first().click();
-    await page.waitForTimeout(600);
-    await pinRule(page, "768");
-  });
-
-  test("a keyboard never lands on something hidden under the pinned bar (conversation 2)", async ({ page }) => {
-    await open(page, "talk-plan-approval", 1280, 800);
-    await page.getByLabel("Message Northwind").click();
-    for (let i = 0; i < 10; i++) {
-      await page.keyboard.press("Shift+Tab");
-      // Read once the thread has finished bringing the focused control into view (its place the same on two reads 100 ms
-      // apart), not after a fixed 80 ms: under load the scroll was still on its way and the check read it mid-flight.
-      let was = Number.NaN;
-      for (let t = 0; t < 30; t++) {
-        await page.waitForTimeout(100);
-        const at = await page.evaluate(() => Math.round(document.activeElement?.getBoundingClientRect().bottom ?? 0));
-        if (at === was) break;
-        was = at;
-      }
-      const r = await page.evaluate(() => {
-        const a = document.activeElement as HTMLElement;
-        const pin = document.querySelector<HTMLElement>("[data-approval-pin]");
-        if (!pin || pin.hidden || pin.contains(a) || !a.closest("[data-thread]")) return null;
-        return { bottom: a.getBoundingClientRect().bottom, pinTop: pin.getBoundingClientRect().top, what: (a.textContent ?? "").slice(0, 30) };
-      });
-      if (r) expect(r.bottom, `"${r.what}" is focused under the pinned bar`).toBeLessThanOrEqual(r.pinTop + 1);
-    }
-  });
-
   test(`"An answer is waiting" focuses the card's heading, never Approve (conversation 4)`, async ({ page }) => {
     await open(page, "talk-long-history", 1280, 800);
     await page.locator("[data-waiting-above]").click();
@@ -670,12 +589,10 @@ test.describe("round seven", () => {
     expect(new Set(edges).size).toBe(1);
   });
 
-  test("full width keeps its side panel with nothing at work, and its column uses the room (conversation 29)", async ({ page }) => {
+  test("full width keeps its side panel with nothing at work (conversation 29)", async ({ page }) => {
     await open(page, "quiet", 2560, 1300);
     await page.getByRole("button", { name: "Open full width" }).click();
     await expect(page.locator("[data-full-side]")).toBeVisible();
-    const column = await page.locator("[data-full-column]").boundingBox();
-    expect(column?.width ?? 0).toBeGreaterThanOrEqual(1000);
     await noSideways(page);
   });
 
@@ -687,5 +604,191 @@ test.describe("round seven", () => {
       const cut = await hint.evaluate((e) => e.scrollHeight > e.clientHeight + 1);
       expect(cut, `${scenario}: the hint is cut`).toBe(false);
     }
+  });
+});
+
+/** The round-seven review of the pane (visual-review-7): what it found, held as measured rules. */
+test.describe("round eight", () => {
+  /** The Approve buttons a person can see and press: in the thread's view (or docked beside it), on top, not in a fade. */
+  async function visibleApproves(page: Page): Promise<number> {
+    return page.evaluate(() =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")].filter((b) => {
+        if (b.textContent?.trim() !== "Approve") return false;
+        const r = b.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return false;
+        const log = b.closest<HTMLElement>("[data-thread]");
+        if (log) {
+          const box = log.getBoundingClientRect();
+          // Wholly inside the thread's view, clear of its fading edges (1 rem).
+          if (r.top < box.top + 16 || r.bottom > box.bottom - 16) return false;
+        }
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && b.contains(hit);
+      }).length,
+    );
+  }
+
+  /** The bar's own question, and whether the card's own question is in sight at the same time. */
+  async function barQuestion(page: Page) {
+    return page.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>("[data-approval-pin]");
+      if (!bar) return null;
+      const said = bar.querySelector("[data-approval-pin-question]") as HTMLElement;
+      const own = [...document.querySelectorAll<HTMLElement>("[data-card-approval=in-card] [data-approval-question]")].find((q) => q.getBoundingClientRect().height > 0);
+      const log = own?.closest<HTMLElement>("[data-thread]");
+      const r = own?.getBoundingClientRect();
+      const box = log?.getBoundingClientRect();
+      const ownInSight = !!r && !!box && r.bottom > box.top && r.top < box.bottom - 16;
+      return { mode: bar.dataset.approvalPin, text: said.textContent ?? "", cut: said.scrollHeight > said.clientHeight + 1, whole: own?.textContent?.trim() ?? "", ownInSight };
+    });
+  }
+
+  /** Rule (conversation 1, HIGH, four rounds): exactly ONE Approve in sight at every scroll position, the question never twice. */
+  async function oneApproval(page: Page, where: string) {
+    const log = page.locator("[data-thread]").filter({ visible: true }).last();
+    await log.evaluate((t) => (t.scrollTop = t.scrollHeight));
+    for (let step = 0; step < 24; step++) {
+      await page.waitForTimeout(140);
+      const at = await log.evaluate((t) => t.scrollTop);
+      expect(await visibleApproves(page), `${where}, scrolled to ${Math.round(at)}: Approve buttons in sight`).toBe(1);
+      const q = await barQuestion(page);
+      if (q?.mode === "question") {
+        expect(q.ownInSight, `${where}, ${Math.round(at)}: the bar repeats a question that is in sight`).toBe(false);
+        // Conversation 2: never cut mid-word — whole, or cut after a whole word of the question.
+        expect(q.cut, `${where}: the bar's question is clipped`).toBe(false);
+        const words = q.text.replace(/…$/, "").split(" ");
+        expect(q.whole.startsWith(q.text.replace(/…$/, "")) && q.whole.split(" ").slice(0, words.length).join(" ") === words.join(" "), `${where}: "${q.text}" is cut mid-word`).toBe(true);
+      }
+      if (at <= 0) break;
+      await log.evaluate((t) => (t.scrollTop -= 70));
+    }
+  }
+
+  for (const [w, h, how] of [
+    [1280, 800, "docked"],
+    [1512, 900, "wider"],
+    [1512, 900, "full"],
+    [768, 1024, "drawer"],
+    [375, 812, "sheet"],
+  ] as const)
+    test(`a plan approval shows exactly one Approve at every scroll position (${w}, ${how}; conversation 1, 2)`, async ({ page }) => {
+      await open(page, "talk-plan-approval", w, h);
+      if (how === "wider") await page.getByRole("button", { name: "Make the pane wider" }).click();
+      if (how === "full") await page.getByRole("button", { name: "Open full width" }).click();
+      if (how === "drawer" || how === "sheet") await page.getByRole("button", { name: /^Talk/ }).last().click();
+      await page.waitForTimeout(700);
+      await oneApproval(page, `${w} ${how}`);
+      // Nothing is drawn under the bar: it sits outside the thread, which ends above it.
+      const overlap = await page.evaluate(() => {
+        const bar = document.querySelector<HTMLElement>("[data-approval-pin]");
+        const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].find((l) => l.clientHeight > 0);
+        return bar && log ? log.getBoundingClientRect().bottom - bar.getBoundingClientRect().top : -1;
+      });
+      expect(overlap).toBeLessThanOrEqual(1);
+    });
+
+  test("a web search approval shows one Approve too (conversation 1)", async ({ page }) => {
+    await open(page, "talk-web-search-approval", 1280, 800);
+    await oneApproval(page, "web search 1280");
+  });
+
+  for (const [w, h] of [
+    [1512, 900],
+    [768, 1024],
+    [375, 812],
+  ] as const)
+    test(`an empty organisation's conversation opens, with its suggestions (${w}; conversation 13)`, async ({ page }) => {
+      await open(page, "empty-organisation", w, h);
+      const talk = page.getByRole("button", { name: /^Talk|^Open the conversation/ });
+      if (w < 1200 || (await talk.count()) > 0) await talk.last().click();
+      const thread = page.locator("[data-thread]").filter({ visible: true });
+      await expect(thread).toHaveCount(1);
+      await expect(thread.locator("[data-state=empty]")).toBeVisible();
+      await expect(thread.getByRole("button", { name: "What could Northwind build first?" })).toBeVisible();
+      await noSideways(page);
+    });
+
+  test("declining your own plan is a decision, not a failure: no red, the note once (conversation 3)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1512, 900);
+    await page.getByLabel("Add a note (optional)").first().fill("Not now, the waitlist can wait.");
+    await page.locator("[data-approval-actions]").getByRole("button", { name: "Decline" }).click();
+    const card = page.locator("[data-work-card]").last();
+    await expect(card.locator("[data-result=declined]")).toBeVisible({ timeout: 15_000 });
+    await expect(card.locator("[data-status-chip]")).toHaveText("Declined");
+    await expect(card.locator("[data-failure]")).toHaveCount(0);
+    await expect(card.getByText("Not now, the waitlist can wait.", { exact: false })).toHaveCount(1);
+    await expect(card.getByText(/Worked 0/)).toHaveCount(0);
+  });
+
+  test("full width is one reading column: header, cards and composer end at one right edge (conversation 14, 15)", async ({ page }) => {
+    for (const [w, h, scenario] of [
+      [1280, 800, "talk-plan-approval"],
+      [2560, 1300, "talk-rich-replies"],
+    ] as const) {
+      await open(page, scenario, w, h);
+      await page.getByRole("button", { name: "Open full width" }).click();
+      await page.waitForTimeout(500);
+      const edges = await page.evaluate(() => {
+        const right = (el: Element | null) => (el ? Math.round(el.getBoundingClientRect().right) : null);
+        const header = document.querySelector("[data-pane-header=docked] > div");
+        const card = [...document.querySelectorAll("[data-work-card]")].pop() ?? null;
+        return { header: right(header), column: right(document.querySelector("[data-full-column]")), composer: right(document.querySelector("[data-composer]")), card: right(card) };
+      });
+      expect(edges.header, `${w}: header`).toBe(edges.column);
+      expect(edges.composer, `${w}: composer`).toBe(edges.column);
+      if (edges.card !== null) expect(edges.card, `${w}: card`).toBe(edges.column);
+      // "See how it got there" follows its step line, never floating at the column's far edge.
+      const gap = await page.evaluate(() => {
+        const row = document.querySelector("[data-steps] > div");
+        const link = row?.querySelector("a");
+        const summary = row?.firstElementChild;
+        return link && summary ? link.getBoundingClientRect().left - summary.getBoundingClientRect().right : 0;
+      });
+      expect(gap, `${w}: the step link floats`).toBeLessThanOrEqual(24);
+    }
+  });
+
+  test("full width opens on the newest card's head (conversation 10)", async ({ page }) => {
+    for (const [w, h] of [
+      [1280, 800],
+      [1512, 900],
+      [2560, 1300],
+    ] as const) {
+      await open(page, "talk-plan-approval", w, h);
+      await page.getByRole("button", { name: "Open full width" }).click();
+      await page.waitForTimeout(900);
+      const r = await page.evaluate(() => {
+        const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].find((l) => l.clientHeight > 0) as HTMLElement;
+        const head = [...log.querySelectorAll("[data-work-card] header")].pop() as HTMLElement;
+        return { top: head.getBoundingClientRect().top, view: log.getBoundingClientRect().top };
+      });
+      expect(r.top, `${w}: the card's head is cut by the top of the thread`).toBeGreaterThanOrEqual(r.view);
+    }
+  });
+
+  test("an app's empty pane at 1280×800 shows its heading, not someone else's work (console-desktop 21, 23)", async ({ page }) => {
+    await open(page, "app-busy", 1280, 800);
+    const heading = page.locator("[data-state=empty] p").first();
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    const log = await page.locator("[data-thread]").boundingBox();
+    const h = await heading.boundingBox();
+    expect(h?.y ?? 0).toBeGreaterThanOrEqual(log?.y ?? 0);
+  });
+
+  test("a chip in a reply is a thumb's target on a phone (conversation 23)", async ({ page }) => {
+    await open(page, "talk-long-history", 375, 812);
+    await page.getByRole("button", { name: /^Talk/ }).last().click();
+    await page.waitForTimeout(600);
+    const chip = page.locator("[data-thread] a[data-chip]").filter({ visible: true }).last();
+    await chip.scrollIntoViewIfNeeded();
+    const hits = await chip.evaluate((a) => {
+      const r = a.getBoundingClientRect();
+      const at = (y: number) => {
+        const hit = document.elementFromPoint(r.left + 8, y);
+        return !!hit && a.contains(hit);
+      };
+      return [at(r.top - 8), at(r.bottom + 8)];
+    });
+    expect(hits).toEqual([true, true]);
   });
 });

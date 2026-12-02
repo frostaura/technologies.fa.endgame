@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronsLeft, ChevronsRight, IdCard, Maximize2, MessageCircle, Minimize2, PanelRightClose, Paperclip, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsLeft, ChevronsRight, IdCard, Maximize2, MessageCircle, Minimize2, PanelRightClose, Paperclip, Square, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -226,7 +226,7 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
         <PaneHeader selection={selection} name={name} inSheet={inSheet} onEmployeePage={onEmployeePage} busy={busy} onGo={go} full={full} />
         {!inSheet && !full && <AlsoHappening busy={busy} />}
 
-        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", full && cn("mx-auto w-full px-4 xl:px-0", FULL_COLUMN))}>
+        <div data-pane-column="" className={cn("flex min-h-0 min-w-0 flex-1 flex-col", full && cn("mx-auto w-full px-4 xl:px-0", FULL_COLUMN, FULL_CARDS))}>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             ref={logRef}
@@ -281,6 +281,9 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
             </div>
           </div>
         </div>
+        {/* A work card's answer bar, docked here while its own decision section is out of sight below (`CardApproval`):
+            outside the thread, so the thread ends above it and nothing is drawn under it (conversation 1). */}
+        <div data-pin-slot="" className="shrink-0 empty:hidden" />
         {(behind || waitingAbove) && (
           // Docked just above the composer, outside the log so it is never over what was said, and not read out as part of it.
           <div className="flex shrink-0 flex-wrap justify-center gap-2 bg-surface pb-1 pt-1.5">
@@ -516,8 +519,10 @@ function busyHere(tree: Tree, selection: Selection): Busy[] {
       for (const a of p.apps) visit(a.workers);
     }
   }
+  // Only the work at this level and beneath it: an app's pane never says what someone elsewhere is doing (console-desktop 23).
+  const here = new Set(contentsOf(tree, selection.scope).employees.map((e) => e.worker.id));
   return activeWork(tree)
-    .filter((w) => !selection.employeeId || w.id === selection.employeeId)
+    .filter((w) => (selection.employeeId ? w.id === selection.employeeId : here.has(w.id)))
     .map((w) => {
       // The security reviewer reviews whatever the work is: never "is building" (finding 13).
       const reviewing = roles.get(w.id) === "security-reviewer";
@@ -834,8 +839,14 @@ function Suggestions({ suggestions, onPick }: { suggestions: string[]; onPick: (
 
 const NONE: ChatMessage[] = [];
 
-/** Full width: the one column the header, thread and composer share — reading width, wider on a very wide screen (conversation 1). */
-const FULL_COLUMN = "max-w-prose xl:max-w-4xl 3xl:max-w-5xl";
+/**
+ * Full width: the ONE reading column the header, the thread, its cards and the composer share, at every width — so they
+ * end at one right edge (conversation 14); the room beside it is the side panel's from xl.
+ */
+const FULL_COLUMN = "max-w-prose xl:max-w-4xl";
+
+/** In full width a card fills the reading column, so its right edge is the column's, the composer's and the header's. */
+const FULL_CARDS = "xl:[&_[data-card-slot]]:max-w-none xl:[&_[data-work-card]]:max-w-none xl:[&_[data-standalone-approval]]:max-w-none";
 
 /** Every bubble and everything in it: never wider than its column, a long link or word broken anywhere (conversation 15). */
 const BREAKS = "min-w-0 [overflow-wrap:anywhere]";
@@ -1016,7 +1027,7 @@ function Answer({ runId, answerer, live, said, onRetry }: { runId: string; answe
           <Bubble key={`b-${s.lines[0]?.seq ?? 0}`} lines={s.lines} live={live} />
         ) : s.receipt.answer === "pending" ? (
           // The conversation's own checkpoints are answered here, in the conversation (TALK-07).
-          <div key={s.receipt.id} className="w-full max-w-reply" {...(live ? { [ARRIVAL]: "" } : {})}>
+          <div key={s.receipt.id} data-card-slot="" className="w-full max-w-reply" {...(live ? { [ARRIVAL]: "" } : {})}>
             {pending.filter((a) => a.id === s.receipt.id).map((a) => (
               <CardApproval key={a.id} runId={runId} approval={a} standalone />
             ))}
@@ -1041,7 +1052,7 @@ function Answer({ runId, answerer, live, said, onRetry }: { runId: string; answe
       {done && run.status === "cancelled" && replies.length > 0 && <StoppedMark onRetry={onRetry} />}
 
       {work.started.map((s) => (
-        <div key={s.runId} className="w-full max-w-prose" {...(live ? { [ARRIVAL]: "" } : {})}>
+        <div key={s.runId} data-card-slot="" className="w-full max-w-prose" {...(live ? { [ARRIVAL]: "" } : {})}>
           <WorkCard runId={s.runId} kind={s.kind} />
         </div>
       ))}
@@ -1078,7 +1089,9 @@ function Steps({ steps, runId, toolCalls }: { steps: string[]; runId: string; to
       </span>
     </>
   );
-  const row = "flex min-w-0 flex-1 items-center gap-2 rounded-xs py-0.5 text-left text-ink-muted touch:min-h-touch";
+  // The summary takes only its own width, so "See how it got there" follows it on the line, never floating at the far
+  // edge of a wide column (conversation 15); a long summary still gives way and is cut.
+  const row = "flex min-w-0 shrink items-center gap-2 rounded-xs py-0.5 text-left text-ink-muted touch:min-h-touch";
   return (
     <div data-steps="" className="flex w-full max-w-reply flex-col items-start text-sm">
       {/* ONE line at every width — the steps cut with an ellipsis (whole in the tooltip), the way to the whole run at its
@@ -1096,8 +1109,8 @@ function Steps({ steps, runId, toolCalls }: { steps: string[]; runId: string; to
           </span>
         )}
         <Link href={paths.run(runId)} className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-xs py-0.5 text-xs font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch">
+          {/* It opens in this tab: no new-tab arrow (conversation 25). */}
           See how it got there
-          <ArrowUpRight aria-hidden className="size-3.5" />
         </Link>
       </div>
       {open && (
