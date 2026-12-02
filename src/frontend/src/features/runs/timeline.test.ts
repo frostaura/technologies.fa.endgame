@@ -229,3 +229,10 @@ describe("article (small 36)", () => {
     expect(article("Engineer")).toBe("an engineer");
   });
 });
+
+describe("technical mode's counts (desktop 30)", () => {
+  it("counts a model call in flight", () => {
+    const t = buildTimeline([{ seq: 1, type: "model.requested", at: "2026-11-24T10:00:00Z", payload: { model: "m", reservedCredits: 1.87 } }], "technical");
+    expect(t.modelCalls).toBe(1);
+  });
+});

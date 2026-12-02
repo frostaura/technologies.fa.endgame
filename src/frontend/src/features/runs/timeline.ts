@@ -490,6 +490,7 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
   }
   let modelCalls = 0;
   let replies = 0;
+  let requested = 0;
   let toolCalls = 0;
   let denials = 0;
   let declined = 0;
@@ -570,6 +571,8 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
       partCredits.set(part, sum);
     }
     if (e.type === "tool.requested") toolCalls += 1;
+    // A call asked and not yet answered is still a call: the count never says 0 beside a call in flight (desktop 30).
+    if (e.type === "model.requested") requested += 1;
     // Refused by a rule without asking, or declined by the owner at an approval: counted apart (R6-1).
     if (e.type === "tool.denied") {
       if (declinedByOwner(p)) declined += 1;
@@ -748,7 +751,7 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
 
   // Older research runs wrote their strands as workflow agents, never as `subagent.started`: each counts as one.
   const briefed = subagents > 0 ? subagents : [...groups.values()].length;
-  return { items: top.items, actions: toolCalls + briefed, modelCalls: modelCalls > 0 ? modelCalls : replies, toolCalls, denials, declined, partCredits };
+  return { items: top.items, actions: toolCalls + briefed, modelCalls: Math.max(modelCalls, requested) > 0 ? Math.max(modelCalls, requested) : replies, toolCalls, denials, declined, partCredits };
 }
 
 /** Technical mode: which event closes a call opened by which. */
