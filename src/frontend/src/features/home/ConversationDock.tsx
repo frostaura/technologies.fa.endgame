@@ -201,7 +201,9 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   // loaded yet, while the tree always names an approval waiting on one of this conversation's runs.
   const waitingLogs = useAppSelector((s) => answerWaiting(s.runs, ownRuns));
   const waitingHere = waitingLogs || tree.needsYou.some((n) => n.kind === "approval" && ownRuns.includes(n.runId));
-  const reportWaiting = useContext(ShellTalkContext)?.setWaiting;
+  // Only where Talk is an icon (a tablet, a phone): a desktop's rail says it itself, and its shell need not redraw for it.
+  const shellTalk = useContext(ShellTalkContext);
+  const reportWaiting = shellTalk?.compact ? shellTalk.setWaiting : undefined;
   useEffect(() => {
     reportWaiting?.(waitingHere);
     return () => reportWaiting?.(false);
