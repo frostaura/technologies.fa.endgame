@@ -200,15 +200,9 @@ function Organisation({
                 </Button>
               )}
             </span>
-            <h1 className={cn(TITLE, "break-words")}>
-              {isRootSelected ? (
-                <button type="button" aria-pressed onClick={() => onSelect(root)} className="rounded-xs text-left focus-visible:ring-offset-4 focus-visible:ring-offset-surface touch:min-h-touch">
-                  {summary.name}
-                </button>
-              ) : (
-                summary.name
-              )}
-            </h1>
+            {/* The level's name, as words: it was a button that chose the organisation, drawn only while the organisation
+                was already chosen, so pressing it did nothing (the controls sweep). "Back to …" is the way up. */}
+            <h1 className={cn(TITLE, "break-words")}>{summary.name}</h1>
             {summary.line && <p className="max-w-prose text-ink-body">{summary.line}</p>}
             {/* The control plane's summary line is the same counts as the figures below: they say it once (real-stack 5). */}
           </div>
