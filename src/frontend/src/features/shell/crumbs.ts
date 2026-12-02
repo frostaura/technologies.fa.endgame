@@ -71,7 +71,7 @@ export function scopeTrail(tree: Tree | undefined | null, scope: string | null |
 export const TRAIL_SEPARATOR = "/";
 
 /**
- * A place's levels as one line of words — "Northwind / Technologies / Court booking" — for any line that names where
+ * A place's levels as one line of words — "Acme / Tools / Ledger" — for any line that names where
  * something is beside the breadcrumb (the conversation pane's context line, console-desktop 8 #14): the same levels as
  * the trail, from the organisation, with the trail's separator; an app named like its project is said once.
  */
