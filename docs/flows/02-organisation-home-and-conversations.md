@@ -295,7 +295,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **Needs:** an organisation with zero divisions.
 - **Level:** Foundation · **Learn first:** ORG-02 · **What you learn:** the tree fills itself from ideas, or from Manage; you never have to draw it.
 - **Steps:**
-  1. Home shows the band and "needs you". In place of the chart, a dashed panel shows "{organisation} has nothing in it yet", "Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.", and the button "Describe your first idea", which goes to `/start`.
+  1. Home shows the band, with **"New idea"** in it as on every home, and "needs you". In place of the chart, a panel across the column shows "{organisation} has nothing in it yet", "Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.", and the button "Describe your first idea", which goes to `/start`; beside them, what follows the first idea in three numbered steps: "Research", "Your decision" and "Built and run".
   2. No conversation is shown: it needs at least one division.
 - **You know it worked when:** you see "{organisation} has nothing in it yet".
 - **Variations and refusals:**
