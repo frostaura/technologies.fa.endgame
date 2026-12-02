@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Ellipsis, Search } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Avatar } from "@/components/Avatar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -11,8 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
-import { CHIP } from "@/components/ui/chip";
-import { LINK, SCROLL_ROW } from "@/components/ui/layout";
+import { LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { estimateFigure, estimateHeadline } from "@/lib/estimates";
 import { formatCredits, formatNumber, headlineCredits, plural, possessive, timeAgo } from "@/lib/format";
@@ -231,15 +230,17 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
       </StatRow>
 
       {/*
-        Its work and its memory, two across from 1600 (as `ContentGrid`), with the conversation under the
-        work so neither column runs on beside empty space; the memory spans both rows. On a phone the grid
+        Its work and its memory, two across once the PAGE COLUMN has the room for both (`page-split`), with its memory's
+        upkeep under the work so neither column runs on beside empty space; the memory spans both rows. Switched on the
+        window (3xl) it put Recent work in a 430 px column beside the docked pane at 1920, where the table fell back to
+        stacked cards (console-desktop 7 #12, real-stack 7 #24): it is a table at every desktop width. On a phone the grid
         steps aside (`contents`), so the conversation's launcher can take its place near the top.
       */}
-      <div className={cn("grid grid-cols-1 items-start gap-6 max-sm:contents 3xl:grid-cols-2 3xl:grid-rows-[auto_1fr]", RISE, stagger(2))}>
+      <div className={cn("grid grid-cols-1 items-start gap-6 max-sm:contents page-split:grid-cols-2 page-split:grid-rows-[auto_1fr]", RISE, stagger(2))}>
         <ErrorBoundary name="Recent work">
           <RecentWork employee={employee} runs={trackRecord.runs} led={detail.recentRuns ?? []} />
         </ErrorBoundary>
-        <div className="min-w-0 3xl:col-start-2 3xl:row-span-2 3xl:row-start-1">
+        <div className="min-w-0 page-split:col-start-2 page-split:row-span-2 page-split:row-start-1">
           <Fold title={`What ${employee.name} remembers`} summary="Its curated memory">
             <ErrorBoundary name="The memory">
               <MemoryPanel employee={employee} tree={tree} />
@@ -248,7 +249,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
         </div>
         {/* Its last review and what changed in its memory: under the work, so the shorter column is not left on empty space. */}
         {employee.kind === "employee" && (
-          <div className="min-w-0 3xl:col-start-1 3xl:row-start-2">
+          <div className="min-w-0 page-split:col-start-1 page-split:row-start-2">
             <Fold title={`How ${possessive(employee.name)} memory is kept`} summary="Its last review, and what changed in it">
               <ErrorBoundary name="What changed in the memory">
                 <MemoryUpkeep employee={employee} tree={tree} />
@@ -596,6 +597,14 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
  * of buttons either way (not a copy), so the academy and a screen reader find each once; a lesson pointing at one opens
  * the menu (`endgame:reveal`).
  */
+/**
+ * A menu whose items are the house's buttons, drawn as the house menu's own rows (MENU_ITEM): words in ink, no box, and
+ * the one that removes or lets go (`data-menu-danger`) in red words under a rule — never blue links and an outlined
+ * button in a list (console-small 26). The employee's "More" and every memory's "…" menu.
+ */
+const BUTTON_MENU =
+  "gap-0.5 [&>*]:w-full [&>*]:justify-start [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-3 [&>button]:font-normal [&>button]:text-ink [&>button:hover]:bg-ground [&>[data-menu-danger]]:mt-1 [&>[data-menu-danger]]:text-attention-text [&>[data-menu-danger]]:rounded-none [&>[data-menu-danger]]:border-t-border [&>[data-menu-danger]:hover]:bg-attention-tint";
+
 function ActionGroup({ first, note, children }: { first: ReactNode; note?: string | null; children: ReactNode }) {
   const phone = useViewport() === "phone";
   const [menu, setMenu] = useState(false);
@@ -622,7 +631,7 @@ function ActionGroup({ first, note, children }: { first: ReactNode; note?: strin
               data-fold-body=""
               // Drawn as the house menu's own rows (MENU_ITEM), as every other menu is: words in ink, no box, and the one
               // that lets go in red words under a rule — never blue links and an outlined button in a list (console-small 26).
-              className="w-72 gap-0.5 [&>*]:w-full [&>*]:justify-start [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-3 [&>button]:font-normal [&>button]:text-ink [&>button:hover]:bg-ground [&>[data-menu-danger]]:mt-1 [&>[data-menu-danger]]:text-attention-text [&>[data-menu-danger]]:rounded-none [&>[data-menu-danger]]:border-t-border [&>[data-menu-danger]:hover]:bg-attention-tint"
+              className={cn("w-72", BUTTON_MENU)}
               onClick={(e) => {
                 // A choice made from the menu closes it; the panel it opens is under the header.
                 if ((e.target as HTMLElement).closest("button")) setMenu(false);
@@ -1008,22 +1017,27 @@ function MemoryPanel({ employee, tree }: { employee: Employee; tree: Tree | unde
             <Input id={searchId} type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${formatNumber(all.length)} entries`} className="pl-9" />
           </span>
           {kinds.length > 1 && (
-            <div role="group" aria-label="Show entries of one kind" className={SCROLL_ROW}>
-              {[null, ...kinds].map((k) => {
-                const n = k ? all.filter((e) => e.kind === k).length : all.length;
-                return (
-                  <button
-                    key={k ?? "all"}
-                    type="button"
-                    aria-pressed={kind === k}
-                    onClick={() => setKind(k)}
-                    className={cn(CHIP, "h-8 px-3 transition-colors touch:h-auto touch:min-h-touch", kind === k ? "bg-primary-tint font-semibold text-primary-hover ring-2 ring-primary" : "hover:bg-primary-tint")}
-                  >
-                    {k ? KIND_PLURAL[k] : "All"}
-                    <span className="tabular-nums text-ink-muted">{formatNumber(n)}</span>
-                  </button>
-                );
-              })}
+            // ONE segmented control on one line (console-desktop 7 #13: the chips wrapped, and only "All" had an edge): where the
+            // column is narrower than its segments it scrolls sideways, never wraps.
+            <div className="no-scrollbar -mx-1 overflow-x-auto px-1">
+              <div role="group" aria-label="Show entries of one kind" className="inline-flex gap-0.5 rounded-xs border bg-ground p-0.5">
+                {[null, ...kinds].map((k) => {
+                  const n = k ? all.filter((e) => e.kind === k).length : all.length;
+                  return (
+                    <button
+                      key={k ?? "all"}
+                      type="button"
+                      aria-pressed={kind === k}
+                      onClick={() => setKind(k)}
+                      // A segmented control's tab: its fill is its pressed state, never a button's shape.
+                      className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xs px-3 text-sm text-ink-body transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-toggle touch:h-auto touch:min-h-touch"
+                    >
+                      {k ? KIND_PLURAL[k] : "All"}
+                      <span className="tabular-nums text-ink-muted">{formatNumber(n)}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
@@ -1122,32 +1136,25 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
       */}
       {/* Corrected in place (console-desktop 36): while its form is open the form stands where the entry's words were,
           from the row's own edge, never a box offset under the button that opened it. */}
-      <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-1", editing && "hidden")}>
-        <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+      <div className={cn("flex items-start justify-between gap-x-3", editing && "hidden")}>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <MemoryHeadline entry={entry} />
           <span className="text-xs text-ink-muted">
-            {MEMORY_KIND[entry.kind]} · About {scopeName(tree, entry.scope || employee.scope)} · {pending ? "Saving…" : entryOrigin(entry, changes)}
+            {/* Where it applies only when that is not where the employee works: "About FrostAura" on every row said nothing (real-stack 7 #22). */}
+            {MEMORY_KIND[entry.kind]}
+            {entry.scope && entry.scope !== employee.scope ? ` · About ${scopeName(tree, entry.scope)}` : ""} · {pending ? "Saving…" : entryOrigin(entry, changes)}
             {entry.times > 1 && <span data-memory-times={entry.times}>{` · ${formatNumber(entry.times)} times`}</span>}
             {entry.sourceRunId && (
               <>
                 {" · "}
-                <Link href={paths.run(entry.sourceRunId)} className={LINK}>
+                <Link href={paths.run(entry.sourceRunId)} className={cn(LINK, "whitespace-nowrap")}>
                   the task
                 </Link>
               </>
             )}
           </span>
         </div>
-        {editable && !pending && !removing && !editing && (
-          <span className="-my-1 flex shrink-0 gap-2">
-            <Button size="sm" variant="secondary" data-memory-action="correct" onClick={() => setEditing(true)}>
-              Correct
-            </Button>
-            <Button size="sm" variant="danger-outline" onClick={() => setRemoving(true)}>
-              Remove
-            </Button>
-          </span>
-        )}
+        {editable && !pending && !removing && !editing && <MemoryActions onCorrect={() => setEditing(true)} onRemove={() => setRemoving(true)} />}
       </div>
       {editing && <MemoryForm employee={employee} entry={entry} includeArchived={includeArchived} onDone={() => setEditing(false)} className="!ml-0 !mr-0" />}
       {removing && (
@@ -1173,6 +1180,32 @@ function MemoryRow({ entry, employee, tree, changes, editable, includeArchived }
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * A memory's two actions behind one quiet "…" at its right edge (console-desktop 7 #15, real-stack 7 #23): a column of
+ * twenty outlined buttons, ten of them red, made the list read as a form. Remove still asks in place (`ConfirmCard`).
+ */
+function MemoryActions({ onCorrect, onRemove }: { onCorrect: () => void; onRemove: () => void }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <span className="-my-1.5 -mr-2 shrink-0">
+      <Button ref={trigger} size="icon" variant="quiet" data-memory-actions="" aria-label="What to do with this memory" title="Correct or remove" aria-expanded={open} aria-controls={id} onClick={() => setOpen((x) => !x)} className="text-ink-muted">
+        <Ellipsis aria-hidden className="size-5" />
+      </Button>
+      <Popover id={id} anchor={trigger} open={open} onClose={close} onReveal={() => setOpen(true)} className={cn("w-56", BUTTON_MENU)} onClick={(e) => (e.target as HTMLElement).closest("button") && setOpen(false)}>
+        <Button variant="secondary" data-memory-action="correct" onClick={onCorrect}>
+          Correct
+        </Button>
+        <Button variant="danger-outline" data-menu-danger="" onClick={onRemove}>
+          Remove
+        </Button>
+      </Popover>
+    </span>
   );
 }
 
@@ -1411,8 +1444,9 @@ function ReviewPanel({ employee, changes, onRetry, editable }: { employee: Emplo
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
+      {/* The sentence whole, the button under it (console-desktop 7 #16: "0 notes merged, … 0 / habits corrected." wrapped against it). */}
+      <div className="flex flex-col items-start gap-3">
+        <div className="min-w-0">
           {changes.kind === "loading" && (
             <Loading label="Loading the last review" className="flex flex-col gap-2">
               <Skeleton className="h-5 w-40" />

@@ -16,7 +16,7 @@
 export const primitives = {
   white: "#FFFFFF",
   ground: "#F5F6FB",
-  ink: { 900: "#0B1020", 700: "#3B4350", 600: "#535B70", 500: "#434A5E" },
+  ink: { 900: "#0B1020", 700: "#3B4350", 600: "#535B70", 500: "#434A5E", 400: "#868DA3" },
   line: { DEFAULT: "#E4E7F2", strong: "#C9CEDF", field: "#868DA3" },
   slate: { 100: "#EEF0F7" },
   navy: "#141B4D",
@@ -38,7 +38,11 @@ const p = primitives;
 export const roles = {
   ground: p.ground,
   surface: p.white,
-  ink: { DEFAULT: p.ink[900], body: p.ink[700], muted: p.ink[600] },
+  /**
+   * `disabled`: the words of a control that cannot be pressed yet — clearly lighter than `muted`, so a disabled button
+   * never reads as an enabled secondary (console-desktop 7 #34: "Not now" looked stronger than the form's main action).
+   */
+  ink: { DEFAULT: p.ink[900], body: p.ink[700], muted: p.ink[600], disabled: p.ink[400] },
   /** `field`: the edge of a text box, a select or a check box — 3:1 against both surfaces (WCAG 1.4.11). */
   border: { DEFAULT: p.line.DEFAULT, strong: p.line.strong, field: p.line.field },
   /** The quiet chip and track: sleeping, private, unknown. */

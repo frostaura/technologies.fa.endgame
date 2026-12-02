@@ -238,11 +238,14 @@ describe("EmployeeView", () => {
     });
     renderWithStore(<EmployeeView employeeId="e1" />);
     const entries = await screen.findByRole("list", { name: "Memory entries" });
-    fireEvent.click(within(entries).getAllByRole("button", { name: "Correct" })[0] as HTMLElement);
+    // Each entry's actions sit behind its one quiet "…" (console-desktop 7 #15).
+    fireEvent.click(within(entries).getAllByRole("button", { name: "What to do with this memory" })[0] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Correct" }));
     fireEvent.change(screen.getByLabelText("What Ada should remember"), { target: { value: "Proof of payment first." } });
     fireEvent.click(screen.getByRole("button", { name: "Save the correction" }));
     expect(await screen.findByText("Proof of payment first.")).toBeTruthy();
-    fireEvent.click(within(screen.getByRole("list", { name: "Memory entries" })).getAllByRole("button", { name: "Remove" })[1] as HTMLElement);
+    fireEvent.click(within(screen.getByRole("list", { name: "Memory entries" })).getAllByRole("button", { name: "What to do with this memory" })[1] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     fireEvent.change(screen.getByLabelText(/Why should Ada forget this/), { target: { value: "Out of date" } });
     fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
     await waitFor(() => expect(screen.queryByText("Three contractors, not six")).toBeNull());

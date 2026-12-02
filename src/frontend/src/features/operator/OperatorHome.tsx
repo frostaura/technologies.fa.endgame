@@ -2,7 +2,7 @@ import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { LINK } from "@/components/ui/layout";
+import { ACTION_LINK } from "@/components/ui/layout";
 import { SECTION, TITLE } from "@/components/ui/page";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
@@ -82,7 +82,8 @@ export function OperatorHome() {
             </Empty>
           )}
           {waiting && waiting.length > 0 && (
-            <Link href={paths.operator()} className={cn(LINK, "self-start")}>
+            // A link standing on its own: a thumb's height on touch (console-small 7 #4, 177×20 at 375).
+            <Link href={paths.operator()} className={cn(ACTION_LINK, "self-start")}>
               Answer them in God mode
             </Link>
           )}

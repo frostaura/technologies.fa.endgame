@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
  * - `sm` 32: only inside a dense row of other things — a table row, a toolbar, a row of chips or links.
  *
  * (`lg` is the retired third height: it draws as `md`.) One corner radius (`rounded-xs`); one label size (`text-sm`);
- * five variants; one disabled look for every variant: no fill, a faint outline and muted words — clearly lighter than
+ * five variants; one disabled look for every variant: no fill, a faint outline (`border-strong`, lighter than a secondary's
+ * field edge) and faint words (`ink-disabled`, lighter than `muted`) — clearly lighter than
  * any enabled button, and never a grey fill (a filled grey box reads as a tag: console-desktop 5 #3, 6 #39, console-small
  * 6 #23), never a faded colour. A pill is a chip, never a button.
  *
@@ -30,7 +31,7 @@ import { cn } from "@/lib/utils";
  * `icon`: a square button holding only an icon (it carries an `aria-label`).
  */
 const buttonVariants = cva(
-  "inline-flex max-w-column shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xs font-semibold transition-colors duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:border disabled:border-border-strong disabled:bg-transparent disabled:text-ink-muted disabled:shadow-none aria-disabled:pointer-events-none aria-disabled:border aria-disabled:border-border-strong aria-disabled:bg-transparent aria-disabled:text-ink-muted",
+  "inline-flex max-w-column shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xs font-semibold transition-colors duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:border disabled:border-border-strong disabled:bg-transparent disabled:text-ink-disabled disabled:shadow-none aria-disabled:pointer-events-none aria-disabled:border aria-disabled:border-border-strong aria-disabled:bg-transparent aria-disabled:text-ink-disabled",
   {
     variants: {
       variant: {

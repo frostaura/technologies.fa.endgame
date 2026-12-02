@@ -452,7 +452,7 @@ Shared vocabulary used below:
 - **Needs:** nothing.
 - **Steps:**
   1. The copy reads "Written by <Name> after each task and tidied at every review. You can read, correct or remove any of it."
-  2. In Normal mode each entry is one plain line a person who is not an engineer understands — its gist (`MemoryText.Gist`, stored when the entry is written and worked out on read for one kept from before): the entry's title when that is plain and whole, else its body's first sentence when plain, else what the note is about in words ("Check what is already done before redoing work that was sent back", "Prove a change works in the running app before calling it done") — with its words under it only when they are plain too; no tool, command, code name, path or requirement id. Technical mode shows the note as written: its title, its body in at most three lines ("Read all of it" shows the rest). Both modes end with a line "<kind> · About <place> · <origin>", plus a link "the task" when it came from a run, and "Correct" and "Remove" as two outlined buttons of one weight. Where the Runner cut a long text with its marker ("... [862 characters cut] ..."), the title reads at whole words with one "…"; where the body is machine text (the calls an app made, with their ids), the entry shows the sentence before it and "Show the evidence", which opens the whole text in a monospace block, the cut said as "… <n> characters not kept …". The newest ten show, then "Show all <n> entries". Past five entries, a search box ("Search <n> entries") and a filter by kind with counts ("All", "Facts", "How it works here", "Preferences", "Lessons") narrow the list; nothing matching reads "Nothing <Name> remembers matches “<words>”".
+  2. In Normal mode each entry is one plain line a person who is not an engineer understands — its gist (`MemoryText.Gist`, stored when the entry is written and worked out on read for one kept from before): the entry's title when that is plain and whole, else its body's first sentence when plain, else what the note is about in words ("Check what is already done before redoing work that was sent back", "Prove a change works in the running app before calling it done") — with its words under it only when they are plain too; no tool, command, code name, path or requirement id. Technical mode shows the note as written: its title, its body in at most three lines ("Read all of it" shows the rest). Both modes end with a line "<kind> · <origin>" ("· About <place>" between them only when the entry is about somewhere other than where the employee works), plus a link "the task" when it came from a run; "Correct" and "Remove" sit behind one quiet "…" at the entry's right ("What to do with this memory"), Remove in red under a rule. A heading with no words under it that repeats another entry's heading about the same place is shown once, counted on that entry ("· 3 times"). Where the Runner cut a long text with its marker ("... [862 characters cut] ..."), the title reads at whole words with one "…"; where the body is machine text (the calls an app made, with their ids), the entry shows the sentence before it and "Show the evidence", which opens the whole text in a monospace block, the cut said as "… <n> characters not kept …". The newest ten show, then "Show all <n> entries". Past five entries, a search box ("Search <n> entries") and a filter by kind with counts — one segmented control on one line ("All", "Facts", "How it works here", "Preferences", "Lessons"), scrolling sideways where the column is narrower — narrow the list; nothing matching reads "Nothing <Name> remembers matches “<words>”".
   3. Kinds: "A fact", "How it works here", "A preference", "A lesson learned".
   4. Origins: "Added by a person", "Corrected by a person", "Corrected at a review", "Merged at a review", "Learned on a task", "Remembered".
 - **You know it worked when:** the entry list, or "Nothing remembered yet", is shown.
@@ -492,7 +492,7 @@ Shared vocabulary used below:
 - **Level:** Core
 - **Learn first:** MEM-01.
 - **What you learn:** corrections are logged with what the entry said before.
-- **Starts at:** an entry. Press "Correct".
+- **Starts at:** an entry. Press its "…", then "Correct".
 - **Needs:** Builder. Not released.
 - **Steps:**
   1. The same card opens in the entry's place, filled in, headed "Correct this memory".
@@ -509,7 +509,7 @@ Shared vocabulary used below:
 - **Level:** Core
 - **Learn first:** MEM-01.
 - **What you learn:** a removed entry is gone from the memory but kept in the change log, with the reason.
-- **Starts at:** an entry. Press "Remove".
+- **Starts at:** an entry. Press its "…", then "Remove".
 - **Needs:** Builder. Not released.
 - **Steps:**
   1. Fill in "Why should <Name> forget this? (optional)".

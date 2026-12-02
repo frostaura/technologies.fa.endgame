@@ -143,6 +143,19 @@ const config: Config = {
         ...wide("wide"),
       });
     }),
+    // A row of figure tiles too narrow for its labels (`StatRow` sets `data-layout="rows"`): one tile a line, the label at
+    // the left and the figure at the right, the caption and the meter under them — never a label cut or set a size smaller
+    // than its neighbours'. Attribute selectors, so they outrank the tiles' own `grid` and `flex` utilities.
+    plugin(({ addComponents, theme }) => {
+      const rows = '[data-stat-row][data-layout="rows"]';
+      addComponents({
+        [rows]: { display: "flex", flexDirection: "column" },
+        [`${rows} > *`]: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", columnGap: theme("spacing.4"), rowGap: theme("spacing.1"), alignItems: "baseline" },
+        [`${rows} > * > [data-stat-label]`]: { gridColumn: "1", gridRow: "1", minHeight: "0 !important" },
+        [`${rows} > * > [data-stat-value]`]: { gridColumn: "2", gridRow: "1", textAlign: "right" },
+        [`${rows} > * > [data-stat-caption], ${rows} > * > [data-stat-meter]`]: { gridColumn: "1 / -1" },
+      });
+    }),
     // `delay-*` for animations, read from the same stagger scale.
     plugin(({ matchUtilities, theme }) => {
       matchUtilities({ "animate-delay": (value: string) => ({ animationDelay: value }) }, { values: theme("animationDelay") });

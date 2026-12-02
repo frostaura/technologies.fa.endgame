@@ -119,20 +119,24 @@ export function PeopleView() {
  * The columns of a table of grants: the same for people and for invitations, every track fixed by kind and never by
  * what a row holds, so the two tables' columns stand at the same places (console-desktop 35).
  */
-const SINCE = "minmax(9.5rem, 1fr)";
+const SINCE = "minmax(7.5rem, 1fr)";
+/** A role's select holds its longest name ("Builder") and its chevron whole at every width (console-desktop 7 #19: "Buil…" at 1280). */
+const ROLE = "minmax(8.5rem, 1fr)";
+/** "Set at Technologies" keeps its division's name whole ("Technologie / s" at 1280 once the role had its room). */
+const WHERE = "minmax(6.5rem, 1fr)";
 const ACTION = "10rem";
 const COLUMNS: Record<"member" | "invitation", Column[]> = {
   member: [
     { key: "person", header: "Person", kind: "grow" },
-    { key: "role", header: "Role", kind: "text" },
-    { key: "where", header: "Set at", kind: "text" },
+    { key: "role", header: "Role", kind: "text", track: ROLE },
+    { key: "where", header: "Set at", kind: "text", track: WHERE },
     { key: "since", header: "Since", kind: "date", track: SINCE },
     { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
   ],
   invitation: [
     { key: "person", header: "Person", kind: "grow" },
-    { key: "role", header: "Role", kind: "text" },
-    { key: "where", header: "Set at", kind: "text" },
+    { key: "role", header: "Role", kind: "text", track: ROLE },
+    { key: "where", header: "Set at", kind: "text", track: WHERE },
     { key: "since", header: "Their invitation", kind: "date", track: SINCE },
     { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
   ],

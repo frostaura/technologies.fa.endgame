@@ -76,6 +76,8 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
   // One set of figures for the month (real-stack review 6, #4): the tree's levels as shown add up, the top level is the
   // hero's total, and the hero's two parts add up to it.
   const budgets = reconcileSpent(credits.budgets);
+  // Every level at or past a cap of its own (employees' own caps too), in tree order.
+  const spent = budgets.filter((l) => l.capCredits !== null && l.capCredits > 0 && l.spentCredits >= l.capCredits);
   const month = monthShown(credits.month, budgets.find((l) => l.level !== "employee" && l.scope === credits.scope)?.spentCredits ?? null);
   return (
     <>
@@ -92,6 +94,21 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
             </Button>
           }
         />
+      )}
+      {spent.length > 0 && (
+        // A spent budget is said at the top, not only by a red bar on a row far down the tree (console-desktop 7 #35).
+        <Alert
+          state="paused-by-budget"
+          testId="budgets-spent"
+          title={spent.length === 1 ? `${spent[0]?.name} has spent its budget for the month` : `${plural(spent.length, "part")} of ${credits.budgets[0]?.name ?? "the organisation"} have spent their budgets for the month`}
+          action={
+            <Button size="sm" variant="quiet" onClick={() => document.querySelector(`[data-scope="${CSS.escape(spent[0]?.scope ?? "")}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+              {isAdmin ? (spent.length === 1 ? "Change its cap" : "See the caps") : "See the budgets"}
+            </Button>
+          }
+        >
+          {spent.map((l) => `${l.name}: ${formatNumber(l.spentCredits)} of ${formatNumber(l.capCredits ?? 0)}`).join(" · ")}. Work there does not start until the month turns{isAdmin ? " or its cap is raised" : ""}.
+        </Alert>
       )}
       {branch && (
         <p role="note" className="max-w-prose text-ink-body">
