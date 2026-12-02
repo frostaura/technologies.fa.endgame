@@ -657,6 +657,24 @@ test("on a phone the header's way back names its flow; Progress's lede is every 
   await close();
 });
 
+test("on a touch screen a link in a sentence, and one standing alone, is 44 px to press (round eight, academy 19)", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  for (const [address, name] of [["./#/about", "your progress"], ["./#/learn", "Browse every flow"], ["./", /^All \d+ flows on/]] as const) {
+    await page.goto(address);
+    const link = page.getByRole("link", { name }).first();
+    await link.scrollIntoViewIfNeeded();
+    const hit = await link.evaluate((a) => {
+      const r = a.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const at = (y: number) => a.contains(document.elementFromPoint(x, y));
+      return { up: at(r.top + r.height / 2 - 21), down: at(r.top + r.height / 2 + 21) };
+    });
+    expect(hit, address).toEqual({ up: true, down: true });
+  }
+  await context.close();
+});
+
 test("the share band is two cards that hold what they show, on the cover and the closing page (round seven, academy 20, 32, 33)", async ({ browser }) => {
   for (const [w, h] of [[1280, 800], [1920, 1080], [2560, 1300]] as const) {
     const { page, close } = await at(browser, w, h);
