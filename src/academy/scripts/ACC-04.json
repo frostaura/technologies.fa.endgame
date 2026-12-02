@@ -64,7 +64,7 @@
       ],
       "highlight": {
         "text": "Create a passkey for endgame.example?",
-        "note": "The address it was shared with, an optional name, and the invitation code."
+        "note": "Filled in — the address it was shared with, an optional name and the code — then “Create a passkey”: the device asks to save one."
       }
     },
     {
