@@ -201,14 +201,16 @@ export function DemoFrame({
 export function FrameChrome({ fit, address, status, busy = false, on = true, accent = false, align = "center", children }: { fit: FrameFit; address?: string; status?: string; busy?: boolean; on?: boolean; accent?: boolean; align?: "start" | "center"; children: ReactNode }) {
   const phone = fit.device === "phone";
   const size: CSSProperties = { width: `${fit.width}px`, height: `${fit.height}px` };
+  // On its own compositing layer (`transform-gpu`): a frame resized as the stage enters full screen
+  // otherwise left its rounded foot corners unpainted, a black wedge at 1920 (visual review 8, frame #14).
   return (
     <div
       style={size}
-      className={`relative ${align === "start" ? "mr-auto" : "mx-auto"} flex shrink-0 flex-col overflow-hidden bg-surface shadow-raised ${phone ? "rounded-xl border-4" : "rounded-lg border"} ${accent ? "border-primary ring-2 ring-primary/40" : phone ? "border-ink" : ""}`}
+      className={`relative transform-gpu ${align === "start" ? "mr-auto" : "mx-auto"} flex shrink-0 flex-col overflow-hidden bg-surface shadow-raised ${phone ? "rounded-xl border-4" : "rounded-lg border"} ${accent ? "border-primary ring-2 ring-primary/40" : phone ? "border-ink" : ""}`}
       data-testid="frame"
       data-device={fit.device}
     >
-      {!phone && (
+      {!phone && !fit.bare && (
         <div className="flex h-chrome min-w-0 shrink-0 items-center gap-2 border-b bg-surface px-3" aria-hidden="true">
           <span className="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-attention-line sm:block" />
           <span className="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-border-strong sm:block" />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BESIDE_GAP, BESIDE_MIN, chooseConsole, deskPlan, DESK_MOST, fitFrame, FLOOR_SCALE, MIN_SCALE, PHONE_MOST, PLAYER, shortAddress, TABLET_MOST } from "./geometry.ts";
+import { BESIDE_GAP, BESIDE_MIN, chooseConsole, deskPlan, DESK_MOST, fitFrame, FLOOR_SCALE, MIN_SCALE, PHONE_MOST, PLAYER, READ_SCALE, shortAddress, TABLET_MOST } from "./geometry.ts";
 import { CONSOLE, LAPTOP_QUERY } from "../theme/tokens.ts";
 
 describe("the frame", () => {
@@ -41,26 +41,34 @@ describe("a laptop window always gets the laptop's console, and one page around 
     for (const win of windows) {
       const plan = deskPlan(win);
       const over = plan.beside ? 0 : PLAYER.titleRow + PLAYER.top;
+      const tight = plan.fit.bare === true;
       // Header, gap, (title row), frame, gap, bar, foot: all inside the window's height.
-      expect(PLAYER.header + PLAYER.top + over + plan.fit.height + PLAYER.barGap + PLAYER.bar + PLAYER.foot, `${win.width} × ${win.height}`).toBeLessThanOrEqual(win.height);
-      expect(plan.fit.width + PLAYER.gutters + (plan.beside ? PLAYER.gap + plan.column : 0), `${win.width} × ${win.height}`).toBeLessThanOrEqual(Math.min(win.width, PLAYER.site));
+      expect(PLAYER.header + (tight ? PLAYER.railTop : PLAYER.top) + over + plan.fit.height + PLAYER.barGap + PLAYER.bar + (tight ? PLAYER.railFoot : PLAYER.foot), `${win.width} × ${win.height}`).toBeLessThanOrEqual(win.height);
+      expect(plan.fit.width + (tight ? PLAYER.railGutters : PLAYER.gutters) + (plan.beside ? (tight ? PLAYER.railGap : PLAYER.gap) + plan.column : 0), `${win.width} × ${win.height}`).toBeLessThanOrEqual(Math.min(win.width, PLAYER.site));
       expect(plan.fit.scale).toBeGreaterThanOrEqual(FLOOR_SCALE);
       expect(plan.fit.scale).toBeLessThanOrEqual(DESK_MOST);
     }
   });
 
   it("gives the console the window's height, and the column beside it the width that leaves", () => {
-    // At 1280 × 800 the console gives up width for a column a step reads in (visual review 7, academy #1): 0.67, the column 320.
-    expect(deskPlan({ width: 1280, height: 800 }).fit.scale).toBeGreaterThan(0.66);
-    expect(deskPlan({ width: 1280, height: 800 }).column).toBeGreaterThanOrEqual(320);
-    expect(deskPlan({ width: 1512, height: 900 }).fit.scale).toBeGreaterThan(0.84);
+    // At 1280 × 800 the console reads (0.8 or more, no address bar) beside a rail with the step being read (visual review 8, frame #16).
+    const short = deskPlan({ width: 1280, height: 800 });
+    expect(short.fit.scale).toBeGreaterThanOrEqual(READ_SCALE);
+    expect(short.rail).toBe(true);
+    expect(short.fit.bare).toBe(true);
+    expect(short.column).toBeGreaterThanOrEqual(PLAYER.rail);
+    // At 1512 × 900 the column takes its comfortable 360 px and the console still reads (academy #20).
+    expect(deskPlan({ width: 1512, height: 900 }).fit.scale).toBeGreaterThanOrEqual(READ_SCALE);
+    expect(deskPlan({ width: 1512, height: 900 }).column).toBeGreaterThanOrEqual(PLAYER.roomy);
     expect(deskPlan({ width: 1920, height: 1080 }).fit.scale).toBeGreaterThan(1.1);
     expect(deskPlan({ width: 2560, height: 1300 }).fit.scale).toBe(DESK_MOST);
     expect(deskPlan({ width: 1366, height: 768 }).fit.scale).toBeGreaterThanOrEqual(FLOOR_SCALE);
     for (const win of windows.slice(0, 7)) {
       const plan = deskPlan(win);
       expect(plan.beside, `${win.width} × ${win.height}`).toBe(true);
-      expect(plan.column, `${win.width} × ${win.height}`).toBeGreaterThanOrEqual(PLAYER.column);
+      expect(plan.column, `${win.width} × ${win.height}`).toBeGreaterThanOrEqual(plan.rail ? PLAYER.rail : PLAYER.column);
+      // Never under about 0.8 where the window's height allows it: a console whose words are 8 px teaches nothing.
+      expect(plan.fit.scale, `${win.width} × ${win.height}`).toBeGreaterThanOrEqual(win.height >= 800 ? READ_SCALE - 0.02 : FLOOR_SCALE);
     }
     // The column uses the width a wide window has, up to the page's own edge (the header's): never a narrow strip beside a capped console.
     expect(deskPlan({ width: 2560, height: 1300 }).column).toBeGreaterThan(480);
