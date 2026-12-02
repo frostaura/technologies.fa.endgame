@@ -95,6 +95,8 @@ test.describe("the thread", () => {
     await open(page, "talk-rich-replies", 1512, 900);
     const table = page.getByTestId("reply-table").first();
     await table.scrollIntoViewIfNeeded();
+    // Brought into view, an earlier turn is read from its log and drawn again: measured once it has settled.
+    await expect.poll(() => table.evaluate((t) => t.getBoundingClientRect().width)).toBeGreaterThan(0);
     const r = await table.evaluate((t) => ({ sw: t.scrollWidth, cw: t.clientWidth, cards: getComputedStyle(t.querySelector(".tbl-head") as HTMLElement).display === "none" }));
     expect(r.sw).toBeLessThanOrEqual(r.cw);
     expect(r.cards).toBe(true);
