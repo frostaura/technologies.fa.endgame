@@ -543,7 +543,9 @@ async function paperShot(page: Page, alone: "dialog" | number, crop: Box, trim =
     if (r - x > 8 && b - y > 8) clip = { x, y, width: r - x, height: b - y };
   }
   const paper = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip });
-  const cuts = cutLines(clip, (await page.evaluate(textLines)) as Line[]);
+  const shown = (await page.evaluate(textLines)) as Line[];
+  const cuts = cutLines(clip, shown);
+  if (cuts && process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `cut-${Date.now()}.json`), JSON.stringify({ clip, lines: shown }));
   await page.evaluate(unisolate);
   await hide.evaluate((el) => (el as Element).remove());
   return { paper, cuts, box: clip };
@@ -615,7 +617,12 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
         if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.json`), JSON.stringify({ scene, crop }));
         // With no ring and no dialog the step pictures nothing on paper: its words stand alone.
         if (crop) {
-          const shot = await paperShot(page, crop.alone, crop.box);
+          let shot = await paperShot(page, crop.alone, crop.box);
+          // A line cut while the screen was still settling (a list drawing in under load) is taken again once settled.
+          if (shot.cuts) {
+            await settle(page);
+            shot = await paperShot(page, crop.alone, crop.box);
+          }
           paper = shot.paper;
           crop.box = shot.box;
           if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.png`), paper);

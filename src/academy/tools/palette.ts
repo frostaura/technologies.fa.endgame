@@ -21,10 +21,11 @@ export interface Indexed {
 }
 
 /**
- * The most colours a print copy keeps. 24 holds a console's greys and its accent with no visible
- * shift (16 turned muted grey text blue); 32 cost the PDF a fifth more for no difference on paper.
+ * The most colours a print copy keeps. 20 holds a console's greys and its accent with no visible
+ * shift (16 turned muted grey text blue); 32 cost the PDF a fifth more for no difference on paper,
+ * and 24 put academy.pdf 0.12 MB over its 15 MB.
  */
-export const COLOURS = 24;
+export const COLOURS = 20;
 
 /**
  * Pixels to the inch a print copy keeps at the size it prints: over the 200 the print check asks for,
