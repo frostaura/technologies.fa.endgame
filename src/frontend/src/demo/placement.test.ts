@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absorbNeighbours, chooseSubject, crossings, EDGE_MIN, keepInside, markerAt, MARKER, overlap, ringBox, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, shownFraction, snapScroll, type Box } from "./placement";
+import { absorbNeighbours, chooseSubject, cornerDistance, crossings, EDGE_MIN, keepInside, markerAt, markerPlaces, MARKER, MARKER_GAP, overlap, ringBox, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, shownFraction, snapScroll, type Box } from "./placement";
 
 const view = { width: 1280, height: 800 };
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
@@ -194,55 +194,67 @@ describe("the step's number and what shows", () => {
     expect(keepInside(box(-13, 100, 403, 300), box(0, 0, 390, 640))).toEqual(box(1, 100, 389, 300));
   });
 
-  it("hangs outside the ring's top-left corner, inside the view", () => {
+  const mbox = (at: { left: number; top: number }) => ({ left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER });
+
+  it("hangs over the ring's top-left corner, outside it, by default", () => {
     const at = markerAt(box(100, 100, 300, 200), box(0, 0, 1280, 800));
     if (!at) throw new Error("no place");
-    expect(at.left + MARKER).toBeLessThanOrEqual(100 + 8);
-    expect(at.top + MARKER).toBeLessThanOrEqual(100 + 8);
-    const edge = markerAt(box(0, 0, 300, 200), box(0, 0, 1280, 800));
-    if (!edge) throw new Error("no place");
-    expect(edge.left).toBeGreaterThanOrEqual(0);
-    expect(edge.top).toBeGreaterThanOrEqual(0);
+    expect(at).toEqual({ left: 100, top: 100 - MARKER - MARKER_GAP });
+    expect(cornerDistance(mbox(at), box(100, 100, 300, 200))).toBeLessThanOrEqual(MARKER_GAP);
   });
 
-  it("never sits on the first letter of what the ring surrounds: at the view's edge it moves to a free corner", () => {
-    // A phone's card spans the width: the ring's left corner is at the view's edge, its first word just inside.
-    const ring = box(1, 120, 389, 260);
-    const firstWord = box(16, 134, 120, 152);
-    const at = markerAt(ring, box(0, 0, 390, 640), [firstWord, box(16, 160, 300, 178)]);
+  it("keeps the frame's edge and every word 6 px clear, taking the next place in the fixed order (frame #5)", () => {
+    // Against the frame's top: over the corner has no room, so beside it, on its left.
+    const ring = box(60, 10, 300, 100);
+    const at = markerAt(ring, box(0, 0, 1280, 800));
+    expect(at).toEqual({ left: 60 - MARKER - MARKER_GAP, top: 10 });
+    // A word 3 px from the place over the corner: too close, so the place beside it is taken.
+    const near = markerAt(box(100, 100, 300, 200), box(0, 0, 1280, 800), [box(80, 50, 140, 69)]);
+    expect(near).toEqual({ left: 100 - MARKER - MARKER_GAP, top: 100 });
+  });
+
+  it("never sits on the first letter of what the ring surrounds, nor inside the ring (frame #2)", () => {
+    // A phone's card spans the width: no room left of it; the row above leaves room over the corner.
+    const ring = box(9, 120, 381, 260);
+    const firstWord = box(24, 134, 120, 152);
+    const at = markerAt(ring, box(0, 0, 390, 640), [firstWord, box(24, 160, 300, 178), box(16, 60, 300, 80)]);
     if (!at) throw new Error("no place");
-    expect(overlap({ left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER }, firstWord)).toBe(0);
-    expect(at.left).toBeGreaterThanOrEqual(2);
+    const b = mbox(at);
+    expect(overlap(b, firstWord)).toBe(0);
+    expect(b.bottom).toBeLessThanOrEqual(ring.top);
+    expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
   });
 
-  it("goes inside the ring where no place outside it is clear: a ring never shows without its number (visual review 6, frame #2)", () => {
-    // A phone's card the width of the view, rows set tight above and below it: inside, on the ring's own ground, clear of its words.
-    const ring = box(4, 120, 386, 300);
-    const words = [box(0, 90, 390, 118), box(0, 302, 390, 330), box(20, 136, 300, 156), box(20, 170, 360, 290)];
+  it("with no room outside, sits on the ring's own corner, half out, clear of the words in it", () => {
+    // Rows set tight above and below a card the width of a phone: the corner itself, over the ring's padding.
+    const ring = box(22, 140, 368, 222);
+    const words = [box(16, 100, 380, 126), box(16, 226, 380, 260), box(80, 160, 200, 178), box(80, 186, 160, 204), box(34, 158, 66, 190)];
     const at = markerAt(ring, box(0, 0, 390, 640), words);
     if (!at) throw new Error("no number");
-    const b = { left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER };
-    expect(b.left >= ring.left && b.right <= ring.right && b.top >= ring.top && b.bottom <= ring.bottom).toBe(true);
-    expect(words.every((w) => overlap(w, b) === 0)).toBe(true);
-    expect(at.inside).toBeUndefined();
+    expect(at).toEqual({ left: ring.left - MARKER / 2, top: ring.top - MARKER / 2 });
   });
 
-  it("where every place is taken, still carries its number: in the ring's top-left corner, on a halo (frame #2)", () => {
+  it("with every corner outside taken, sits in the ring's own top-right corner on empty ground, never on a neighbour's link (frame #2)", () => {
+    const ring = box(9, 140, 381, 222);
+    const words = [box(0, 100, 390, 138), box(0, 224, 390, 260), box(30, 160, 200, 178), box(30, 186, 160, 204)];
+    const at = markerAt(ring, box(0, 0, 390, 640), words);
+    if (!at) throw new Error("no number");
+    const b = mbox(at);
+    expect(words.every((w) => overlap(w, b) === 0)).toBe(true);
+    expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
+    expect(b.right).toBeLessThanOrEqual(ring.right);
+  });
+
+  it("where every place is taken, still carries its number at a corner, the place it covers least (frame #2)", () => {
     const ring = box(0, 0, 390, 640);
     const at = markerAt(ring, box(0, 0, 390, 640), [box(0, 0, 390, 640)]);
-    expect(at?.inside).toBe(true);
-    expect(at && at.left <= ring.left + 8 && at.top <= ring.top + 8).toBe(true);
+    if (!at) throw new Error("no number");
+    expect(cornerDistance(mbox(at), ring)).toBeLessThanOrEqual(12);
   });
 
-  it("slides along the ring's edge to clear ground, past a button beside its corner and a neighbouring row", () => {
-    // BLD-10 step 3: the corners are on the "Open" button above and the row beside; the edge further along is clear.
+  it("never wanders along the ring's edge: every place it may take touches a corner", () => {
     const ring = box(40, 620, 460, 700);
-    const open = box(40, 570, 460, 618);
-    const at = markerAt(ring, box(0, 0, 500, 900), [open, box(0, 702, 460, 760)], MARKER, (b) => b.left > 200);
-    if (!at) throw new Error("no place");
-    const b = { left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER };
-    expect(overlap(b, open)).toBe(0);
-    expect(b.left).toBeGreaterThan(200);
+    for (const p of markerPlaces(ring)) expect(cornerDistance(mbox(p), ring)).toBeLessThanOrEqual(MARKER_GAP);
   });
 
   it("keeps a ring clear of the frame's edge where its subject leaves room", () => {

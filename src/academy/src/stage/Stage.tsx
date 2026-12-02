@@ -10,7 +10,7 @@ import { RequestPanel } from "./RequestPanel.tsx";
 import { EmailCard } from "./EmailCard.tsx";
 import { CodePanel } from "./CodePanel.tsx";
 import { Facts } from "./Facts.tsx";
-import { chooseConsole, deskPlan, fitFrame, PHONE_MOST, PLAYER, TABLET_MOST, type Arrangement, type FrameFit } from "./geometry.ts";
+import { chooseConsole, deskPlan, DESK_MOST, fitFrame, PHONE_MOST, PLAYER, TABLET_MOST, type Arrangement, type FrameFit } from "./geometry.ts";
 import { Inline } from "../components/Inline.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { shotFor } from "../lib/data.ts";
@@ -176,7 +176,11 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         // scrolled to make room, and the same frame on every lesson at this window size.
         const r = inside(box);
         const bar = PLAYER.bar + PLAYER.barGap;
-        const next = full || (mode !== "desk" && mode !== "stack")
+        // Full screen draws it without its address bar, and with the least gutter, so the console takes as
+        // much of the screen as its shape allows over the bar (visual review 8, frame #15: it grew 6 % at 1920).
+        const next = full
+          ? { fit: fitFrame({ width: r.width, height: r.height - bar }, "desk", DESK_MOST, 0.05, true), arrangement: "stacked" as const }
+          : mode !== "desk" && mode !== "stack"
           ? chooseConsole({ width: r.width, height: r.height, caption: 0, nav: bar }, "desk")
           : { fit: deskPlan({ width: document.documentElement.clientWidth, height: window.innerHeight }).fit, arrangement: "stacked" as const };
         setChoice((was) => (was && was.fit.width === next.fit.width && was.fit.height === next.fit.height && was.fit.device === next.fit.device ? was : next));
@@ -335,7 +339,8 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   // On a phone the strip has two short lines: the step's words lead, and "More" names the branch.
   // A branch is named in the ink, not the error colour: most branches are not refusals ("Nothing measured yet").
   // On a phone the strip's two lines are short: the branch is named by a word, its title in "Read step" (academy #16).
-  const branchTag = branch && !beside ? <span className="font-semibold text-ink">{phoneWords ? "What else · " : `${branch.title} · `}</span> : null;
+  // On a phone the branch is a small tag before the step's words, never a run of words that eats the strip's two short lines (frame #18).
+  const branchTag = branch && !beside ? (phoneWords ? <span className="mr-1.5 inline-block rounded-xs bg-attention-tint px-1.5 text-xs font-semibold leading-snug text-attention-text">What else</span> : <span className="font-semibold text-ink">{`${branch.title} · `}</span>) : null;
   const leave = branch ? (
     <button type="button" onClick={branch.onClose} className={`${ui.icon} -my-2 shrink-0`} aria-label="Back to the steps" data-testid="branch-close">
       <Icon d={CLOSE} />
@@ -482,7 +487,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     return (
       <div
         ref={root}
-        className={full ? "flex h-full flex-col items-center justify-center gap-2.5 bg-surface p-4" : `flex min-h-0 flex-col gap-2 ${mode === "desk" ? "h-full" : ""}`}
+        className={full ? "flex h-full flex-col items-center justify-center gap-2 bg-surface p-2" : `flex min-h-0 flex-col gap-2 ${mode === "desk" ? "h-full" : ""}`}
         data-testid="stage"
         data-mode={mode}
         data-full={full || undefined}
@@ -548,12 +553,13 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
               {beside && more && <p className="mt-2 text-sm leading-snug text-ink-muted">{more}</p>}
               {beside && elsewhere && <p className="mt-2 text-sm text-ink-muted">This part of the step is on a laptop's screen; the phone's console shows the rest.</p>}
             </div>
-            {/* The strip keeps its two lines: "More" opens the step's words in full in a sheet from the
-                bottom edge, so nothing grows under the controls or pushes the frame away. */}
+            {/* The strip keeps its two lines: the step's words in full open in a sheet from the bottom edge,
+                so nothing grows under the controls or pushes the frame away. On a phone the words take the
+                strip's width and the opener is a slim chevron (frame #18: "Read step" left about 25 characters a line). */}
             {phoneWords && (lead || more) && (
-              // "Read step", not "More": the phone's console has its own "More" tab just above it (academy #17).
-              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center whitespace-nowrap px-1 text-sm font-medium text-primary-link" data-testid="caption-more-button">
-                Read step
+              // Named "Read step", not "More": the phone's console has its own "More" tab just above it (academy #17).
+              <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" aria-label="Read step" className="-my-2 -mr-1 inline-flex min-h-touch w-8 shrink-0 items-center justify-center text-primary-link" data-testid="caption-more-button">
+                <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
             )}
             {!beside && fullButton}

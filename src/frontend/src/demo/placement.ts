@@ -267,50 +267,86 @@ export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MA
  * count badge on "Operator access", over an "Open" button, on "Remove"): where no clear place
  * touches the ring outside, it is set inside the ring (below), so every ring carries its number.
  */
-export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true): { left: number; top: number; inside?: true } | null {
-  const hang = size - 8;
-  const candidates = [
-    { left: ring.left - hang, top: ring.top - hang },
-    { left: ring.right - 8, top: ring.top - hang },
-    { left: ring.left + 6, top: ring.top - size - 2 },
-    { left: ring.left - size - 2, top: ring.top + 6 },
-    { left: ring.left - hang, top: ring.bottom - 8 },
-    { left: ring.right - 8, top: ring.bottom - 8 },
-    { left: ring.right + 2, top: ring.top + 6 },
-    // A ring against the view's edge (a header across the top): its number hangs under it, never on the edge.
-    { left: ring.left + 6, top: ring.bottom + 2 },
-    { left: ring.right - size - 6, top: ring.bottom + 2 },
-  ];
-  // Then along each edge, outside the ring and touching it, from its start.
-  for (let x = ring.left + 6; x <= ring.right - size - 6; x += 8) candidates.push({ left: x, top: ring.top - size - 2 }, { left: x, top: ring.bottom + 2 });
-  for (let y = ring.top + 6; y <= ring.bottom - size - 6; y += 8) candidates.push({ left: ring.left - size - 2, top: y }, { left: ring.right + 2, top: y });
-  const room = 2;
-  const inView = (c: { left: number; top: number }) => c.left >= view.left + 2 && c.top >= view.top + 2 && c.left + size <= view.right - 2 && c.top + size <= view.bottom - 2;
+export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true): { left: number; top: number } | null {
+  const candidates = markerPlaces(ring, size);
   const boxAt = (c: { left: number; top: number }): Box => ({ left: c.left, top: c.top, right: c.left + size, bottom: c.top + size });
-  const clear = (c: { left: number; top: number }) => {
+  const inView = (c: { left: number; top: number }, edge: number) => c.left >= view.left + edge && c.top >= view.top + edge && c.left + size <= view.right - edge && c.top + size <= view.bottom - edge;
+  const clear = (c: { left: number; top: number }, room: number) => {
     const b = boxAt(c);
     const around = { left: b.left - room, top: b.top - room, right: b.right + room, bottom: b.bottom + room };
-    return avoid.every((a) => overlap(a, around) === 0) && free(b);
+    return avoid.every((a) => overlap(a, around) === 0);
   };
-  for (const c of candidates) if (inView(c) && clear(c)) return c;
-  // No clear ground outside the ring (a card the width of a phone, rows set tight above it): the
-  // number goes inside the ring, on what the ring holds — its top-left corner first, then the other
-  // corners and along its inside edges, wherever no words or control are under it; and where none is
-  // clear, in the top-left corner all the same, on a white halo (`inside`). A ring never shows
-  // without its number (visual review 6, frame #2: 71 of 172 phone rings had none).
-  const inset = RING_LINE + 2;
-  const within = [
-    { left: ring.left + inset, top: ring.top + inset },
-    { left: ring.right - inset - size, top: ring.top + inset },
-    { left: ring.left + inset, top: ring.bottom - inset - size },
-    { left: ring.right - inset - size, top: ring.bottom - inset - size },
+  // The rule, in order: the first place in the fixed order that is clear ground with `MARKER_CLEAR`
+  // round it (off words, controls and the frame's edge); then the same order with a hair's room; then
+  // the place in view it covers least — never inside the ring, never wandering along its edge.
+  for (const c of candidates) if (inView(c, MARKER_CLEAR) && clear(c, MARKER_CLEAR) && free(boxAt(c))) return c;
+  for (const c of candidates) if (inView(c, 2) && clear(c, 1) && free(boxAt(c))) return c;
+  // A ring with no clear ground at any corner outside it (a card the width of a phone, rows set tight
+  // round it): its own corner, inside the line, where that is empty ground — never on its words, nor on
+  // a neighbour's link, where 90 phone steps put it once it could not go inside (visual review 8, frame #2).
+  const corners = innerCorners(ring, size);
+  // Inside, what the ring itself holds whole (the row it rings, drawn as one button) is its own ground: only words and small controls count.
+  const mid = { x: (ring.left + ring.right) / 2, y: (ring.top + ring.bottom) / 2 };
+  const small = avoid.filter((a) => (a as { text?: boolean }).text === true || !(a.left <= mid.x && a.right >= mid.x && a.top <= mid.y && a.bottom >= mid.y));
+  const clearIn = (c: { left: number; top: number }) => {
+    const b = boxAt(c);
+    return small.every((a) => overlap(a, { left: b.left - 2, top: b.top - 2, right: b.right + 2, bottom: b.bottom + 2 }) === 0);
+  };
+  for (const c of corners) if (inView(c, 2) && clearIn(c)) return c;
+  for (const c of candidates) if (inView(c, 2) && clear(c, 1)) return c;
+  const shown = [...candidates, ...corners].filter((c) => inView(c, 2));
+  if (!shown.length) {
+    const home = candidates[0] as { left: number; top: number };
+    return { left: Math.min(Math.max(home.left, view.left + 2), view.right - size - 2), top: Math.min(Math.max(home.top, view.top + 2), view.bottom - size - 2) };
+  }
+  const covers = (c: { left: number; top: number }) => avoid.reduce((sum, a) => sum + overlap(a, boxAt(c)), 0);
+  return shown.reduce((best, c) => (covers(c) < covers(best) ? c : best));
+}
+
+/** The clear ground kept round the step's number: off words, controls and the frame's edge (visual review 8, frame #5). */
+export const MARKER_CLEAR = 6;
+/** The gap between the number and its ring, where it hangs outside it. */
+export const MARKER_GAP = 4;
+
+/**
+ * The places the step's number may take, in the one fixed order: at the ring's top-left corner —
+ * over it, then beside it, then on the corner itself — and, where that corner has no clear ground,
+ * the same three at the top-right, the bottom-left and the bottom-right corner. Every place touches
+ * its corner (within `MARKER_GAP`), so the number reads as the ring's and moves with it; none is
+ * inside the ring's words, where it sat on what the ring holds (visual review 8, frame #2 and #5);
+ * where no corner outside it is clear, `markerAt` takes the ring's own corner on empty ground.
+ */
+export function markerPlaces(ring: Box, size = MARKER, gap = MARKER_GAP): { left: number; top: number }[] {
+  const half = size / 2;
+  return [
+    { left: ring.left, top: ring.top - size - gap },
+    { left: ring.left - size - gap, top: ring.top },
+    { left: ring.left - half, top: ring.top - half },
+    { left: ring.right - size, top: ring.top - size - gap },
+    { left: ring.right + gap, top: ring.top },
+    { left: ring.right - half, top: ring.top - half },
+    { left: ring.left, top: ring.bottom + gap },
+    { left: ring.left - size - gap, top: ring.bottom - size },
+    { left: ring.left - half, top: ring.bottom - half },
+    { left: ring.right - size, top: ring.bottom + gap },
+    { left: ring.right + gap, top: ring.bottom - size },
+    { left: ring.right - half, top: ring.bottom - half },
   ];
-  for (let x = ring.left + inset + 8; x <= ring.right - inset - size - 8; x += 8) within.push({ left: x, top: ring.top + inset }, { left: x, top: ring.bottom - inset - size });
-  for (let y = ring.top + inset + 8; y <= ring.bottom - inset - size - 8; y += 8) within.push({ left: ring.left + inset, top: y }, { left: ring.right - inset - size, top: y });
-  const roomy = ring.right - ring.left >= size + 2 * inset && ring.bottom - ring.top >= size + 2 * inset;
-  const clearInside = (c: { left: number; top: number }) => avoid.every((a) => overlap(a, boxAt(c)) === 0);
-  if (roomy) for (const c of within) if (inView(c) && clearInside(c)) return c;
-  const home = within[0] as { left: number; top: number };
-  const kept = { left: Math.min(Math.max(home.left, view.left + 2), view.right - size - 2), top: Math.min(Math.max(home.top, view.top + 2), view.bottom - size - 2) };
-  return { ...kept, inside: true };
+}
+
+/** The ring's own corners, just inside its line: top-right first (a card's badge corner), then top-left, bottom-right, bottom-left. */
+export function innerCorners(ring: Box, size = MARKER): { left: number; top: number }[] {
+  const inset = RING_LINE + 3;
+  return [
+    { left: ring.right - inset - size, top: ring.top + inset },
+    { left: ring.left + inset, top: ring.top + inset },
+    { left: ring.right - inset - size, top: ring.bottom - inset - size },
+    { left: ring.left + inset, top: ring.bottom - inset - size },
+  ].filter((c) => c.left >= ring.left && c.top >= ring.top && c.left + size <= ring.right && c.top + size <= ring.bottom);
+}
+
+/** How far the number is from the nearest corner of its ring: 0 when it touches it (the academy's check holds it to 12 px). */
+export function cornerDistance(marker: Box, ring: Box): number {
+  const corners: [number, number][] = [[ring.left, ring.top], [ring.right, ring.top], [ring.left, ring.bottom], [ring.right, ring.bottom]];
+  return Math.min(...corners.map(([x, y]) => Math.hypot(Math.max(0, marker.left - x, x - marker.right), Math.max(0, marker.top - y, y - marker.bottom))));
 }

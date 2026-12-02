@@ -261,13 +261,16 @@ line ended with an ellipsis or clamped is not a scroll area — kept 8 px inside
 where its subject leaves room, and not drawn at all while what it marks is out of view or under a
 dialog or sheet, even one over only part of it (a highlight closes such a sheet by its own
 "Close: …" first, and a sheet opened to act in is closed again even when the act drew it anew).
-The step's number hangs outside the ring's top-left corner — or another corner or edge where that
-would leave the view or sit on words (`markerAt`) — so it never covers the first letter of what is
-ringed. Where no spot outside is clear (the ring fills the view, or words or a control touch it on
-every side), the number is set inside the ring, on what it holds — its top-left corner first, then
-the other corners and along its inside edges wherever nothing is under it, and where nothing is
-clear, in the top-left corner all the same on a white halo (`data-inside`), so every ring carries
-its number; a ring cut to a sliver is not drawn, nor its number (`data-demo-marker`). A subject
+The step's number hangs at a corner of the ring, by one rule (`markerPlaces`, `markerAt`): over the
+top-left corner, else beside it, else on the corner itself (half outside the line, over the ring's
+own padding), then the same three at the top-right, bottom-left and bottom-right corners — the first
+with 6 px of clear ground round it (off words, controls and the console's edge), then the first with
+a hair's room, then the one it covers least. It never goes inside the ring and never wanders along
+an edge; it is bounded by the screen the console shows (the window less its bars), not by a card that
+clips its own overflow. Ring and number are placed in the same frame and neither is eased, so they
+move as one while the console scrolls (visual review 8, frame #2, #3, #5); a ring cut to a sliver
+is not drawn, nor its number (`data-demo-marker`). Words in an Edge page's frame that the demo's own
+page draws over (the device's prompt and its scrim) are not a ring's neighbours. A subject
 that is the whole screen — taller than the view, or more than 60 % of it, judged against the window
 less the console's bars, never a card that clips its own overflow (`wholeView`) — is ringed by
 nothing when the step names a region: a ring a few pixels inside the frame reads as a second bezel.

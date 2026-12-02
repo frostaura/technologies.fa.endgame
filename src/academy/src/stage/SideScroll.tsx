@@ -22,12 +22,16 @@ export function SideScroll({ children, className = "" }: { children: ReactNode; 
   }, [measure]);
   return (
     <div className={`relative min-w-0 ${className}`}>
-      <div ref={ref} onScroll={measure} className="h-full overflow-x-auto overscroll-x-contain" data-testid="side-scroll">
-        {children}
+      <div className="relative">
+        <div ref={ref} onScroll={measure} className="h-full overflow-x-auto overscroll-x-contain" data-testid="side-scroll">
+          {children}
+        </div>
+        {more && <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-surface to-surface/0" aria-hidden="true" />}
       </div>
+      {/* Under the pane, never laid over its lines (visual review 8, frame #19: it sat on code and on "More below"). */}
       {more && (
-        <div className="pointer-events-none absolute inset-y-0 right-0 flex w-20 items-end justify-end bg-gradient-to-l from-surface via-surface/80 to-surface/0 p-2" aria-hidden="true" data-testid="scroll-right">
-          <span className="whitespace-nowrap rounded-full border bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-muted shadow-card">Scroll →</span>
+        <div className="flex justify-end pt-1" aria-hidden="true" data-testid="scroll-right">
+          <span className="whitespace-nowrap rounded-full border bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-muted">Scroll →</span>
         </div>
       )}
     </div>

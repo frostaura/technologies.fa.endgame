@@ -28,15 +28,24 @@ export function Terminal({ step }: { step: TerminalStep }) {
     // On the frame's ground, the terminal window (academy #8).
     <ScrollPane className="bg-ground p-4 sm:p-6" label={`Terminal: ${step.command}`} testId="terminal">
       {/* A terminal window filling the frame, as a terminal does: its output from the top, never a few lines over an empty frame (frame #17). */}
-      <pre className="min-h-full rounded-md border bg-surface px-5 py-4 font-mono text-xs leading-relaxed text-ink shadow-card sm:text-sm">
+      <pre className="min-h-full overflow-x-auto whitespace-pre-wrap rounded-md border bg-surface px-5 py-4 font-mono text-xs leading-relaxed text-ink shadow-card sm:text-sm">
         <span className="font-semibold text-primary">$ </span>
-        <span>{typed}</span>
+        <Words text={typed} />
         {shown < step.command.length && <span className="animate-pulse text-primary">▍</span>}
         {"\n"}
         {step.output.slice(0, lines).map((l, i) => (
-          <span key={i} className="block whitespace-pre-wrap text-ink-body">{l || " "}</span>
+          <span key={i} className="block text-ink-body">{l ? <Words text={l} /> : " "}</span>
         ))}
       </pre>
     </ScrollPane>
   );
+}
+
+/**
+ * A line set so it wraps only between words: a flag ("--nologo") or a path is never broken at its own
+ * hyphen or slash, and one longer than the pane scrolls with it (academy #18: "--" / "nologo" on a phone).
+ */
+function Words({ text }: { text: string }) {
+  // A token too long for any pane (an environment assignment, a package name) may break anywhere rather than run off the card.
+  return <>{text.split(/(\s+)/).map((w, i) => (/^\s+$/.test(w) || !w ? w : <span key={i} className={w.length > 24 ? "break-all" : "whitespace-pre"}>{w}</span>))}</>;
 }

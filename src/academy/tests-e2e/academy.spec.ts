@@ -583,9 +583,9 @@ test("a laptop window always gets the laptop's console as large as its height al
   // [window, layout, least scale]: the frame as tall as the window allows under the site's header, the column beside it headed by
   // the flow's title (academy #4); only a window about as wide as the frame (1,100) puts the title over the frame.
   const cases: [number, number, "desk" | "stack", number][] = [
-    // The console gives up scale for a column at least 320 px wide (visual review 7, academy #1): 0.67 at 1280 × 800.
-    [1280, 800, "desk", 0.67], [1366, 768, "desk", 0.7], [1512, 900, "desk", 0.85], [1100, 900, "stack", 0.79],
-    [1920, 1080, "desk", 1.1], [2560, 1300, "desk", 1.25], [1490, 930, "desk", 0.83],
+    // A short window draws the console at 0.8 or more beside a rail (visual review 8, frame #16); 1,512 gives the column 360 px (academy #20).
+    [1280, 800, "desk", 0.8], [1366, 768, "desk", 0.76], [1512, 900, "desk", 0.8], [1100, 900, "stack", 0.79],
+    [1920, 1080, "desk", 1.1], [2560, 1300, "desk", 1.25], [1490, 930, "desk", 0.8],
   ];
   for (const [width, height, layout, least] of cases) {
     const context = await browser.newContext({ viewport: { width, height } });
@@ -604,7 +604,17 @@ test("a laptop window always gets the laptop's console as large as its height al
     // Nothing over the frame but the site's header, from the header's own edge.
     expect(f && header && f.y >= header.y + header.height && f.x <= Math.max(41, (width - 2200) / 2 + 41), `${width}×${height}: the frame at ${f?.x}, ${f?.y}`).toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    if (layout === "desk") {
+    if (layout === "desk" && (await page.getByTestId("player").getAttribute("data-column")) === "rail") {
+      // A rail beside the console: the title and the step being read, whole; every step a press away, in full.
+      const [title, side] = [await page.getByRole("heading", { level: 1 }).boundingBox(), await page.getByTestId("side-column").boundingBox()];
+      expect(title && side && f && side.x >= f.x + f.width && side.x + side.width <= width && side.width >= 180, `${width}×${height}: the rail`).toBe(true);
+      await expect(page.getByTestId("rail-step")).toContainText("Step 1 of");
+      await page.getByTestId("steps-button").click();
+      await expect(page.getByTestId("steps-sheet")).toBeVisible();
+      await page.getByTestId("steps-sheet").getByRole("button").nth(2).click();
+      await expect(page).toHaveURL(/step\/3$/);
+      await expect(page.getByTestId("rail-step")).toContainText("Step 3 of");
+    } else if (layout === "desk") {
       // The column beside the frame: the trail and the title at its head, level with the frame's top; the steps once, each whole.
       const [crumbs, title, side] = [await page.getByTestId("desk-crumbs").boundingBox(), await page.getByRole("heading", { level: 1 }).boundingBox(), await page.getByTestId("side-column").boundingBox()];
       expect(crumbs && title && side && f && side.x >= f.x + f.width && Math.abs(crumbs.y - f.y) <= 12 && title.y > crumbs.y && side.x + side.width <= width, `${width}×${height}: the column`).toBe(true);
@@ -629,6 +639,45 @@ test("a laptop window always gets the laptop's console as large as its height al
   await withDemo(page);
   await page.goto("./#/flow/TALK-01/step/1");
   await expect(page.getByTestId("demo-frame")).toHaveAttribute("data-console-width", "390");
+  await context.close();
+});
+
+test("full screen at 1920 draws the frame's rounded corners whole: no black wedge, and the console fills the height (frame #14, #15)", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const page = await context.newPage();
+  // The real console (site/demo): the wedge showed over its composited frame, never over the test double.
+  
+  await page.goto("./#/flow/RUN-05/step/1");
+  await expect(page.getByTestId("demo-frame")).toBeVisible();
+  // Once the lesson has played its first step, as a learner reaches for it.
+  await page.waitForTimeout(4000);
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await page.waitForTimeout(2500);
+  const f = await page.getByTestId("frame").boundingBox();
+  if (!f) throw new Error("no frame");
+  // Most of the screen's height (its bar under it), never a frame barely larger than the page's own.
+  expect(f.height / 1080).toBeGreaterThan(0.85);
+  // The screen as drawn, its foot corners read back in a page of its own (the compositor's pixels, not the DOM's).
+  const shot = (await page.screenshot()).toString("base64");
+  const probe = await context.newPage();
+  const black = await probe.evaluate(async ([data, box]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d");
+    if (!g) return -1;
+    g.drawImage(img, 0, 0);
+    let n = 0;
+    for (const x0 of [box.x, box.x + box.width - 14]) {
+      const d = g.getImageData(Math.floor(x0), Math.floor(box.y + box.height - 10), 14, 10).data;
+      for (let i = 0; i < d.length; i += 4) if ((d[i] ?? 255) < 40 && (d[i + 1] ?? 255) < 40 && (d[i + 2] ?? 255) < 40) n += 1;
+    }
+    return n;
+  }, [shot, f] as const);
+  expect(black, "black pixels in the frame's foot corners").toBe(0);
   await context.close();
 });
 
@@ -1137,7 +1186,7 @@ test("with the real console, at a phone's and a tablet's width, Next walks EMP-1
   }
 });
 
-test("at 1,280 × 800 the column beside the console is at least 320 px, “More below” never stands over its words, and the frame's bar ends with the column (academy #1, #2, #7)", async ({ browser }) => {
+test("beside the console the column is at least 320 px (a short window's rail 180), “More below” never stands over its words, and the frame's bar ends with the column (academy #1, #2, #7)", async ({ browser }) => {
   for (const viewport of [{ width: 1280, height: 800 }, { width: 1512, height: 900 }, { width: 2560, height: 1300 }]) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
@@ -1147,7 +1196,7 @@ test("at 1,280 × 800 the column beside the console is at least 320 px, “More 
     await page.waitForTimeout(500);
     const at = `${viewport.width}×${viewport.height}`;
     const column = await page.getByTestId("side-column").boundingBox();
-    expect(column?.width ?? 0, at).toBeGreaterThanOrEqual(320);
+    expect(column?.width ?? 0, at).toBeGreaterThanOrEqual(viewport.width === 1280 ? 180 : 320);
     // "More below" sits in its own gutter, under the column's view: nothing of the column's words is under it.
     const more = page.getByTestId("side-more");
     await expect(more, at).toBeVisible();

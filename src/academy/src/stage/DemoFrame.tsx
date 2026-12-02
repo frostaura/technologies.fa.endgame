@@ -52,6 +52,12 @@ export function DemoFrame({
   const bridge = useRef<DemoBridge | null>(null);
   const [state, setState] = useState<BridgeState>("loading");
   const [busy, setBusy] = useState(false);
+  /**
+   * The console is being brought to a step's state (a jump, "Back to the steps", "Show me again"): a
+   * quiet veil says so until the step itself plays, so the states it passes through on the way never
+   * stand under a caption they do not match (visual review 8, frame #11).
+   */
+  const [catching, setCatching] = useState(false);
   /** The pointer is moving over the frame: "Try it yourself" is offered. */
   const [offer, setOffer] = useState(false);
   const offerRest = useRef(0);
@@ -102,10 +108,13 @@ export function DemoFrame({
       setBusy(true);
       let found = true;
       let failed = false;
+      const replaying = request.ops.some((o) => o.catchUp && o.op === "reset");
+      if (replaying) setCatching(true);
       for (const op of request.ops) {
         // A newer step is waiting: still bring the console to this step's state, but instantly
         // and without its spotlight, so the next step starts from the state it expects.
         const superseded = gen !== generation.current;
+        if (!op.catchUp && gen === generation.current) setCatching(false);
         if (superseded && op.op === "highlight") continue;
         const args = superseded && op.op === "act" ? { ...op.args, instant: true } : op.args;
         try {
@@ -117,6 +126,7 @@ export function DemoFrame({
         }
       }
       if (gen === generation.current) {
+        setCatching(false);
         setBusy(false);
         spotRef.current?.(request.key, { found, failed });
       }
@@ -181,6 +191,14 @@ export function DemoFrame({
           </span>
         </button>
       )}
+      {state === "ready" && catching && !interactive && (
+        <div className="absolute inset-0 flex items-center justify-center bg-ground" role="status" data-testid="frame-returning">
+          <span className="flex items-center gap-3 rounded-full border bg-surface px-4 py-2 text-sm font-medium text-ink-muted shadow-card">
+            <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden="true" />
+            Setting up this step
+          </span>
+        </div>
+      )}
       {state === "loading" && (
         <div className="absolute inset-0 flex items-center justify-center bg-ground/90" role="status">
           <span className="h-24 w-2/3 max-w-64 animate-shimmer rounded-md bg-shimmer" />
@@ -201,14 +219,16 @@ export function DemoFrame({
 export function FrameChrome({ fit, address, status, busy = false, on = true, accent = false, align = "center", children }: { fit: FrameFit; address?: string; status?: string; busy?: boolean; on?: boolean; accent?: boolean; align?: "start" | "center"; children: ReactNode }) {
   const phone = fit.device === "phone";
   const size: CSSProperties = { width: `${fit.width}px`, height: `${fit.height}px` };
+  // On its own compositing layer (`transform-gpu`): a frame resized as the stage enters full screen
+  // otherwise left its rounded foot corners unpainted, a black wedge at 1920 (visual review 8, frame #14).
   return (
     <div
       style={size}
-      className={`relative ${align === "start" ? "mr-auto" : "mx-auto"} flex shrink-0 flex-col overflow-hidden bg-surface shadow-raised ${phone ? "rounded-xl border-4" : "rounded-lg border"} ${accent ? "border-primary ring-2 ring-primary/40" : phone ? "border-ink" : ""}`}
+      className={`relative transform-gpu ${align === "start" ? "mr-auto" : "mx-auto"} flex shrink-0 flex-col overflow-hidden bg-surface shadow-raised ${phone ? "rounded-xl border-4" : "rounded-lg border"} ${accent ? "border-primary ring-2 ring-primary/40" : phone ? "border-ink" : ""}`}
       data-testid="frame"
       data-device={fit.device}
     >
-      {!phone && (
+      {!phone && !fit.bare && (
         <div className="flex h-chrome min-w-0 shrink-0 items-center gap-2 border-b bg-surface px-3" aria-hidden="true">
           <span className="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-attention-line sm:block" />
           <span className="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-border-strong sm:block" />

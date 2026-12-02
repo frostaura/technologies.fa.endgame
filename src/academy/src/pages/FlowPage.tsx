@@ -87,6 +87,11 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   /** The column beside a laptop's console: where it is narrow (a 1,280 or 1,440 window), its words a size smaller. */
   const column = mode === "desk" && device === "desk" ? plan?.column ?? 0 : 0;
   const compact = column > 0 && column < 340;
+  // A short laptop window (1,280 × 800): the console drawn at 0.8 or more with no address bar, and
+  // beside it a rail with the title and the step being read, whole; every step a press away in "Steps"
+  // (visual review 8, frame #16: at 0.67 beside a 320 px column the console's words were 8 px).
+  const rail = column > 0 && !!plan?.rail;
+  const tight = column > 0 && !!plan?.fit.bare;
   // The larger console (a phone): the stage over the whole screen, with a visible close.
   const [big, setBig] = useState(false);
   const [status, setStatus] = useState<StageStatus>({ frame: "loading", live: false, replayable: false });
@@ -335,6 +340,21 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const prevStep = useCallback(() => walk(-1), [walk]);
   const nextStep = useCallback(() => walk(1), [walk]);
 
+  // Back from a branch, the column lands on the step the learner left, not on the column's top.
+  const hadBranch = useRef(false);
+  useEffect(() => {
+    if (branch) {
+      hadBranch.current = true;
+      return;
+    }
+    if (!hadBranch.current) return;
+    hadBranch.current = false;
+    scrolling.current = true;
+    scrollToStep(active, false);
+    const t = window.setTimeout(() => (scrolling.current = false), 300);
+    return () => window.clearTimeout(t);
+  }, [branch, active, scrollToStep]);
+
   // Arrow keys (and j / k) walk the steps.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -424,7 +444,18 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     progressStore.setDone(f.id, done);
     if (!done) return;
     setFinishedHere(true);
-    window.setTimeout(() => nextRef.current?.focus({ preventScroll: !desk }), 0);
+    // Beside the console the celebration is in the column's finish card: the column is brought to it,
+    // never left below the column's fade where it went unseen (academy #15).
+    const col = colRef.current;
+    window.setTimeout(() => {
+      const el = finishRef.current;
+      if (desk && col && el) {
+        scrolling.current = true;
+        col.scrollTo({ top: Math.max(0, col.scrollTop + el.getBoundingClientRect().top - col.getBoundingClientRect().top - 16), behavior: reduced ? "auto" : "smooth" });
+        window.setTimeout(() => (scrolling.current = false), reduced ? 50 : 900);
+      }
+      nextRef.current?.focus({ preventScroll: true });
+    }, 0);
   };
   const prereqs = f.learnFirst.flatMap((p) => flowById(p) ?? []);
   const mine = progress.flows[f.id];
@@ -582,7 +613,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     </a>
   ) : null;
   // On a wide screen the toggle and the way on are pinned under the steps column; elsewhere they close the flow's last card.
-  const finish = total > 0 ? <Finish flow={f} entry={mine} celebrate={celebrate} fresh={fresh} next={next} sectionRef={finishRef} controls={desk ? undefined : <>{nextLink}{toggle}</>} /> : null;
+  const finish = total > 0 ? <Finish flow={f} entry={mine} celebrate={celebrate} fresh={fresh} next={next} sectionRef={finishRef} controls={desk ? undefined : <>{nextLink}{toggle}</>} small={compact} /> : null;
   const noSteps = total === 0 && (
     <div className="rounded-lg border bg-surface p-6">
       <p className="text-eyebrow font-semibold uppercase text-ink-muted">What the product does today</p>
@@ -635,6 +666,55 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     </h1>
   );
 
+  const stepsSheet = (
+  <Sheet open={stepsOpen} onClose={() => setStepsOpen(false)} title={listBranch ? listBranch.title : total === 1 ? "1 step" : `${total} steps`}>
+    {stepsOpen && <ol className="mt-4 space-y-1" aria-label="Steps" data-testid="steps-sheet">
+      {listSteps.map((s) => (
+        <li key={s.n}>
+          <button
+            type="button"
+            onClick={() => {
+              setStepsOpen(false);
+              listSelect(s.n);
+            }}
+            aria-current={s.n === listActive ? "step" : undefined}
+            className={`flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left text-sm leading-snug ${s.n === listActive ? "bg-primary-tint text-ink" : "text-ink-body hover:bg-ground"}`}
+          >
+            <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${s.n === listActive ? "bg-primary text-primary-ink" : "bg-quiet text-quiet-text"}`}>{s.n}</span>
+            {/* The sheet is there to read the steps: each in full, its lists and tables too. */}
+            <span className="min-w-0 flex-1 pt-0.5"><Inline text={s.text} self={f.id} />{s.blocks && s.blocks.length > 0 && <Blocks blocks={s.blocks} self={f.id} />}</span>
+          </button>
+        </li>
+      ))}
+    </ol>}
+  </Sheet>
+  );
+  // Beside a short laptop window's console: the step being read, whole (or the branch's), and every step a press away.
+  const railStep = rail && total > 0 ? (
+    <section aria-labelledby="rail-step-h" data-testid="rail-step">
+      <h2 id="rail-step-h" className={`${ui.eyebrow} text-ink-muted`}>{variation ? "What else can happen" : `Step ${active} of ${total}`}</h2>
+      {variation && listBranch && (
+        <>
+          <p className="mt-1 font-display text-base font-semibold leading-snug text-ink">{variation.title}</p>
+          <button type="button" onClick={listBranch.onClose} className={`${ui.textLink} inline-flex min-h-touch items-center text-sm`}>Back to the steps</button>
+          <p className={`mt-1 ${ui.eyebrow} text-ink-muted`}>Step {listActive} of {branchTotal}</p>
+        </>
+      )}
+      <div className="mt-2 text-sm leading-relaxed text-ink [&_code]:break-all [&_strong]:font-medium" data-testid="rail-step-words">
+        {variation ? <Inline text={branchSteps?.[listActive - 1]?.text ?? variation.title} self={f.id} /> : (
+          <>
+            <Inline text={f.steps[active - 1]?.text ?? ""} self={f.id} />
+            {(f.steps[active - 1]?.children.length ?? 0) > 0 && <Blocks blocks={f.steps[active - 1]?.children ?? []} self={f.id} />}
+          </>
+        )}
+      </div>
+      <button type="button" onClick={() => setStepsOpen(true)} aria-haspopup="dialog" className={`${ui.small} mt-4 w-full`} data-testid="steps-button">
+        <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden="true"><path d="M6 4h7M6 8h7M6 12h7M3 4h.01M3 8h.01M3 12h.01" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+        {variation ? `All ${branchTotal} steps` : `All ${total} steps`}
+      </button>
+    </section>
+  ) : null;
+
   if ((desk || mode === "stack") && total === 0) {
     // A flow with no steps to play (reached by no screen): what the product does today beside what
     // else can happen and where it comes from — two columns that use the width, not one card over an empty page.
@@ -666,8 +746,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       // caption and controls under it, and beside it one column headed by where the flow sits and its
       // title, then its steps in full, how it ends and its details. The same page at every laptop width
       // (visual review 6, academy #4): nothing over the console but the site's header, so it keeps the height.
-      <article className={`${ui.container} flex h-player flex-col pb-2 pt-2`} data-testid="player" data-mode="desk" data-column={compact ? "narrow" : undefined}>
-        <div ref={gridRef} className="grid min-h-0 flex-1 gap-5" style={total > 0 && columnW ? ({ gridTemplateColumns: `minmax(0, ${columnW}px) minmax(0, 1fr)` } as CSSProperties) : undefined} data-testid="player-grid">
+      <article className={`${tight ? "mx-auto w-full max-w-site px-4 pb-1 pt-1" : `${ui.container} pb-2 pt-2`} flex h-player flex-col`} data-testid="player" data-mode="desk" data-column={rail ? "rail" : compact ? "narrow" : undefined}>
+        <div ref={gridRef} className={`grid min-h-0 flex-1 ${tight ? "gap-4" : "gap-5"}`} style={total > 0 && columnW ? ({ gridTemplateColumns: `minmax(0, ${columnW}px) minmax(0, 1fr)` } as CSSProperties) : undefined} data-testid="player-grid">
           {stage && <div className="flex min-h-0 min-w-0 flex-col" data-print="hide" data-testid="frame-column">{stage}</div>}
           <div className="relative flex min-h-0 min-w-0 flex-col">
             {/* Where the flow sits and its title: pinned at the head of the column, beside the console, so the page is named whatever step the column shows (academy #4). */}
@@ -683,7 +763,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
                   </span>
                 ))}
               </nav>
-              <div className="mt-1.5">{title(`line-clamp-3 ${compact ? "text-player-title-sm" : "text-player-title"}`)}</div>
+              <div className="mt-1.5">{title(`${rail ? "line-clamp-4 text-lg leading-snug" : `line-clamp-3 ${compact ? "text-player-title-sm" : "text-player-title"}`}`)}</div>
             </header>
             <div ref={colRef} onScroll={(e) => { setScrolled(e.currentTarget.scrollTop > 4); measureMore(); }} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 pr-1" data-testid="side-column">
               {/* The column scrolls on its own under its pinned head: its ends fade, so no card is cut hard at the top or the foot. */}
@@ -697,7 +777,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
               )}
               {resumeLine}
               {noSteps}
-              {branchList ?? steps}
+              {railStep ?? branchList ?? steps}
               {finish}
               <div className="mt-8 space-y-6">
                 {variations}
@@ -724,9 +804,12 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
                 <div className={`flex gap-x-3 gap-y-1 ${compact ? "flex-col items-stretch" : "items-center"}`}>
                   {toggle}
                   {next ? (
-                    <a ref={nextRef} href={href(`/flow/${next.flow.id}`)} className={`group flex min-h-touch min-w-0 flex-1 items-center gap-2 rounded-full px-2 text-sm text-ink-muted hover:text-primary-link ${compact ? "" : "justify-end text-right"}`} data-testid="next-flow" aria-label={`Next flow: ${next.flow.id} ${next.flow.title}`}>
-                      <span className="shrink-0">Next</span>
-                      <span className={`min-w-0 font-medium text-ink group-hover:text-primary-link ${compact ? "line-clamp-3" : "line-clamp-2"}`}><span className="font-mono text-xs font-semibold text-primary-link">{next.flow.id}</span> {next.flow.title}</span>
+                    // "Next" over the flow it names, left-aligned, the title whole on up to three lines and ended with "…" past them (academy #16).
+                    <a ref={nextRef} href={href(`/flow/${next.flow.id}`)} className="group flex min-h-touch min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-sm text-ink-muted hover:text-primary-link" data-testid="next-flow" aria-label={`Next flow: ${next.flow.id} ${next.flow.title}`}>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-xs">Next</span>
+                        <span className="line-clamp-3 min-w-0 font-medium leading-snug text-ink group-hover:text-primary-link"><span className="font-mono text-xs font-semibold text-primary-link">{next.flow.id}</span> {next.flow.title}</span>
+                      </span>
                       <span aria-hidden="true" className="shrink-0 text-primary-link transition-transform group-hover:translate-x-0.5">→</span>
                     </a>
                   ) : (
@@ -737,6 +820,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
             )}
           </div>
         </div>
+        {rail && stepsSheet}
       </article>
     );
   }
@@ -766,27 +850,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
             <div className="min-w-0 space-y-6">{variations}{about}</div>
           </div>
         </div>
-        <Sheet open={stepsOpen} onClose={() => setStepsOpen(false)} title={listBranch ? listBranch.title : total === 1 ? "1 step" : `${total} steps`}>
-          {stepsOpen && <ol className="mt-4 space-y-1" aria-label="Steps" data-testid="steps-sheet">
-            {listSteps.map((s) => (
-              <li key={s.n}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStepsOpen(false);
-                    listSelect(s.n);
-                  }}
-                  aria-current={s.n === listActive ? "step" : undefined}
-                  className={`flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left text-sm leading-snug ${s.n === listActive ? "bg-primary-tint text-ink" : "text-ink-body hover:bg-ground"}`}
-                >
-                  <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${s.n === listActive ? "bg-primary text-primary-ink" : "bg-quiet text-quiet-text"}`}>{s.n}</span>
-                  {/* The sheet is there to read the steps: each in full, its lists and tables too. */}
-                  <span className="min-w-0 flex-1 pt-0.5"><Inline text={s.text} self={f.id} />{s.blocks && s.blocks.length > 0 && <Blocks blocks={s.blocks} self={f.id} />}</span>
-                </button>
-              </li>
-            ))}
-          </ol>}
-        </Sheet>
+        {stepsSheet}
       </article>
     );
   }
@@ -958,7 +1022,7 @@ function StepCard({ step, flow, media, labelKind, scripted, active, seen, showSe
       {showSection && <p className="mb-3 mt-6 text-eyebrow font-semibold uppercase text-ink-muted">{step.section}</p>}
       {/* The step being read has the card's outline; the keyboard's focus is a separate ring set off the card, so the two never look alike. */}
       <div data-testid="step-card" className={`rounded-md border-2 bg-surface transition-colors ${active ? "border-primary shadow-card" : "border-transparent hover:border-border"}`}>
-        <button type="button" onClick={onSelect} aria-current={active ? "step" : undefined} className={`flex w-full items-start rounded-md text-left focus-visible:outline-dashed focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink focus-visible:ring-0 focus-visible:ring-offset-0 ${compact ? "gap-2.5 px-2.5 pt-2" : "gap-3 px-4 pt-3"}`}>
+        <button type="button" onClick={onSelect} aria-current={active ? "step" : undefined} className={`flex w-full items-start rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary focus-visible:ring-offset-0 ${compact ? "gap-2.5 px-2.5 pt-2" : "gap-3 px-4 pt-3"}`}>
           <span className={`flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums transition-colors ${compact ? "size-6 text-xs" : "h-7 w-7 text-sm"} ${active ? "bg-primary text-primary-ink" : seen ? "bg-primary-tint text-primary-link" : "bg-quiet text-quiet-text"}`}>
             {step.n}
             {seen && !active && <span className="sr-only">, seen</span>}
@@ -988,7 +1052,7 @@ type WayOn = { flow: Flow; missing?: Flow };
  * and the next flow one tap away. A light card with the one accent, as every card in the academy.
  * `controls` is the done toggle and the way on, where they are not pinned under the steps column.
  */
-function Finish({ flow: f, entry, celebrate, fresh, next, sectionRef, controls }: { flow: Flow; entry: FlowProgress | undefined; celebrate: boolean; fresh: boolean; next: WayOn | undefined; sectionRef: RefObject<HTMLElement | null>; controls?: ReactNode }) {
+function Finish({ flow: f, entry, celebrate, fresh, next, sectionRef, controls, small = false }: { flow: Flow; entry: FlowProgress | undefined; celebrate: boolean; fresh: boolean; next: WayOn | undefined; sectionRef: RefObject<HTMLElement | null>; controls?: ReactNode; small?: boolean }) {
   const progress = useProgress();
   const t = f.level ? track(f.level) : undefined;
   const stats = t ? trackStats(progress, t) : undefined;
@@ -997,10 +1061,10 @@ function Finish({ flow: f, entry, celebrate, fresh, next, sectionRef, controls }
     : [];
   const summary = stats ? `${stats.done} of ${stats.total} on ${t?.title ?? f.level}${stats.complete ? ": path complete" : ""}` : "";
   return (
-    <section ref={sectionRef} tabIndex={-1} aria-labelledby="worked" className="relative mt-6 rounded-lg border bg-surface p-6 shadow-card focus:outline-none" data-testid="worked">
+    <section ref={sectionRef} tabIndex={-1} aria-labelledby="worked" className={`relative mt-6 rounded-lg border bg-surface shadow-card focus:outline-none ${small ? "p-4" : "p-6"}`} data-testid="worked">
       <p className="text-eyebrow font-semibold uppercase text-primary-link">You know it worked when</p>
       {/* At the steps' own size: the label and the card carry its weight, so it never reads louder than the steps (academy #8). */}
-      <p id="worked" className="mt-2 text-base leading-relaxed text-ink">{f.workedWhen ? <Inline text={f.workedWhen} self={f.id} plainIds /> : "The last step above is what you see."}</p>
+      <p id="worked" className={`mt-2 leading-relaxed text-ink ${small ? "text-sm" : "text-base"}`}>{f.workedWhen ? <Inline text={f.workedWhen} self={f.id} plainIds /> : "The last step above is what you see."}</p>
       <p role="status" className="sr-only">{celebrate ? `Flow done. ${summary}.${earnedNow.map((m) => ` Milestone earned: ${m.title}.`).join("")}` : ""}</p>
       {celebrate && (
         <div className="mt-6 border-t pt-6" data-print="hide" data-testid="flow-done">

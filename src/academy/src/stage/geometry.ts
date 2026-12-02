@@ -9,6 +9,8 @@ export interface FrameFit {
   inner: { width: number; height: number };
   scale: number;
   device: ConsoleSize;
+  /** Drawn without its address bar: a laptop window too short for the bar and a readable console (`deskPlan`'s `rail`). */
+  bare?: true;
 }
 
 /**
@@ -17,18 +19,20 @@ export interface FrameFit {
  * drawn under, even when that leaves the space (the page then scrolls); `most` one it is never
  * drawn over.
  */
-export function fitFrame(space: { width: number; height: number }, device: ConsoleSize, most = Infinity, least = 0.05): FrameFit {
+export function fitFrame(space: { width: number; height: number }, device: ConsoleSize, most = Infinity, least = 0.05, bare = false): FrameFit {
   const c = CONSOLE[device];
   const edge = 2 * c.bezel;
+  const chrome = bare ? 0 : c.chrome;
   const byWidth = (space.width - edge) / c.width;
-  const byHeight = (space.height - c.chrome - edge) / c.height;
+  const byHeight = (space.height - chrome - edge) / c.height;
   const scale = Math.max(least, Math.min(byWidth, byHeight, most));
   return {
     width: Math.floor(c.width * scale + edge),
-    height: Math.floor(c.height * scale + c.chrome + edge),
+    height: Math.floor(c.height * scale + chrome + edge),
     inner: { width: c.width, height: c.height },
     scale,
     device,
+    ...(bare ? { bare: true as const } : {}),
   };
 }
 
@@ -80,7 +84,23 @@ export const PLAYER = {
   column: 320,
   /** Over the frame when no column fits beside it: the one-line title row (`h-title-row`). */
   titleRow: 40,
+  /** The column at its comfortable width, taken where the console still reads at `READ_SCALE` beside it (academy #20). */
+  roomy: 360,
+  /** The rail beside a console drawn as large as a short laptop window allows (`rail`): its gutters (`px-4`), the gap under the header and over the window's foot (`pt-1`, `pb-1`), and the gap to the rail (`gap-4`). */
+  railGutters: 32,
+  railTop: 4,
+  railFoot: 4,
+  railGap: 16,
+  /** The rail's least width: a step's words at the small size, about 24 characters a line. */
+  rail: 180,
 } as const;
+
+/**
+ * The scale the laptop's console reads at: its 14 px body text at 11.2 px. Under it (0.67 at 1280 ×
+ * 800, its text about 8 px) the console teaches nothing (visual review 8, frame #16), so a window that
+ * cannot give it this beside a 320 px column gets the rail instead (`deskPlan`).
+ */
+export const READ_SCALE = 0.8;
 
 /** How a laptop window lays the player out: the frame, and the column beside it (0: none, the title over the frame). */
 export interface DeskPlan {
@@ -89,6 +109,12 @@ export interface DeskPlan {
   beside: boolean;
   /** That column's width (0: no column; the title is a row over the frame and "Steps" opens them). */
   column: number;
+  /**
+   * A short laptop window (1,280 × 800, 1,366 × 768): the console drawn at `READ_SCALE` or more with no
+   * address bar, and beside it a rail with the title and the step being read, whole — every step a
+   * press away in "Steps" (visual review 8, frame #16).
+   */
+  rail?: true;
 }
 
 /**
@@ -102,13 +128,33 @@ export interface DeskPlan {
  * as the frame), the title is a row over the frame and the steps follow under the player.
  */
 export function deskPlan(win: { width: number; height: number }): DeskPlan {
+  const plain = plainPlan(win);
+  if (plain.fit.scale >= READ_SCALE - 0.02) return plain;
+  // A short laptop window (1,280 × 800, 1,366 × 768): the console drawn as large as its height allows,
+  // with no address bar and the gaps round it tight, and the width left beside it — a column where it
+  // holds 320 px, else a rail with the step being read (visual review 8, frame #16: 0.67 read as 8 px).
+  const outer = Math.min(win.width, PLAYER.site) - PLAYER.railGutters;
+  const height = win.height - PLAYER.header - PLAYER.railTop - PLAYER.barGap - PLAYER.bar - PLAYER.railFoot;
+  const fit = fitFrame({ width: outer - PLAYER.railGap - PLAYER.rail, height }, "desk", DESK_MOST, FLOOR_SCALE, true);
+  if (fit.scale <= plain.fit.scale + 0.02) return plain;
+  const column = Math.floor(outer - fit.width - PLAYER.railGap);
+  return column >= PLAYER.column ? { fit, beside: true, column } : { fit, beside: true, column, rail: true };
+}
+
+/** The tight plan's gaps, as `FlowPage` draws them: from the gutters, the gap under the header and over the foot. */
+export const isTight = (fit: FrameFit) => fit.bare === true;
+
+function plainPlan(win: { width: number; height: number }): DeskPlan {
   const width = Math.min(win.width, PLAYER.site) - PLAYER.gutters;
   const height = win.height - PLAYER.header - PLAYER.top - PLAYER.barGap - PLAYER.bar - PLAYER.foot;
   const tall = fitFrame({ width, height }, "desk", DESK_MOST, FLOOR_SCALE);
   const room = width - tall.width - PLAYER.gap;
   if (room >= PLAYER.column) return { fit: tall, beside: true, column: Math.floor(room) };
-  const narrow = fitFrame({ width: width - PLAYER.gap - PLAYER.column, height }, "desk", DESK_MOST);
-  if (narrow.scale >= FLOOR_SCALE) return { fit: narrow, beside: true, column: Math.floor(width - narrow.width - PLAYER.gap) };
+  // The column at its comfortable width where the console still reads beside it (1,512 × 900: academy #20), else at its least.
+  for (const [column, least] of [[PLAYER.roomy, READ_SCALE], [PLAYER.column, FLOOR_SCALE]] as const) {
+    const narrow = fitFrame({ width: width - PLAYER.gap - column, height }, "desk", DESK_MOST);
+    if (narrow.scale >= least) return { fit: narrow, beside: true, column: Math.floor(width - narrow.width - PLAYER.gap) };
+  }
   const over = fitFrame({ width, height: height - PLAYER.titleRow - PLAYER.top }, "desk", DESK_MOST, FLOOR_SCALE);
   return { fit: over, beside: false, column: 0 };
 }
