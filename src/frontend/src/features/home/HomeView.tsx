@@ -92,7 +92,9 @@ export function HomeView() {
     <AppShell
       crumbs={crumbs}
       talk={
-        tree && activeSelection && tree.divisions.length > 0
+        // An organisation with nothing in it yet still has its conversation: it is where its first idea is asked for
+        // (conversation 13), so the pane never waits on a division.
+        tree && activeSelection
           ? {
               label: `Talk to ${activeSelection.trail[activeSelection.trail.length - 1] ?? tree.organisation?.name ?? "Endgame"}`,
               content: (
