@@ -1,4 +1,4 @@
-import { capitalise, formatCredits, formatNumber } from "@/lib/format";
+import { capitalise, formatCredits, formatNumber, roundShown } from "@/lib/format";
 import { ESTIMATE_FLOOR } from "@/lib/estimates";
 import { isPlain, plainOrNull, withoutPaths } from "@/lib/plain";
 
@@ -469,6 +469,8 @@ export interface TraceStep {
   credits: string | null;
   /** Raw payload, shown in technical mode only. */
   raw: string | null;
+  /** The step that scored the estimate: the page says it again from its own spent figure (`withScoredSentence`). */
+  scored?: { estimated: number; actual: number; stopped: boolean };
 }
 
 /** A step's credits, in the one formatter: "1 credit", "7.47 credits", "<0.01 credits". */
@@ -607,6 +609,7 @@ export function describeEvent(e: RunEvent, mode: Mode, planItem: (id: string) =>
         icon: "credits",
         title: "Scored the estimate",
         detail: scored ? scoredWords(scored, stopped).sentence : null,
+        ...(scored ? { scored: { ...scored, stopped } } : {}),
       };
     }
     case "message":
@@ -789,13 +792,16 @@ const PUBLIC_ONLY = /[^.!?]*\bonce you make the app public\b[^.!?]*[.!?]/i;
  * part-way did not do what was estimated, so being under it is no saving and is not scored (small 35); being over it is, and
  * the figure is shown in both places (real-stack 2).
  */
-export function scoredWords(scored: { estimated: number; actual: number }, stopped: boolean): { value: string | null; caption: string; sentence: string } {
+export function scoredWords(raw: { estimated: number; actual: number }, stopped: boolean): { value: string | null; caption: string; sentence: string } {
+  // Every figure as it is shown, and the percentage between the figures shown, so "65% of 12" never sits on 11.5 (real-stack 1).
+  const scored = { estimated: roundShown(raw.estimated), actual: roundShown(raw.actual) };
   const word = accuracy(scored.estimated, scored.actual);
   const tiny = scored.estimated < ESTIMATE_FLOOR;
   const est = formatNumber(scored.estimated);
   const cost = formatNumber(scored.actual);
+  // Stopped under its estimate: not scored, said as what it is, never a lone "—" that reads as a placeholder (small 19).
   if (stopped && (tiny || scored.actual <= scored.estimated))
-    return { value: null, caption: `Stopped at ${cost} of ${est}`, sentence: `Stopped at ${cost} of an estimated ${est}` };
+    return { value: "Stopped early", caption: `At ${cost} of ${est}`, sentence: `Stopped at ${cost} of an estimated ${est}` };
   if (tiny) return { value: null, caption: capitalise(word), sentence: `Estimated ${est}, cost ${cost} (${word})` };
   return {
     value: word === "on the estimate" ? "Exact" : word,
@@ -817,4 +823,12 @@ export function accuracy(estimated: number, actual: number): string {
 export function answeredText(decision: "approve" | "reject", onDecline: DerivedApproval["onDecline"]): string {
   if (decision === "approve") return "Approved. The work carries on from here.";
   return onDecline === "stops" ? "Declined. It was not done, so the work has stopped." : "Declined. It was not done; the work continues without it.";
+}
+
+/**
+ * A page says one figure once (real-stack 1): the step that scored the estimate is said again from the figure the page shows
+ * as spent, so "Spent 7.46" never sits beside "Stopped at 7.47 of 12".
+ */
+export function onePageScored(scored: { estimated: number; actual: number }, spentShown: number): { estimated: number; actual: number } {
+  return { estimated: roundShown(scored.estimated), actual: roundShown(spentShown) };
 }

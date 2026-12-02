@@ -68,7 +68,7 @@ function figures(line: Element): { credits: number; free: number } {
 
 function cardValue(label: string): string {
   const cost = screen.getByRole("region", { name: "Cost" });
-  const tile = within(cost).getByText(label).closest("[data-stat]") ?? within(cost).getByText(label).parentElement?.parentElement;
+  const tile = within(cost).getByText(label).closest("[data-stat-label]")?.parentElement ?? within(cost).getByText(label).parentElement?.parentElement;
   return tile?.textContent ?? "";
 }
 
@@ -127,6 +127,42 @@ describe("a run's figures agree with each other", () => {
   });
 });
 
+describe("the run's header cards say one figure once (real-stack 1)", () => {
+  /** A change that stopped under a plan re-estimated at 11.5: its calls add to 7.46 while the score says 7.468. */
+  const STOPPED: [string, Record<string, unknown>?][] = [
+    ["run.started", {}],
+    ["estimate.made", { credits: 9 }],
+    ["plan.accepted", { summary: "One part.", items: [{ id: "one", text: "The list of books" }] }],
+    ["estimate.made", { credits: 11.5, stage: "plan" }],
+    ["subagent.started", { agent: "builder-one-0", title: "Built the list" }],
+    call(3.73),
+    ["subagent.finished", { agent: "builder-one-0", title: "Built the list", credits: 3.73 }],
+    ["subagent.started", { agent: "builder-one-1", title: "Built the cards" }],
+    call(3.73),
+    ["subagent.finished", { agent: "builder-one-1", title: "Built the cards", credits: 3.73 }],
+    ["estimate.scored", { expectedCredits: 11.5, actualCredits: 7.468, nonBillableCredits: 0 }] /* the server's own sum, a hundredth from the calls' */,
+    ["run.finished", { outcome: "failed", summary: "It stopped." }],
+  ];
+  it("derives Spent, its percentage, the score and the step from one rounded value", async () => {
+    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json(CREDITS), "GET /api/runs/r1": json({ ...BUILD, estimateCredits: 9, lastSeq: STOPPED.length }) });
+    renderWithStore(<RunView runId="r1" />);
+    await screen.findByRole("heading", { name: "Build: Pager" });
+    feed(STOPPED);
+    const spent = /([\d.]+) credits/.exec(cardValue("Spent"))?.[1] ?? "?";
+    const base = /% of ([\d.,]+)/.exec(cardValue("Spent"))?.[1] ?? "?";
+    const pct = Number(/(\d+)% of/.exec(cardValue("Spent"))?.[1]);
+    // The percentage is of the base it names, as shown.
+    expect(pct).toBe(Math.round((Number(spent) / Number(base)) * 100));
+    expect(cardValue("Estimate")).toContain(base);
+    // The score and the step that scored it say the spent figure the card shows, never a hundredth away.
+    const against = cardValue("Against estimate");
+    for (const n of against.match(/\d+(\.\d+)?/g) ?? []) if (n.includes(".")) expect(n).toBe(spent);
+    expect(against).toContain(`${spent} of ${base}`);
+    expect(screen.getByText(new RegExp(`Stopped at ${spent.replace(".", "\\.")} of an estimated ${base}`))).toBeTruthy();
+    expect(document.body.textContent).not.toContain("7.47");
+  });
+});
+
 describe("a research run's end follows the decision", () => {
   const RESEARCH = { ...BUILD, kind: "research", title: "Researching Pager", status: "finished", ideaId: "i1", lastSeq: 2 };
   const ENDED: [string, Record<string, unknown>?][] = [
@@ -166,7 +202,8 @@ describe("a plan's approval leads to the plan rather than repeating it (desktop 
 describe("scoredWords", () => {
   it("does not score a stopped run under its estimate, in either place", () => {
     const w = scoredWords({ estimated: 90, actual: 0.83 }, true);
-    expect(w.value).toBeNull();
+    expect(w.value).toBe("Stopped early");
+    expect(w.caption).toBe("At 0.83 of 90");
     expect(w.sentence).toBe("Stopped at 0.83 of an estimated 90");
     expect(w.sentence).not.toMatch(/under/);
   });

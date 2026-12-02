@@ -76,8 +76,9 @@ describe("RunView after the real-stack walk", () => {
       ["estimate.made", { credits: 12.3 }],
       ["model.replied", { settledCredits: 16 }],
     ]);
-    expect(stat("Spent so far").textContent).toContain("130% of 12");
-    expect(within(stat("Spent so far")).getByRole("img").getAttribute("aria-label")).toBe("130% of the 12 estimated");
+    // The share is of the figure it names, as shown: 16 of 12 is 133% (real-stack 1), never 16 of 12.3.
+    expect(stat("Spent so far").textContent).toContain("133% of 12");
+    expect(within(stat("Spent so far")).getByRole("img").getAttribute("aria-label")).toBe("133% of the 12 estimated");
   });
 
   it("ARCH-011: finished work says Spent, with no bar, and a tiny estimate is never scored as a percentage", async () => {

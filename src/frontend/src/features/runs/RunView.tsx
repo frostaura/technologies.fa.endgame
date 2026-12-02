@@ -14,7 +14,7 @@ import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { SECTION, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LINK } from "@/components/ui/layout";
-import { capitalise, formatCredits, formatDate, headlineCredits, formatNumber, formatTime, plural, share } from "@/lib/format";
+import { capitalise, formatCredits, formatDate, headlineCredits, formatNumber, formatTime, plural, roundShown, share } from "@/lib/format";
 import { ESTIMATE_FLOOR, spentAgainst } from "@/lib/estimates";
 import { addShown, partTotals } from "./partTotals";
 import { RISE } from "@/lib/motion";
@@ -30,7 +30,7 @@ import type { Run, RunEvent, RunStatus } from "@/store/types";
 import type { StreamStatus } from "@/store/runsSlice";
 import { AppShell } from "../shell/AppShell";
 import { usePageConversation } from "../conversation/pageConversation";
-import { deriveRun, scoredWords, EXPIRED, isStartDeclined, isTerminal, lastSeq, planItemLabel, type DerivedApproval, type DerivedPlan, type DerivedRun, type DerivedTask, type Mode, type PlanItem, type StepTone } from "./runModel";
+import { deriveRun, onePageScored, scoredWords, EXPIRED, isStartDeclined, isTerminal, lastSeq, planItemLabel, type DerivedApproval, type DerivedPlan, type DerivedRun, type DerivedTask, type Mode, type PlanItem, type StepTone } from "./runModel";
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
@@ -290,15 +290,19 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         {stopped && <StoppedPanel run={run} derived={derived} declined={declined} />}
       </EndCard>
     ) : null;
-  const { timeline, sections } = useSections(log.events, mode, derived, status, declined || planDeclined);
+  const read = useSections(log.events, mode, derived, status, declined || planDeclined);
   // The figures beside the steps are the sums of what the steps show, so the card, the line over the steps and the parts can
   // never be a hundredth (or a repair) apart (desktop 21, real-stack 3); before the parts are read, the run's own figures.
-  const partsShown = sections && caughtUp && log.events.length > 0 && sections.some((x) => x.credits > 0 || x.freeCredits > 0);
-  const spentShown = partsShown ? addShown(sections.map((x) => x.credits)) : spent;
-  const notChargedShown = partsShown ? addShown(sections.map((x) => x.freeCredits)) : derived.notCharged;
+  const partsShown = read.sections && caughtUp && log.events.length > 0 && read.sections.some((x) => x.credits > 0 || x.freeCredits > 0);
+  // A log that carries no call of its own (an older run) has only its score to say what it cost.
+  const spentShown = roundShown(partsShown && read.sections ? addShown(read.sections.map((x) => x.credits)) : spent === 0 && derived.scored ? derived.scored.actual : spent);
+  const notChargedShown = partsShown && read.sections ? addShown(read.sections.map((x) => x.freeCredits)) : derived.notCharged;
+  // The score is said from the same spent figure, in the card and in the step that scored it (real-stack 1).
+  const scored = useMemo(() => (derived.scored ? onePageScored(derived.scored, spentShown) : null), [derived.scored, spentShown]);
+  const { timeline, sections } = useMemo(() => withScoredSentence(read, scored), [read, scored]);
   const cost = (
     <div className="flex flex-col gap-2">
-      <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={derived.scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
+      <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
       <CreditsNote />
     </div>
   );
@@ -542,10 +546,24 @@ function StoppedPanel({ run, derived, declined }: { run: Run; derived: DerivedRu
   );
 }
 
+const STOPPED_EARLY = "Stopped early";
+
+/** The timeline and its parts, with the step that scored the estimate said from the page's own figures. */
+function withScoredSentence(read: { timeline: Timeline; sections: Section[] | null }, scored: { estimated: number; actual: number } | null): { timeline: Timeline; sections: Section[] | null } {
+  if (!scored) return read;
+  const fix = (items: TimelineItem[]): TimelineItem[] =>
+    items.map((item) => (item.kind === "group" ? { ...item, items: fix(item.items) } : item.scored ? { ...item, detail: scoredWords(scored, item.scored.stopped).sentence } : item));
+  return { timeline: { ...read.timeline, items: fix(read.timeline.items) }, sections: read.sections?.map((x) => ({ ...x, items: fix(x.items) })) ?? null };
+}
+
 function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, declined, unbuilt = false, finished, stopped = false }: { estimate: number | null; planned: number | null; spent: number; reserved: number; scored: { estimated: number; actual: number } | null; notCharged: number; declined: boolean; unbuilt?: boolean; finished: boolean; stopped?: boolean }) {
-  const replanned = planned !== null && estimate !== null && Math.abs(planned - estimate) >= 0.005 ? planned : null;
+  // Every figure as it is shown, and every percentage taken between figures as shown, so "65% of 12" is never 7.46 of 11.5
+  // (real-stack 1).
+  const shownPlan = planned !== null ? roundShown(planned) : null;
+  const shownEstimate = estimate !== null ? roundShown(estimate) : null;
+  const replanned = shownPlan !== null && shownEstimate !== null && shownPlan !== shownEstimate ? shownPlan : null;
   // Spending is held against the latest figure: the plan's, once there is one.
-  const against = replanned ?? estimate;
+  const against = replanned ?? shownEstimate;
   const estimateTile = (
     <Stat
       label="Estimate"
@@ -582,7 +600,7 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
       ) : scored ? (
         // One wording for the slot and the step that scored it (scoredWords): the figure ("79% under", "70% over"); work that
         // stopped under its estimate is not scored, since "99% under" read as a saving (small 35), but over it is (real-stack 2).
-        <Stat label="Against estimate" value={scoredShown?.value ?? NO_VALUE} tone={scoredShown?.value ? undefined : "muted"} caption={scoredShown?.caption ?? ""} />
+        <Stat label="Against estimate" value={scoredShown?.value ?? NO_VALUE} tone={scoredShown?.value && scoredShown.value !== STOPPED_EARLY ? undefined : "muted"} caption={scoredShown?.caption ?? ""} />
       ) : (
         <Stat label="Held for calls" value={formatCredits(reserved)} caption="Until settled" />
       )}
@@ -881,7 +899,7 @@ function useSections(events: RunEvent[], mode: Mode, derived: DerivedRun, status
   const parts = useMemo(() => (plan ? plan.items.map((i) => ({ id: i.id, text: i.text })) : []), [plan]);
   const timeline = useMemo(() => buildTimeline(events, mode, (id: string) => planItemLabel(plan, id, mode), parts), [events, mode, plan, parts]);
   const sections = useMemo(() => (plan && parts.length > 0 ? sectionsOf(timeline.items, plan, mode, derived.tasks, status, declined, timeline.partCredits) : null), [plan, parts, timeline, mode, derived.tasks, status, declined]);
-  return { timeline, sections };
+  return useMemo(() => ({ timeline, sections }), [timeline, sections]);
 }
 
 /** The index names every part of the plan: the ones the work never reached follow the last it did, said as such. */
