@@ -33,6 +33,11 @@ describe("StartView", () => {
     describeIdea();
     const panel = screen.getByRole("region", { name: "Research estimate" });
     expect(panel.querySelector('[data-state="loading"]')).not.toBeNull();
+    // Beside the waiting button at every width, the reason it waits (small 23): never a pale button with nothing said.
+    const state = screen.getByTestId("start-bar-state");
+    expect(state.textContent).toContain("Working out the cost");
+    expect(state.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+    expect((screen.getByRole("button", { name: "Research this idea" }) as HTMLButtonElement).disabled).toBe(true);
     expect(await screen.findByText("Estimated 64 credits", {}, { timeout: 2000 })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Research this idea" }) as HTMLButtonElement).disabled).toBe(false);
   });
