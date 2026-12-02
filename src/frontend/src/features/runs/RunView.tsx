@@ -1078,7 +1078,7 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
         </button>
       )}
       {/* Its lines sit indented under it, as a piece of work's steps do under the piece: their figures are counted in its own. */}
-      <div ref={body} data-fold-body="" hidden={!open} className={cn(!technical && "ml-3 border-l-2 border-border sm:ml-10")}>
+      <div ref={body} data-fold-body="" hidden={!open} className={cn(!technical && "ml-8 border-l-2 border-border sm:ml-10")}>
         <InGroup.Provider value={section.includes}>
           <PartWords.Provider value={section.label}>{!empty && (open || !technical) && <Rows items={section.items} label={`Steps: ${section.heading}`} />}</PartWords.Provider>
         </InGroup.Provider>
@@ -1351,7 +1351,7 @@ function GroupRow({ group }: { group: TimelineGroup }) {
         <div className={cn(ROW, "w-full px-4 py-3 sm:px-5")}>{summary}</div>
       )}
       {open && (
-        <ol aria-label={`Steps: ${group.title}`} className="ml-3 flex flex-col border-l-2 border-border sm:ml-10">
+        <ol aria-label={`Steps: ${group.title}`} className="ml-8 flex flex-col border-l-2 border-border sm:ml-10">
           <InGroup.Provider value>
             {group.items.map((item) => (
               <TimelineRow key={item.key} item={item} />

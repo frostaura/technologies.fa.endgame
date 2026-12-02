@@ -29,7 +29,7 @@
       "act": [
         {
           "wait": {
-            "text": "Rebuilt after a check"
+            "text": "Repaired, round 1"
           }
         }
       ],
@@ -44,12 +44,12 @@
       "act": [
         {
           "wait": {
-            "text": "Checked and passed"
+            "text": "Checked — passed"
           }
         }
       ],
       "highlight": {
-        "text": "Checked and passed",
+        "text": "Checked — passed",
         "note": "Then checked again — and passed."
       }
     }

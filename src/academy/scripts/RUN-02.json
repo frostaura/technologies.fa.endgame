@@ -35,7 +35,7 @@
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "text": "Built:",
+        "text": "Built",
         "note": "Agent groups fold away to one line each: what was built, checked, or drawn up."
       }
     },
@@ -45,17 +45,17 @@
       "act": [
         {
           "click": {
-            "text": "Show its 1 step"
+            "text": "Built"
           }
         },
         {
           "wait": {
-            "text": "Changed 3 files"
+            "text": "Changed 1 file"
           }
         }
       ],
       "highlight": {
-        "text": "Changed 3 files",
+        "text": "Changed 1 file",
         "note": "Mechanics are summarised in plain words: files read and changed, tests run."
       }
     },

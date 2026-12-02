@@ -489,7 +489,7 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
 - **Steps:**
   1. The count line reads "{n} actions taken" (", {n} refused by your rules" when a rule refused any without asking, ", {n} declined by you" when you declined any at an approval). A run that took no action, such as a conversation that only answered, shows no count. Technical mode adds " · {n} declined by you" after the denials.
   2. Messages appear as "{speaker} · {title}".
-  3. Contractor and agent groups fold away once done, for example "Built: {part}", "Checked: {part}", "Checked again, by a second checker: {part}", "Drew up the plan" (under a part too, the part is named — never "this part"; its QA task reads "the check of “{part}”"); "Show its {n} steps" unfolds one. Each says what it came back with beside its state ("Found it works", "Found it does not work yet" with "Sent back"). A group still under way is titled in the present tense ("Looking for existing products", "Building: {part}") with "Working"; once the run has ended, a group that never reported back reads "Stopped". A factory agent's id is never read out as words: one with no plain name reads "Checked the work", "Built part of the work" or "A contractor's piece of the work".
+  3. Contractor and agent groups fold away once done, for example "Built", "Checked", "Checked again, after repair {n}", "Checked again, by a second checker", "Repaired, round {n}", "Drew up the plan" — under a part the part's words are its heading's, said once, so its lines say only what happened ("Theo took on the build", "Nadia took on the check", "Checked — did not pass", "Sent back for repair"), never the requirement again on row after row and never "this part"; a checker whose check did not pass is tagged "Did not pass" (red), never a green "Done"; "Show its {n} steps" unfolds one. Each says what it came back with beside its state ("Found it works", "Found it does not work yet" with "Sent back"). A group still under way is titled in the present tense ("Looking for existing products", "Building: {part}") with "Working"; once the run has ended, a group that never reported back reads "Stopped". A factory agent's id is never read out as words: one with no plain name reads "Checked the work", "Built part of the work" or "A contractor's piece of the work".
   4. The mechanics are summarised, for example "Read 4 files · Changed 2 files · Ran the tests — 12 passed".
   5. An action a rule refused without asking reads "An action was refused by your rules" / "It was not carried out. The work continues without it." One you declined at an approval reads as yours, in the words of the question: "You declined: search the web for what they leave undone", "You declined: change part of the app" / "It was not done. The work continues without it." (technical mode: "Declined by you: {tool}"). An older run's decline, which carried only its rule, reads "You declined: search the web" or "You declined: a step the work asked you about".
   6. **"Outcome"** shows the closing plain message. A conversation's outcome is its reply, drawn from its markdown (bold, lists, inline code).
@@ -819,7 +819,7 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 - **Level:** Core. **Learn first:** BLD-03.
 - **What you learn:** each part is built, committed and checked before the next one starts.
 - **Steps:**
-  1. For each part, the group "Built: {part}" (or "Built part {n} of {m} of the plan") shows activity such as "Changed 3 files · Ran the tests — … passed".
+  1. For each part, under its heading, the group "Built" shows activity such as "Changed 3 files · Ran the tests — … passed".
   2. A task "In progress" moves to "Done".
   3. Progress is recorded in the app's history.
 - **You know it worked when:** the part's badge in the plan reads "Passed its check".
@@ -835,12 +835,12 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 - **Level:** Core. **Learn first:** BLD-06.
 - **What you learn:** a separate checker proves each requirement in a private preview with its own data.
 - **Steps:**
-  1. The plan card's part reads "Checked and working: {part} ({x} of {y} of your requirements shown working in the running app)." beside "Passed its check"; the step "Checked and passed: {part}" does not say it again. The step "Checked and failed: {part}" reads "Sent back for repair, at no charge: …", and under it each requirement that was not shown working, quoted, with how it failed: "“{requirement}”: it does not work yet." (or "the checker said it works, but nothing it gave shows it in the running app", or "it was not checked in the running app"). What the checker saw is its own notes ("Test asserts …") and is left to technical mode; the requirement and how it failed are always said. An older check that carries only its faults says "The checker found {n} problems; technical mode shows its notes.".
+  1. The plan card's part reads "Checked and working: {part} ({x} of {y} of your requirements shown working in the running app)." beside "Passed its check"; the step "Checked — passed" does not say it again. The step "Checked — did not pass" reads "Sent back for repair, at no charge: …", and under it each requirement that was not shown working, quoted, with how it failed: "“{requirement}”: it does not work yet." (or "the checker said it works, but nothing it gave shows it in the running app", or "it was not checked in the running app"). What the checker saw is its own notes ("Test asserts …") and is left to technical mode; the requirement and how it failed are always said. An older check that carries only its faults says "The checker found {n} problems; technical mode shows its notes.".
   2. A requirement shown by the screen's own test says so beneath the step: "Shown by the screen’s own test: “{test title}”." A second look reads "Checked again by a second checker, at no charge." In technical mode the step lists the evidence, what the checker saw of each requirement not shown working ("What the checker saw (r4): …"), each test by file and title ("Test (r4): … > …"), and the failing list ("Failing: r4:unshown").
   3. Each round's check is the QA engineer's own task "Check: {part}", said under its part in the plan, finished with its own line: "The check of “{part}” is finished: it works." (after a repair: "… after repair {n} is finished: …"; sent back: "…: it goes back for repair, at no charge."; the last: "…: it still does not work, and no repair follows."). The part's own task says "Built and handed over: {part}." (a change's re-check: "Still works after the change: {part}.").
   4. The preview and its test data are destroyed afterwards. Any e-mail the preview sent was held, never delivered (KIT-12): a check never reaches a real inbox.
   2. The preview and its test data are destroyed afterwards. Any e-mail the preview sent was held, never delivered (KIT-12): a check never reaches a real inbox.
-- **You know it worked when:** "Checked and passed".
+- **You know it worked when:** "Checked — passed" (the control plane's step line; a check that did not pass reads "Checked — did not pass: …", its checker's piece "Did not pass" in red).
 - **Variations and refusals:**
   - An image that does not build is a failed check.
   - No signed-in caller, or no verdict from the evaluator, means a failed check.
@@ -862,10 +862,10 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 - **Level:** Core. **Learn first:** BLD-07.
 - **What you learn:** fixing the agent's own mistake is never billed, and each retry uses a stronger model.
 - **Steps:**
-  1. "Rebuilt after a check: {part}" runs one tier up (build, build-t1, build-t2, build-t3).
+  1. "Repaired, round {n}" (under the part, whose heading names it once) runs one tier up (build, build-t1, build-t2, build-t3).
   2. Then "Checked: …" runs again.
   3. At most 3 repair rounds.
-- **You know it worked when:** "Checked and passed" follows a "Sent back".
+- **You know it worked when:** "Checked — passed" follows a "Sent back for repair".
 - **Variations and refusals:** still failing after 3 rounds, the run fails and the app is not published (RUN-11). Failing three checks running for the same reason, it stops before the last round, with that said plainly (RUN-11); the last check's step adds "Stopped early: the same requirement failed the same way three times." The repair is told which requirement failed and what the checker saw, quoted, and what earlier rounds did; after two checks failing the same way, it is told to change its approach. The fault is kept as a "lesson" in the engineer's memory. A check refused only on how it showed the work, even after its free second look, is never repaired and never moves up a tier (BLD-07).
 - **Where:** `BuildItemAsync`, `BuildWorkflow.RepairBrief`.
 - **Reachable from:** internal.

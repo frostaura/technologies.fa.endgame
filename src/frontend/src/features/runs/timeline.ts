@@ -593,7 +593,8 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
         const summary = str(p, "summary");
         if (summary) g.outcome = outcomeOf(summary);
         const stop = str(p, "stopReason");
-        g.status = stop && !/^completed/.test(stop) ? "stopped" : "done";
+        // A check already judged as not passing keeps that: its piece reporting back afterwards does not turn it green.
+        if (g.status !== "failed") g.status = stop && !/^completed/.test(stop) ? "stopped" : "done";
         const credits = num(p, "credits");
         if (credits !== null) {
           // The sub-agent's own total: what of it was not billed is what its calls settled unbilled.
@@ -613,7 +614,7 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
       const g = groups.get(owner)?.group;
       const text = str(p, "text");
       if (g && p.final !== false) {
-        g.status = "done";
+        if (g.status !== "failed") g.status = "done";
         if (text && !g.outcome) g.outcome = outcomeOf(text);
       }
     }
