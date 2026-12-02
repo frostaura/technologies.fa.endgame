@@ -30,7 +30,7 @@ import { AppShell, type Crumb } from "../shell/AppShell";
 import { appHealthChip, namesFor } from "../home/treeModel";
 import { ItIsYours, TechnicalDetails, WhatItUses } from "./AppAside";
 import { AppItself, AppSpending, IdleMinutes, RebuildAndRestart } from "./AppManage";
-import { capNote, notOpenable, visitsNote } from "./appModel";
+import { capNote, measurementLine, notOpenable, visitsNote } from "./appModel";
 import { TITLE, SECTION } from "@/components/ui/page";
 import { AskPanel, Dashboard } from "./AskPanel";
 import { useCardNote } from "@/components/cardNote";
@@ -835,8 +835,9 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
   const cost = app.runningCost;
   const monthly = (choice: AppDetail["runningCost"]["sleep"]) => (choice ? `About ${formatCredits(choice.credits)} a month.` : "Not enough history yet to say what it costs a month.");
   const options: { value: AppDetail["settings"]["running"]; title: string; text: string; basis: string | null }[] = [
-    { value: "sleep", title: "Sleeps when unused", text: `Cheapest. The first visitor waits a few seconds. ${monthly(cost.sleep)}`, basis: cost.sleep?.basis ?? null },
-    { value: "always-on", title: "Always on", text: `Instant for everyone. ${monthly(cost.alwaysOn)}`, basis: cost.alwaysOn?.basis ?? null },
+    // Each choice says its figure; what both were measured on is said once, under them (real-stack 2).
+    { value: "sleep", title: "Sleeps when unused", text: `Cheapest. The first visitor waits a few seconds. ${monthly(cost.sleep)}`, basis: cost.sleep ? `Awake about ${formatNumber(cost.sleep.awakeHoursPerMonth)} hours a month, as it has been.` : null },
+    { value: "always-on", title: "Always on", text: `Instant for everyone. ${monthly(cost.alwaysOn)}`, basis: cost.alwaysOn ? `Awake all ${formatNumber(cost.alwaysOn.awakeHoursPerMonth)} hours of a month.` : null },
   ];
   const access: { value: AppAccess; text: string }[] = [
     { value: "private", text: `Private: only people in ${orgName}` },
@@ -865,7 +866,7 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
           </Choice>
         ))}
         <p data-state={cost.state} className="text-sm text-ink-muted">
-          {cost.state === "estimated" ? cost.basis : `Not enough history yet. ${cost.basis}`} {cost.prices}
+          {measurementLine(cost)} {cost.prices}
         </p>
         {shown.running === "sleep" && <IdleMinutes app={app} canChange={canRun} />}
         {!canRun && <p className="text-sm text-ink-muted">A Builder or above changes how it runs.</p>}

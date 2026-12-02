@@ -90,8 +90,8 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
   1. The person reads the two choices:
      - "Sleeps when unused": "Cheapest. The first visitor waits a few seconds. About <n> credits a month."
      - "Always on": "Instant for everyone. About <n> credits a month."
-     - Each choice can carry a one-line basis, for example "Measured over the last 14 days: awake …".
-  2. Under the choices sits a line built from the cost basis and "Today's prices: … credits an awake hour, … per GB of memory an awake hour, … per GB stored a month and … per million requests."
+     - Each choice says the hours it assumes: "Awake about <h> hours a month, as it has been." or "Awake all 720 hours of a month."
+  2. Under the choices, said once, what both were measured on — over the window the hours really cover ("Measured over the 7 days measured so far: awake <a> of <h> hours, using <m> while awake, <s> stored and about <r> requests a month.", or "the last 14 days" once they fill it) — then "Today's prices: … credits an awake hour, … per GB of memory an awake hour, … per GB stored a month and … per million requests."
   3. The person picks the other radio. The choice shows at once (optimistic).
   4. The app is saved through `POST /api/apps/{id}/settings { running }`, stored as `sleep.mode` (`auto` or `always_on`) at the app. The edge is told the routes changed, and the org chart refreshes.
 - **Variations and refusals:**
