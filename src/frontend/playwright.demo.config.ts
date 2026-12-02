@@ -10,7 +10,9 @@ const port = Number(process.env.PW_PORT ?? 5571);
 export default defineConfig({
   testDir: "./tests-demo",
   fullyParallel: false,
-  workers: 1,
+  // One worker by default; `DEMO_WORKERS=3` runs files side by side, and the controls sweep's tests (parallel within
+  // its file) across them — its ~200 tests are a few hours on one worker, under an hour on three.
+  workers: Number(process.env.DEMO_WORKERS ?? 1),
   retries: 0,
   forbidOnly: !!process.env.CI,
   reporter: [["list"]],

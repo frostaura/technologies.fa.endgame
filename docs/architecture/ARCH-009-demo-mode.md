@@ -54,7 +54,7 @@ console; a link on any Edge page to the console's own host does the same.
 | `npm run build:demo` (in `src/frontend`) | `VITE_DEMO=1 vite build`: one self-contained `dist-demo/index.html` (script, styles, fonts and the icon sprite inlined, IIFE so `file://` runs it) plus `brand/`. About 1.4 MB, 0.56 MB gzipped. |
 | `make demo-build` | The above, copied to `src/demo/dist/` (where the academy's `make site` looks); prints that path last. |
 | `make demo-test` | Vitest for `src/demo`: the rules and refusals, live work, and endpoint coverage. |
-| `make demo-e2e` | Playwright against the built demo from a static server under `/technologies.fa.endgame/demo/` and from `file://`, asserting no request leaves the page and no console error; the bridge driven from a parent frame; and every academy step script (`src/academy/scripts/*.json`) played against the demo (below). `PW_PORT` stays in 5500–5599. |
+| `make demo-e2e` | Playwright against the built demo from a static server under `/technologies.fa.endgame/demo/` and from `file://`, asserting no request leaves the page and no console error; the bridge driven from a parent frame; every academy step script (`src/academy/scripts/*.json`) played against the demo (below); and the controls sweep (`tests-demo/controls.spec.ts`): at a phone, a phone on its side, a tablet (all by touch) and two desktops, every enabled control on every screen — as the Owner of `default`, as each other persona, and at every scenario's own start — pressed from a fresh world and required to do something a person sees; no list of places offers one twice or only where you are; every disabled control says why. `PW_PORT` stays in 5500–5599; `DEMO_WORKERS=3` runs it on three workers (the sweep is a few hours on one). |
 | `make demo-check` | Builds the product and fails if any demo string reached `dist/`. |
 
 ### Address
@@ -200,7 +200,12 @@ reply echoes the request's `id`. An `act` is acknowledged at once (`op: "act"`) 
 Unprompted, the demo emits `{ op: "ready", args: { embed, viewport } }` once and `{ op: "route", args: { route } }`
 on every change of address. The same operations are `window.endgameDemo.goto | highlight | act |
 clock | layout | reset` for tests, with `state()`, `inspect(target)` and `ring()` (whether the ring is
-drawn, its box, the part of it in view and the area it is cut to) for the academy's checks.
+drawn, its box, the part of it in view and the area it is cut to) for the academy's checks, and
+`catalogue(routes?)` — every scenario in the registry with its own start route and persona, the
+personas, and the world's things (ids and names) — for the controls sweep
+(`tests-demo/controls.spec.ts`), which walks every scenario and presses every control. The strip's
+play button and speed read the clock as it is (`server/engine.ts` `setClock` / `onClock`), whoever
+changed it: a reset, the bridge's `clock`, or the strip.
 
 | op | args | Does |
 | --- | --- | --- |
