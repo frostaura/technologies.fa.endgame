@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { TerminalStep } from "../content/scripts.ts";
 import { useReducedMotion } from "../lib/motion.ts";
 import { ScrollPane } from "./ScrollPane.tsx";
+import { Glyphs } from "../components/InfoGlyph.tsx";
 
 /** A terminal that types the step's command, then prints what it really prints. Keyed by its parent to replay. */
 export function Terminal({ step }: { step: TerminalStep }) {
@@ -46,6 +47,7 @@ export function Terminal({ step }: { step: TerminalStep }) {
  * hyphen or slash, and one longer than the pane scrolls with it (academy #18: "--" / "nologo" on a phone).
  */
 function Words({ text }: { text: string }) {
+  // "ℹ" is drawn as the printed handbook draws it (`InfoGlyph`): no monospace face has it, and a serif fallback set a bold "i".
   // A token too long for any pane (an environment assignment, a package name) may break anywhere rather than run off the card.
-  return <>{text.split(/(\s+)/).map((w, i) => (/^\s+$/.test(w) || !w ? w : <span key={i} className={w.length > 24 ? "break-all" : "whitespace-pre"}>{w}</span>))}</>;
+  return <>{text.split(/(\s+)/).map((w, i) => (/^\s+$/.test(w) || !w ? w : <span key={i} className={w.length > 24 ? "break-all" : "whitespace-pre"}><Glyphs text={w} /></span>))}</>;
 }
