@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { formatNumber, plural, timeAgo } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { cn } from "@/lib/utils";
+import { paths } from "@/lib/router";
+import { LINK_ALONE } from "@/components/ui/layout";
 import { useAppSelector } from "@/store";
 import { useGetIdeaQuery, useGetNotificationsQuery, useMarkAllReadMutation, useMarkReadMutation } from "@/store/api";
 import type { NotificationItem } from "@/store/types";
@@ -76,10 +78,11 @@ export function NotificationFeed({
         <>
           {view.stale && <Stale reason={view.stale.reason} />}
           {!head && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            // Inset as a row is, its button pulled out as each row's "Mark read" is, so the two end on one edge (desktop 23).
+            <div data-feed-head="" className="flex flex-wrap items-center justify-between gap-2 pr-4 sm:pr-5">
               <span className="text-ink-body">{view.data.unread === 0 ? "Nothing unread." : `${view.data.unread} unread`}</span>
               {view.data.unread > 0 && (
-                <Button size="sm" variant="quiet" onClick={() => void readAll()} disabled={all.isLoading}>
+                <Button size="sm" variant="quiet" className="-mr-2" onClick={() => void readAll()} disabled={all.isLoading}>
                   Mark all read
                 </Button>
               )}
@@ -102,7 +105,14 @@ export function NotificationFeed({
                 <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} compact />
               ))}
             </ul>
-          ) : (
+          ) : null}
+          {limit !== undefined && view.data.notifications.length > 0 && (
+            // The list ends on a way to the rest, never mid-item at the popover's foot (desktop 24).
+            <Link href={paths.notifications()} onClick={() => onNavigate?.()} className={cn(LINK_ALONE, "flex min-h-touch items-center self-start")}>
+              {view.data.notifications.length > limit ? `See all ${formatNumber(view.data.notifications.length)} notifications` : "See them all on their page"}
+            </Link>
+          )}
+          {view.data.notifications.length === 0 || limit !== undefined ? null : (
             <Feed items={ordered} older={older} onOlder={() => setOlder((n) => n + PHONE_PAGE)}>
               {(n) => <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} />}
             </Feed>
@@ -214,7 +224,8 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
           {lines.title}
         </Link>
         {(lines.line || back) && (
-          <p className="col-span-2 row-start-2 mt-1 max-w-prose break-words text-sm text-ink-body page-wide:col-span-1 page-split:col-span-2">
+          // Under a title padded to a thumb's height, pulled up so its gap is the gap below it, not twice that (small 31).
+          <p className="col-span-2 row-start-2 mt-1 max-w-prose touch:-mt-1.5 break-words text-sm text-ink-body page-wide:col-span-1 page-split:col-span-2">
             {back ? (lines.line ? `${back}. ${lines.line}` : `${back}.`) : lines.line}
           </p>
         )}
@@ -235,9 +246,11 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             {!compact && (
               <time dateTime={item.createdAt} title={item.createdAt} className="whitespace-nowrap text-xs tabular-nums text-ink-muted page-wide:hidden page-split:inline">
                 {time}
+                {/* One meta piece: whether it was e-mailed joins its time, so no row splits them over two lines (small 31). */}
+                {item.emailedAt ? " · Also e-mailed" : ""}
               </time>
             )}
-            {item.emailedAt && <span className="whitespace-nowrap text-xs text-ink-muted">Also e-mailed</span>}
+
           </span>
           <time
             dateTime={item.createdAt}
@@ -245,6 +258,8 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             className={cn("col-start-2 row-start-1 whitespace-nowrap text-right text-xs tabular-nums text-ink-muted", compact ? "" : "hidden page-wide:block page-wide:w-20 page-wide:shrink-0 page-wide:pt-1.5 page-wide:touch:pt-3 page-split:hidden")}
           >
             {time}
+            {/* In the bell's narrow popover, one meta line: "e-mailed" joins the time, never a line of its own (desktop 24). */}
+            {item.emailedAt ? " · Also e-mailed" : ""}
           </time>
           {/* The action's slot is kept on a read row too, so every row's time stands in one column (real-stack 24). */}
           {(unread || !compact) && (

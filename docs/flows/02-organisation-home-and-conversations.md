@@ -1217,7 +1217,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Needs:** —
 - **Level:** Foundation · **Learn first:** NOTE-01 · **What you learn:** the latest eight are one click away.
 - **Steps:**
-  1. Select the bell. A panel "Notifications" opens with "See all" (to `/notifications`) and the first 8 items of the feed (the rows are described in NOTE-03).
+  1. Select the bell. A panel "Notifications" opens with "See all" (to `/notifications`) and the first 8 items of the feed (the rows are described in NOTE-03), ending on "See all {n} notifications" (or "See them all on their page" when all are shown), which goes there too.
   2. Escape, or a click outside, closes it.
   3. Following an item, or "See all", also closes it and goes there.
 - **You know it worked when:** the panel lists your latest notices.
@@ -1241,9 +1241,9 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
      - one line of detail, cut the same way, its quotation marks curly and every quotation it opens closed — a notice raised before details were written plainly, whose detail is a raw tool line ("adjust_setting: …", "try_again: …") with no technical line beside it, shows no detail in normal mode; technical mode shows that line;
      - a tag: "Verdict", "Approval", "Hire", "Budget", "Credits", "Overdraft", "App", "Security" or "Top-up request" (anything else "Update"), grey on every row; an urgent one not yet answered adds an amber "Needs you" beside it;
      - "Answered" (green) when what it asked is already answered — or "Closed" (grey) for an approval whose work ended before anyone answered it; such a row has no dot and no "Mark read", and its title is plain;
-     - "Also e-mailed" when it was;
+     - "Also e-mailed" when it was, after its time on the same line ("11:01 · Also e-mailed"), never on a line of its own;
      - in technical mode, the raw kind;
-     - "Mark read", a quiet button at the end of the tag line, when unread; where the page is wide (from about 960 px of page), the tags, the time and "Mark read" sit together at the end of the title's line, the time in one column on every row (a read row keeps the empty place of "Mark read");
+     - "Mark read", a quiet button at the end of the tag line, when unread; where the page is wide (from about 960 px of page), the tags, the time and "Mark read" sit together at the end of the title's line, the time in one column on every row (a read row keeps the empty place of "Mark read"); where it is wider still (from about 1,180 px), the title takes the row's width and the tags and the time are the line under it, with "Mark read" at its end;
      - when it came, at the end of the title's first line: how long ago under "Today", the time of day ("17:52") under "Yesterday" or a date, so a row never contradicts its group (in the bell's narrow list, how long ago, at the end of the tag line, before "Mark read");
      - the detail's figures written the console's way ("361 of 450 credits", "−402"), without the scope path the title already names.
   5. An aside "What you are told about" (on a phone a folded row, "Verdicts, approvals, hires, budgets, credits, apps and security") lists: "A verdict waiting for your call", "An approval the work is waiting on", "A hire proposed", "A budget at 80% and at its cap", "Credits at zero, halfway to the overdraft limit, and at it", "An app that stopped working", "A security review that found a problem", "For FrostAura’s operators: an Owner asking for a top-up". It adds: "Owners and Admins are told about what their grant covers; others see an empty feed."
