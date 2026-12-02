@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasMarkdown, plainMarkdown, withoutTryAgain } from "./runWords";
+import { gistOf, hasMarkdown, plainMarkdown, withoutTryAgain } from "./runWords";
 
 describe("a run's words (round four)", () => {
   it("takes Markdown's marks out and keeps its words (real-stack 54)", () => {
@@ -15,5 +15,13 @@ describe("a run's words (round four)", () => {
     );
     expect(withoutTryAgain("Club Reading List is built.")).toBe("Club Reading List is built.");
     expect(withoutTryAgain("Use “Try again”.")).toBe("Use “Try again”.");
+  });
+
+  it("says a plan's gist in whole sentences, never cut mid-word (desktop 6)", () => {
+    const detail = "Club Reading List is a new app. It will live in Learning as a new project of its own. A private reading list for the supper club, with members signing in. 3 parts, each built, then checked.";
+    const gist = gistOf(detail);
+    expect(gist).toBe("Club Reading List is a new app. It will live in Learning as a new project of its own.");
+    expect(gist.endsWith("…")).toBe(false);
+    expect(gistOf("One long sentence that is the whole of it")).toBe("One long sentence that is the whole of it");
   });
 });

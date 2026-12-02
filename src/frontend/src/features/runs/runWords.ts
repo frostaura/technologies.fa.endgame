@@ -31,3 +31,17 @@ export function withoutTryAgain(text: string): string {
   if (!kept) return text;
   return kept.replace(/;$/, ".");
 }
+
+/**
+ * The plan's announcement said in whole sentences: the first ones up to about two lines of the side column, never a sentence
+ * cut mid-word ("will live in Learning as a new…", desktop 6) — the rest is the plan itself, a press away.
+ */
+export function gistOf(detail: string, room = 130): string {
+  const sentences = detail.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)?.map((x) => x.trim()).filter(Boolean) ?? [detail];
+  let gist = sentences[0] ?? detail;
+  for (const next of sentences.slice(1)) {
+    if (gist.length + 1 + next.length > room) break;
+    gist = `${gist} ${next}`;
+  }
+  return gist;
+}

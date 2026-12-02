@@ -418,3 +418,33 @@ test("the red-line alert's words run the card's width, not a reading measure in 
   const words = await alert.locator("p").first().boundingBox();
   expect((words?.x ?? 0) + (words?.width ?? 0), "the words stop short of the card's edge").toBeGreaterThan((card?.x ?? 0) + (card?.width ?? 0) - 40);
 });
+
+// Round nine: typing at machine speed across the estimate's arrival and the demo's ticks loses no key (small 42). The box was
+// controlled, and React's write-back of its last committed value took a key away whenever one arrived before the previous key's
+// render had committed: one character lost in 5 of 5 runs.
+test.describe("New idea on a phone, typed fast", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+  test("keeps every key typed, and a pasted idea whole", async ({ page }) => {
+    // Not embedded: the demo strip and its clock run as a visitor sees them, which is where the keys were lost.
+    await page.goto(`${SUB}?scenario=quiet&persona=owner#/start`);
+    await page.waitForFunction(() => !!(window as unknown as { endgameDemo?: unknown }).endgameDemo);
+    await page.evaluate(() => (window as unknown as { endgameDemo: { settled: (ms: number) => Promise<void> } }).endgameDemo.settled(6000));
+    const box = page.getByLabel("The idea");
+    const text = "A shared booking sheet so members can reserve a table on club nights and see who is coming";
+    // Long enough to cross several of the demo's 100 ms ticks while it is typed, five times over.
+    const long = `${text}. ${text.toLowerCase()}, twice. ${text.toLowerCase()}, three times. ${text.toLowerCase()}, and a fourth.`;
+    for (let run = 0; run < 5; run++) {
+      await box.fill("");
+      await box.click();
+      await page.keyboard.type(long, { delay: 0 });
+      // Through the estimate's arrival: it asks 500 ms after the last key.
+      await expect(page.getByTestId("start-bar-state")).toContainText(/for research/, { timeout: 10_000 });
+      await expect(box).toHaveValue(long);
+      await page.keyboard.type(" every week", { delay: 0 });
+      await expect(box).toHaveValue(`${long} every week`);
+    }
+    await box.fill(text);
+    await page.waitForTimeout(800);
+    await expect(box).toHaveValue(text);
+  });
+});

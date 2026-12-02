@@ -125,6 +125,7 @@ export function StartView() {
 
   const toggle = (c: string) => setChosen((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]));
   const startFrom = (example: string) => {
+    if (ideaBox.current) ideaBox.current.value = example;
     setIdea(example);
     ideaBox.current?.focus();
   };
@@ -197,7 +198,11 @@ export function StartView() {
                   id={ids.idea}
                   required
                   rows={5}
-                  value={idea}
+                  // Uncontrolled: the box owns what is typed and the page only reads it. Controlled, React wrote its last
+                  // committed value back into the box after each key (restoring a controlled value), and when a key arrived
+                  // before the previous one's render had committed — a demo tick or a read landing mid-word — that write took
+                  // the previous key away: one character lost in 5 of 5 fast runs (small 42).
+                  defaultValue=""
                   onChange={(e) => setIdea(e.target.value)}
                   className="min-h-32 resize-y py-3 text-base leading-relaxed xl:min-h-60"
                 />

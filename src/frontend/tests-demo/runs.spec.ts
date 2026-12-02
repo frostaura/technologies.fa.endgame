@@ -249,13 +249,16 @@ for (const [width, height] of [[1512, 900], [1920, 1080], [2560, 1300]] as const
   });
 }
 
-test("a build waiting on its plan at 2560: the question and its answer side by side, one tone for waiting on you", async ({ page }) => {
+test("a build waiting on its plan at 2560: one column in the side column, its gist whole, one tone for waiting on you", async ({ page }) => {
   await open(page, "build-waiting-on-plan", 2560, 1300);
   const card = page.getByTestId("approval-card");
   const words = await card.getByText("Accept this plan?").boundingBox();
   const approve = await card.getByRole("button", { name: "Approve" }).boundingBox();
-  // The card heads the sticky column beside the steps (desktop 25): the answer still stands beside the question.
-  expect(words && approve && approve.x >= words.x + words.width, "Approve stands beside the question, not under it").toBe(true);
+  // The card heads the 32 rem sticky column beside the steps (desktop 25): two 220 px halves cut its gist and pushed Decline's
+  // confirmation out of the card (desktop 1, 6), so there the answer comes under the question.
+  expect(words && approve && approve.y >= words.y + words.height, "Approve stands under the question").toBe(true);
+  const gist = await page.getByTestId("approval-gist").textContent();
+  expect(gist?.trim().endsWith("…"), "the plan's gist is cut").toBe(false);
   // The run's tag and the card's say one thing in one tone (small 18).
   const tones = await page.locator("main").getByText(/^(Waiting for you|Needs you)$/).evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e.closest("[class*='bg-']") ?? e).backgroundColor))]);
   expect(tones).toHaveLength(1);
@@ -282,8 +285,34 @@ for (const width of [1280, 1920]) {
     const under = (box?.y ?? 0) - ((cancelAfter?.y ?? 0) + (cancelAfter?.height ?? 0));
     expect(under, "the confirmation is not directly under the controls").toBeGreaterThanOrEqual(0);
     expect(under).toBeLessThanOrEqual(24);
+    // Beside the request, never an empty band the page's width under the title (desktop 2): the request stays where it was.
     const request = await page.getByTestId("run-request").boundingBox();
-    expect((request?.y ?? 0), "the request is not under the confirmation").toBeGreaterThanOrEqual((box?.y ?? 0) + (box?.height ?? 0));
+    expect((request?.x ?? 0) + (request?.width ?? 0), "the confirmation is not beside the request").toBeLessThanOrEqual((box?.x ?? 0) + 1);
+    expect((box?.y ?? 0) - ((cancelAfter?.y ?? 0) + (cancelAfter?.height ?? 0)), "a band opens above the confirmation").toBeLessThanOrEqual(24);
+    const main = await page.getByRole("main").boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0), "the confirmation runs past the page column").toBeLessThanOrEqual((main?.x ?? 0) + (main?.width ?? 0));
+  });
+}
+
+// Round nine: Decline's confirmation stays inside the card that asked, with the pane docked and collapsed (desktop 1).
+for (const [width, height] of [
+  [1280, 800],
+  [1512, 900],
+  [1920, 1080],
+  [2560, 1300],
+] as const) {
+  test(`at ${width} Decline's confirmation stays inside its card and the page column`, async ({ page }) => {
+    await open(page, "build-waiting-on-plan", width, height);
+    const card = page.getByTestId("approval-card");
+    await card.getByRole("button", { name: "Decline", exact: true }).click();
+    const confirm = card.locator("[data-confirm]");
+    await expect(confirm).toBeVisible();
+    const [c, f, main] = [await card.boundingBox(), await confirm.boundingBox(), await page.getByRole("main").boundingBox()];
+    expect(f!.x + f!.width, "the confirmation leaves its card").toBeLessThanOrEqual(c!.x + c!.width + 1);
+    expect(f!.x, "the confirmation leaves its card").toBeGreaterThanOrEqual(c!.x - 1);
+    expect(f!.x + f!.width, "the confirmation slides under the pane").toBeLessThanOrEqual(main!.x + main!.width);
+    const cut = await confirm.evaluate((el) => [...el.querySelectorAll("p")].filter((p) => p.scrollWidth > p.clientWidth + 1).length);
+    expect(cut, "a sentence of the confirmation is cut").toBe(0);
   });
 }
 

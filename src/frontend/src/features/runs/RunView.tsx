@@ -240,8 +240,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       </div>
       </div>
     ) : null;
-  // The confirmation opens straight under the header's last row, which holds "Cancel", anchored to its right
-  // edge: the actions stay where they were, rather than wrapping to make room for the card.
+  // The confirmation opens under the row that holds "Cancel", anchored to its right edge and beside the request: the actions
+  // stay where they were, rather than wrapping to make room for the card.
   const cancelCard =
     !terminal && confirmCancel ? (
       <ConfirmCard
@@ -252,7 +252,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         busy={controlState.isLoading}
         onConfirm={() => void act("cancel")}
         onCancel={() => setConfirmCancel(false)}
-        className="order-3 max-sm:-order-1 page-medium:order-none"
+        className="order-3 max-sm:-order-1 page-medium:order-last page-medium:mt-0"
       />
     ) : null;
 
@@ -360,7 +360,10 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
           </div>
           {actions && <div data-run-controls="" className={cn("order-2 shrink-0 max-sm:-order-1", !terminal && "page-medium:order-none")}>{actions}</div>}
         </div>
-        {cancelCard}
+        {/* The request and Cancel's confirmation share a row from a page column of 48 rem: the card sits under Cancel, beside the
+            request, so asking never opens an empty band the width of the page under the title (desktop 2). Narrower, the row lets
+            go of its box and the card comes after the controls. */}
+        <div data-run-request-row="" className="contents page-medium:flex page-medium:flex-row page-medium:items-start page-medium:justify-between page-medium:gap-6">
         <div data-run-request="" className="order-1 flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
           {request && <Request text={curlyQuotes(request)} />}
           <p className="text-sm text-ink-muted">
@@ -380,6 +383,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
                 ))}
             </code>
           )}
+        </div>
+        {cancelCard}
         </div>
       </header>
 

@@ -514,3 +514,24 @@ test("the System page says what each part does, four across where the page has t
   const tops = new Set(await parts.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top))));
   expect(tops.size).toBe(2);
 });
+
+for (const [width, height] of [
+  [320, 640],
+  [375, 812],
+  [390, 844],
+] as const) {
+  for (const scenario of ["status-unhealthy", "status-no-services"]) {
+    test(`at ${width} the System headline keeps the card's width, its tag above it (small 37, real 38) — ${scenario}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, scenario, "/system");
+      const card = page.getByRole("region", { name: "Whether Endgame is working" });
+      const head = card.getByRole("heading", { level: 2 });
+      const tag = card.locator("[data-verdict-head] > :last-child");
+      const [c, h, t] = await Promise.all([card.boundingBox(), head.boundingBox(), tag.boundingBox()]);
+      expect(h!.width / c!.width, "the headline is squeezed beside its tag").toBeGreaterThanOrEqual(0.6);
+      expect(t!.y + t!.height, "the tag sits above the headline, never beside it").toBeLessThanOrEqual(h!.y + 1);
+      const lines = await head.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+      expect(lines, "the headline wraps to more than two lines").toBeLessThanOrEqual(2);
+    });
+  }
+}

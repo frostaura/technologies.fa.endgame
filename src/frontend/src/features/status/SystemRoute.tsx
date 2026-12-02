@@ -55,10 +55,14 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
   return (
     <>
       <section aria-label="Whether Endgame is working" data-state={working ? "healthy" : "unhealthy"} className={cn("flex flex-col gap-6 rounded-lg border bg-surface px-6 py-7 shadow-card max-sm:px-5 max-sm:py-5 sm:px-8", RISE, stagger(1))}>
-        {/* One row at every width: the words wrap beside the tag, never the tag dropped under them on a phone (real-stack 39). */}
-        <div data-verdict-head="" className="flex items-center gap-x-3">
+        {/* From `sm` the icon, the headline and the tag share one row; on a phone the tag goes above the headline, beside the icon,
+            as a run's and a verdict's do — a headline beside a tag that takes a third of the width wrapped to four lines of one
+            word each (small 37, real 38). */}
+        <div data-verdict-head="" className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {working ? <CheckCircle2 aria-hidden className="size-7 shrink-0 text-success" /> : <AlertTriangle aria-hidden className="size-7 shrink-0 text-attention-text" />}
-          <h2 className="min-w-0 text-balance font-display text-2xl font-semibold tracking-tight">{working ? "Everything is working" : total === 0 ? "Endgame could not list its parts" : "Part of Endgame is not answering"}</h2>
+          <h2 className="order-last min-w-0 basis-full text-balance font-display text-2xl font-semibold tracking-tight sm:order-none sm:flex-1 sm:basis-0">
+            {working ? "Everything is working" : total === 0 ? "Endgame could not list its parts" : "Part of Endgame is not answering"}
+          </h2>
           <Badge tone={working ? "good" : "bad"} className="shrink-0">
             {working ? "Healthy" : "Needs attention"}
           </Badge>
