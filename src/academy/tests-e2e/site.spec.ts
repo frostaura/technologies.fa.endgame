@@ -337,14 +337,24 @@ async function browseRowsFill(page: Page) {
   const widths = new Set(sections.flatMap((s) => s.rows.flat().map((c) => c.right - c.left)));
   // One card width everywhere (a pixel of rounding apart).
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
-  const columns = new Set(sections.flatMap((s) => s.rows.flat().map((c) => c.left - s.left)));
   const widest = Math.max(...sections.flatMap((s) => s.rows.map((r) => r.length)));
-  // Every card stands on one of the grid's columns, and every row starts at the grid's left edge.
+  const full = sections.flatMap((s) => s.rows.filter((r) => r.length === widest).map((r) => ({ s, r })));
+  const columns = new Set(full.flatMap(({ s, r }) => r.map((c) => c.left - s.left)));
+  // Every card of a full row stands on one of the grid's columns, and every full row starts at the grid's left edge.
   expect(columns.size).toBe(widest);
-  for (const s of sections) for (const row of s.rows) expect(row[0]?.left).toBe(s.left);
+  for (const { s, r } of full) expect(r[0]?.left).toBe(s.left);
+  // A short last row is centred under them, never a row ending in an empty slot (round eight, academy 9).
+  for (const s of sections) {
+    const last = s.rows[s.rows.length - 1] ?? [];
+    if (last.length === widest) continue;
+    const before = (last[0]?.left ?? 0) - s.left;
+    const after = s.right - (last[last.length - 1]?.right ?? 0);
+    expect(Math.abs(before - after)).toBeLessThanOrEqual(2);
+    expect(before).toBeGreaterThan(0);
+  }
 }
 
-test("Browse keeps one grid per width in every section (round seven, academy 25; round six: 26, 27)", async ({ browser }) => {
+test("Browse keeps one grid per width in every section, a short last row centred (round eight, academy 9; round seven, academy 25; round six: 26, 27)", async ({ browser }) => {
   for (const [w, h] of [[1512, 900], [2560, 1300], [1280, 800], [768, 1024]] as const) {
     const { page, close } = await at(browser, w, h);
     for (const address of ["./#/browse", "./#/operator/browse"]) {
@@ -425,11 +435,25 @@ test("the progress page's off buttons look lighter than the one that is on: a fa
 test("Learn's card and the path page name the same start (round six: 31; round seven: 18)", async ({ page }) => {
   await page.goto("./#/learn");
   const card = page.locator("main ol > li", { has: page.getByText("Core", { exact: true }) }).first();
-  // "Next: ID-08, after ID-01": the button on the path page opens the last id named, the one to learn first.
-  const named = (await card.locator("span.line-clamp-2 span").last().textContent())?.trim();
+  // "Next: ID-08 …" and "after ID-01": the button on the path page opens the flow to learn first, after which the path's own goes on.
+  const flowLine = card.getByTestId("next-flow");
+  const named = ((await flowLine.locator("[data-start-id]").count()) ? await flowLine.locator("[data-start-id]").textContent() : await flowLine.locator("[data-next-id]").textContent())?.trim();
   expect(named).toMatch(/^[A-Z]{2,5}-\d{2}$/);
   await page.goto("./#/path/Core");
   await expect(page.getByRole("link", { name: new RegExp(`^(Begin|Continue) with ${named}$`) })).toBeVisible();
+});
+
+test("a path's next flow is said one way on Learn, the closing page and your progress (round eight, academy 7)", async ({ page }) => {
+  const said: Record<string, string[]> = {};
+  for (const address of ["./#/learn", "./#/finish", "./#/progress"]) {
+    await page.goto(address);
+    said[address] = await page.getByTestId("next-flow").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+  }
+  expect(said["./#/learn"]?.length).toBe(4);
+  expect(said["./#/finish"]).toEqual(said["./#/learn"]);
+  expect(said["./#/progress"]).toEqual(said["./#/learn"]);
+  // Each names its own path's next flow, not one shared prerequisite for every path.
+  expect(new Set(said["./#/learn"]?.map((l) => l.match(/^Next: ([A-Z]+-\d+)/)?.[1])).size).toBe(4);
 });
 
 test("Learn's card feet and About's two columns start on one line (round six: 33, 34)", async ({ browser }) => {
@@ -557,7 +581,8 @@ test("a path starts with a “Learn first” it still lacks, never past it, and 
   // The Learn card names the path's own next flow and, after it, the prerequisite the button opens.
   await page.goto("./#/learn");
   const card = page.locator("main ol > li", { has: page.getByText("Core", { exact: true }) }).first();
-  await expect(card.locator("span.line-clamp-2")).toContainText(`${prerequisite.first}, after ${id}`);
+  await expect(card.getByTestId("next-flow").locator("[data-next-id]")).toHaveText(prerequisite.first ?? "");
+  await expect(card.getByTestId("next-flow").locator("[data-start-id]")).toHaveText(id);
   await close();
 });
 
@@ -592,6 +617,46 @@ test("a finished path's card says it in two whole lines, never a line broken int
   await close();
 });
 
+test("the cover's introduction and its paths leave no empty gutter between them on a wide screen (round eight, academy 4, 5)", async ({ browser }) => {
+  for (const [w, h] of [[1920, 1080], [2560, 1300]] as const) {
+    const { page, close } = await at(browser, w, h);
+    await page.goto("./");
+    const gap = await page.evaluate(() => {
+      const h1 = document.querySelector("main h1")?.closest("div");
+      const lead = h1?.querySelector("p");
+      const paths = [...document.querySelectorAll("main h2")].find((e) => e.textContent?.startsWith("Four paths"))?.parentElement;
+      return { gap: (paths?.getBoundingClientRect().left ?? 0) - (lead?.getBoundingClientRect().right ?? 0) };
+    });
+    expect(gap.gap, `at ${w}`).toBeLessThanOrEqual(140);
+    // "Not started" sits on its path's own line, beside the count, never at the row's far end.
+    const notStarted = await page.getByTestId("not-started").evaluateAll((els) => els.map((e) => {
+      const count = e.previousElementSibling?.getBoundingClientRect();
+      return Math.round(e.getBoundingClientRect().left - (count?.right ?? 0));
+    }));
+    expect(notStarted.length).toBe(4);
+    for (const d of notStarted) expect(d).toBeLessThanOrEqual(12);
+    await close();
+  }
+});
+
+test("on a phone the header's way back names its flow; Progress's lede is every page's; its tiles say what they count (round eight, academy 14, 35, 36)", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto("./");
+  await withProgress(page);
+  await expect(page.getByTestId("header-resume")).toContainText(/[A-Z]{2,5}-\d{2}/);
+  await context.close();
+  const { page: wide, close } = await at(browser, 1512, 900);
+  const lede = async (address: string) => {
+    await wide.goto(address);
+    return wide.locator("main h1").first().locator("xpath=../following-sibling::p[1]").evaluate((e) => getComputedStyle(e).fontSize);
+  };
+  expect(await lede("./#/browse")).toBe(await lede("./#/progress"));
+  await expect(wide.getByTestId("overall")).not.toContainText("Started");
+  await expect(wide.getByTestId("overall")).toContainText("In progress");
+  await close();
+});
+
 test("the share band is two cards that hold what they show, on the cover and the closing page (round seven, academy 20, 32, 33)", async ({ browser }) => {
   for (const [w, h] of [[1280, 800], [1920, 1080], [2560, 1300]] as const) {
     const { page, close } = await at(browser, w, h);
@@ -606,6 +671,18 @@ test("the share band is two cards that hold what they show, on the cover and the
         }),
       );
       expect(cards.length, `${address} ${w}`).toBe(2);
+      // The two cards are one shape (round eight, academy 3): an eyebrow, then a heading, from the card's top — never a lone line centred in a slab.
+      const shape = await page.getByTestId("share-band").locator(":scope > section").evaluateAll((els) =>
+        els.map((el) => {
+          const eyebrow = el.querySelector("p.uppercase");
+          return { eyebrow: !!eyebrow, heading: !!eyebrow?.nextElementSibling?.className.includes("font-display"), inset: Math.round((eyebrow?.getBoundingClientRect().top ?? 0) - el.getBoundingClientRect().top), width: Math.round(el.getBoundingClientRect().width) };
+        }),
+      );
+      for (const c of shape) expect(c, `${address} ${w}`).toMatchObject({ eyebrow: true, heading: true });
+      if (address === "./" || w < 1536) {
+        expect(Math.abs((shape[0]?.inset ?? 0) - (shape[1]?.inset ?? 0)), `${address} ${w}`).toBeLessThanOrEqual(24);
+        expect(Math.abs((shape[0]?.width ?? 0) - (shape[1]?.width ?? 0)), `${address} ${w}`).toBeLessThanOrEqual(1);
+      }
       // Side by side; the closing page sets the band beside its header on a very wide screen, its cards one over the other.
       if (address === "./" || w < 1536) expect(cards[0]?.top, `${address} ${w}`).toBe(cards[1]?.top);
       for (const c of cards) expect(c.used, `${address} ${w}`).toBeGreaterThan(0.5);

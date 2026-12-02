@@ -4,6 +4,7 @@ import { figures, operatorFlows, pathFlows, track } from "../lib/data.ts";
 import { LEVEL_BLURB } from "../lib/labels.ts";
 import { href } from "../lib/router.ts";
 import { catalogue, pathStart, progressStore, streakNow, useProgressSnapshot } from "../lib/progress.ts";
+import { NextFlow } from "../components/PathLinks.tsx";
 import { encode, toFile } from "../progress/model.ts";
 import { milestones, nextUp, overallNext, trackStats } from "../progress/derive.ts";
 import { count, shortDate } from "../lib/format.ts";
@@ -52,9 +53,8 @@ export function ProgressPage() {
 
   return (
     <Page>
-      <PageHeader eyebrow="Your progress" title="How far you have come">
-        <p className="mt-3 text-sm text-ink-muted" data-testid="privacy">Kept on this device only — there are no accounts, and nothing leaves it.</p>
-      </PageHeader>
+      {/* The lede at every page's one size (round eight, academy 14). */}
+      <PageHeader eyebrow="Your progress" title="How far you have come" lede={<span data-testid="privacy">Kept on this device only — there are no accounts, and nothing leaves it.</span>} />
       {!persistent && (
         <p className="mt-3 max-w-read rounded-md bg-attention-wash px-4 py-3 text-sm text-ink-body" role="note">
           This browser is not letting the academy keep anything, so your progress lasts only for this visit. Export it below to keep it.
@@ -85,7 +85,8 @@ export function ProgressPage() {
 
       <dl className="mt-4 grid grid-cols-3 gap-2 sm:gap-4" data-testid="overall">
         <Stat label="Flows done" figure={done} of={total} note={`On the ${figures.paths} paths`} ring={<ProgressRing done={done} total={total} label={`${done} of ${total} client flows done`} />} />
-        <Stat label="Started" figure={started} note={started ? "Each picks up where you left it." : "Flows you open appear here."} />
+        {/* Flows opened and not yet done: a flow finished leaves this count for "Flows done" (round eight, academy 36: "Started 0" beside ten flows done). */}
+        <Stat label="In progress" figure={started} note={started ? "Opened, not yet done: each picks up where you left it." : "A flow you open and leave unfinished waits here."} />
         <Stat
           label="Days in a row"
           figure={days}
@@ -141,7 +142,8 @@ function PathProgress({ level }: { level: Level }) {
   const t = track(level);
   if (!t) return null;
   const s = trackStats(progress, t);
-  const next = pathStart(progress, t)?.flow;
+  const start = pathStart(progress, t);
+  const next = start?.flow;
   return (
     <li className={`${ui.card} flex flex-col p-5`}>
       <div className="flex items-center gap-4">
@@ -158,10 +160,14 @@ function PathProgress({ level }: { level: Level }) {
         <div className="h-full rounded-full bg-success" style={{ width: `${s.total && s.done ? Math.max(4, (100 * s.done) / s.total) : 0}%` }} />
       </div>
       <p className="mt-3 flex-1 text-sm text-ink-muted">{LEVEL_BLURB[level]}</p>
-      {next ? (
-        <a href={href(`/flow/${next.id}`)} className="mt-4 inline-flex min-h-touch items-center text-sm font-semibold text-primary-link">
-          Next up: {next.id} <span aria-hidden="true" className="ml-1">→</span>
-        </a>
+      {start && next ? (
+        // The path's next flow said as Learn and the closing page say it (`NextFlow`), then the way in, worded as the path page's button.
+        <div className="mt-4 text-sm">
+          <NextFlow start={start} />
+          <a href={href(`/flow/${next.id}`)} className="-mb-2 inline-flex min-h-touch items-center font-semibold text-primary-link">
+            {s.done ? "Continue" : "Begin"} with {next.id} <span aria-hidden="true" className="ml-1">→</span>
+          </a>
+        </div>
       ) : (
         // Two lines, never a row that wraps into two ragged columns (round seven, academy 30): what it is, then when.
         <div className="mt-4 flex min-h-touch flex-col justify-center" data-testid="path-complete">

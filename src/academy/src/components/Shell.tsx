@@ -87,12 +87,13 @@ export function Shell({ children, operator = false, player = false }: { children
                 {nav.map((n) => (
                   <li key={n.to}>
                     <a href={href(n.to)} onClick={() => setMenu(null)} aria-current={n.on ? "page" : undefined} className={`flex min-h-touch items-center rounded-md border px-4 py-3 text-base font-medium ${n.on ? "border-primary bg-primary-tint text-primary-link" : "text-ink"}`}>
-                      {n.label === "Progress" ? "Your progress" : n.label}
+                      {n.label}
                     </a>
                   </li>
                 ))}
               </ul>
-              <ul className="mt-4 space-y-1 text-sm">
+              {/* The rest as rows of one list, a hairline between each, under the four places (round eight, academy 28). */}
+              <ul className="mt-4 divide-y border-y text-sm">
                 <li><a className="flex min-h-touch items-center text-ink-body" href={href("/about")} onClick={() => setMenu(null)}>About this academy</a></li>
                 <li><a className="flex min-h-touch items-center text-ink-body" href={href("/finish")} onClick={() => setMenu(null)}>Share it (QR code)</a></li>
                 {PDFS && <li><a className="flex min-h-touch items-center text-ink-body" href="./academy.pdf" download>Download the academy (PDF)</a></li>}
@@ -151,8 +152,9 @@ function ResumePill() {
       data-testid="header-resume"
     >
       <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg>
-      <span>{next ? "Next up" : "Resume"}</span>
-      <span className="hidden tabular-nums lg:inline">{next ? next.id : f.id}</span>
+      {/* Where it goes, at every width: on a phone "Next" and the flow's id, never a bare "Next up" with no destination (round eight, academy 35). */}
+      <span><span className="lg:hidden">{next ? "Next" : "Resume"}</span><span className="hidden lg:inline">{next ? "Next up" : "Resume"}</span></span>
+      <span className="tabular-nums">{next ? next.id : f.id}</span>
     </a>
   );
 }

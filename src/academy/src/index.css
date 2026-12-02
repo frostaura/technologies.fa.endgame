@@ -135,20 +135,28 @@
 
 /*
  * Browse's choice cards: one grid per width for every section of a page (`--cols`; round seven,
- * academy 25), so a card is the same width wherever it sits; a short last row keeps its cards at that
- * width rather than stretching them into wider, emptier ones.
+ * academy 25), so a card is the same width wherever it sits. Each card spans two of twice as many
+ * tracks, so a short last row is centred under the rows above it (`--lead-<tier>`, set on that row's
+ * first card by `choiceLead` in Browse.tsx) — never a row ending in an empty slot (round eight,
+ * academy 9), and never its cards stretched wider than their siblings.
  */
 @layer components {
   .choice-grid {
     --cols: 1;
     display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-columns: repeat(calc(var(--cols) * 2), minmax(0, 1fr));
     gap: theme("spacing.3");
+  }
+  .choice-grid > * {
+    grid-column: span 2;
   }
   @screen sm {
     .choice-grid {
       --cols: 2;
       gap: theme("spacing.4");
+    }
+    .choice-grid > [style*="--lead-sm"] {
+      grid-column: var(--lead-sm) / span 2;
     }
   }
   @screen lg {
@@ -158,10 +166,23 @@
     .choice-grid-4 {
       --cols: 4;
     }
+    /* A wider tier's rows are its own: the lead a narrower tier set is undone (as specific as it, and later). */
+    .choice-grid > [style] {
+      grid-column: span 2;
+    }
+    .choice-grid > [style*="--lead-lg"] {
+      grid-column: var(--lead-lg) / span 2;
+    }
   }
   @screen 2xl {
     .choice-grid-5 {
       --cols: 5;
+    }
+    .choice-grid-5 > [style] {
+      grid-column: span 2;
+    }
+    .choice-grid-5 > [style*="--lead-2xl"] {
+      grid-column: var(--lead-2xl) / span 2;
     }
   }
 }

@@ -45,8 +45,9 @@ export function ShareCard({ className = "", size = "sm" }: { className?: string;
 
 /**
  * The academy to hand on and to keep, as a band across the page: the share card and, beside it from a
- * laptop up, the downloads in a card of their own taking the rest of the row — two cards that each hold
- * what they show (the downloads' words and links side by side once there is room), never one
+ * laptop up, the downloads in a card of their own, the two of one width and one shape (an anchor, an
+ * eyebrow, a heading, words and their actions: round eight, academy 3) — two cards that each hold
+ * what they show, never one
  * (`stackWide`: one over the other on a very wide screen, for a page that sets the band beside its header)
  * wide card with a dead band between its parts (round seven, academy 20 and 32).
  */
@@ -55,7 +56,7 @@ export function ShareBand({ children, size = "sm", className = "", stackWide = f
   return (
     <div className={`grid gap-4 lg:grid-cols-share ${stackWide ? "2xl:grid-cols-1" : ""} ${className}`} data-testid="share-band">
       <ShareCard size={size} />
-      <section aria-label="Read it offline" className={`${ui.card} flex min-w-0 flex-col justify-center p-5 sm:p-6`}>{children}</section>
+      <section aria-label="Read it offline" className={`${ui.card} min-w-0 p-5 sm:p-6`}>{children}</section>
     </div>
   );
 }

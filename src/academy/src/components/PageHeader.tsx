@@ -46,7 +46,8 @@ export function PageHeader({ crumbs, eyebrow, tag, title, lede, meta, children, 
         <h1 className="min-w-0 wrap-balance font-display text-title-sm font-bold text-ink sm:text-title">{title}</h1>
         {tag && <Tag>{tag}</Tag>}
       </div>
-      {lede && <p className="mt-4 max-w-read wrap-balance text-lead-sm text-ink-body sm:text-lead">{lede}</p>}
+      {/* Lines run to the reading measure (never balanced into two short halves: round eight, academy 8); only a lone last word is avoided. */}
+      {lede && <p className="mt-4 max-w-read text-pretty text-lead-sm text-ink-body sm:text-lead">{lede}</p>}
       {meta && <p className="mt-3 text-sm font-medium tabular-nums text-ink-muted">{meta}</p>}
       {children}
     </div>

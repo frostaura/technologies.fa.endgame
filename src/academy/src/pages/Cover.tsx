@@ -8,7 +8,7 @@ import { overallNext, trackStats } from "../progress/derive.ts";
 import { plain, sentence } from "../content/text.ts";
 import { ShareBand } from "../components/ShareCard.tsx";
 import { ResumeCard } from "../components/ResumeCard.tsx";
-import { NextIds } from "../components/PathLinks.tsx";
+import { NextFlow } from "../components/PathLinks.tsx";
 import { Medal, ProgressRing } from "../components/ProgressMarks.tsx";
 import { ui } from "../components/ui.ts";
 import { useMedia } from "../lib/media.ts";
@@ -30,16 +30,37 @@ export function PdfLinks({ className = "" }: { className?: string }) {
   );
 }
 
-/** The downloads as a block of a card: what they are, then the two links. */
+/** A page of the PDF, drawn small: the anchor of the downloads' card, in the QR code's place on the share card beside it. */
+function DocTile({ className = "" }: { className?: string }) {
+  return (
+    <div className={`shrink-0 rounded-md border bg-surface p-2 ${className}`} aria-hidden="true" data-testid="doc-tile">
+      <svg viewBox="0 0 40 40" className="block h-auto w-qr-sm">
+        <path d="M10 4h15l7 7v25H10z" className="fill-ground stroke-border-strong" strokeWidth="1" strokeLinejoin="round" />
+        <path d="M25 4v7h7" className="fill-none stroke-border-strong" strokeWidth="1" strokeLinejoin="round" />
+        <rect x="13" y="8" width="9" height="2" rx="1" className="fill-primary" />
+        <rect x="13" y="14" width="16" height="9" rx="1.5" className="fill-primary-tint stroke-primary-line" strokeWidth="0.75" />
+        <rect x="13" y="26" width="16" height="1.5" rx="0.75" className="fill-border-strong" />
+        <rect x="13" y="29.5" width="12" height="1.5" rx="0.75" className="fill-border-strong" />
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * The downloads as a card's content, set as the share card beside it is (round eight, academy 3): its anchor where the QR
+ * code stands, then an eyebrow, a heading, what they are and the two links, from the card's top — never a lone label
+ * centred in an empty slab.
+ */
 export function Downloads() {
   return (
-    // Once the card is wide, its words and its two links side by side: never a card with a band of nothing at its end.
-    <div className="2xl:flex 2xl:items-center 2xl:justify-between 2xl:gap-8" data-testid="downloads">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-ink">Read it offline</p>
-        <p className="mt-1 max-w-read text-sm text-ink-muted">Every flow, step by step, as a document to keep. The operator handbook is for FrostAura alone.</p>
+    <div className="flex flex-wrap items-center gap-5" data-testid="downloads">
+      <DocTile className="hidden mouse:block" />
+      <div className="min-w-0 flex-1 basis-56">
+        <p className={`${ui.eyebrow} text-primary`}>Read it offline</p>
+        <p className="mt-1.5 wrap-balance font-display text-lg font-semibold text-ink">Every flow as a document to keep</p>
+        <p className="mt-2 max-w-read text-sm text-ink-muted">Each step with its picture, ready to print. The operator handbook is for FrostAura alone.</p>
+        <PdfLinks className="mt-4" />
       </div>
-      <PdfLinks className="mt-3 2xl:mt-0 2xl:shrink-0" />
     </div>
   );
 }
@@ -76,8 +97,8 @@ export function Cover() {
     // On a phone the paths come straight after the introduction, in the first screen.
     <>
     <section className={`${ui.container} grid gap-10 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-16`}>
-      {/* From a laptop up the two columns share the width evenly, and the introduction sits centred against the paths: neither column stops short with a band of nothing under it. */}
-      <div className="min-w-0 animate-rise lg:col-span-7 lg:self-center xl:col-span-6">
+      {/* From a laptop up the introduction sits centred against the paths: neither column stops short with a band of nothing under it. */}
+      <div className="min-w-0 animate-rise lg:col-span-7 lg:self-center xl:col-span-5 4xl:col-span-4">
         <h1 className="wrap-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 4xl:text-cover">The Endgame Academy</h1>
         <p className="mt-4 max-w-read text-pretty text-lead-sm text-ink-body sm:mt-5 sm:text-lead">
           Every flow in Endgame, taught step by step beside a live copy of the console, so you watch the product change and then try it yourself.
@@ -89,7 +110,8 @@ export function Cover() {
         </div>
         {wide && <Figures className="mt-10 max-w-read" />}
       </div>
-      <div className="min-w-0 lg:col-span-5 lg:col-start-8 xl:col-span-6 xl:col-start-7">
+      {/* From 1,280 the introduction keeps its reading measure in five twelfths and the paths take the rest: never a band of nothing between them (round eight, academy 4). */}
+      <div className="min-w-0 lg:col-span-5 lg:col-start-8 xl:col-span-7 xl:col-start-6 4xl:col-span-8 4xl:col-start-5">
         <h2 className="font-display text-xl font-semibold text-ink">Four paths, in order</h2>
         <p className="mt-1 text-sm text-ink-muted">Each puts every “learn first” ahead of the flow that needs it.</p>
         <PathRows className="mt-4" />
@@ -132,7 +154,7 @@ function StartHere() {
                 <span className="font-semibold tabular-nums">{from + i + 1}</span>
                 <span className={ui.id}>{f.id}</span>
               </span>
-              <span className="mt-2 font-display text-lg font-semibold text-ink group-hover:text-primary-link">{f.title}</span>
+              <span className="mt-2 wrap-balance font-display text-lg font-semibold text-ink group-hover:text-primary-link">{f.title}</span>
               <span className="mt-1.5 line-clamp-3 text-sm text-ink-muted">{f.whatYouLearn ? sentence(plain(f.whatYouLearn)) : ""}</span>
             </a>
           </li>
@@ -157,14 +179,16 @@ function PathRows({ className = "" }: { className?: string }) {
             <a href={href(`/path/${level}`)} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0">
               <span className="w-6 shrink-0 self-start pt-1 text-sm font-semibold tabular-nums text-ink-muted">0{i + 1}</span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-baseline gap-2">
+                {/* How far along it is sits beside its count, on the path's own line: never a word parked at the row's far end (round eight, academy 5). */}
+                <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-display text-lg font-semibold text-ink group-hover:text-primary-link">{level}</span>
                   <span className="text-xs tabular-nums text-ink-muted">{t.flows.length} flows</span>
+                  {!s.done && <span className="text-xs text-ink-muted" data-testid="not-started">· Not started</span>}
                 </span>
                 <span className="mt-0.5 block text-pretty text-sm text-ink-muted">{LEVEL_BLURB[level]}</span>
               </span>
-              {/* Nothing done yet reads as words beside the row, never an empty ring that looks like a spinner (round seven, academy 21). */}
-              {s.done ? <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} /> : <span className="shrink-0 whitespace-nowrap text-xs font-medium text-ink-muted" data-testid="not-started">Not started</span>}
+              {/* Nothing done yet draws no ring, never an empty one that looks like a spinner (round seven, academy 21). */}
+              {s.done > 0 && <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} />}
             </a>
           </li>
         );
@@ -211,12 +235,12 @@ export function PathCards() {
                 {more(10) > 0 && more(10) !== more(6) && <li className="hidden pl-16 text-xs text-ink-muted taller:block">and {more(10)} more</li>}
               </ul>
               {/* The foot starts on one line across the row (its rule level with its siblings'), and "Next" never runs past two lines. */}
-              {/* "Next" keeps room for its two lines on every card, so the ring and the words sit at one height across the row however the titles wrap. */}
+              {/* "Next" keeps room for its lines on every card (`NextFlow`), so the ring and the words sit at one height across the row however the titles wrap. */}
               <span className="mt-5 flex items-start gap-3 self-start border-t pt-4">
                 <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} />
                 <span className="min-w-0 text-sm">
                   <span className="block font-semibold tabular-nums text-ink">{s.done} of {s.total} done</span>
-                  <span className="line-clamp-2 min-h-8 text-xs text-ink-muted">{s.complete ? "Path complete" : start ? <><NextIds start={start} />{start.then ? "" : ` ${start.flow.title}`}</> : ""}</span>
+                  {s.complete || !start ? <span className="block min-h-14 text-ink-muted">Path complete</span> : <NextFlow start={start} />}
                 </span>
               </span>
             </a>

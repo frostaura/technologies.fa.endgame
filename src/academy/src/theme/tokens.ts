@@ -132,8 +132,8 @@ export const academy = {
     "cards-sm": "repeat(auto-fill, minmax(13rem, 1fr))",
     /** The two PDF downloads: side by side, one width, where both fit whole; else stacked. Never a label wider than its pill. */
     pdfs: "repeat(auto-fit, minmax(13.5rem, 1fr))",
-    /** The share band on a wide screen: the share card as wide as what it holds, the downloads' card taking the rest. */
-    share: "auto minmax(0, 1fr)",
+    /** The share band on a wide screen: the share card and the downloads' card, one width each (round eight, academy 3). */
+    share: "repeat(2, minmax(0, 1fr))",
     /** A grid of flow ids: every cell one width, so the ids line up in columns. */
     ids: "repeat(auto-fill, minmax(5.5rem, 1fr))",
     /** A reading column beside a column that takes the rest (About). */
