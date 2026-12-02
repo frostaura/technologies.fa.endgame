@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { useDeviceRequest } from "./device";
-import { getSession, getWorld, goto, onHostChange, reset } from "./host";
+import { getSession, getStore, getWorld, goto, onHostChange, reset } from "./host";
 import { clock, onClock, setClock } from "./server/engine";
 import { PERSONAS, SCENARIOS } from "./world/scenarios";
 import { INVITATION_CODE } from "./world/default";
@@ -76,6 +76,14 @@ export function DemoStrip() {
   const shown = [...PERSONAS.values()].find((p) => p.userId !== null && p.userId === signedIn)?.name ?? (signedIn ? session.persona : PERSONAS.get(session.persona)?.userId ? "signed-out" : session.persona);
   const { playing, speed } = useClock();
   const [sheet, setSheet] = useState(false);
+  // A fresh world (a reset, from here or the academy's bridge; a new scenario or persona) closes the sheet: what it stood
+  // over is gone, and a sheet left open over the new world held every press on the page (the controls sweep).
+  const world = getStore();
+  const [shownFor, setShownFor] = useState(world);
+  if (shownFor !== world) {
+    setShownFor(world);
+    if (sheet) setSheet(false);
+  }
   const togglePlay = () => setClock({ playing: !clock.playing });
   const nextSpeed = () => setClock({ speed: speed >= 8 ? 1 : speed * 2 });
   const persona = PERSONAS.get(shown)?.title ?? shown;
