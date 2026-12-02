@@ -76,5 +76,12 @@ public sealed class RecurringRoleFiguresTests(PostgresServer postgres) : IAsyncL
         Assert.Equal(times, panel["contractors"]!.GetValue<int>());
         Assert.Equal(CreditText.Figure(panel["costCredits"]!.GetValue<decimal>()), credits);
         Assert.Equal($"Hire a {Role}?", need["title"]!.GetValue<string>());
+
+        // Real-stack review 8, #3: the notice raised with the proposal said "8 … briefed" while Home said "briefed 12 times".
+        // Raised when the proposal was (after PromotionThreshold briefings), it reads the same figures as Home now.
+        var notice = (await ControlPlaneApp.Ok(owner.GetAsync("/api/notifications")))["notifications"]!.AsArray()
+            .Single(n => n!["kind"]!.GetValue<string>() == "hire" && n["subject"]?["id"]?.GetValue<string>() == hire["id"]!.GetValue<string>())!;
+        Assert.Equal((times, credits), Figures(notice["detail"]!.GetValue<string>()));
+        Assert.Equal(need["detail"]!.GetValue<string>(), notice["detail"]!.GetValue<string>());
     }
 }
