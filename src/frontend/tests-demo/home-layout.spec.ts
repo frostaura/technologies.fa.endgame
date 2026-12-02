@@ -549,8 +549,9 @@ for (const [width, height] of [
       const head = card.getByRole("heading", { level: 2 });
       const tag = card.locator("[data-verdict-head] > :last-child");
       const [c, h, t] = await Promise.all([card.boundingBox(), head.boundingBox(), tag.boundingBox()]);
-      expect(h!.width / c!.width, "the headline is squeezed beside its tag").toBeGreaterThanOrEqual(0.6);
-      expect(t!.y + t!.height, "the tag sits above the headline, never beside it").toBeLessThanOrEqual(h!.y + 1);
+      if (!c || !h || !t) throw new Error("the System card is not drawn");
+      expect(h.width / c.width, "the headline is squeezed beside its tag").toBeGreaterThanOrEqual(0.6);
+      expect(t.y + t.height, "the tag sits above the headline, never beside it").toBeLessThanOrEqual(h.y + 1);
       const lines = await head.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
       expect(lines, "the headline wraps to more than two lines").toBeLessThanOrEqual(2);
     });

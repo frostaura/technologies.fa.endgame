@@ -308,9 +308,10 @@ for (const [width, height] of [
     const confirm = card.locator("[data-confirm]");
     await expect(confirm).toBeVisible();
     const [c, f, main] = [await card.boundingBox(), await confirm.boundingBox(), await page.getByRole("main").boundingBox()];
-    expect(f!.x + f!.width, "the confirmation leaves its card").toBeLessThanOrEqual(c!.x + c!.width + 1);
-    expect(f!.x, "the confirmation leaves its card").toBeGreaterThanOrEqual(c!.x - 1);
-    expect(f!.x + f!.width, "the confirmation slides under the pane").toBeLessThanOrEqual(main!.x + main!.width);
+    if (!c || !f || !main) throw new Error("the card, its confirmation or the page column is not drawn");
+    expect(f.x + f.width, "the confirmation leaves its card").toBeLessThanOrEqual(c.x + c.width + 1);
+    expect(f.x, "the confirmation leaves its card").toBeGreaterThanOrEqual(c.x - 1);
+    expect(f.x + f.width, "the confirmation slides under the pane").toBeLessThanOrEqual(main.x + main.width);
     const cut = await confirm.evaluate((el) => [...el.querySelectorAll("p")].filter((p) => p.scrollWidth > p.clientWidth + 1).length);
     expect(cut, "a sentence of the confirmation is cut").toBe(0);
   });

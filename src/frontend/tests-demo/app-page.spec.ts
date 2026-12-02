@@ -397,5 +397,6 @@ test("an app being built shows its build's progress and Watch the work, as home 
   await expect(note).toContainText(/step \d of 6/);
   await expect(note.getByRole("link", { name: "Watch the work" })).toHaveAttribute("href", /\/runs\//);
   const [box, line] = [await note.boundingBox(), await note.locator("span").last().boundingBox()];
-  expect(line!.width / box!.width, "the note's words are squeezed").toBeGreaterThan(0.6);
+  if (!box || !line) throw new Error("the note is not drawn");
+  expect(line.width / box.width, "the note's words are squeezed").toBeGreaterThan(0.6);
 });
