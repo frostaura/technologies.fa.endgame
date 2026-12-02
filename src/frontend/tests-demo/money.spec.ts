@@ -431,7 +431,10 @@ test.describe("round four", () => {
     const title = await row.getByRole("link").first().boundingBox();
     const mark = await row.getByRole("button", { name: "Mark read" }).boundingBox();
     expect(Math.abs((mark?.y ?? 0) - (title?.y ?? 0))).toBeLessThanOrEqual(12);
-    expect(title?.width ?? 9999).toBeLessThanOrEqual(740);
+    // Round eight: where the page column is this wide, the title takes the row and "Mark read" ends at its edge, never 780 px
+    // short of its card (desktop 7).
+    const edge = await row.boundingBox();
+    expect((edge?.x ?? 0) + (edge?.width ?? 0) - ((mark?.x ?? 0) + (mark?.width ?? 0)), "Mark read stops short of the row").toBeLessThan(48);
   });
 
   test("God mode: no figure's caption is cut, and a phone's card actions are a grid (console-desktop 38, console-small 46)", async ({ page }) => {
