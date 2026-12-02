@@ -279,17 +279,14 @@ function TreePlaces({ here, onDone }: { here?: string; onDone: () => void }) {
   const org = tree.data?.organisation;
   if (!org || !tree.data || tree.data.divisions.length === 0) return null;
   const home = active.entered ? paths.homeOf(org.slug) : paths.home();
-  const choose = (scope: string, kind: "division" | "project", trail: string[]) => () => {
-    dispatch(selected({ scope, kind, trail }));
-    navigate(home);
-  };
+  const choose = (scope: string, kind: "division" | "project", trail: string[]) => () => void dispatch(selected({ scope, kind, trail }));
   const rows: { key: string; label: string; depth: number; crumb: Crumb }[] = [];
   for (const d of tree.data.divisions) {
     const dScope = `${org.slug}/${d.slug}`;
-    rows.push({ key: dScope, label: d.name, depth: 0, crumb: { label: d.name, onSelect: choose(dScope, "division", [org.name, d.name]) } });
+    rows.push({ key: dScope, label: d.name, depth: 0, crumb: { label: d.name, href: home, onSelect: choose(dScope, "division", [org.name, d.name]) } });
     for (const p of d.projects) {
       const pScope = `${dScope}/${p.slug}`;
-      rows.push({ key: pScope, label: p.name, depth: 1, crumb: { label: p.name, onSelect: choose(pScope, "project", [org.name, d.name, p.name]) } });
+      rows.push({ key: pScope, label: p.name, depth: 1, crumb: { label: p.name, href: home, onSelect: choose(pScope, "project", [org.name, d.name, p.name]) } });
       for (const a of p.apps) if (a.name !== p.name) rows.push({ key: `${pScope}/${a.slug}`, label: a.name, depth: 2, crumb: { label: a.name, href: paths.app(a.id) } });
     }
   }
@@ -311,7 +308,7 @@ function TreePlaces({ here, onDone }: { here?: string; onDone: () => void }) {
 }
 
 function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; className: string; label?: string; onDone?: () => void; children: ReactNode }) {
-  if (crumb.onSelect)
+  if (crumb.onSelect && !crumb.href)
     return (
       <button
         type="button"
@@ -326,7 +323,15 @@ function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; cla
       </button>
     );
   return (
-    <Link href={crumb.href ?? paths.home()} aria-label={label} className={className} onClick={onDone}>
+    <Link
+      href={crumb.href ?? paths.home()}
+      aria-label={label}
+      className={className}
+      onClick={() => {
+        crumb.onSelect?.();
+        onDone?.();
+      }}
+    >
       {children}
     </Link>
   );

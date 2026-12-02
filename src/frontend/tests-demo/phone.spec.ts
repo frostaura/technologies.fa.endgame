@@ -623,13 +623,14 @@ test.describe("round nine: where you are, on a phone", () => {
     await page.locator("header").getByRole("button", { name: /^Where you are/ }).click();
     const sheet = page.getByRole("dialog", { name: "Where you are" });
     const tree = sheet.getByRole("navigation", { name: /^Everywhere in / });
-    await expect(tree.getByRole("button", { name: "Technologies" })).toBeVisible();
-    await expect(tree.getByRole("button", { name: "Court booking" })).toBeVisible();
+    await expect(tree.getByRole("link", { name: "Technologies" })).toBeVisible();
+    await expect(tree.getByRole("link", { name: "Court booking" })).toBeVisible();
     // One row style: dark words, never the link colour on one page and ink on another.
     const colours = await sheet.locator("nav button, nav a").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).color))]);
     expect(colours).toHaveLength(1);
-    await tree.getByRole("button", { name: "Court booking" }).click();
-    await expect(page.locator("header")).toContainText("Court booking");
+    await tree.getByRole("link", { name: "Court booking" }).click();
+    // The org chart, with the project chosen: the header's trail now ends at it.
+    await expect(page.getByRole("banner").getByRole("button", { name: /^Where you are: .*Court booking$/ })).toBeVisible();
   });
 
   test("the bar marks Home for a page about a place in the tree, More for the organisation-wide page", async ({ page }) => {

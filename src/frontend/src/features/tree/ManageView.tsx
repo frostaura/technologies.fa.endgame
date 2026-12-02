@@ -22,6 +22,7 @@ import { AppShell } from "../shell/AppShell";
 import { ContextPanel } from "./ContextPanel";
 import { ArchiveNode, CreateChild, DeleteNode, RenameNode } from "./NodeControls";
 import { LEVEL_NAME, childLevel, flatten, may, nodeAt, whoMay, type ManagedNode } from "./treeManage";
+import { appHolds } from "../apps/appModel";
 
 /**
  * The outline's levels, 24 px apart (console-desktop 12): each row's padding, and the guide drawn under each ancestor's
@@ -289,7 +290,7 @@ function NodePanel({
                 <p className="text-sm text-ink-muted">{capital(whoMay("archive", node.level))} archives {article(node.level)} {node.level}.</p>
               )}
               {may("delete", node.level, role) ? (
-                <DeleteNode
+                <ManagedDelete
                   level={managed}
                   id={node.id}
                   name={node.name}
@@ -334,3 +335,14 @@ const SUB = "font-display text-base font-semibold";
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const article = (word: string) => (word === "app" || word === "organisation" ? "an" : "a");
 const plural = (level: ManagedLevel) => `${level}s`;
+
+/**
+ * Delete, as Manage offers it: for an app, the same rule and words as the app's own page — the control plane's `deletable`
+ * and what the app holds (`appHolds`) — so the two pages never disagree on whether it can go (console-small 8 #19,
+ * real-stack 8 #34). Other levels go by what they hold here until the tree carries `deletable` for them too.
+ */
+function ManagedDelete(props: { level: ManagedLevel; id: string; name: string; tree: TreeArg; holds: string | null; onDeleted: () => void }) {
+  const app = useGetAppQuery(props.id, { skip: props.level !== "app" });
+  const holds = props.level === "app" ? (app.data ? appHolds(app.data) : "its work and credit history") : props.holds;
+  return <DeleteNode {...props} holds={holds} />;
+}

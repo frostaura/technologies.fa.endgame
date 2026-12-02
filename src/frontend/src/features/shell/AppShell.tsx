@@ -182,12 +182,8 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   const toPlace = (_: string, place: Place): Pick<Crumb, "href" | "onSelect"> =>
     place.level === "app" && place.appId
       ? { href: paths.app(place.appId) }
-      : {
-          onSelect: () => {
-            dispatch(selected({ scope: place.path, kind: place.level, trail: place.names }));
-            navigate(home);
-          },
-        };
+      : // A link to the org chart (a real address: opened in a new tab it still lands there), choosing the level as it goes.
+        { href: home, onSelect: () => void dispatch(selected({ scope: place.path, kind: place.level, trail: place.names })) };
   const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, toPlace), crumbs) : crumbs;
   const trail = normaliseCrumbs(given, orgCrumb);
   const pageTrail = normaliseCrumbs(given, orgCrumb, true);
@@ -518,12 +514,12 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
               )}
             >
               {i > 0 && <span aria-hidden className={cn("shrink-0 text-ink-muted", i === firstShownOnPhone && "hidden sm:inline")}>/</span>}
-              {crumb.onSelect && !last ? (
+              {crumb.onSelect && !crumb.href && !last ? (
                 <button type="button" onClick={crumb.onSelect} className="min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover touch:min-h-touch touch:leading-touch">
                   {label}
                 </button>
               ) : crumb.href && !last ? (
-                <Link href={crumb.href} className="min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover touch:min-h-touch touch:leading-touch">
+                <Link href={crumb.href} onClick={crumb.onSelect} className="min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover touch:min-h-touch touch:leading-touch">
                   {label}
                 </Link>
               ) : last ? (

@@ -137,9 +137,8 @@ const COLUMNS: Record<"member" | "invitation", Column[]> = {
     { key: "person", header: "Person", kind: "grow" },
     { key: "role", header: "Role", kind: "text", track: ROLE },
     { key: "where", header: "Set at", kind: "text", track: WHERE },
-    // The invitation's state is a sentence: it takes the room an empty action column would leave (console-desktop 8 #21).
-    { key: "since", header: "Their invitation", kind: "date", track: "minmax(7.5rem, 2fr)" },
-    { key: "action", header: "Action", kind: "action", hideHeader: true, track: "auto" },
+    { key: "since", header: "Their invitation", kind: "date", track: SINCE },
+    { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
   ],
 };
 
@@ -263,6 +262,7 @@ function MemberRow({
       </span>
     );
 
+  const actionShown = variant === "invitation" ? editable && !inherited && !renewed : true;
   return (
     <TableRow
       data-member={member.email}
@@ -318,10 +318,13 @@ function MemberRow({
       <Cell col="where">
         <span className="text-sm text-ink-body">{inherited ? `Set at ${scopeName(tree, member.scope)}` : "Set here"}</span>
       </Cell>
-      <Cell col="since">
+      {/* An invitation with nothing to do on its row lets its sentence take the action's empty room, so it never wraps to three
+          lines beside 180 px of nothing (console-desktop 8 #21); the columns still stand where the people table's do. */}
+      <Cell col="since" className={variant === "invitation" && !actionShown ? "col-span-2" : undefined}>
         {/* The column says "Since"; the cell is the date alone (real-stack 6 #39, console-small 6 #24). */}
         <span className="text-sm text-ink-muted">{member.hasPasskey ? formatDate(member.grantedAt) : pendingLine(member.invitationExpiresAt)}</span>
       </Cell>
+      {(variant === "member" || actionShown) && (
       <Cell col="action">
         {/* It stays while its confirmation is open, so the card's pointer has the control it belongs to (console-desktop 27). */}
         {variant === "member" && editable && !inherited && (
@@ -335,6 +338,7 @@ function MemberRow({
           </Button>
         )}
       </Cell>
+      )}
     </TableRow>
   );
 }

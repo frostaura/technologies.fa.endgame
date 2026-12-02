@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { ManageView } from "./ManageView";
 import { flatten, may, statusOf, whoMay } from "./treeManage";
+import type { AppDetail } from "@/store/types";
+
+const NO_HISTORY: AppDetail["runningCost"] = { state: "not-enough-history", windowDays: 14, minimumHours: 24, measuredHours: 0, basis: "Nothing measured yet.", prices: "Today's prices.", sleep: null, alwaysOn: null, measured: null };
 
 const CREDITS = { scope: "acme", balance: 5, month: { spent: 0, ai: 0, hosting: 0 }, monthsLeftAtPace: null, budgets: [], estimates: null, notCharged: { credits: 0, repairs: 0 }, overdraft: null, topUps: [] };
 const app = { id: "a1", slug: "web", name: "Ledger web", health: "healthy", running: "awake", access: "private", sharedWith: 0, visitsToday: 1, lastVisitAt: null, spend: { monthCredits: 1 }, workers: [] };
@@ -22,6 +25,29 @@ const BELOW = [{ kind: "context", key: "house-style", value: "Ledger words.", se
 
 /** The tree with Ledger empty of apps: a part that may be offered for deletion (one with something in it is not). */
 const EMPTY_LEDGER = { ...TREE, viewerRole: ME.memberships[0]?.role ?? "none", divisions: TREE.divisions.map((d) => ({ ...d, projects: d.projects.map((p) => ({ ...p, apps: [] })) })) };
+
+/** The app's own read, as its page has it: the control plane's `deletable` decides (console-small 8 #19). */
+function appDetail(over: Partial<AppDetail>): AppDetail {
+  return {
+    id: "a1",
+    name: "Ledger web",
+    scope: "acme/tools/ledger/web",
+    health: { state: "healthy", summary: "Running." },
+    running: "asleep",
+    addresses: { path: "https://host.test/acme/tools/ledger", subdomain: null },
+    telemetry: null,
+    cost: { monthCredits: 33, capCredits: 400 },
+    settings: { running: "sleep", access: "private" },
+    runningCost: NO_HISTORY,
+    sharedWith: 0,
+    endUsers: 0,
+    status: "sleeping",
+    version: "1.2.0",
+    publishedAt: "2026-11-20T10:00:00Z",
+    idleMinutes: 15,
+    ...over,
+  };
+}
 
 function stub(extra: Record<string, Parameters<typeof stubApi>[0][string]> = {}, me: { memberships: { role: string }[] } = ME) {
   return stubApi({
@@ -92,9 +118,9 @@ describe("ManageView", () => {
     expect(row(/^Ledger web/).querySelectorAll("[data-guide]")).toHaveLength(3);
     expect(row(/^Tools/).querySelectorAll("[data-guide]")).toHaveLength(1);
     expect(row(/^Acme/).querySelectorAll("[data-guide]")).toHaveLength(0);
-    // The trail: the organisation, Manage (back to the outline), then the part chosen.
-    await waitFor(() => expect(screen.getAllByRole("link", { name: "Manage" }).some((a) => a.getAttribute("href")?.startsWith("/tree"))).toBe(true));
-    expect(screen.getAllByText("Ledger").length).toBeGreaterThan(1);
+    // The trail is one hierarchy (console-desktop 8 #13): the organisation, the levels down to the part chosen, then Manage.
+    const trail = screen.getAllByRole("navigation", { name: "Where you are" })[0] as HTMLElement;
+    await waitFor(() => expect(trail.textContent).toMatch(/Acme.*Tools.*Ledger.*Manage/));
   });
 
   it("puts Save at the end of the name's own field, which grows with the panel (console-desktop 13)", async () => {
@@ -214,10 +240,19 @@ describe("ManageView", () => {
 
   it("asks before deleting an app in plain English: an app, not a app", async () => {
     window.history.replaceState(null, "", "/tree?scope=acme/tools/ledger/web");
-    stub();
+    stub({ "GET /api/apps/a1": json(appDetail({ deletable: true, version: null, publishedAt: null, status: "draft", cost: { monthCredits: 0, capCredits: null } })) });
     renderWithStore(<ManageView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Ledger web" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Delete Ledger web" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Ledger web" }));
     expect(screen.getByText(/^This cannot be undone\. Only an app with nothing in it, no work and no spending can be deleted/)).toBeTruthy();
+  });
+
+  it("goes by the app's own deletable, the same rule and words as the app's page (console-small 8 #19, real-stack 8 #34)", async () => {
+    window.history.replaceState(null, "", "/tree?scope=acme/tools/ledger/web");
+    stub({ "GET /api/apps/a1": json(appDetail({ deletable: false })) });
+    renderWithStore(<ManageView />);
+    await waitFor(() => expect(screen.getByText(/Only an empty app can be deleted, and Ledger web holds its published versions/)).toBeTruthy());
+    expect((screen.getByRole("button", { name: "Delete Ledger web" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("reactivates an archived division as active", async () => {
