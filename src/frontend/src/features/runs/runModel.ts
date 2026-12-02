@@ -1,5 +1,5 @@
 import { capitalise, formatCredits, formatNumber, roundShown } from "@/lib/format";
-import { ESTIMATE_FLOOR } from "@/lib/estimates";
+import { ESTIMATE_FLOOR, smallEstimate, withinTolerance } from "@/lib/estimates";
 import { isPlain, plainOrNull, withoutPaths } from "@/lib/plain";
 
 const withoutPathsOrNull = (text: string | null) => (text === null ? null : withoutPaths(text));
@@ -632,6 +632,8 @@ export const CHECK_LINES = {
   formBroke: "Its form did not hold up when a field was given a bad value, such as a date no calendar has: the page must stay whole and say what is wrong beside the field.",
   /** A form field with no bad-input test that passed (`form:<field>:untested`). */
   formUntested: "Its form has a field nobody has yet tried with a bad value, such as a date no calendar has, so it is not known to hold up.",
+  /** An older judgement with only its faults: how many, the notes themselves in technical mode. */
+  faultsFound: (n: number) => (n === 1 ? "The checker found one problem; technical mode shows its notes." : `The checker found ${n} problems; technical mode shows its notes.`),
 } as const;
 
 /** How a requirement failed (`EvaluationGate`'s `failing`: `r4:unshown`), in the owner's words. */
@@ -682,8 +684,11 @@ export function evaluationDetail(p: Record<string, unknown>, mode: Mode, withSum
   const failing = strings(p, "failing");
   if (mode === "technical") {
     const tests = requirements.flatMap((r) => strings(r, "tests").map((t) => `Test (${str(r, "id") ?? "?"}): ${t}`));
+    // What the checker saw of each requirement not shown working: its own notes, here and never in Normal (real-stack 15).
+    const saw = requirements.filter((r) => r.met !== true && str(r, "evidence")).map((r) => `What the checker saw (${str(r, "id") ?? "?"}): ${str(r, "evidence") ?? ""}`);
     const lines = [
       str(p, "evidence"),
+      ...saw,
       ...tests,
       failing.length > 0 ? `Failing: ${failing.join(", ")}` : null,
       p.rechecked === true ? "Rechecked: a second evaluator looked at the same build, not billed." : null,
@@ -702,16 +707,15 @@ export function evaluationDetail(p: Record<string, unknown>, mode: Mode, withSum
     const id = str(r, "id") ?? "";
     const how = overruled.has(id) ? "overruled" : (failing.find((f) => f.startsWith(`${id}:`))?.split(":")[1] ?? (r.met === false && str(r, "evidence") ? "not-met" : "unchecked"));
     const text = (str(r, "text") ?? "").replace(/[.!?]+$/, "");
-    const saw = plainSentences(str(r, "evidence"));
     const quoted = text && isPlain(text) ? `“${text}”: ` : "A requirement: ";
-    lines.push(`${quoted}${FAILED_HOW[how] ?? FAILED_HOW.unchecked}${saw ? ` What the checker saw: “${saw}”` : ""}`);
+    // What the checker saw is its own notes ("Test asserts '2 books' (line 39)…"): technical mode's, never Normal's (real-stack 15).
+    lines.push(`${quoted}${FAILED_HOW[how] ?? FAILED_HOW.unchecked}`);
   }
-  // An older judgement, or one with no requirements, carries only its faults: the plain ones are what the checker saw.
+  // An older judgement, or one with no requirements, carries only its faults — the checker's own notes, which technical mode
+  // shows; Normal says how many it found.
   if (unmet.length === 0 && requirements.length === 0) {
-    for (const fault of strings(p, "faults")) {
-      const saw = plainSentences(fault);
-      if (saw) lines.push(`What the checker saw: “${saw}”`);
-    }
+    const faults = strings(p, "faults").length;
+    if (faults > 0) lines.push(CHECK_LINES.faultsFound(faults));
   }
   // A form that did not hold up against bad input: code ran the page's tests (R7-1). Said once, whichever fields it was.
   if (failing.some((f) => f.startsWith("form:") && f.endsWith(":broken"))) lines.push(CHECK_LINES.formBroke);
@@ -802,7 +806,8 @@ export function scoredWords(raw: { estimated: number; actual: number }, stopped:
   // Stopped under its estimate: not scored, said as what it is, never a lone "—" that reads as a placeholder (small 19).
   if (stopped && (tiny || scored.actual <= scored.estimated))
     return { value: "Stopped early", caption: `At ${cost} of ${est}`, sentence: `Stopped at ${cost} of an estimated ${est}` };
-  if (tiny) return { value: null, caption: capitalise(word), sentence: `Estimated ${est}, cost ${cost} (${word})` };
+  // Too small to score as a percentage: "as estimated" within 10%, otherwise the pair itself, said once (real-stack 7 #9).
+  if (tiny) return { value: null, caption: capitalise(word), sentence: withinTolerance(scored.estimated, scored.actual) ? `Estimated ${est}, cost ${cost} (${word})` : `Estimated ${est}, cost ${cost}` };
   return {
     value: word === "on the estimate" ? "Exact" : word,
     caption: stopped ? `Stopped at ${cost} of ${est}` : `Cost ${cost} against ${est}`,
@@ -813,7 +818,7 @@ export function scoredWords(raw: { estimated: number; actual: number }, stopped:
 export function accuracy(estimated: number, actual: number): string {
   if (estimated <= 0) return "no estimate";
   // Too small an estimate to measure against: no percentage, and no alarm (ARCH-011, `spentAgainst`).
-  if (estimated < ESTIMATE_FLOOR) return actual < ESTIMATE_FLOOR ? "under 1 credit, as estimated" : "estimated under 1 credit";
+  if (estimated < ESTIMATE_FLOOR) return smallEstimate(estimated, actual, "estimated");
   const diff = Math.round(((actual - estimated) / estimated) * 100);
   if (diff === 0) return "on the estimate";
   return diff > 0 ? `${diff}% over` : `${-diff}% under`;

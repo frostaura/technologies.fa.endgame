@@ -72,7 +72,7 @@ export function reuseLabel(text: string): string {
 export function versionTitle(v: AppVersion, technical: boolean): string {
   const first = v.message.split("\n")[0]?.trim() ?? "";
   if (technical) return first || "A change";
-  if (v.author.kind === "factory") return "The factory recorded its progress";
+  if (v.author.kind === "factory") return "Endgame recorded its progress";
   // A restore's own line (`Restore the version <commit>`) names a commit id: say what it is instead.
   if (/^Restore the version [0-9a-f]{7,40}$/i.test(first)) return "Brought back an earlier version";
   const stripped = first.replace(/^[a-z0-9]+(?:-[a-z0-9]+)*:\s+/, "");

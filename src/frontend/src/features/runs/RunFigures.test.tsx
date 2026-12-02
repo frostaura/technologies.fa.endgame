@@ -108,8 +108,8 @@ describe("a run's figures agree with each other", () => {
     const header = /together ([\d.,]+) credits/.exec(screen.getByTestId("parts-add-up").textContent ?? "")?.[1];
     expect(Number(header)).toBe(Math.round(partsSum * 100) / 100 >= 10 ? Math.round(partsSum) : Math.round(partsSum * 100) / 100);
     expect(cardValue("Spent")).toContain(header ?? "?");
-    // The closing line quotes no placeholder: the part it names is "this part", never '"this part"'.
-    expect(document.body.textContent).not.toMatch(/[“"']this part[”"']/);
+    // No line says "this part": every part is named (real-stack 14).
+    expect(document.body.textContent).not.toMatch(/this part/);
   });
 
   it("scores a stopped run over its estimate in the card and the step alike (real-stack 2), and never as a saving (small 35)", async () => {

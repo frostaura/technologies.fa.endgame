@@ -118,12 +118,12 @@ describe("a check's judgement on the run page (R3-1)", () => {
     evidence: "All 31 tests pass (make test exits 0).",
   });
 
-  it("quotes, under “Sent back for repair”, the requirement and what the checker saw, in its plain sentences only", () => {
+  it("quotes, under “Sent back for repair”, the requirement and how it failed; what the checker saw is technical mode's (real-stack 15)", () => {
     const detail = evaluationDetail(failed.payload, "normal") ?? "";
     const [summary, reason] = detail.split("\n");
     expect(summary).toMatch(/^Sent back for repair, at no charge:/);
-    expect(reason).toBe(`“${R4}”: the checker said it works, but nothing it gave shows it in the running app. What the checker saw: “The trip leader sees who is ready before anything else.”`);
-    expect(detail).not.toMatch(/TripPage|call_app|api\//);
+    expect(reason).toBe(`“${R4}”: the checker said it works, but nothing it gave shows it in the running app.`);
+    expect(detail).not.toMatch(/TripPage|call_app|api\/|What the checker saw/);
   });
 
   it("never drops the reason to nothing: a wholly technical observation still names the requirement and how it failed", () => {
@@ -176,11 +176,13 @@ describe("a check's judgement on the run page (R3-1)", () => {
       ["evaluation.failed", failed.payload],
     ]);
     const steps = screen.getByRole("list", { name: "Steps" });
-    expect(within(steps).getByText(/What the checker saw: “The trip leader sees who is ready before anything else\.”/)).toBeTruthy();
+    expect(within(steps).getByText(/the checker said it works, but nothing it gave shows it in the running app\./)).toBeTruthy();
+    expect(within(steps).queryByText(/What the checker saw/)).toBeNull();
     act(() => {
       store.dispatch(modeSet("technical"));
     });
     expect(screen.getByText(/Failing: r4:unshown/)).toBeTruthy();
+    expect(document.body.textContent).toMatch(/What the checker saw \(r4\): .*The trip leader sees who is ready before anything else\./);
   });
 });
 

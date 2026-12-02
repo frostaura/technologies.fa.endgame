@@ -45,12 +45,31 @@ export function estimateSpread(e: Estimates): string {
  */
 export const ESTIMATE_FLOOR = 1;
 
+/** Within 10% of its estimate, either way: the one test of "as estimated" (`ReadModels.EstimateTolerance`). */
+export function withinTolerance(estimate: number, actual: number): boolean {
+  return Math.abs(actual - estimate) <= 0.1 * estimate;
+}
+
+/**
+ * A finished piece against an estimate under {@link ESTIMATE_FLOOR}, where a percentage says nothing: "Under 1 credit, as
+ * estimated" only within 10% of it ("As estimated" when it still came to a credit or more), otherwise the real pair —
+ * "Estimated 0.03, cost 0.05". `lead` is the pair's first word, capitalised or not for the sentence it sits in.
+ */
+export function smallEstimate(estimate: number, actual: number, lead: "Estimated" | "estimated"): string {
+  if (withinTolerance(estimate, actual)) {
+    const said = actual < ESTIMATE_FLOOR ? "under 1 credit, as estimated" : "as estimated";
+    return lead === "Estimated" ? `${said.charAt(0).toUpperCase()}${said.slice(1)}` : said;
+  }
+  return `${lead} ${formatNumber(estimate)}, cost ${formatNumber(actual)}`;
+}
+
 /**
  * What a run, part or step has spent, set against its estimate — the one rule for every "Spent" figure:
  *
  * - finished work says "Spent", with no bar; work under way says "Spent so far", with a bar;
- * - against an estimate under {@link ESTIMATE_FLOOR}, no percentage and no bar: "Under 1 credit, as estimated",
- *   or, if it went past a credit, "Estimated under 1 credit";
+ * - against an estimate under {@link ESTIMATE_FLOOR}, no percentage and no bar: finished within 10% of it, "Under 1 credit,
+ *   as estimated"; finished further from it, the real pair, "Estimated 0.03, cost 0.05" — "as estimated" beside a cost 67%
+ *   over is untrue (real-stack 7 #9); under way, "Estimated 0.03";
  * - otherwise the true percentage ("130% of the 12 estimated"); the bar turns to the attention colour only above
  *   100% of a real estimate.
  */
@@ -64,8 +83,7 @@ export function spentAgainst(spent: number, estimate: number | null, finished: b
   const label = finished ? "Spent" : "Spent so far";
   const value = formatNumber(spent);
   if (estimate === null) return { label, value, caption: "No estimate was made", meter: null, over: false };
-  if (estimate < ESTIMATE_FLOOR)
-    return { label, value, caption: spent < ESTIMATE_FLOOR ? "Under 1 credit, as estimated" : "Estimated under 1 credit", meter: null, over: false };
+  if (estimate < ESTIMATE_FLOOR) return { label, value, caption: finished ? smallEstimate(estimate, spent, "Estimated") : `Estimated ${formatNumber(estimate)}`, meter: null, over: false };
   const pct = Math.max(0, Math.round((spent / estimate) * 100));
   const over = pct > 100;
   const caption = `${pct}% of the ${formatNumber(estimate)} estimated`;

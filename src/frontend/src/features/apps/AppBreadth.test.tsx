@@ -201,9 +201,9 @@ describe("history", () => {
     expect(within(list).getByText("Fix ownership check on book status update")).toBeTruthy();
     expect(within(list).getByText("Replace the Notes screens with the Books screens")).toBeTruthy();
     // D38: the factory's own bookkeeping is folded behind "Show every saved step" in normal mode.
-    expect(within(list).queryByText("The factory recorded its progress")).toBeNull();
+    expect(within(list).queryByText("Endgame recorded its progress")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show every saved step (1 more)" }));
-    expect(within(screen.getByRole("list", { name: "Versions" })).getByText("The factory recorded its progress")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Versions" })).getByText("Endgame recorded its progress")).toBeTruthy();
     expect(within(list).getAllByRole("link", { name: "Theo" })[0]?.getAttribute("href")).toBe("/employees/e1");
     expect(within(list).getByText("Live now")).toBeTruthy();
     expect(list.textContent).not.toMatch(/f2a84f83|web\/src/);

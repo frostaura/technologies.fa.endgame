@@ -1192,34 +1192,23 @@ function TimelineRow({ item }: { item: TimelineItem }) {
 /** Long enough that three lines would cut it: offered whole on request. */
 const LONG_DETAIL = 320;
 
-/** The words of the part a line sits under: the part's heading says them once, so its lines say "this part". */
+/** The words of the part a line sits under (its heading): a line that names its QA task says "the check of “{part}”". */
 const PartWords = createContext<string | null>(null);
 /** Whether the timeline is drawn on a phone, where a long line is cut sooner. */
 const OnPhone = createContext(false);
 /** Inside a piece of work's steps: their cost is already counted in the piece's own line, so it is drawn as part of it, muted. */
 const InGroup = createContext(false);
 
-/** A line under a part, with the part's own words (said in its heading) as "this part". */
+/**
+ * A line under a part, in its own words: the part is named, never "this part" or "the check of this part", which read as
+ * a template's blanks (real-stack 14). The one thing said differently is the QA task's own label, "Check: {part}", which
+ * is a task's name rather than a sentence: it reads "the check of “{part}”".
+ */
 function inPart(text: string, label: string | null): string {
   if (!label) return text;
   const bare = label.replace(/[.!?]+$/, "");
   if (bare.length < 12) return text;
-  return text
-    .split(`Check: ${bare}`)
-    .join("the check of this part")
-    .split(`“${bare}”`)
-    .join("this part")
-    // Quoted in straight or single quotes, the part is still the part: never '"this part"', a quoted placeholder (real-stack 11).
-    .split(`"${bare}"`)
-    .join("this part")
-    .split(`'${bare}'`)
-    .join("this part")
-    .split(`‘${bare}’`)
-    .join("this part")
-    .split(bare)
-    .join("this part")
-    .replace(/this part\.(\.|$)/g, "this part$1")
-    .replace(/(^|[.!?]\s+|\n)this part/g, "$1This part");
+  return text.split(`Check: ${bare}`).join(`the check of “${bare}”`).replace(/(^|[.!?]\s+|\n)the check of “/g, "$1The check of “");
 }
 
 function StepRow({ item }: { item: TimelineStep }) {

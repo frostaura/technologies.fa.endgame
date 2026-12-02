@@ -838,7 +838,7 @@ function pipeline(s: Script, world: World, run: DemoRun, o: Pipeline) {
   if (finding) {
     s.event("message", { kind: "agent.reply", agent: "security-reviewer-0", final: true, reply: JSON.stringify({ passed: false, findings: [finding] }) });
     s.event("message", { from: "security-reviewer", kind: "security.review", passed: false, findings: [finding] });
-    s.event("message", { from: "security-reviewer", text: "The security review found 1 problem that would block publishing; they are being fixed now, at no charge.", title: "Security review found problems", milestone: "security:0" }, `${prefix}:security-finding`);
+    s.event("message", { from: "security-reviewer", text: "The security review found 1 problem that would block publishing; it is being fixed now, at no charge.", title: "Found 1 problem that blocks publishing", milestone: "security:0" }, `${prefix}:security-finding`);
     s.effect((w) => {
       notify(w, { key: `security:${run.run.id}`, kind: "security.finding", severity: "urgent", title: "The security review found 1 problem", detail: `In "${run.run.title}". Publishing waits until they are fixed.`, scope: projectPath, subject: { kind: "run", id: run.run.id } });
     });
@@ -853,7 +853,7 @@ function pipeline(s: Script, world: World, run: DemoRun, o: Pipeline) {
   }
   s.event("message", { kind: "agent.reply", agent: finding ? "security-reviewer-1" : "security-reviewer-0", final: true, reply: JSON.stringify({ passed: true, findings: [] }) });
   s.event("message", { from: "security-reviewer", kind: "security.review", passed: true, findings: [] });
-  s.event("message", { from: "security-reviewer", text: "The security review checked secrets, sign-in, data, model calls and outbound calls, and found nothing that blocks publishing.", title: "Security review passed", milestone: finding ? "security:1" : "security:0" }, `${prefix}:security-passed`);
+  s.event("message", { from: "security-reviewer", text: "The security review checked secrets, sign-in, data, model calls and outbound calls, and found nothing that blocks publishing.", title: "Nothing found that blocks publishing", milestone: finding ? "security:1" : "security:0" }, `${prefix}:security-passed`);
 
   // Publish -----------------------------------------------------------------------------------
   const commit = uuidFor(`commit:${run.run.id}:${appPath}`).replace(/-/g, "").slice(0, 40).padEnd(40, "0");

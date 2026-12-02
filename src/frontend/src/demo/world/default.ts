@@ -384,15 +384,15 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
     ["Shorter booking confirmations", 19 * day, "employee", "Kasper"],
     ["Waiting list when every court is taken", 27 * day, "employee", "Kasper"],
     ["Security fix: a member sees only their own bookings", 40 * day, "employee", "Kasper"],
-    ["Court booking: first version", 41 * day, "factory", "The factory"],
+    ["Court booking: first version", 41 * day, "factory", "Endgame"],
   ]);
   versions(IDS.shiftRota, [
     ["Swap requests between staff", 12 * day, "employee", "Sana"],
-    ["Shift Rota: first version", 20 * day, "factory", "The factory"],
+    ["Shift Rota: first version", 20 * day, "factory", "Endgame"],
   ]);
-  versions(IDS.courseNotes, [["Course Notes: first version", 33 * day, "factory", "The factory"]]);
-  versions(IDS.tutorMatch, [["Tutor Match: first version", 40, "factory", "The factory"]]);
-  versions(IDS.stockCounter, [["Stock Counter: first version", 25 * day, "factory", "The factory"]]);
+  versions(IDS.courseNotes, [["Course Notes: first version", 33 * day, "factory", "Endgame"]]);
+  versions(IDS.tutorMatch, [["Tutor Match: first version", 40, "factory", "Endgame"]]);
+  versions(IDS.stockCounter, [["Stock Counter: first version", 25 * day, "factory", "Endgame"]]);
 
   // Shares, secrets, dashboard, tokens ---------------------------------------------------------
   w.shares.push(
@@ -531,7 +531,7 @@ function historicBuild(app: DemoApp, division: string, startedAt: string, publis
   push("message", { from: "builder", text: `${app.name} is a new app. It will live in ${division} as a new project of its own.`, title: "Placed", milestone: "placed" }, startedAt);
   push("plan.accepted", { by: "auto-mode", summary: `${app.name}, in three parts.`, items: [{ id: "backend", text: "What it keeps, and who may change it.", detail: "api: entities, migration, endpoints, tests.", check: "make test passes." }, { id: "frontend", text: "The screens, phone first.", detail: "web: pages and tests.", check: "make test passes." }, { id: "docs", text: "Its documents.", detail: "docs/*.md", check: "The docs describe the app." }] }, startedAt);
   for (const item of ["backend", "frontend", "docs"]) push("evaluation.passed", { item, tier: "build", round: 0, faults: [], evidence: "make test and make lint exit 0.", summary: "Checked and passed." }, publishedAt);
-  push("message", { from: "security-reviewer", text: "The security review checked secrets, sign-in, data, model calls and outbound calls, and found nothing that blocks publishing.", title: "Security review passed", milestone: "security:0" }, publishedAt);
+  push("message", { from: "security-reviewer", text: "The security review checked secrets, sign-in, data, model calls and outbound calls, and found nothing that blocks publishing.", title: "Nothing found that blocks publishing", milestone: "security:0" }, publishedAt);
   push("message", { from: "builder", text: `${app.name} is built and running privately at /${app.path}/. Only you and the people you choose can open it until you make it public.`, title: "Running privately", milestone: "published" }, publishedAt);
   push("estimate.scored", { ratio: 0.21, modelCalls: 190, actualCredits: 18.9, expectedCredits: 90, nonBillableCredits: 1.4 }, publishedAt);
   push("run.finished", { totals: { credits: 18.9, modelCalls: 190, nonBillableCredits: 1.4 }, outcome: "succeeded", summary: `${app.name} is built and running privately.` }, publishedAt);

@@ -66,7 +66,7 @@ describe("RunView after the real-stack walk", () => {
     ]);
     expect(stat("Spent so far").textContent).toContain("0.05 credits");
     // Under a 1-credit estimate a percentage says nothing: none is shown, and no bar raises an alarm (ARCH-011).
-    expect(stat("Spent so far").textContent).toContain("Under 1 credit, as estimated");
+    expect(stat("Spent so far").textContent).toContain("Estimated 0.5");
     expect(stat("Spent so far").textContent).not.toContain("%");
     expect(within(stat("Spent so far")).queryByRole("img")).toBeNull();
     cleanup();
@@ -94,7 +94,9 @@ describe("RunView after the real-stack walk", () => {
     expect(within(stat("Spent")).queryByRole("img")).toBeNull();
     const scored = stat("Against estimate");
     expect(scored.textContent).not.toContain("%");
-    expect(scored.textContent).toContain("Under 1 credit, as estimated");
+    // 0.11 against 0.05 is not "as estimated": the real pair (real-stack 7 #9).
+    expect(scored.textContent).toContain("Estimated 0.05, cost 0.11");
+    expect(scored.textContent).not.toContain("as estimated");
   });
 
   it("R2-8: the estimate shown before the work began stands, with the plan's re-estimate beside it, and each share names its figure", async () => {

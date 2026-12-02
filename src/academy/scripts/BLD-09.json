@@ -11,7 +11,7 @@
       "act": [
         {
           "wait": {
-            "text": "Security review found problems"
+            "text": "Found 1 problem that blocks publishing"
           }
         }
       ],
@@ -24,7 +24,7 @@
       "step": 2,
       "kind": "demo",
       "highlight": {
-        "text": "Security review · Security review found problems",
+        "text": "Security review · Found 1 problem that blocks publishing",
         "note": "A finding blocks publishing; it is fixed now, at no charge."
       }
     },
@@ -37,7 +37,7 @@
       "act": [
         {
           "wait": {
-            "text": "Security review passed"
+            "text": "Nothing found that blocks publishing"
           }
         }
       ],
