@@ -17,6 +17,15 @@ let tracked: HTMLElement | null = null;
 let subjectEl: HTMLElement | null = null;
 let asRegion = false;
 let frame = 0;
+/**
+ * When the page (or a scroll area in it) last scrolled: only a scroll carries the mark (`carriedBy`).
+ * Anything else that moves what is marked (a card rising into place, a list growing above it) moves
+ * it against its neighbours too, and the mark is laid out again at once, as before.
+ */
+let scrolledAt = 0;
+const onScroll = () => {
+  scrolledAt = performance.now();
+};
 
 function layer(className: string): HTMLDivElement {
   const el = document.createElement("div");
@@ -562,14 +571,16 @@ function place() {
   const now = performance.now();
   // Moved, the same size (a scroll, a header tucking away): the ring and its number are carried by the
   // same amount in this frame, as one mark (`carriedBy`), and laid out again once it has come to rest.
-  const by = placed && placed.key === key ? carriedBy(placed.named, named) : null;
-  if (placed && by && (by.dx !== 0 || by.dy !== 0 || placed.clip.top !== clip.top || placed.clip.bottom !== clip.bottom || placed.clip.left !== clip.left || placed.clip.right !== clip.right)) {
+  const by = placed && placed.key === key && now - scrolledAt < 150 ? carriedBy(placed.named, named) : null;
+  const sameRound = (a: Box, b: Box) => [a.left - b.left, a.top - b.top, a.right - b.right, a.bottom - b.bottom].every((d) => Math.abs(d) < 0.5);
+  const shifted = !!placed && (!sameRound(placed.named, named) || !sameRound(placed.clip, clip));
+  if (placed && by && shifted) {
     placed = { ...placed, moved: now, named, clip, ring: moveBox(placed.ring, by), around: moveBox(placed.around, by), marker: placed.marker && { left: placed.marker.left + by.dx, top: placed.marker.top + by.dy }, crossed: placed.crossed.map((c) => moveBox(c, by)) };
   }
   const resting = !placed || now - placed.moved > SETTLE;
   // Laid out again when its size changes, once it has come to rest after a move, and every so often
   // while it stays (the page may still be filling in).
-  if (!placed || placed.key !== key || (resting && (placed.moved > placed.at || now - placed.at > 400))) {
+  if (!placed || placed.key !== key || (shifted && !by) || (resting && (placed.moved > placed.at || now - placed.at > 400))) {
     partShown = null;
     let shownEl = subjectEl && onPage(subjectEl) ? subjectEl : tracked;
     let subject = boxOf(shownEl);
@@ -814,6 +825,7 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   squeezes = 0;
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   // A faint wash of the accent inside the line: a ring never reads as one of the console's own selected options, which are the same blue edge on white (frame #33).
   // No transition on its place: the ring and its number move as one, in the same frame, as the page
   // scrolls under them. An eased ring trailed its number by up to 260 px through a smooth scroll and
@@ -831,6 +843,7 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
 }
 
 export function clearSpotlight() {
+  document.removeEventListener("scroll", onScroll, { capture: true });
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
   tracked?.removeAttribute("data-demo-ringed");
