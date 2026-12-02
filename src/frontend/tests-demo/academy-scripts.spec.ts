@@ -430,6 +430,20 @@ async function markerProblem(page: Page): Promise<string | null> {
       const hit = document.elementFromPoint(Math.min(Math.max((r.left + r.right) / 2, 0), innerWidth - 1), Math.min(Math.max((r.top + r.bottom) / 2, 0), innerHeight - 1));
       return !!hit && !(hit === el || el.contains(hit) || hit.contains(el)) && !!hit.closest("[role=dialog], [aria-modal=true], [data-demo-device]") && !hit.closest("[role=dialog], [aria-modal=true], [data-demo-device]")?.contains(el);
     };
+    // Where the number meets them, words and controls a bar of the console stands over (a phone's bottom bar over the
+    // page's last card) are not seen there: a number on the bar is on the bar, not on what it hides (NOTE-05 step 1).
+    const underBar = (doc: Document, el: Element, r: { left: number; top: number; right: number; bottom: number }) => {
+      if (doc !== document) return false;
+      const x = (Math.max(r.left, m.left) + Math.min(r.right, m.right)) / 2;
+      const y = (Math.max(r.top, m.top) + Math.min(r.bottom, m.bottom)) / 2;
+      const hit = document.elementFromPoint(Math.min(Math.max(x, 0), innerWidth - 1), Math.min(Math.max(y, 0), innerHeight - 1));
+      if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return false;
+      for (let p: Element | null = hit; p && p !== document.body; p = p.parentElement) {
+        if (p.contains(el)) return false;
+        if (/fixed|sticky/.test(getComputedStyle(p).position)) return true;
+      }
+      return false;
+    };
     const visit = (doc: Document, dx: number, dy: number) => {
       const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
       const range = doc.createRange();
@@ -440,7 +454,7 @@ async function markerProblem(page: Page): Promise<string | null> {
         const box = el.getBoundingClientRect();
         if (box.width <= 1 || box.height <= 1 || (getComputedStyle(el).clip || "auto") !== "auto" || covered(doc, el, box)) continue;
         range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy })) hits.push(`the words “${n.nodeValue.trim().slice(0, 40)}”`);
+        for (const r of range.getClientRects()) if (meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy }) && !underBar(doc, el, r)) hits.push(`the words “${n.nodeValue.trim().slice(0, 40)}”`);
       }
       for (const el of doc.querySelectorAll("button, a[href], input, select, textarea, [role=button], [role=link], [role=tab]")) {
         if (el.closest("[data-demo-chrome]") || !(el as HTMLElement).checkVisibility?.()) continue;
@@ -452,7 +466,7 @@ async function markerProblem(page: Page): Promise<string | null> {
         // padded edge of a neighbouring row, its words clear, is not on it — its words are held strictly above.
         const cut = { left: Math.max(r.left + dx, m.left), top: Math.max(r.top + dy, m.top), right: Math.min(r.right + dx, m.right), bottom: Math.min(r.bottom + dy, m.bottom) };
         const share = (Math.max(0, cut.right - cut.left) * Math.max(0, cut.bottom - cut.top)) / (m.width * m.height);
-        if (r.width * r.height > 0 && !covered(doc, el, r) && share >= 0.2) hits.push(`the ${el.tagName.toLowerCase()} “${(el.textContent ?? el.getAttribute("aria-label") ?? "").trim().slice(0, 40)}”`);
+        if (r.width * r.height > 0 && !covered(doc, el, r) && !underBar(doc, el, r) && share >= 0.2) hits.push(`the ${el.tagName.toLowerCase()} “${(el.textContent ?? el.getAttribute("aria-label") ?? "").trim().slice(0, 40)}”`);
       }
       for (const f of doc.querySelectorAll("iframe")) {
         const inner = f.contentDocument;

@@ -1,4 +1,4 @@
-import { absorbNeighbours, chooseSubject, crossings, EDGE_MIN, EDGE_ROOM, RING_LINE, RING_MIN, holds, intersect, keepInside, MARKER, markerAt, overlap, ringBox, ringInsets, shownFraction, union, type Box, type Rung } from "./placement";
+import { absorbNeighbours, carriedBy, carriedMarkerShows, chooseSubject, crossings, EDGE_MIN, EDGE_ROOM, fillsView, RING_LINE, RING_MIN, holds, intersect, keepInside, MARKER, markerAt, moveBox, overlap, ringBox, ringElement, ringInsets, seenParts, shownFraction, union, type Box, type Rung } from "./placement";
 
 /**
  * The academy's marks on the page: a spotlight ring around what a step is about, with the step's
@@ -17,6 +17,15 @@ let tracked: HTMLElement | null = null;
 let subjectEl: HTMLElement | null = null;
 let asRegion = false;
 let frame = 0;
+/**
+ * When the page (or a scroll area in it) last scrolled: only a scroll carries the mark (`carriedBy`).
+ * Anything else that moves what is marked (a card rising into place, a list growing above it) moves
+ * it against its neighbours too, and the mark is laid out again at once, as before.
+ */
+let scrolledAt = 0;
+const onScroll = () => {
+  scrolledAt = performance.now();
+};
 
 function layer(className: string): HTMLDivElement {
   const el = document.createElement("div");
@@ -118,8 +127,8 @@ function contentBoxes(): Content[] {
 }
 
 /** Every control's whole box (a link's padding included), in the demo's page coordinates: the step's number keeps off all of it. */
-function controlBoxes(modal: Element | null = null): Box[] {
-  const out: Box[] = [];
+function controlBoxes(modal: Element | null = null): (Box & { el: Element })[] {
+  const out: (Box & { el: Element })[] = [];
   const visit = (doc: Document, dx: number, dy: number) => {
     for (const el of doc.querySelectorAll(CONTROL)) {
       if (el.closest("[data-demo-chrome]")) continue;
@@ -128,7 +137,7 @@ function controlBoxes(modal: Element | null = null): Box[] {
       const box = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy };
       // Over a dialog's scrim, a control the dialog covers is not seen: the number may sit over it.
       if (modal && !modal.contains(el) && hidden({ ...box, text: false, el })) continue;
-      out.push(box);
+      out.push({ ...box, el });
     }
     for (const f of doc.querySelectorAll("iframe")) {
       try {
@@ -142,6 +151,27 @@ function controlBoxes(modal: Element | null = null): Box[] {
   };
   visit(document, 0, 0);
   return out;
+}
+
+/**
+ * Whether an element stands over the page rather than in it: it, or a box it is drawn in (an Edge
+ * page's frame included), is fixed or sticky — a bar, a sheet, a dialog. `memo` holds the answer per
+ * element for one layout.
+ */
+function standsOver(el: Element, memo: Map<Element, boolean>): boolean {
+  const known = memo.get(el);
+  if (known !== undefined) return known;
+  const doc = el.ownerDocument;
+  const up: Element | null = el.parentElement && el.parentElement !== doc.body && el.parentElement !== doc.documentElement ? el.parentElement : (doc.defaultView && doc.defaultView !== window ? doc.defaultView.frameElement : null);
+  const answer = /sticky|fixed/.test((doc.defaultView ?? window).getComputedStyle(el).position) || (up !== null && standsOver(up, memo));
+  memo.set(el, answer);
+  return answer;
+}
+
+/** What the step's number keeps off, as it is seen: the page's words and controls cut to the screen they show in (`seenParts`). */
+function seenAvoid<T extends Box & { el?: Element }>(boxes: T[]): T[] {
+  const memo = new Map<Element, boolean>();
+  return seenParts(boxes, clipFor(document.body), (b) => !b.el || standsOver(b.el, memo));
 }
 
 /**
@@ -348,7 +378,16 @@ function onPage(el: Element): boolean {
   return win === window || (win.frameElement !== null && onPage(win.frameElement));
 }
 
-let placed: { key: string; at: number; ring: Box; marker: { left: number; top: number } | null; crossed: Box[]; around: Box } | null = null;
+/**
+ * The mark as laid out: the ring, its number and what they were laid out for — what was named and
+ * the part of the page it was seen in, as they stood then (`named`, `clip`; moved along with the mark
+ * since). `moved` is when it was last carried by a move of what it marks (0: never); `inClip`,
+ * whether the number was set inside the ring's own scroll area (else only on the screen less its bars):
+ * carried, it is held to the same part of the screen.
+ */
+let placed: { key: string; at: number; moved: number; named: Box; clip: Box; ring: Box; marker: { left: number; top: number } | null; inClip: boolean; crossed: Box[]; around: Box } | null = null;
+/** How long what is marked stays still after a move before the mark is laid out again where it came to rest. */
+const SETTLE = 120;
 /**
  * What the ring showed last, for the academy's checks (`endgameDemo.ring()`): its box, the part in
  * view, what it is cut to, what was named, the words its line runs through, and the number's place.
@@ -362,7 +401,7 @@ const boxArea = (b: Box) => Math.max(0, b.right - b.left) * Math.max(0, b.bottom
 export function wholeView(subject: Box, clip: Box, view = window.innerHeight): boolean {
   // Judged against a real view (the window less its bars, a pane): a card that clips its own overflow is not one.
   if (clip.bottom - clip.top < 0.4 * view) return false;
-  return subject.bottom - subject.top > clip.bottom - clip.top + 2 || boxArea(intersect(subject, clip)) > 0.6 * boxArea(clip);
+  return fillsView(subject, clip);
 }
 
 /**
@@ -527,10 +566,21 @@ function place() {
   // What the ring goes round as well as what was named: a card that grows as its figure loads ("0.09
   // credits this month") is re-fitted the moment it does, never cut for seconds (visual review 7, frame #10).
   const around0 = subjectEl && subjectEl !== tracked && onPage(subjectEl) ? boxOf(subjectEl) : named;
-  const key = [named.left, named.top, named.right, named.bottom, around0.left, around0.top, around0.right, around0.bottom, clip.top, clip.bottom, view.width, view.height].map(Math.round).join(",");
+  // The mark's sizes: what was named, what it sits in and where in it, and the window. Its place on the page is not in it.
+  const key = [named.right - named.left, named.bottom - named.top, around0.right - around0.left, around0.bottom - around0.top, around0.left - named.left, around0.top - named.top, view.width, view.height].map(Math.round).join(",");
   const now = performance.now();
-  // Measured again when the control moves, and every so often while it stays (the page may still be filling in).
-  if (!placed || placed.key !== key || now - placed.at > 400) {
+  // Moved, the same size (a scroll, a header tucking away): the ring and its number are carried by the
+  // same amount in this frame, as one mark (`carriedBy`), and laid out again once it has come to rest.
+  const by = placed && placed.key === key && now - scrolledAt < 150 ? carriedBy(placed.named, named) : null;
+  const sameRound = (a: Box, b: Box) => [a.left - b.left, a.top - b.top, a.right - b.right, a.bottom - b.bottom].every((d) => Math.abs(d) < 0.5);
+  const shifted = !!placed && (!sameRound(placed.named, named) || !sameRound(placed.clip, clip));
+  if (placed && by && shifted) {
+    placed = { ...placed, moved: now, named, clip, ring: moveBox(placed.ring, by), around: moveBox(placed.around, by), marker: placed.marker && { left: placed.marker.left + by.dx, top: placed.marker.top + by.dy }, crossed: placed.crossed.map((c) => moveBox(c, by)) };
+  }
+  const resting = !placed || now - placed.moved > SETTLE;
+  // Laid out again when its size changes, once it has come to rest after a move, and every so often
+  // while it stays (the page may still be filling in).
+  if (!placed || placed.key !== key || (shifted && !by) || (resting && (placed.moved > placed.at || now - placed.at > 400))) {
     partShown = null;
     let shownEl = subjectEl && onPage(subjectEl) ? subjectEl : tracked;
     let subject = boxOf(shownEl);
@@ -647,14 +697,15 @@ function place() {
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
     // Round a dialog rung whole, the page behind its scrim is still under any number hung outside it: its words are avoided too.
-    const avoid = panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)];
+    const avoid = seenAvoid(panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)]);
     // It may hang outside a card that clips its own overflow (a disclosure, a tile): it is drawn over the page, so the
     // screen it is seen on (the window less the console's bars) is its bound, never the card's own edge, where a
     // ring that filled its card left the number nowhere but inside it (visual review 8, frame #2: CRED-01 step 4).
     const seenIn = bars(tracked);
     const markerView = { left: 0, top: seenIn.top, right: view.width, bottom: seenIn.bottom };
     const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, holds(markerView, shown, 1) ? markerView : clip, avoid, MARKER, clearGround, subject);
-    placed = { key, at: now, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
+    const inClip = !!markerBox && holds(clip, { left: markerBox.left, top: markerBox.top, right: markerBox.left + MARKER, bottom: markerBox.top + MARKER }, 0.5);
+    placed = { key, at: now, moved: 0, named, clip, inClip, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
       // page sets against its own edge (a bottom bar's labels) are where that ring has to run.
       // Words under what was named itself (a line box a control is drawn over) are not seen where the ring runs.
@@ -680,13 +731,16 @@ function place() {
     }
   }
   const box = placed.ring;
+  // Brought back into view (below) only as laid out where the page rests, never while it is carried
+  // through a move: judged on a mark laid out before a scroll, the tries were spent fighting the scroll.
+  const settled = placed.moved <= placed.at;
   // Out of view (scrolled past, under a bar): no ring at all until what it marks is back.
   // Taller than its scroll area (a long list, a whole app's page), it is in view when it fills most of it.
   const filling = (Math.min(named.bottom, clip.bottom) - Math.max(named.top, clip.top)) / Math.max(1, clip.bottom - clip.top);
   const seen = Math.max(shownFraction(named, clip), named.bottom - named.top > clip.bottom - clip.top ? filling : 0);
   if (seen < (asRegion ? 0.25 : 0.9)) {
     // Scrolled away by the page itself after it was shown: brought back, a few times at most.
-    if (keep && kept.times < 3 && now - kept.at > 500) {
+    if (settled && keep && kept.times < 3 && now - kept.at > 500) {
       kept = { times: kept.times + 1, at: now };
       keep(undefined, tracked ?? undefined);
     }
@@ -707,7 +761,7 @@ function place() {
   // Shown, but cut by its scroll area's edge although it would fit (the page moved under it after
   // it was scrolled to: a list folding its older rows): brought whole into view again, a few times at most.
   const cut = (visible.bottom - visible.top) * (visible.right - visible.left) < 0.85 * (box.bottom - box.top) * (box.right - box.left);
-  if (cut && box.bottom - box.top <= clip.bottom - clip.top && keep && kept.times < 3 && now - kept.at > 500) {
+  if (settled && cut && box.bottom - box.top <= clip.bottom - clip.top && keep && kept.times < 3 && now - kept.at > 500) {
     kept = { times: kept.times + 1, at: now };
     keep(undefined, tracked ?? undefined);
   }
@@ -715,22 +769,37 @@ function place() {
   // it after it was scrolled to: a run's steps filling in): brought up again, so what it introduces
   // shows under it (frame #8). A few times at most.
   const upper = clip.top + 0.5 * (clip.bottom - clip.top);
-  if (!cut && box.top > upper && clip.bottom - clip.top >= 360 && keep && kept.times < 3 && now - kept.at > 500 && moreBelow(tracked) > 8) {
+  if (settled && !cut && box.top > upper && clip.bottom - clip.top >= 360 && keep && kept.times < 3 && now - kept.at > 500 && moreBelow(tracked) > 8) {
     kept = { times: kept.times + 1, at: now };
     // The part ringed for a subject too big to ring whole is what is brought up, not the whole subject again.
     keep(undefined, partShown ?? tracked ?? undefined);
   }
   setShown(ring, true);
-  // The light outline is drawn outside the element's own box: the box is set one pixel inside the ring's.
+  // Cut where its scroll area ends: never drawn over a sticky header, a bar, or the next pane. The
+  // element is the part that shows (`ringElement`): the number is laid out on that part's corner.
+  const drawnEl = ringElement(box, visible);
+  const sq = (a: boolean, b: boolean) => (a || b ? "0px" : "");
   Object.assign(ring.style, {
-    left: `${box.left + 1}px`,
-    top: `${box.top + 1}px`,
-    width: `${box.right - box.left - 2}px`,
-    height: `${box.bottom - box.top - 2}px`,
-    // Cut where its scroll area ends: never drawn over a sticky header, a bar, or the next pane.
-    clipPath: `inset(${Math.max(0, visible.top - box.top - 1)}px ${Math.max(0, box.right - visible.right - 1)}px ${Math.max(0, box.bottom - visible.bottom - 1)}px ${Math.max(0, visible.left - box.left - 1)}px)`,
+    left: `${drawnEl.box.left}px`,
+    top: `${drawnEl.box.top}px`,
+    width: `${drawnEl.box.right - drawnEl.box.left}px`,
+    height: `${drawnEl.box.bottom - drawnEl.box.top}px`,
+    borderTopWidth: drawnEl.cut.top ? "0px" : "",
+    borderRightWidth: drawnEl.cut.right ? "0px" : "",
+    borderBottomWidth: drawnEl.cut.bottom ? "0px" : "",
+    borderLeftWidth: drawnEl.cut.left ? "0px" : "",
+    borderTopLeftRadius: sq(drawnEl.cut.top, drawnEl.cut.left),
+    borderTopRightRadius: sq(drawnEl.cut.top, drawnEl.cut.right),
+    borderBottomRightRadius: sq(drawnEl.cut.bottom, drawnEl.cut.right),
+    borderBottomLeftRadius: sq(drawnEl.cut.bottom, drawnEl.cut.left),
+    // The light outline outside the line shows on no side, as before: the box is its own clip.
+    clipPath: "inset(0px)",
   });
-  const at = placed.marker;
+  // Carried since it was laid out, the number shows only while all of it is still where it was set (`carriedMarkerShows`).
+  const carried = placed.moved > placed.at;
+  const screen = carried && !placed.inClip ? bars(tracked) : null;
+  const bound = !carried ? null : screen ? { left: 0, top: screen.top, right: view.width, bottom: screen.bottom } : clip;
+  const at = placed.marker && (!bound || carriedMarkerShows({ left: placed.marker.left, top: placed.marker.top, right: placed.marker.left + MARKER, bottom: placed.marker.top + MARKER }, bound)) ? placed.marker : null;
   if (marker) {
     setShown(marker, !!at);
     if (at) Object.assign(marker.style, { left: `${at.left}px`, top: `${at.top}px` });
@@ -756,6 +825,7 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   squeezes = 0;
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   // A faint wash of the accent inside the line: a ring never reads as one of the console's own selected options, which are the same blue edge on white (frame #33).
   // No transition on its place: the ring and its number move as one, in the same frame, as the page
   // scrolls under them. An eased ring trailed its number by up to 260 px through a smooth scroll and
@@ -773,6 +843,7 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
 }
 
 export function clearSpotlight() {
+  document.removeEventListener("scroll", onScroll, { capture: true });
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
   tracked?.removeAttribute("data-demo-ringed");

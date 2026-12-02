@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absorbNeighbours, chooseSubject, cornerDistance, crossings, EDGE_MIN, keepInside, markerAt, markerPlaces, MARKER, MARKER_GAP, overlap, ringBox, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, shownFraction, snapScroll, type Box } from "./placement";
+import { absorbNeighbours, carriedBy, carriedMarkerShows, chooseSubject, cornerDistance, crossings, EDGE_MIN, fillsView, holds, keepInside, markerAt, markerPlaces, MARKER, MARKER_GAP, overlap, moveBox, ringBox, ringElement, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, seenParts, shownFraction, snapScroll, type Box } from "./placement";
 
 const view = { width: 1280, height: 800 };
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
@@ -316,5 +316,127 @@ describe("a ring against the frame's edge", () => {
     const at = markerAt(ring, box(0, 0, 1280, 800), [logo]);
     if (!at) throw new Error("no place");
     expect(at.top).toBeGreaterThanOrEqual(ring.bottom);
+  });
+});
+
+describe("a ring cut by a bar, and what is ringed, through a scroll", () => {
+  const phone = box(0, 57, 390, 575); // a phone's console under its header, over its bottom bar
+  const badge = (at: { left: number; top: number }) => box(at.left, at.top, at.left + MARKER, at.top + MARKER);
+
+  it("draws the ring's element as the part in view, so its number at that part's corner is at the element's corner", () => {
+    // ORG-04 step 2 on the phone: the band scrolled 40 px under the header, its ring cut at the header's foot.
+    const ring = box(1, 1, 387, 400);
+    const visible = box(1, 57, 387, 400);
+    const { box: el, cut } = ringElement(ring, visible);
+    expect(cut).toEqual({ top: true, right: false, bottom: false, left: false });
+    expect(el.top).toBe(visible.top);
+    const at = markerAt(visible, phone, [], MARKER);
+    if (!at) throw new Error("no place");
+    expect(cornerDistance(badge(at), el)).toBeLessThanOrEqual(12);
+  });
+
+  it("keeps the element one pixel inside an uncut ring, as before", () => {
+    const ring = box(20, 80, 350, 180);
+    expect(ringElement(ring, ring)).toEqual({ box: box(21, 81, 349, 179), cut: { top: false, right: false, bottom: false, left: false } });
+  });
+
+  it("judges whether a subject fills the view on its own size, never on the part a scroll left in view", () => {
+    // The organisation band: 358 × 351 on a 390 × 518 view — most of it, at rest and 40 px scrolled under the header alike.
+    const band = box(16, 77, 374, 428);
+    expect(fillsView(band, phone)).toBe(true);
+    expect(fillsView({ ...band, top: band.top - 40, bottom: band.bottom - 40 }, phone)).toBe(true);
+    expect(fillsView(box(16, 77, 374, 177), phone)).toBe(false);
+  });
+});
+
+describe("the ring and its number, carried as one mark", () => {
+  const phone = box(0, 57, 390, 575);
+  const badge = (at: { left: number; top: number }) => box(at.left, at.top, at.left + MARKER, at.top + MARKER);
+
+  it("carries a mark by what it marks has moved, while its size stays", () => {
+    expect(carriedBy(box(16, 77, 374, 428), box(16, 37, 374, 388))).toEqual({ dx: 0, dy: -40 });
+    expect(carriedBy(box(16, 77, 374, 428), box(16, 77, 374, 428))).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it("lays the mark out again when what it marks changes size", () => {
+    expect(carriedBy(box(16, 77, 374, 428), box(16, 37, 374, 420))).toBeNull();
+    expect(carriedBy(box(16, 77, 374, 428), box(16, 77, 380, 428))).toBeNull();
+  });
+
+  it("keeps the number at its ring's corner through a 40 px scroll, both ways (ORG-04 step 2, TALK-21 step 4 on the phone)", () => {
+    // TALK-21 step 4: the work card's head ringed in the conversation, its number laid out at the ring's top-left.
+    const ring = box(28, 83, 365, 288);
+    const at = markerAt(ring, phone, [], MARKER);
+    if (!at) throw new Error("no place");
+    const laid = cornerDistance(badge(at), ring);
+    for (const dy of [-40, 40]) {
+      const by = carriedBy(box(16, 77, 378, 689), box(16, 77 + dy, 378, 689 + dy));
+      if (!by) throw new Error("not carried");
+      const r = moveBox(ring, by);
+      const m = moveBox(badge(at), by);
+      // Wherever it is still drawn, it is exactly as far from its corner as when it was laid out.
+      expect(cornerDistance(m, r)).toBe(laid);
+    }
+  });
+
+  it("does not draw a carried number any of which has gone under a bar, nor beyond its view", () => {
+    expect(carriedMarkerShows(box(28, 59, 52, 83), phone)).toBe(true);
+    expect(carriedMarkerShows(box(28, 31, 52, 55), phone)).toBe(false);
+    expect(carriedMarkerShows(box(28, 50, 52, 74), phone)).toBe(false);
+    expect(carriedMarkerShows(box(28, 560, 52, 584), phone)).toBe(false);
+  });
+});
+
+describe("the number keeps off what is seen, not what a bar hides", () => {
+  // NOTE-05 step 1 on the phone (390 x 640): the bottom bar's Alerts tab ringed; behind the bar, the page's last card,
+  // "What you are told about", drawn as one button, shows only its top 26 px above the bar.
+  const view = box(0, 0, 390, 640);
+  const screen = box(0, 0, 390, 576); // the page shows above the bottom bar
+  const ring = box(153, 576, 246, 636);
+  const bar = [
+    { ...box(0, 576, 78, 640), text: false, bar: true },
+    { ...box(78, 576, 156, 640), text: false, bar: true },
+    { ...box(156, 576, 234, 640), text: false, bar: true }, // the ringed tab
+    { ...box(234, 576, 312, 640), text: false, bar: true },
+    { ...box(312, 576, 390, 640), text: false, bar: true },
+    { ...box(185, 589, 205, 609), text: false, bar: true }, // the bell
+    { ...box(197, 583, 213, 599), text: true, bar: true }, // its count
+    { ...box(178, 613, 212, 628), text: true, bar: true }, // "Alerts"
+  ];
+  const page = [
+    { ...box(17, 550, 373, 638), text: false, bar: false }, // the card's button, mostly under the bar
+    { ...box(33, 562, 250, 586), text: true, bar: false }, // "What you are told about"
+    { ...box(33, 586, 325, 626), text: true, bar: false }, // "Verdicts, approvals, …"
+  ];
+  const button = page[0] as Box;
+  const seenButton = box(17, 550, 373, 576);
+  const badge = (at: { left: number; top: number }) => box(at.left, at.top, at.left + MARKER, at.top + MARKER);
+
+  it("cuts the page's words and controls to the screen they show in, and drops what does not show", () => {
+    const seen = seenParts([...bar, ...page], screen, (b) => b.bar);
+    expect(seen).toHaveLength(bar.length + 2);
+    expect(seen.find((b) => !b.bar && !b.text)).toMatchObject(seenButton);
+    expect(seen.filter((b) => !b.bar && b.text)).toEqual([{ ...box(33, 562, 250, 576), text: true, bar: false }]);
+    for (const b of bar) expect(seen).toContainEqual(b);
+  });
+
+  it("set among what a bar hides, the number sat on the part of the button that shows", () => {
+    const at = markerAt(ring, view, [...bar, ...page], MARKER);
+    if (!at) throw new Error("no place");
+    expect(overlap(badge(at), seenButton)).toBeGreaterThan(0);
+    expect(overlap(badge(at), button)).toBeGreaterThan(0);
+  });
+
+  it("among what is seen, it is set on no control and no words, at its ring's corner", () => {
+    const avoid = seenParts([...bar, ...page], screen, (b) => b.bar);
+    const at = markerAt(ring, view, avoid, MARKER);
+    if (!at) throw new Error("no place");
+    const m = badge(at);
+    expect(overlap(m, seenButton)).toBe(0);
+    // Off every word and control, but for the tab it rings: the number sits in that tab's own corner.
+    const ringed = bar[2];
+    for (const b of avoid) if (b !== ringed) expect(overlap(m, b), JSON.stringify(b)).toBe(0);
+    expect(holds(ring, m)).toBe(true);
+    expect(cornerDistance(m, ring)).toBeLessThanOrEqual(12);
   });
 });

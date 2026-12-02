@@ -382,6 +382,91 @@ export function innerCorners(ring: Box, size = MARKER, subject?: Box): { left: n
 /** How far inside its ring's line the number may sit at a corner, each way: the academy's check holds it within 12 px of the corner. */
 export const INNER_REACH = 8;
 
+/**
+ * Whether a subject is the whole screen, or most of it: taller than the view it is seen in, or over
+ * `share` of its area. Judged on the subject's own size across the view, never on the part of it now
+ * in view — so a scroll never changes what is ringed. Judged on what showed, a 40 px scroll under a
+ * phone's header flipped ORG-04's ring from the organisation band's first row to the whole band, cut
+ * by the header, with its number 61 px from the ring's corner.
+ */
+export function fillsView(subject: Box, clip: Box, share = 0.6): boolean {
+  const across = Math.max(0, Math.min(subject.right, clip.right) - Math.max(subject.left, clip.left));
+  return height(subject) > height(clip) + 2 || across * height(subject) > share * area(clip);
+}
+
+/** The sides of a ring its scroll area cuts (a sticky header over its top, a bottom bar over its foot). */
+export interface Cut {
+  top: boolean;
+  right: boolean;
+  bottom: boolean;
+  left: boolean;
+}
+
+/**
+ * The ring's element as drawn: the part of the ring in view, never a box running on under a bar with
+ * the bar's part clipped away. A cut side is drawn with no line and square corners, as the edge of
+ * the view cuts it; an uncut side keeps the light outline outside the line (the box one pixel inside
+ * the ring's). So the element is exactly the ring the learner sees, and the number laid out on the
+ * corner of what shows (`markerAt`) is on the element's own corner.
+ */
+export function ringElement(ring: Box, visible: Box): { box: Box; cut: Cut } {
+  const cut = { top: visible.top > ring.top + 0.5, right: visible.right < ring.right - 0.5, bottom: visible.bottom < ring.bottom - 0.5, left: visible.left > ring.left + 0.5 };
+  return {
+    box: {
+      left: cut.left ? visible.left : ring.left + 1,
+      top: cut.top ? visible.top : ring.top + 1,
+      right: cut.right ? visible.right : ring.right - 1,
+      bottom: cut.bottom ? visible.bottom : ring.bottom - 1,
+    },
+    cut,
+  };
+}
+
+/**
+ * The ring and its number are one mark, laid out once for what it marks and then carried with it.
+ * How far what is marked has moved since the mark was laid out (a scroll, a header tucking away),
+ * when it has only moved: the same size, so the mark is still right for it and moves by the same
+ * amount, ring and number together. `null` when its size changed: the mark is laid out again.
+ * Laid out afresh on every frame of a scroll instead, the ring flipped to another part of what it
+ * marks and its number to another corner (ORG-04 step 2, TALK-21 step 4 on the phone: 61 and 83 px
+ * from the ring's corner, 40 px into a scroll).
+ */
+export function carriedBy(was: Box, now: Box, slack = 0.5): { dx: number; dy: number } | null {
+  if (Math.abs(width(was) - width(now)) > slack || Math.abs(height(was) - height(now)) > slack) return null;
+  return { dx: now.left - was.left, dy: now.top - was.top };
+}
+
+export function moveBox<T extends Box>(b: T, by: { dx: number; dy: number }): T {
+  return { ...b, left: b.left + by.dx, right: b.right + by.dx, top: b.top + by.dy, bottom: b.bottom + by.dy };
+}
+
+/**
+ * Whether the step's number, carried with its ring, is still drawn: only while all of it is inside
+ * the part of the screen it was set in. Carried under a bar or out of its scroll area it is not drawn
+ * at all — never cut in half, never over the bar, and never left on a corner the cut ring no longer
+ * has — until the mark is laid out again where the page came to rest.
+ */
+export function carriedMarkerShows(marker: Box, bound: Box): boolean {
+  return holds(bound, marker, 0.5);
+}
+
+/**
+ * What the step's number must keep off is what is seen: the page's words and controls are cut to the
+ * screen the page shows in (the window less the bars standing over it), and dropped where nothing of
+ * them shows. Under a phone's bottom bar, a card's hidden words and the hidden part of its button
+ * blocked every clear corner of a ring round the bar's own tab, and the one "button" that spanned the
+ * ring's middle was taken for the ring's own ground — so the number was set on the part of it that
+ * shows (NOTE-05 step 1 on the phone). What stands over the page itself (`onTop`: a bar, a sheet) is
+ * kept whole.
+ */
+export function seenParts<T extends Box>(boxes: T[], screen: Box, onTop: (b: T) => boolean): T[] {
+  return boxes.flatMap((b) => {
+    if (onTop(b)) return [b];
+    const seen = intersect(b, screen);
+    return width(seen) > 0 && height(seen) > 0 ? [{ ...b, ...seen }] : [];
+  });
+}
+
 /** How far the number is from the nearest corner of its ring: 0 when it touches it (the academy's check holds it to 12 px). */
 export function cornerDistance(marker: Box, ring: Box): number {
   const corners: [number, number][] = [[ring.left, ring.top], [ring.right, ring.top], [ring.left, ring.bottom], [ring.right, ring.bottom]];
