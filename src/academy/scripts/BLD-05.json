@@ -26,9 +26,21 @@
     {
       "step": 2,
       "kind": "demo",
-      "note": "Over budget, the run pauses (RUN-09) — in auto-mode and under checkpoints alike.",
+      "goto": "/runs/{run}",
+      "scenario": "s3-waiting-for-budget",
+      "clock": {
+        "seek": 2000
+      },
+      "act": [
+        {
+          "wait": {
+            "text": "Waiting for budget"
+          }
+        }
+      ],
       "highlight": {
-        "none": "This build stays within its budget; the pause is taught in RUN-09."
+        "text": "Endgame · Waiting for budget",
+        "note": "Over budget, the run pauses (RUN-09) — in auto-mode and under checkpoints alike."
       }
     }
   ]

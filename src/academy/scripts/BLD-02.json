@@ -26,9 +26,11 @@
     {
       "step": 2,
       "kind": "demo",
-      "note": "Over its budget, or under checkpoints, a hire is proposed instead and waits for you; the work goes on meanwhile.",
+      "goto": "/",
+      "scenario": "hire-pending",
       "highlight": {
-        "none": "This build is within its budget, so its hire is made at once: nothing is proposed in this world."
+        "text": "Hire proposed",
+        "note": "Over its budget, or under checkpoints, a hire is proposed instead and waits for you; the work goes on meanwhile."
       }
     }
   ],

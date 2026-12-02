@@ -52,6 +52,12 @@ export function DemoFrame({
   const bridge = useRef<DemoBridge | null>(null);
   const [state, setState] = useState<BridgeState>("loading");
   const [busy, setBusy] = useState(false);
+  /**
+   * The console is being brought to a step's state (a jump, "Back to the steps", "Show me again"): a
+   * quiet veil says so until the step itself plays, so the states it passes through on the way never
+   * stand under a caption they do not match (visual review 8, frame #11).
+   */
+  const [catching, setCatching] = useState(false);
   /** The pointer is moving over the frame: "Try it yourself" is offered. */
   const [offer, setOffer] = useState(false);
   const offerRest = useRef(0);
@@ -102,10 +108,13 @@ export function DemoFrame({
       setBusy(true);
       let found = true;
       let failed = false;
+      const replaying = request.ops.some((o) => o.catchUp && o.op === "reset");
+      if (replaying) setCatching(true);
       for (const op of request.ops) {
         // A newer step is waiting: still bring the console to this step's state, but instantly
         // and without its spotlight, so the next step starts from the state it expects.
         const superseded = gen !== generation.current;
+        if (!op.catchUp && gen === generation.current) setCatching(false);
         if (superseded && op.op === "highlight") continue;
         const args = superseded && op.op === "act" ? { ...op.args, instant: true } : op.args;
         try {
@@ -117,6 +126,7 @@ export function DemoFrame({
         }
       }
       if (gen === generation.current) {
+        setCatching(false);
         setBusy(false);
         spotRef.current?.(request.key, { found, failed });
       }
@@ -180,6 +190,14 @@ export function DemoFrame({
             Try it yourself
           </span>
         </button>
+      )}
+      {state === "ready" && catching && !interactive && (
+        <div className="absolute inset-0 flex items-center justify-center bg-ground" role="status" data-testid="frame-returning">
+          <span className="flex items-center gap-3 rounded-full border bg-surface px-4 py-2 text-sm font-medium text-ink-muted shadow-card">
+            <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden="true" />
+            Setting up this step
+          </span>
+        </div>
       )}
       {state === "loading" && (
         <div className="absolute inset-0 flex items-center justify-center bg-ground/90" role="status">

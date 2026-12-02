@@ -235,9 +235,10 @@ export function HostedAppView({ ctx }: { ctx: HostedContext }): JSX.Element {
       // What a browser shows while the Edge holds the request: no page yet (the Edge draws none while
       // it wakes the app), its loading line under the address, and its status at the foot naming the
       // host it waits for — the one thing on screen, so a lesson rings it (visual review 6, frame #28).
-      <div className="relative flex-1 bg-surface" data-testid="hosted-waiting" aria-busy="true">
+      // Its status set in the middle of the empty page, not in a corner of a white void (visual review 8, frame #9).
+      <div className="relative flex flex-1 items-center justify-center bg-surface p-6" data-testid="hosted-waiting" aria-busy="true">
         <span className="absolute left-0 top-0 h-0.5 w-1/3 animate-pulse bg-primary motion-reduce:animate-none" aria-hidden="true" />
-        <p role="status" className="absolute bottom-3 left-3 flex items-center gap-2 rounded-xs border bg-ground px-3 py-1.5 text-sm text-ink-body shadow-card" data-testid="hosted-waking-status">
+        <p role="status" className="flex items-center gap-2.5 rounded-md border bg-ground px-4 py-3 text-base text-ink-body shadow-card" data-testid="hosted-waking-status">
           <span className="size-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" aria-hidden="true" />
           Waiting for {new URL(resolved.address).host}…
         </p>

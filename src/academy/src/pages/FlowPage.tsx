@@ -340,6 +340,21 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const prevStep = useCallback(() => walk(-1), [walk]);
   const nextStep = useCallback(() => walk(1), [walk]);
 
+  // Back from a branch, the column lands on the step the learner left, not on the column's top.
+  const hadBranch = useRef(false);
+  useEffect(() => {
+    if (branch) {
+      hadBranch.current = true;
+      return;
+    }
+    if (!hadBranch.current) return;
+    hadBranch.current = false;
+    scrolling.current = true;
+    scrollToStep(active, false);
+    const t = window.setTimeout(() => (scrolling.current = false), 300);
+    return () => window.clearTimeout(t);
+  }, [branch, active, scrollToStep]);
+
   // Arrow keys (and j / k) walk the steps.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
