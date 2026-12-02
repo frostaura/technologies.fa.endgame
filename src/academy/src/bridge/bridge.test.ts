@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DemoBridge, type BridgeState } from "./bridge.ts";
+import { DemoBridge, interruptConsoles, type BridgeState } from "./bridge.ts";
 import { isEnvelope } from "./protocol.ts";
 
 /** A fake frame window: records what the academy posts, and can answer as the demo. */
@@ -62,6 +62,34 @@ describe("the bridge", () => {
     await expect(p).rejects.toThrow("No such control");
     expect(routes).toEqual(["/credits"]);
     b.dispose();
+  });
+
+  it("takes the step before's ring off in the same task as a step change: directly where it can reach the console, else by message (frame #1)", () => {
+    // Served from this origin: the console is told at once, so the ring is off before the address changes.
+    const direct = fakeFrame();
+    let interrupted = 0;
+    (direct.win as unknown as { endgameDemo: { interrupt: () => void } }).endgameDemo = { interrupt: () => (interrupted += 1) };
+    const a = new DemoBridge(() => direct.win);
+    direct.reply({ source: "endgame-demo", id: "r", op: "ready" });
+    // From another origin (file://), reaching into its window throws: it is sent as a message instead.
+    const far = fakeFrame();
+    Object.defineProperty(far.win, "endgameDemo", {
+      get() {
+        throw new DOMException("Blocked a frame", "SecurityError");
+      },
+    });
+    const b = new DemoBridge(() => far.win);
+    far.reply({ source: "endgame-demo", id: "r", op: "ready" });
+    interruptConsoles();
+    expect(interrupted).toBe(1);
+    expect(direct.sent).toEqual([]);
+    expect(far.sent.map((m) => m.op)).toEqual(["interrupt"]);
+    // A console no longer on the page is not told.
+    a.dispose();
+    b.dispose();
+    interruptConsoles();
+    expect(interrupted).toBe(1);
+    expect(far.sent).toHaveLength(1);
   });
 
   it("gives up, once, when the demo never answers", () => {

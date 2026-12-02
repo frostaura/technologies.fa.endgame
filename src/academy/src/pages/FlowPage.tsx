@@ -23,6 +23,7 @@ import { sentence } from "../content/text.ts";
 import { variationScript } from "../content/scripts.ts";
 import { stepOf } from "../bridge/player.ts";
 import { Stage, type PlayerMode, type StageStatus } from "../stage/Stage.tsx";
+import { interruptConsoles } from "../bridge/bridge.ts";
 import { DESK_MOST, fitFrame, PHONE_MOST, PLAYER } from "../stage/geometry.ts";
 import type { StepScript } from "../content/scripts.ts";
 import { Sheet } from "../components/Sheet.tsx";
@@ -119,6 +120,12 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   // A branch from "What else can happen" playing in the stage: which one, and its step.
   const [branch, setBranch] = useState<{ index: number; step: number } | null>(null);
   const branchRef = useRef<{ index: number; step: number; total: number } | null>(null);
+  /** A branch's step, moved to: the step before's ring comes off before its caption changes (none when it stays). */
+  const branchTo = useCallback((index: number, step: number) => {
+    const b = branchRef.current;
+    if (!b || b.index !== index || b.step !== step) interruptConsoles();
+    setBranch({ index, step });
+  }, []);
   useEffect(() => {
     branchRef.current = branch ? { ...branch, total: script?.variations?.[branch.index]?.steps.length ?? 1 } : null;
   }, [branch, script]);
@@ -277,6 +284,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
           const n = Math.min(...crossing);
           if (window.location.hash === href(stepAddress(n))) return;
           scrolledTo.current = n;
+          interruptConsoles();
           go(stepAddress(n), { replace: true });
         },
         { root: col, rootMargin: `-${line}px 0px -${Math.max(0, col.clientHeight - line - 48)}px 0px` },
@@ -306,6 +314,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         scrollToStep(target, !reduced);
       } else {
         asked.current = target;
+        // The step before's ring comes off before the address (and so the caption) changes.
+        interruptConsoles();
         go(stepAddress(target));
       }
       refs.current[target - 1]?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
@@ -317,10 +327,10 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const walk = useCallback(
     (by: number) => {
       const b = branchRef.current;
-      if (b) setBranch({ index: b.index, step: Math.min(Math.max(b.step + by, 1), b.total) });
+      if (b) branchTo(b.index, Math.min(Math.max(b.step + by, 1), b.total));
       else goTo(asked.current + by);
     },
-    [goTo],
+    [goTo, branchTo],
   );
   const prevStep = useCallback(() => walk(-1), [walk]);
   const nextStep = useCallback(() => walk(1), [walk]);
@@ -393,7 +403,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   const variation = branch && script ? script.variations?.[branch.index] : undefined;
   const branchScript = branch && script ? variationScript(script, branch.index) : undefined;
   const showBranch = (index: number) => {
-    setBranch({ index, step: 1 });
+    branchTo(index, 1);
     setInteractiveAt(null);
     // The console sits beside the steps on a wide screen, and the branch's steps head its column; elsewhere it is at the top of the page.
     if (desk) colRef.current?.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
@@ -405,7 +415,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   // Every list of the steps carries each step whole — its lists and tables too, never its first sentence alone (academy #3).
   const listSteps: RailStep[] = branchSteps ?? f.steps.map((s) => ({ n: s.n, text: s.text, blocks: s.children }));
   const listActive = branch && branchSteps ? branch.step : active;
-  const listSelect = (n: number) => (branch && branchSteps ? setBranch({ index: branch.index, step: n }) : goTo(n));
+  const listSelect = (n: number) => (branch && branchSteps ? branchTo(branch.index, n) : goTo(n));
   const listBranch = branch && variation ? { title: variation.title, onClose: () => setBranch(null) } : undefined;
 
   /** Marks the flow done (or not) from its one toggle: finishing here is celebrated, and the way on takes the focus. */
@@ -477,8 +487,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         active={branch.step}
         total={branchTotal}
         furthest={branch.step}
-        onPrev={() => setBranch({ index: branch.index, step: Math.max(1, branch.step - 1) })}
-        onNext={() => setBranch({ index: branch.index, step: Math.min(branchTotal, branch.step + 1) })}
+        onPrev={() => branchTo(branch.index, Math.max(1, branch.step - 1))}
+        onNext={() => branchTo(branch.index, Math.min(branchTotal, branch.step + 1))}
         end={<button type="button" onClick={() => setBranch(null)} className={endClass} aria-label="Done: back to the steps">Done</button>}
         // The same row as the flow's own: Try and Show me again keep their places while a branch plays (frame #24).
         actions={actions}
@@ -589,7 +599,7 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
       device={device}
       branch={
         variation && branch
-          ? { title: variation.title, step: branch.step, total: variation.steps.length, onStep: (n) => setBranch({ index: branch.index, step: n }), onClose: () => setBranch(null) }
+          ? { title: variation.title, step: branch.step, total: variation.steps.length, onStep: (n) => branchTo(branch.index, n), onClose: () => setBranch(null) }
           : undefined
       }
       captured={(n) => (branch && variation ? (n === variation.steps.length ? shotFor(f.id, `v${branch.index + 1}`) : undefined) : shotFor(f.id, n))}

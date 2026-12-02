@@ -64,6 +64,16 @@
           "wait": {
             "text": "Change: Let members"
           }
+        },
+        {
+          "wait": {
+            "text": "Step by step"
+          }
+        },
+        {
+          "clock": {
+            "pause": true
+          }
         }
       ],
       "highlight": {
@@ -78,6 +88,11 @@
         "seek": "change:plan"
       },
       "act": [
+        {
+          "clock": {
+            "play": true
+          }
+        },
         {
           "clock": {
             "speed": 3

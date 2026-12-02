@@ -21,6 +21,18 @@ interface Pending {
   timer: number;
 }
 
+/** The consoles on the page now, each through its bridge. */
+const consoles = new Set<DemoBridge>();
+
+/**
+ * The learner is moving to another step: every console's ring comes off now, before the address
+ * changes, so the new caption never shows over the step before's number (`DemoBridge.interrupt`).
+ * Called by whatever moves the step, just before it moves it.
+ */
+export function interruptConsoles() {
+  for (const b of consoles) b.interrupt();
+}
+
 export class DemoBridge {
   private pending = new Map<string, Pending>();
   private seq = 0;
@@ -34,10 +46,12 @@ export class DemoBridge {
     private readonly timeouts = { ready: 8000, op: 10000, act: 30000 },
   ) {
     window.addEventListener("message", this.listener);
+    consoles.add(this);
     this.readyTimer = window.setTimeout(() => this.fail("The live console did not answer."), this.timeouts.ready);
   }
 
   dispose() {
+    consoles.delete(this);
     window.removeEventListener("message", this.listener);
     window.clearTimeout(this.readyTimer);
     for (const p of this.pending.values()) {
@@ -69,6 +83,29 @@ export class DemoBridge {
       this.pending.set(id, { op, resolve, reject, timer });
       win.postMessage(message, "*");
     });
+  }
+
+  /**
+   * The learner is moving to another step: the step before's ring and number come off now, in the
+   * same task as the move, before the address and the caption change. Where the console is served
+   * from this page's origin it is told directly — a message lands a task or more later, after the new
+   * caption has shown under the old ring (frame #1: "58 ms: 3" under step 4's caption); from another
+   * origin (file://), whose window cannot be reached, it is sent as a message.
+   */
+  interrupt() {
+    if (this.state !== "ready") return;
+    const win = this.frame();
+    if (!win) return;
+    try {
+      const demo = (win as unknown as { endgameDemo?: { interrupt?: () => void } }).endgameDemo;
+      if (typeof demo?.interrupt === "function") {
+        demo.interrupt();
+        return;
+      }
+    } catch {
+      // Another origin: its window is not this page's to reach.
+    }
+    void this.send("interrupt").catch(() => undefined);
   }
 
   private receive(e: MessageEvent) {
