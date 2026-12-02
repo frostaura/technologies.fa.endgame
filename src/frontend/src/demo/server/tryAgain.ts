@@ -55,8 +55,12 @@ export function runView(world: World, r: DemoRun): Run {
   const made = r.events.filter((e) => e.type === "estimate.made" && typeof e.payload.credits === "number");
   const first = made[0];
   const plan = made.slice(1).filter((e) => e.payload.stage === "plan").at(-1);
+  // `RunService.StartedAtFirstEventAsync`: "Started" is the run's first event when that came first (real-stack 8).
+  const firstEvent = r.events[0]?.at;
+  const startedAt = firstEvent && Date.parse(firstEvent) < Date.parse(r.run.startedAt) ? firstEvent : r.run.startedAt;
   return {
     ...r.run,
+    startedAt,
     canTryAgain: canTryAgain(world, r),
     reason: text(finished.reason),
     detail: text(finished.detail),

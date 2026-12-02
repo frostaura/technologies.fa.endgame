@@ -742,6 +742,11 @@ export interface Estimates {
   /** The median of (cost − estimate) / estimate, in percent: −84 is "usually 84% under the estimate". */
   typicalGapPercent: number | null;
   typically: "under" | "over" | "within" | null;
+  /**
+   * Whether enough pieces are scored to say what is usual (`EstimatesView.MinimumPieces`, 5): below it the counts stand,
+   * the typical gap and its word are null, and the console says how few were scored (real-stack 7 #10).
+   */
+  enoughToSay: boolean;
 }
 
 export interface TrackRecord {

@@ -185,20 +185,12 @@ export function appHolds(app: Pick<AppDetail, "version" | "publishedAt" | "notBu
   return null;
 }
 
-/** A size in megabytes as a person reads it: "448 MB", "2 GB". */
-function size(mb: number): string {
-  return mb < 1024 ? `${formatNumber(mb)} MB` : `${formatNumber(mb / 1024)} GB`;
-}
-
 /**
- * What the running estimate was measured on, said once under the choices (real-stack 2): the window it names is the one the
- * hours cover — 168 hours is "the 7 days measured so far", never "the last 14 days" — and the figures come from the
- * measurement itself, so the sentence and the hours never disagree. With nothing measured, the control plane's own words.
+ * What the running estimate was measured on, said once under the choices (real-stack 2). The control plane says it
+ * (`HostingMeter.RunningCostAsync`, its `basis`): the window it names is the span the hours really cover — an app measured
+ * for 7 days reads "Measured over the last 7 days", never "the last 14 days" beside 168 hours — so the console repeats it
+ * rather than rebuilding it, and the sentence and the hours never disagree. With too little measured, it says so first.
  */
-export function measurementLine(cost: Pick<AppDetail["runningCost"], "state" | "windowDays" | "measuredHours" | "basis" | "measured">): string {
-  const m = cost.measured;
-  if (cost.state !== "estimated" || !m) return cost.state === "estimated" ? cost.basis : `Not enough history yet. ${cost.basis}`;
-  const days = Math.max(1, Math.round(cost.measuredHours / 24));
-  const window = days >= cost.windowDays ? `the last ${formatNumber(cost.windowDays)} days` : `the ${days === 1 ? "day" : `${formatNumber(days)} days`} measured so far`;
-  return `Measured over ${window}: awake ${formatNumber(m.awakeHours)} of ${formatNumber(cost.measuredHours)} hours, using ${size(m.memoryMb)} while awake, ${size(m.storageMb)} stored and about ${formatNumber(m.requestsPerMonth)} requests a month.`;
+export function measurementLine(cost: Pick<AppDetail["runningCost"], "state" | "basis">): string {
+  return cost.state === "estimated" ? cost.basis : `Not enough history yet. ${cost.basis}`;
 }

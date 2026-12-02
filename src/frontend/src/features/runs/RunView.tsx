@@ -34,7 +34,7 @@ import { deriveRun, onePageScored, scoredWords, EXPIRED, isStartDeclined, isTerm
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
-import { askDeclinedEnd, firstAt, planState, stoppedAfterParts } from "./runEnd";
+import { askDeclinedEnd, planState, stoppedAfterParts } from "./runEnd";
 import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
@@ -203,8 +203,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // cost (spentCredits); the run's figure stands in until the log has caught up.
   const spent = log.events.length > 0 && caughtUp ? derived.settledCredits : run.spentCredits;
   const request = useMemo(() => fullRequest(run.title, log.events), [run.title, log.events]);
-  // When it started is its first step's time when that came first: a page never shows a step before the work began (real-stack 8).
-  const startedAt = firstAt(run.startedAt, log.events);
+  // When it started: the control plane's start, which is never after its first step (`RunService.StartedAtFirstEventAsync`,
+  // real-stack 8) — one source, so the run's page and every list of runs agree.
+  const startedAt = run.startedAt;
 
   const act = async (action: "pause" | "resume" | "cancel") => {
     setControlError(null);

@@ -379,7 +379,7 @@ export function estimatesIn(world: World, scope: string): Credits["estimates"] {
   if (pieces === 0) return null;
   const weighted = (f: (r: (typeof records)[number]) => number) => Math.round((records.reduce((n, r) => n + f(r) * r.pieces, 0) / pieces) * 10) / 10;
   const gap = weighted((r) => r.typicalGapPercent ?? 0);
-  return {
+  return asScored({
     pieces,
     withinPercent: weighted((r) => r.withinPercent),
     under: records.reduce((n, r) => n + r.under, 0),
@@ -387,7 +387,21 @@ export function estimatesIn(world: World, scope: string): Credits["estimates"] {
     largestMissPercent: Math.max(...records.map((r) => r.largestMissPercent)),
     typicalGapPercent: gap,
     typically: Math.abs(gap) <= 10 ? "within" : gap < 0 ? "under" : "over",
-  };
+    enoughToSay: true,
+  });
+}
+
+/** `EstimatesView.MinimumPieces`: the fewest scored pieces a "usually" may be said of. */
+export const MINIMUM_PIECES = 5;
+
+/**
+ * `ReadModels.Estimates`: below {@link MINIMUM_PIECES} scored pieces nothing is typical yet — the counts stand, the typical gap
+ * and its word are null, and `enoughToSay` is false (real-stack 7 #10).
+ */
+export function asScored<T extends Credits["estimates"]>(e: T): T {
+  if (!e) return e;
+  const enoughToSay = e.pieces >= MINIMUM_PIECES;
+  return enoughToSay ? { ...e, enoughToSay } : { ...e, typicalGapPercent: null, typically: null, enoughToSay };
 }
 
 /** `RecurringRoleFigures.PromotionReason`: one unit, one window, one rounding wherever the role's history is told. */

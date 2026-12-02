@@ -182,6 +182,7 @@ const estimates = obj<Estimates>({
   largestMissPercent: num,
   typicalGapPercent: withDefault(nn, null),
   typically: withDefault(nullable(oneOf(["under", "over", "within"] as const)), null),
+  enoughToSay: withDefault(bool, true),
 });
 
 export const creditsGuard: Guard<Credits> = obj<Credits>({

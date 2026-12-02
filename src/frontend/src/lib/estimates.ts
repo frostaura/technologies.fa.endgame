@@ -1,27 +1,32 @@
 import type { Estimates } from "@/store/types";
+import { NO_VALUE } from "@/components/ui/stat";
 import { formatNumber, plural } from "./format";
 
 /**
  * How far off the estimates usually are, and which way (ARCH-004 `estimates`): the typical gap is the median, across
  * scored pieces, of (cost − estimate) / estimate. "Usually 84% under the estimate" means the work usually cost far less
- * than it was estimated at; "usually within 3%" that it landed close.
+ * than it was estimated at; "usually within 3%" that it landed close. "Usually" needs a few pieces behind it: below
+ * the control plane's `enoughToSay` it says how few were scored — one piece 60% over is that piece, not a habit
+ * (real-stack 7 #10).
  */
 export function estimateHeadline(e: Estimates): string {
+  if (!enoughToSay(e)) return `Only ${plural(e.pieces, "piece")} of work scored so far`;
   if (e.typicalGapPercent === null || e.typically === null) return `${formatNumber(e.withinPercent)}% came within 10%`;
   const gap = Math.round(Math.abs(e.typicalGapPercent));
-  // "Usually" needs a few pieces behind it: one piece 60% over is that piece, not a habit (real-stack 7 #10).
-  if (e.pieces < ESTIMATE_SAMPLE) {
-    const only = `Only ${plural(e.pieces, "piece")} scored`;
-    return e.typically === "within" ? `${only}: within ${formatNumber(Math.max(1, gap))}% of ${e.pieces === 1 ? "its" : "their"} estimate` : `${only}: ${formatNumber(gap)}% ${e.typically} ${e.pieces === 1 ? "its" : "their"} estimate`;
-  }
   return e.typically === "within" ? `Usually within ${formatNumber(Math.max(1, gap))}%` : `Usually ${formatNumber(gap)}% ${e.typically} the estimate`;
 }
 
-/** Fewer scored pieces than this say what they were, never what is usual. */
-export const ESTIMATE_SAMPLE = 5;
+/** Whether there are enough scored pieces to say what is usual: the control plane's word (`EstimatesView.EnoughToSay`). */
+export function enoughToSay(e: Pick<Estimates, "enoughToSay">): boolean {
+  return e.enoughToSay;
+}
 
-/** The same, as a figure short enough for a figure tile ("53% under"); the sentence goes in its caption. */
+/**
+ * The same, as a figure short enough for a figure tile ("53% under"); the sentence goes in its caption. With too few
+ * pieces to say what is usual, no figure ("—"): the caption says how few ({@link estimateHeadline}).
+ */
 export function estimateFigure(e: Estimates): string {
+  if (!enoughToSay(e)) return NO_VALUE;
   if (e.typicalGapPercent === null || e.typically === null) return `${formatNumber(e.withinPercent)}%`;
   const gap = Math.round(Math.abs(e.typicalGapPercent));
   return e.typically === "within" ? `±${formatNumber(Math.max(1, gap))}%` : `${formatNumber(gap)}% ${e.typically}`;

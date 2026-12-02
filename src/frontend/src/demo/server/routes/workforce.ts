@@ -3,7 +3,7 @@ import { append } from "../engine";
 import { me, requireRole, scopeOf } from "../access";
 import { area, conflict, created, invalid, noContent, notFound, num, ok, problem, Refusal, str, strings } from "../http";
 import { blankTrackRecord, startRun } from "../mutations";
-import { hireReason } from "../views";
+import { asScored, hireReason } from "../views";
 import { newId, organisation, orgOf, spentBelow, uuidFor, within, type World } from "../world";
 
 /** `WorkforceEndpoints.cs`: employees, contractors, memory, hires, recurring roles, the ontology. */
@@ -156,7 +156,7 @@ area("WorkforceEndpoints", {
     const kept = world.trackRecords.find((t) => t.employeeId === e.id) ?? blankTrackRecord(e.id);
     // `EmployeeService.TrackRecordAsync`: its cost counts the contractors it briefs, as its cap does; `own…` is its share.
     const own = kept.cost;
-    const trackRecord = { ...kept, cost: { toDateCredits: own.toDateCredits + kept.contractors.toDateCredits, monthCredits: own.monthCredits + kept.contractors.monthCredits, ownToDateCredits: own.ownToDateCredits ?? own.toDateCredits, ownMonthCredits: own.ownMonthCredits ?? own.monthCredits } };
+    const trackRecord = { ...kept, estimates: asScored(kept.estimates), cost: { toDateCredits: own.toDateCredits + kept.contractors.toDateCredits, monthCredits: own.monthCredits + kept.contractors.monthCredits, ownToDateCredits: own.ownToDateCredits ?? own.toDateCredits, ownMonthCredits: own.ownMonthCredits ?? own.monthCredits } };
     const WIRE: Record<string, string> = { finished: "succeeded", waiting: "waiting_approval" };
     const recentRuns = world.runs
       .filter((r) => r.run.employeeId === e.id)

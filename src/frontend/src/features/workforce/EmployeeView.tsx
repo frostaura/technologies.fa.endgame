@@ -13,7 +13,7 @@ import { Popover } from "@/components/ui/popover";
 import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
-import { estimateFigure, estimateHeadline } from "@/lib/estimates";
+import { enoughToSay, estimateFigure, estimateHeadline } from "@/lib/estimates";
 import { formatCredits, formatNumber, headlineCredits, plural, possessive, timeAgo } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf, type ViewState } from "@/lib/queryState";
@@ -150,7 +150,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
     trackRecord.work.judged > 0 ? `It also made ${plural(trackRecord.work.judged, "judgement")} of others’ work.` : null,
     costNote(costs),
     estimates
-      ? `${estimateHeadline(estimates)}, across ${plural(estimates.pieces, "scored estimate")}; the largest miss was ${formatNumber(estimates.largestMissPercent)}%.`
+      ? `${estimateHeadline(estimates)}${enoughToSay(estimates) ? `, across ${plural(estimates.pieces, "scored estimate")}` : ""}; the largest miss was ${formatNumber(estimates.largestMissPercent)}%.`
       : "Estimates are scored once its first estimated work finishes.",
   ].filter((n): n is string => n !== null);
 
@@ -237,7 +237,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
         />
         <Stat label="Cost so far" value={headlineCredits(costs.toDate)} caption={costLine(costs, job.monthlyCreditLimit)} />
         {estimates ? (
-          <Stat label="Estimates" value={estimateFigure(estimates)} caption={estimates.typically ? "Against estimates" : estimateHeadline(estimates)} />
+          <Stat label="Estimates" value={estimateFigure(estimates)} tone={enoughToSay(estimates) ? undefined : "muted"} caption={estimates.typically ? "Against estimates" : estimateHeadline(estimates)} />
         ) : (
           <Stat label="Estimates" value={NO_VALUE} tone="muted" caption="None scored yet" />
         )}
