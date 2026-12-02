@@ -122,6 +122,45 @@ public sealed class SystemStatusEndpointTests
         Assert.Contains("Connection refused", runner.GetProperty("detail").GetString());
     }
 
+    /// <summary>Real-stack review 8, #39: "This console — Not answering" and the control plane "Not answering", on a page they served.</summary>
+    [Fact]
+    public async Task What_answered_the_request_is_never_reported_down_from_it()
+    {
+        await using var factory = Factory(request => request.RequestUri!.Host is "console" or "control-plane"
+            ? throw new HttpRequestException("No answer within 2000 ms")
+            : Healthy(request));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add(SignedInByHeader.Header, "yes");
+        client.DefaultRequestHeaders.Referrer = new Uri($"{client.BaseAddress!.GetLeftPart(UriPartial.Authority)}/system");
+        var status = await client.GetFromJsonAsync<JsonElement>("/api/system/status");
+
+        var controlPlane = Service(status, "control-plane");
+        Assert.Equal("healthy", controlPlane.GetProperty("state").GetString());
+        Assert.Equal("It answered this request.", controlPlane.GetProperty("detail").GetString());
+        var console = Service(status, "console");
+        Assert.Equal("healthy", console.GetProperty("state").GetString());
+        Assert.StartsWith("It answered this request.", console.GetProperty("detail").GetString(), StringComparison.Ordinal);
+
+        // Asked from anywhere but a console page, the console's own check decides.
+        Assert.Equal("unhealthy", Service(await GetStatus(factory), "console").GetProperty("state").GetString());
+        Assert.Equal("healthy", Service(await GetStatus(factory), "control-plane").GetProperty("state").GetString());
+    }
+
+    /// <summary>#39: probes flapped from 6 of 7 to 3 of 7 between two loads; one missed answer is not an outage.</summary>
+    [Fact]
+    public async Task A_service_that_misses_one_check_and_answers_the_next_is_healthy()
+    {
+        var asked = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
+        await using var factory = Factory(request => asked.AddOrUpdate(request.RequestUri!.Host, 1, (_, n) => n + 1) == 1 && request.RequestUri!.Host == "runner"
+            ? throw new HttpRequestException("No answer within 2000 ms")
+            : Healthy(request));
+        var status = await GetStatus(factory);
+
+        Assert.Equal("healthy", Service(status, "runner").GetProperty("state").GetString());
+        Assert.Equal(2, asked["runner"]);
+        Assert.Equal(1, asked["edge"]);
+    }
+
     [Fact]
     public async Task Publishes_an_openapi_document_under_api()
     {

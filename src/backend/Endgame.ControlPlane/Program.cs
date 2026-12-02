@@ -99,7 +99,17 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "cont
 var api = app.MapGroup("/api");
 api.MapGet("/system/status", async (HttpContext http, GetSystemStatus query, CancellationToken cancellationToken) =>
     {
-        var status = await query.HandleAsync(cancellationToken);
+        // What answered this very request is never reported down from it (real-stack review 8, #39): the control plane, and the
+        // console when the request came from a page of it on this host.
+        var answering = new HashSet<string>(StringComparer.Ordinal) { GetSystemStatus.ControlPlaneKey };
+        if (Uri.TryCreate(http.Request.Headers.Referer.ToString(), UriKind.Absolute, out var page)
+            && string.Equals(page.Host, http.Request.Host.Host, StringComparison.OrdinalIgnoreCase)
+            && !page.AbsolutePath.StartsWith("/api/", StringComparison.Ordinal))
+        {
+            answering.Add("console");
+        }
+
+        var status = await query.HandleAsync(cancellationToken, answering);
         // Signed out, only whether the whole is healthy and when it was checked: which services exist,
         // how fast they answer and what went wrong are for a signed-in session (SYS-05).
         return http.User.Identity?.IsAuthenticated == true
