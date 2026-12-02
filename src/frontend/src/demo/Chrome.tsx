@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Field, Select } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { useDeviceRequest } from "./device";
 import { getSession, getWorld, goto, onHostChange, reset } from "./host";
-import { clock } from "./server/engine";
+import { clock, onClock, setClock } from "./server/engine";
 import { PERSONAS, SCENARIOS } from "./world/scenarios";
 import { INVITATION_CODE } from "./world/default";
 
@@ -58,23 +58,26 @@ function useStripInView() {
   return strip;
 }
 
+/**
+ * The clock as it is now, whoever changed it: a copy kept by the strip said "Pause the work" after a reset had set it
+ * playing again (or the bridge had paused it), so its first press seemed to do nothing (the controls sweep).
+ */
+function useClock() {
+  const key = useSyncExternalStore(onClock, () => `${clock.playing}|${clock.speed}`);
+  const [playing, speed] = key.split("|");
+  return { playing: playing === "true", speed: Number(speed) };
+}
+
 export function DemoStrip() {
   const strip = useStripInView();
   const session = useHost();
   // Whoever is signed in now: they may have signed in, or out, since the persona was chosen.
   const signedIn = getWorld().sessionUserId;
   const shown = [...PERSONAS.values()].find((p) => p.userId !== null && p.userId === signedIn)?.name ?? (signedIn ? session.persona : PERSONAS.get(session.persona)?.userId ? "signed-out" : session.persona);
-  const [playing, setPlaying] = useState(clock.playing);
-  const [speed, setSpeed] = useState(clock.speed);
+  const { playing, speed } = useClock();
   const [sheet, setSheet] = useState(false);
-  const togglePlay = () => {
-    clock.playing = !clock.playing;
-    setPlaying(clock.playing);
-  };
-  const nextSpeed = () => {
-    clock.speed = speed >= 8 ? 1 : speed * 2;
-    setSpeed(clock.speed);
-  };
+  const togglePlay = () => setClock({ playing: !clock.playing });
+  const nextSpeed = () => setClock({ speed: speed >= 8 ? 1 : speed * 2 });
   const persona = PERSONAS.get(shown)?.title ?? shown;
   const personaOptions = [...PERSONAS.values()].map((p) => (
     <option key={p.name} value={p.name}>

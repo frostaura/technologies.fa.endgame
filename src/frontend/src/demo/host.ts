@@ -2,7 +2,7 @@ import { api, installTransport } from "@/store/api";
 import { makeStore, type AppStore } from "@/store";
 import { navigate } from "@/lib/router";
 import { createControlPlane } from "./server";
-import { clock, seek, tick } from "./server/engine";
+import { clock, seek, setClock, tick } from "./server/engine";
 import { answerApproval } from "./server/routes/work";
 import { WORLD_VERSION, type World } from "./server/world";
 import { PERSONAS, buildWorld, resolveRoute, type Persona, type Scenario } from "./world/scenarios";
@@ -154,8 +154,7 @@ export function seekTo(target: string | number) {
   if (typeof target === "number") {
     // Script milliseconds: every live run moves forward by that much, in steps so approvals stop them.
     const was = { ...clock };
-    clock.playing = true;
-    clock.speed = 1;
+    Object.assign(clock, { playing: true, speed: 1 });
     for (let left = target; left > 0; left -= 250) tick(world, Math.min(250, left));
     Object.assign(clock, was);
   } else {
@@ -251,8 +250,7 @@ export function reset() {
   pristine();
   begin(session.scenario, session.persona, true);
   store = makeStore();
-  clock.playing = true;
-  clock.speed = 1;
+  setClock({ playing: true, speed: 1 });
   navigate(startRoute(), { replace: true });
   for (const l of listeners) l();
 }

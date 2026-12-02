@@ -185,6 +185,22 @@ export interface ClockState {
 
 export const clock: ClockState = { playing: true, speed: 1 };
 
+const clockListeners = new Set<() => void>();
+
+/**
+ * Plays, pauses or changes the speed, and tells whatever shows the clock (the demo strip's play button and speed), so
+ * what it says is the clock's state whoever changed it: a reset, the academy's bridge, or the strip itself.
+ */
+export function setClock(next: Partial<ClockState>) {
+  Object.assign(clock, next);
+  for (const l of clockListeners) l();
+}
+
+export function onClock(fn: () => void): () => void {
+  clockListeners.add(fn);
+  return () => clockListeners.delete(fn);
+}
+
 function blocked(world: World, r: DemoRun): boolean {
   return world.approvals.some((a) => a.runId === r.run.id && a.answer === null);
 }
