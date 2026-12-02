@@ -156,8 +156,8 @@ describe("work cards in every state", () => {
     expect(research?.run.kind).toBe("research");
     expect(research?.run.status).toBe("waiting");
     const open = w.approvals.find((a) => a.runId === research?.run.id && a.answer === null);
-    // It names the search it asks about (`WebSearch.QueryTitle`), so the card says which one.
-    expect(open?.title).toBe("Let the agent search the web for “Booking Dive Centres alternatives 1”");
+    // It names who searches and what for (`WebSearch.ApprovalTitle`, real-stack 7 #17), once per researcher.
+    expect(open?.title).toBe("Let Wren search the web to find products that already do this?");
     expect(open?.technical).toMatch(/^web_search: /);
   });
 

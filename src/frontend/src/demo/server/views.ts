@@ -222,9 +222,10 @@ function needsYou(world: World, org: string): NeedsYou[] {
     if (a.answer || !r || orgOf(r.run.scope) !== org) continue;
     out.push({ kind: "approval", id: a.id, runId: a.runId, approvalId: a.id, title: a.title, detail: a.detail, technical: a.technical ?? null });
   }
+  const questions = hireQuestions(world, org);
   for (const h of world.hires) {
     if (h.status !== "proposed" || orgOf(h.scope) !== org) continue;
-    out.push({ kind: "hire", id: h.id, hireId: h.id, title: hireQuestion(h.name, h.role), detail: hireReason(world, h), scope: h.scope, expectedMonthlyCredits: h.expectedMonthlyCredits });
+    out.push({ kind: "hire", id: h.id, hireId: h.id, title: questions.get(h.id) ?? hireQuestion(h.name, h.role), detail: hireReason(world, h), scope: h.scope, expectedMonthlyCredits: h.expectedMonthlyCredits });
   }
   for (const e of world.employees) {
     if (!e.idle.flagged || e.status === "released" || orgOf(e.scope) !== org) continue;
@@ -421,10 +422,53 @@ export function hireReason(world: World, h: { status: string; trigger: string; c
   return role && role.contractors > 0 ? promotionReason(h.contractorRole, role.contractors, role.costCredits) : h.reason;
 }
 
-/** `HireText.Question`: a proposal named after its role is asked once ("Hire a Data contractor?"). */
-export function hireQuestion(name: string, role: string): string {
-  if (name.trim().toLowerCase() === role.trim().toLowerCase()) return `Hire ${/^[aeiou]/i.test(role.trim()) ? "an" : "a"} ${role.trim()}?`;
-  return `Hire ${name} as ${role.toLowerCase()}?`;
+/**
+ * `HireText.Question`: a proposal named after its role is asked once ("Hire a Data contractor?"); with `place`, the place it
+ * is for is named too ("Hire Theo as software engineer for Dive Seat Sheet?"), so proposals for one role in several places
+ * never read as one card shown four times (real-stack 7 #3).
+ */
+export function hireQuestion(name: string, role: string, place: string | null = null): string {
+  const at = place?.trim() ? ` for ${place.trim()}` : "";
+  if (name.trim().toLowerCase() === role.trim().toLowerCase()) return `Hire ${article(role)} ${role.trim()}${at}?`;
+  return `Hire ${name} as ${role.toLowerCase()}${at}?`;
+}
+
+function article(word: string): string {
+  return /^[aeiou]/i.test(word.trim()) ? "an" : "a";
+}
+
+/**
+ * `HireText.PlacesToName` + `NotificationService.HireQuestionsAsync`: what each proposal still waiting in an organisation
+ * asks — the place named only where the same role waits in more than one place (never the organisation itself).
+ */
+export function hireQuestions(world: World, org: string): Map<string, string> {
+  const open = world.hires.filter((h) => h.status === "proposed" && orgOf(h.scope) === org);
+  const placeOf = (scope: string) => (scope.includes("/") ? (node(world, scope)?.name ?? null) : null);
+  const byRole = new Map<string, typeof open>();
+  for (const h of open) byRole.set(h.role.trim().toLowerCase(), [...(byRole.get(h.role.trim().toLowerCase()) ?? []), h]);
+  const out = new Map<string, string>();
+  for (const same of byRole.values()) {
+    const several = new Set(same.map((h) => (placeOf(h.scope) ?? "").toLowerCase())).size > 1;
+    for (const h of same) out.set(h.id, hireQuestion(h.name, h.role, several ? placeOf(h.scope) : null));
+  }
+  return out;
+}
+
+/**
+ * `HireText.Outcome`: what became of a proposal, said as its question was — "Theo was hired as Software engineer", "Hiring a
+ * Gap researcher was withdrawn", "A Gap researcher was not hired" — never "Gap researcher as Gap researcher" (real-stack 7 #19).
+ */
+export function hireOutcome(name: string, role: string, accepted: boolean, withdrawn: boolean): string {
+  if (name.trim().toLowerCase() !== role.trim().toLowerCase())
+    return accepted ? `${name} was hired as ${role}` : withdrawn ? `Hiring ${name} as ${role} was withdrawn` : `${name} was not hired as ${role}`;
+  const one = `${article(role)} ${role.trim()}`;
+  const cap = `${one.charAt(0).toUpperCase()}${one.slice(1)}`;
+  return accepted ? `${cap} was hired` : withdrawn ? `Hiring ${one} was withdrawn` : `${cap} was not hired`;
+}
+
+/** `HireService.IsWithdrawn`: declined by the platform, not a person. */
+export function hireWithdrawn(h: { status: string; withdrawn?: boolean; decision: { via: string } | null }): boolean {
+  return h.status === "declined" && (h.withdrawn === true || h.decision?.via === "auto-mode");
 }
 
 /** The organisation has never been topped up (`CreditsView.NeverToppedUp`, D63). */
@@ -471,6 +515,9 @@ export function noticeAsNow(world: World, n: DemoNotification, viewer: DemoUser)
   if (recovered) return { ...rest, title: recovered.title, read: true, resolved: true, resolvedAt: recovered.at };
   const outcome = noticeOutcome(world, n, viewer);
   if (outcome !== null) return { ...rest, title: outcome, read: true, resolved: true, resolvedAt: null };
+  // A proposal still waiting asks what Home asks, whenever its notice was raised (`NotificationService.FeedAsync`, real-stack 7 #3, #19).
+  const asked = n.kind === "hire" && n.subject?.kind === "hire" ? hireQuestions(world, n.organisation).get(n.subject.id) : undefined;
+  if (asked) return { ...rest, title: asked, read: n.read || answered === true, resolved: answered === true, resolvedAt: null };
   return { ...rest, read: n.read || answered === true, resolved: answered === true, resolvedAt: null };
 }
 
@@ -517,7 +564,7 @@ function noticeOutcome(world: World, n: DemoNotification, viewer: DemoUser): str
   if (n.kind === "hire" && n.subject?.kind === "hire") {
     const h = world.hires.find((x) => x.id === id);
     if (!h || h.status === "proposed") return null;
-    return h.status === "accepted" ? `${h.name} was hired as ${h.role}` : `${h.name} was not hired as ${h.role}`;
+    return hireOutcome(h.name, h.role, h.status === "accepted", hireWithdrawn(h));
   }
   return null;
 }

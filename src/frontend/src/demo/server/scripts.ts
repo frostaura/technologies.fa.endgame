@@ -1,7 +1,7 @@
 import type { Employee } from "@/store/types";
 import { shareOf, storyFor, type PlanItemStory, type Story } from "../world/story";
 import { append, defineScript, settle, Script } from "./engine";
-import { contractor, ensureNode, hireEmployee, newApp, notify, setStage, startRun } from "./mutations";
+import { contractor, ensureNode, hireEmployee, newApp, notify, setStage, startRun, withdrawPassedHires } from "./mutations";
 import { clampWords, oneLine, quotedWords, titleOf } from "./http";
 import { canTryAgain } from "./tryAgain";
 import { appAt, chain, newId, node, orgOf, organisation, runRecord, setting, spentBelow, uuidFor, type DemoRun, type World } from "./world";
@@ -86,9 +86,26 @@ export function askTitle(tool: string, args?: Record<string, unknown>): string {
   return "Let the agent take this step?";
 }
 
+/** `ResearchWorkflow.SearchPurposes`: what each research strand searches the web to do. */
+const SEARCH_PURPOSES: Record<string, string> = {
+  existing: "find products that already do this",
+  gap: "find what existing products leave undone",
+  demand: "find evidence people will pay for it",
+};
+
+/**
+ * `WebSearch.ApprovalTitle`: one question per researcher before its first search, naming who searches and what for (real-stack
+ * 7 #17): "Let Wren search the web to find what existing products leave undone?"; "the researchers" when none is hired yet.
+ */
+export function searchTitle(world: World, researcherId: string, strand: string): string {
+  const who = world.employees.find((e) => e.id === researcherId)?.name ?? "the researchers";
+  const purpose = SEARCH_PURPOSES[strand];
+  return purpose ? `Let ${who} search the web to ${purpose}?` : `Let ${who} search the web?`;
+}
+
 /** What the owner declined, from the question they answered no to (`ApprovalDetail.Declined`): "change part of the app". */
 function declinedPhrase(title: string): string {
-  const text = title.trim().replace(/[?. ]+$/, "").replace(/^Let (the agent|this step) /, "");
+  const text = title.trim().replace(/[?. ]+$/, "").replace(/^Let .+? (?=search the web|change part|run a check|save a new|take this)/, "");
   return text ? text.charAt(0).toLowerCase() + text.slice(1) : "this step";
 }
 
@@ -111,7 +128,7 @@ const READING = /^(read_file|list_files|search|git_diff|web_search|read_page|not
 function cycle(
   s: Script,
   run: DemoRun,
-  o: { agent: string; employeeId: string | null; taskType: string; credits: number; tool?: { name: string; args: Record<string, unknown>; result: string; paths?: string[]; command?: string }; model?: string; billable?: boolean; scope?: string; stage?: string },
+  o: { agent: string; employeeId: string | null; taskType: string; credits: number; tool?: { name: string; args: Record<string, unknown>; result: string; paths?: string[]; command?: string }; model?: string; billable?: boolean; scope?: string; stage?: string; ask?: { key: string; title: (w: World) => string } },
 ) {
   const call = s.steps.length;
   const id = callId(run, call);
@@ -157,12 +174,15 @@ function cycle(
     return;
   }
   const stage = o.stage;
-  const key = `tool:${toolCall}`;
+  // A step that asks once for all its calls (a researcher's searching, `AgentLoop`'s `SearchAllowed`) shares one key, so its
+  // later calls go by the first answer; any other call is asked about on its own.
+  const key = o.ask?.key ?? `tool:${toolCall}`;
   // An "asks you first" rule raises an approval and the work waits for the answer, even unattended (AUTO-05).
   s.ask((w, r) => {
     const d = decide(w, r.run.scope, stage, tool.name, target, reading);
     if (d.verdict !== "ask") return null;
-    return { title: askTitle(tool.name, tool.args), detail: RULES_ASK, technical: `${tool.name}: ${target}. ${d.reason} Checkpoint: ${d.checkpoint ?? d.rule}.`, onApprove: { kind: "continue" }, onDecline: "continues", key };
+    if (o.ask && w.approvals.some((a) => a.runId === r.run.id && a.key === key)) return null;
+    return { title: o.ask ? o.ask.title(w) : askTitle(tool.name, tool.args), detail: RULES_ASK, technical: `${tool.name}: ${target}. ${d.reason} Checkpoint: ${d.checkpoint ?? d.rule}.`, onApprove: { kind: "continue" }, onDecline: "continues", key };
   });
   s.wait(250 + (call % 4) * 120);
   s.effect((w, r) => {
@@ -175,7 +195,7 @@ function cycle(
     const asked = w.approvals.filter((a) => a.runId === r.run.id && a.key === key).pop();
     if (asked?.answer === "rejected") {
       // The owner's own no, with what they declined in the words of the question (`ApprovalDetail.Declined`): "You declined: …".
-      append(w, r, "tool.denied", { name: tool.name, agent: o.agent, callId: toolCall, rule: `checkpoint:${d.checkpoint ?? d.rule}:rejected`, reason: "The owner declined this call, so it was not done. Carry on without it, or finish and say plainly that it was not done.", paths: tool.paths ?? [], command: tool.command ?? null, by: "owner", declined: declinedPhrase(askTitle(tool.name, tool.args)) });
+      append(w, r, "tool.denied", { name: tool.name, agent: o.agent, callId: toolCall, rule: `checkpoint:${d.checkpoint ?? d.rule}:rejected`, reason: "The owner declined this call, so it was not done. Carry on without it, or finish and say plainly that it was not done.", paths: tool.paths ?? [], command: tool.command ?? null, by: "owner", declined: declinedPhrase(o.ask ? o.ask.title(w) : askTitle(tool.name, tool.args)) });
       return ["Run"];
     }
     permitted(w, r, asked ? { ...d, rule: `checkpoint:${d.checkpoint ?? d.rule}:approved`, reason: "The owner approved this call." } : d);
@@ -317,7 +337,7 @@ defineScript("research", (world, run) => {
   for (let round = 0; round < 3; round += 1) {
     for (const strand of story.strands) {
       s.wait(900);
-      cycle(s, run, { agent: `contractor-${strand.id}`, employeeId: null, taskType: "research", credits: 0.41 + round * 0.07, tool: { name: "web_search", args: { query: `${story.name} ${strand.id === "existing" ? "alternatives" : strand.id === "gap" ? "complaints reviews" : "people pay for"} ${round + 1}` }, result: `${3 + round} results: ${strand.sources.map((u) => u.replace(/^https?:\/\//, "")).join(", ")}` }, stage: "research" });
+      cycle(s, run, { agent: `contractor-${strand.id}`, employeeId: null, taskType: "research", credits: 0.41 + round * 0.07, tool: { name: "web_search", args: { query: `${story.name} ${strand.id === "existing" ? "alternatives" : strand.id === "gap" ? "complaints reviews" : "people pay for"} ${round + 1}` }, result: `${3 + round} results: ${strand.sources.map((u) => u.replace(/^https?:\/\//, "")).join(", ")}` }, stage: "research", ask: { key: `search:${run.run.id}:${strand.id}`, title: (w) => searchTitle(w, researcherId, strand.id) } });
     }
     if (round === 0) budgetStop(s, "research", releaseContractors(story, run));
   }
@@ -883,7 +903,9 @@ function pipeline(s: Script, world: World, run: DemoRun, o: Pipeline) {
   s.effect((w) => {
     setStage(w, projectPath, "live", null);
     for (const id of [eng.id, qa.id, o.reviewerId]) if (id) settle(w, id, run.run.id);
-    return ["Tree", "App"];
+    // A build that published its app withdraws the stage hires it raised that nobody answered (real-stack 7 #3).
+    if (prefix === "build") withdrawPassedHires(w, run.run.id, o.name);
+    return ["Tree", "App", "Hire"];
   });
   s.wait(300).event("estimate.scored", { ratio: 0, modelCalls: 0, actualCredits: 0, expectedCredits: planCredits, nonBillableCredits: 0 });
   s.event("run.finished", { totals: {}, outcome: "succeeded", summary: prefix === "change" ? `${o.name} is changed and its new version is running.` : `${o.name} is built and running privately.` }, `${prefix}:finished`);
