@@ -99,8 +99,8 @@
       "step": 7,
       "kind": "demo",
       "highlight": {
-        "text": "is researching an idea",
-        "note": "Who is working, under the log."
+        "selector": "[data-pane-header] [data-busy-count]",
+        "note": "Who is working here: a count under the title; pressed, who is doing what."
       }
     }
   ]

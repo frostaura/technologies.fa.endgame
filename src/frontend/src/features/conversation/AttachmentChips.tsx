@@ -2,17 +2,11 @@ import { useState } from "react";
 import { FileText, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ConversationAttachment } from "@/store/types";
-import { formatBytes, openAttachment, useAttachmentUrl, type DraftFile } from "./attachments";
+import { formatBytes, middleName, openAttachment, useAttachmentUrl, type DraftFile } from "./attachments";
 import { Lightbox } from "./Lightbox";
 
 /** How many chips show before the rest fold into "+n": two rows, whether two across or one. */
 const SHOWN = { 1: 2, 2: 4 } as const;
-
-/** A file's name as a stem that may be cut and an extension that never is: "budget-spre….csv" (conversation 17). */
-function nameParts(name: string): { stem: string; ext: string } {
-  const dot = name.lastIndexOf(".");
-  return dot > 0 && name.length - dot <= 6 ? { stem: name.slice(0, dot), ext: name.slice(dot) } : { stem: name, ext: "" };
-}
 
 /** Why a file is refused, in the chip's own words: its reason drops a leading "{name}: " or "{name} is …"; null when it is not. */
 function refusalOf(f: DraftFile, imagesRefused: boolean): string | null {
@@ -76,7 +70,6 @@ export function DraftChips({ files, onRemove, imagesRefused = false, columns = 2
 
 function DraftChip({ file: f, why, onRemove }: { file: DraftFile; why: string | null; onRemove: (key: string) => void }) {
   const refused = why !== null;
-  const { stem, ext } = nameParts(f.name);
   return (
     <li
       data-attachment-chip={f.state}
@@ -85,9 +78,8 @@ function DraftChip({ file: f, why, onRemove }: { file: DraftFile; why: string | 
     >
       <Thumb preview={f.preview} kind={f.kind} uploading={f.state === "uploading"} failed={refused} name={f.name} />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="flex min-w-0 font-medium" title={f.name}>
-          <span className="truncate">{stem}</span>
-          {ext && <span className="shrink-0">{ext}</span>}
+        <span className="truncate font-medium" title={f.name}>
+          {middleName(f.name)}
         </span>
         {why ? (
           <span role={f.state === "failed" ? "alert" : undefined} className="text-xs text-attention-text">
@@ -202,10 +194,7 @@ function SentFile({ file }: { file: ConversationAttachment }) {
       <FileText aria-hidden className="size-4 shrink-0 text-primary" />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         {/* Its stem cut, its extension kept, tight against it, as in the tray (conversation 39 of round five). */}
-        <span className="flex min-w-0 max-w-chip font-medium">
-          <span className="truncate">{nameParts(file.name).stem}</span>
-          <span className="shrink-0">{nameParts(file.name).ext}</span>
-        </span>
+        <span className="min-w-0 max-w-chip truncate font-medium">{middleName(file.name)}</span>
         <span className={cn("text-xs", problem ? "text-attention-text" : "text-ink-muted")}>{problem ?? detail}</span>
       </span>
     </button>

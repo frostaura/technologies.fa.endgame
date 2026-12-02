@@ -557,20 +557,20 @@ test.describe("round seven", () => {
   });
 
   for (const w of [1280, 375] as const)
-    test(`the steps row is one line at ${w} (conversation 15, 16; real-stack 31)`, async ({ page }) => {
+    test(`the steps row is at most two lines, cut only between words, at ${w} (conversation 15, 16, #20; real-stack 31, #25)`, async ({ page }) => {
       await open(page, "talk-long-history", w, 812);
       if (w < 640) {
         await page.getByRole("button", { name: /^Talk/ }).first().click();
         await page.waitForTimeout(400);
       }
       const rows = await page.locator("[data-steps]:visible").evaluateAll((els) => els.map((e) => {
-        const words = e.querySelector("span.truncate") as HTMLElement;
+        const words = e.querySelector("span.line-clamp-2") as HTMLElement;
         const line = parseFloat(getComputedStyle(words).lineHeight);
-        return { lines: Math.round(words.getBoundingClientRect().height / line), clipped: words.scrollWidth > words.clientWidth, title: (e.querySelector("[title]") as HTMLElement | null)?.title ?? "" };
+        return { lines: Math.round(words.getBoundingClientRect().height / line), clipped: words.scrollHeight > words.clientHeight + 1, title: (e.querySelector("[title]") as HTMLElement | null)?.title ?? "" };
       }));
       expect(rows.length).toBeGreaterThan(0);
       for (const r of rows) {
-        expect(r.lines, "the steps row wraps").toBe(1);
+        expect(r.lines, "the steps row runs past two lines").toBeLessThanOrEqual(2);
         // Cut, it keeps the whole of it in its tooltip.
         if (r.clipped) expect(r.title.length).toBeGreaterThan(0);
       }
@@ -609,13 +609,125 @@ test.describe("round seven", () => {
     await noSideways(page);
   });
 
-  test("the header has a hint at every level, never cut (conversation 26, 27; real-stack 33)", async ({ page }) => {
-    for (const scenario of ["talk-plan-approval-app", "talk-plan-approval-employee"]) {
-      await open(page, scenario, 1280, 800);
-      const hint = page.locator("[data-pane-header=docked] h2 + span");
-      await expect(hint).toBeVisible();
-      const cut = await hint.evaluate((e) => e.scrollHeight > e.clientHeight + 1);
-      expect(cut, `${scenario}: the hint is cut`).toBe(false);
+  test("the header says the whole way up, never cut, and its hint while nothing is said yet (conversation 26, 27, #1, #2; console-desktop #14)", async ({ page }) => {
+    for (const [scenario, w, h] of [
+      ["talk-plan-approval-employee", 1280, 800],
+      ["talk-plan-approval-employee", 1512, 900],
+      ["talk-plan-approval-app", 1280, 800],
+    ] as const) {
+      await open(page, scenario, w, h);
+      const level = page.locator("[data-pane-header=docked] [data-level]");
+      // Every level from the organisation, by the breadcrumb's separator, none skipped.
+      expect(await level.getAttribute("title"), `${scenario} ${w}`).toBe("Northwind / Technologies / Court booking");
+      const cut = await level.locator("button").evaluateAll((bs) => bs.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent));
+      expect(cut, `${scenario} ${w}: the level line is cut`).toEqual([]);
+      // No band of its own over the thread: the work under way is a count in the header.
+      await expect(page.locator("[data-also-happening]")).toHaveCount(0);
+    }
+    // An employee's record is their name in the title: no unlabelled icon beside it (conversation #2).
+    await open(page, "talk-rich-replies", 1512, 900);
+    const box = page.getByLabel("Message Northwind");
+    await box.pressSequentially("@Ka", { delay: 20 });
+    await page.keyboard.press("Enter");
+    await box.pressSequentially("hello", { delay: 10 });
+    await page.keyboard.press("Enter");
+    await expect(page.locator("[data-pane-header=docked] h2 a[data-record]")).toHaveText("Kasper");
+    await expect(page.locator("[data-pane-header=docked] svg.lucide-id-card")).toHaveCount(0);
+    await open(page, "empty-organisation", 1280, 800);
+    const hint = page.locator("[data-pane-header=docked] [data-hint]");
+    await expect(hint).toBeVisible();
+    expect(await hint.evaluate((e) => e.scrollHeight > e.clientHeight + 1), "the hint is cut").toBe(false);
+  });
+
+  test("with work waiting, the thread keeps at least half the pane at 1280×800 (conversation #1)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1280, 800);
+    const r = await page.evaluate(() => {
+      const pane = document.querySelector("aside[data-dock]") as HTMLElement;
+      const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].find((l) => l.clientHeight > 0) as HTMLElement;
+      return { pane: pane.getBoundingClientRect().height, thread: log.getBoundingClientRect().height };
+    });
+    expect(r.thread / r.pane).toBeGreaterThanOrEqual(0.5);
+  });
+
+  test("an empty thread's welcome sits at one place at every width: centred in the thread (real-stack #24)", async ({ page }) => {
+    const gaps: number[] = [];
+    for (const [w, h] of [
+      [1512, 900],
+      [1920, 1080],
+      [2560, 1300],
+    ] as const) {
+      await open(page, "empty-organisation", w, h);
+      const r = await page.evaluate(() => {
+        const log = [...document.querySelectorAll<HTMLElement>("[data-thread]")].find((l) => l.clientHeight > 0) as HTMLElement;
+        const block = log.querySelector("[data-state=empty]") as HTMLElement;
+        const a = log.getBoundingClientRect();
+        const b = block.getBoundingClientRect();
+        return { above: b.top - a.top, below: a.bottom - b.bottom };
+      });
+      gaps.push(Math.abs(r.above - r.below));
+    }
+    for (const g of gaps) expect(g, "the welcome is not centred").toBeLessThanOrEqual(80);
+  });
+
+  test("full width at 2560 uses the window: what was asked in a column of its own, beside the thread (conversation #3)", async ({ page }) => {
+    await open(page, "talk-rich-replies", 2560, 1300);
+    await page.getByRole("button", { name: "Open full width" }).click();
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)?.getBoundingClientRect() ?? null;
+      const outline = box("[data-full-outline]");
+      const column = box("[data-full-column]");
+      const side = box("[data-full-side]");
+      return { outline: outline && outline.width, gapLeft: column && outline ? column.left - outline.right : -1, gapRight: column && side ? side.left - column.right : -1, asked: document.querySelectorAll("[data-full-outline] li").length };
+    });
+    expect(r.outline ?? 0).toBeGreaterThan(300);
+    expect(r.asked).toBeGreaterThan(0);
+    // Neither void beside the reading column is wider than a column.
+    expect(r.gapLeft).toBeLessThanOrEqual(420);
+    expect(r.gapRight).toBeLessThanOrEqual(420);
+    await noSideways(page);
+  });
+
+  test("every reply says when it was said (real-stack #26)", async ({ page }) => {
+    await open(page, "talk-long-history", 1512, 900);
+    const senders = await page.locator("[data-thread] [data-sender]:visible").evaluateAll((els) => els.map((e) => !!e.querySelector("time")));
+    expect(senders.length).toBeGreaterThan(2);
+    expect(senders.every(Boolean)).toBe(true);
+  });
+
+  test("one pressed look for the composer's tools, and only while their menu is open (conversation #25)", async ({ page }) => {
+    await open(page, "talk-rich-replies", 1512, 900);
+    const actions = page.locator("[data-tool=Actions]");
+    await actions.click();
+    await expect(page.locator("[data-composer-popover=slash]")).toBeVisible();
+    const pressed = await actions.evaluate((b) => getComputedStyle(b).backgroundColor);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-composer-popover]")).toHaveCount(0);
+    // The pointer still rests on it: it must not read as pressed.
+    await actions.hover();
+    expect(await actions.evaluate((b) => getComputedStyle(b).backgroundColor)).not.toBe(pressed);
+    await page.locator("[data-tool='Can use']").click();
+    expect(await page.locator("[data-tool='Can use']").evaluate((b) => getComputedStyle(b).backgroundColor)).toBe(pressed);
+  });
+
+  test("@ keeps the page and the name, and routes the message on send (conversation #24)", async ({ page }) => {
+    for (const [w, h] of [
+      [1512, 900],
+      [375, 812],
+    ] as const) {
+      await open(page, "talk-rich-replies", w, h);
+      if (w < 640) await page.getByRole("button", { name: /^Talk/ }).last().click();
+      const url = page.url();
+      const box = page.getByLabel("Message Northwind");
+      await box.pressSequentially("Please ask @Ka", { delay: 20 });
+      await page.keyboard.press("Enter");
+      await expect(box).toHaveValue("Please ask @Kasper ");
+      await expect(page.locator("[data-sending-to]")).toContainText("Kasper");
+      expect(page.url()).toBe(url);
+      await box.pressSequentially("what is next?", { delay: 10 });
+      await page.keyboard.press("Enter");
+      await expect(page.locator("[data-pane-header] h2").filter({ visible: true })).toContainText("Talking to Kasper");
+      expect(page.url(), `${w}: the page moved`).toBe(url);
     }
   });
 });
@@ -641,52 +753,71 @@ test.describe("round eight", () => {
     );
   }
 
-  /** The bar's own question, and whether the card's own question is in sight at the same time. */
+  /** The bar's own question, whether it is clipped, and whether it offers "Go to it". */
   async function barQuestion(page: Page) {
     return page.evaluate(() => {
       const bar = document.querySelector<HTMLElement>("[data-approval-pin]");
       if (!bar) return null;
       const said = bar.querySelector("[data-approval-pin-question]") as HTMLElement;
       const own = [...document.querySelectorAll<HTMLElement>("[data-card-approval=in-card] [data-approval-question]")].find((q) => q.getBoundingClientRect().height > 0);
-      const log = own?.closest<HTMLElement>("[data-thread]");
-      const r = own?.getBoundingClientRect();
-      const box = log?.getBoundingClientRect();
-      const ownInSight = !!r && !!box && r.bottom > box.top && r.top < box.bottom - 16;
-      return { mode: bar.dataset.approvalPin, text: said.textContent ?? "", cut: said.scrollHeight > said.clientHeight + 1, whole: own?.textContent?.trim() ?? "", ownInSight };
+      return { text: said.textContent ?? "", cut: said.scrollHeight > said.clientHeight + 1, whole: own?.textContent?.trim() ?? "", goTo: !!bar.querySelector("[data-go-to-it]") };
     });
   }
 
-  /** Rule (conversation 1, HIGH, four rounds): exactly ONE Approve in sight at every scroll position, the question never twice. */
+  /**
+   * Rule (conversation 1, HIGH, five rounds; round nine #6): exactly ONE Approve in sight at every scroll position, in
+   * every pane mode and width; the bar, whenever it shows, names the question (never "Your answer") and offers "Go to it".
+   */
   async function oneApproval(page: Page, where: string) {
     const log = page.locator("[data-thread]").filter({ visible: true }).last();
+    // Scrolled by hand, as a person does, so the thread stops holding its opening place.
+    await log.evaluate((t) => t.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 })));
     await log.evaluate((t) => (t.scrollTop = t.scrollHeight));
-    for (let step = 0; step < 24; step++) {
-      await page.waitForTimeout(140);
+    await page.waitForTimeout(300);
+    const seen = new Set<string>();
+    // From the foot to the top in at most 25 steps, each scrolled to an exact place (never relative, so a thread still
+    // settling cannot skip one).
+    const max0 = await log.evaluate((t) => t.scrollHeight - t.clientHeight);
+    const stops = max0 <= 1 ? [0] : Array.from({ length: 26 }, (_, i) => Math.round(max0 - (max0 * i) / 25));
+    for (const stop of stops) {
+      await log.evaluate((t, y) => (t.scrollTop = y), stop);
+      await page.waitForTimeout(160);
       const at = await log.evaluate((t) => t.scrollTop);
+      const max = await log.evaluate((t) => t.scrollHeight - t.clientHeight);
+      if (max <= 1) ["top", "middle", "bottom"].forEach((p) => seen.add(p));
+      seen.add(at <= 0 ? "top" : at >= max - 1 ? "bottom" : "middle");
       expect(await visibleApproves(page), `${where}, scrolled to ${Math.round(at)}: Approve buttons in sight`).toBe(1);
       const q = await barQuestion(page);
-      if (q?.mode === "question") {
-        expect(q.ownInSight, `${where}, ${Math.round(at)}: the bar repeats a question that is in sight`).toBe(false);
-        // Conversation 2: never cut mid-word — whole, or cut after a whole word of the question.
+      if (q) {
+        expect(q.goTo, `${where}: the bar offers "Go to it"`).toBe(true);
         expect(q.cut, `${where}: the bar's question is clipped`).toBe(false);
+        // Conversation 2: never cut mid-word — whole, or cut after a whole word of the question.
         const words = q.text.replace(/…$/, "").split(" ");
-        expect(q.whole.startsWith(q.text.replace(/…$/, "")) && q.whole.split(" ").slice(0, words.length).join(" ") === words.join(" "), `${where}: "${q.text}" is cut mid-word`).toBe(true);
+        expect(q.whole.startsWith(q.text.replace(/…$/, "")) && q.whole.split(" ").slice(0, words.length).join(" ") === words.join(" "), `${where}: "${q.text}" is not the card's question, or is cut mid-word`).toBe(true);
       }
-      if (at <= 0) break;
-      await log.evaluate((t) => (t.scrollTop -= 70));
     }
+    expect([...seen].sort(), `${where}: scrolled top, middle and bottom`).toEqual(["bottom", "middle", "top"]);
   }
 
   for (const [w, h, how] of [
     [1280, 800, "docked"],
+    [1280, 800, "full"],
+    [1512, 900, "docked"],
     [1512, 900, "wider"],
     [1512, 900, "full"],
+    [1920, 1080, "docked"],
+    [1920, 1080, "narrower"],
+    [1920, 1080, "full"],
+    [2560, 1300, "docked"],
+    [2560, 1300, "full"],
     [768, 1024, "drawer"],
     [375, 812, "sheet"],
+    [390, 844, "sheet"],
   ] as const)
-    test(`a plan approval shows exactly one Approve at every scroll position (${w}, ${how}; conversation 1, 2)`, async ({ page }) => {
+    test(`a plan approval shows exactly one Approve at every scroll position (${w}, ${how}; conversation 1, round nine #6)`, async ({ page }) => {
       await open(page, "talk-plan-approval", w, h);
       if (how === "wider") await page.getByRole("button", { name: "Make the pane wider" }).click();
+      if (how === "narrower") await page.getByRole("button", { name: "Make the pane narrower" }).click();
       if (how === "full") await page.getByRole("button", { name: "Open full width" }).click();
       if (how === "drawer" || how === "sheet") await page.getByRole("button", { name: /^Talk/ }).last().click();
       await page.waitForTimeout(700);
@@ -699,6 +830,16 @@ test.describe("round eight", () => {
       });
       expect(overlap).toBeLessThanOrEqual(1);
     });
+
+  test("the bar's Go to it brings the card's decision into sight, and the bar gives way (round nine #6)", async ({ page }) => {
+    await open(page, "talk-plan-approval", 1280, 800);
+    const log = page.locator("[data-thread]").filter({ visible: true }).last();
+    await log.evaluate((t) => (t.scrollTop = 0));
+    await expect(page.locator("[data-approval-pin]")).toBeVisible();
+    await page.locator("[data-go-to-it]").click();
+    await expect(page.locator("[data-approval-pin]")).toHaveCount(0);
+    expect(await visibleApproves(page)).toBe(1);
+  });
 
   test("a web search approval shows one Approve too (conversation 1)", async ({ page }) => {
     await open(page, "talk-web-search-approval", 1280, 800);

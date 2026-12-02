@@ -72,13 +72,13 @@
         },
         {
           "wait": {
-            "text": "Talking to Kasper"
+            "text": "Sending to"
           }
         }
       ],
       "highlight": {
-        "text": "Talking to Kasper",
-        "note": "“@” lists the employees and apps beneath this level; choosing one moves the conversation there."
+        "selector": "[data-sending-to]",
+        "note": "“@” names someone or an app beneath this level: “@Kasper” stays in your words, and the message goes to Kasper’s own conversation when you send it. The page stays where it is."
       }
     }
   ]

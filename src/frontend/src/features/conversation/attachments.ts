@@ -150,3 +150,22 @@ export async function openAttachment(id: string): Promise<string | null> {
     return e instanceof Error ? e.message : "It could not be opened.";
   }
 }
+
+/** A file's name as a stem that may be cut and an extension that never is: "budget-spre….csv" (conversation 17). */
+export function nameParts(name: string): { stem: string; ext: string } {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 && name.length - dot <= 6 ? { stem: name.slice(0, dot), ext: name.slice(dot) } : { stem: name, ext: "" };
+}
+
+/**
+ * A long file name shortened in the MIDDLE, with one ellipsis and no space, its end and extension kept whole:
+ * "screenshot-of-the…booking-page.png" — never "bookin….png" with a dot on either side of it (conversation #28).
+ */
+export function middleName(name: string, most = 30): string {
+  if (name.length <= most) return name;
+  const { stem, ext } = nameParts(name);
+  const tail = Math.min(10, Math.max(4, Math.floor((most - ext.length) / 3)));
+  const head = most - ext.length - tail - 1;
+  if (head < 4) return `${name.slice(0, most - 1)}…`;
+  return `${stem.slice(0, head).replace(/[-_.\s]+$/, "")}…${stem.slice(-tail).replace(/^[-_.\s]+/, "")}${ext}`;
+}

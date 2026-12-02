@@ -5,27 +5,33 @@ import { pinFits, pinQuestion, PIN_FADE, PIN_HEIGHT } from "./approvalPin";
 const at = { areaTop: 300, bottom: 654 };
 const line = 654 - PIN_HEIGHT - PIN_FADE;
 
-describe("the answer bar at the thread's foot (conversation 1, round eight)", () => {
-  it("shows, with the question, while the card's own question and buttons are both out of sight below", () => {
-    expect(pinFits({ ...at, actionsBottom: 900, questionTop: 700 })).toEqual({ shown: true, question: true });
+describe("the answer bar at the thread's foot (conversation 1, round eight; round nine #6)", () => {
+  it("shows while the card's own buttons are out of sight below — whether or not the card's question is in sight", () => {
+    expect(pinFits({ ...at, actionsTop: 860, actionsBottom: 900 })).toBe(true);
+    expect(pinFits({ ...at, actionsTop: line - 10, actionsBottom: line + 30 })).toBe(true);
   });
 
-  it("holds the buttons alone while the card's own question is in sight: the question is never on screen twice", () => {
-    expect(pinFits({ ...at, actionsBottom: 900, questionTop: line - 40 })).toEqual({ shown: true, question: false });
+  it("gives way as soon as the card's own Approve and Decline would be wholly in sight: one Approve at a time", () => {
+    expect(pinFits({ ...at, actionsTop: line - 41, actionsBottom: line - 1 })).toBe(false);
   });
 
-  it("gives way as soon as the card's own Approve and Decline would be in sight: one pair at a time", () => {
-    expect(pinFits({ ...at, actionsBottom: line - 1, questionTop: line - 200 }).shown).toBe(false);
+  it("shows again when the card's buttons are scrolled away above the thread's top", () => {
+    expect(pinFits({ ...at, actionsTop: 200, actionsBottom: 240 })).toBe(true);
+    expect(pinFits({ ...at, actionsTop: 300 + PIN_FADE - 1, actionsBottom: 360 })).toBe(true);
+    expect(pinFits({ ...at, actionsTop: 300 + PIN_FADE, actionsBottom: 360 })).toBe(false);
   });
 
   it("decides on one line whether it shows or not, so it never flickers", () => {
-    // The same positions read the same way: the line is measured from where the thread would end without the bar.
-    expect(pinFits({ ...at, actionsBottom: line + 1, questionTop: 0 }).shown).toBe(true);
-    expect(pinFits({ ...at, actionsBottom: line, questionTop: 0 }).shown).toBe(false);
+    expect(pinFits({ ...at, actionsTop: 400, actionsBottom: line + 1 })).toBe(true);
+    expect(pinFits({ ...at, actionsTop: 400, actionsBottom: line })).toBe(false);
   });
 
-  it("never takes more than 40% of a short thread", () => {
-    expect(pinFits({ areaTop: 300, bottom: 430, actionsBottom: 900, questionTop: 900 }).shown).toBe(false);
+  it("measures the line from the bar's own drawn height, so a two-row bar never hides buttons it lets through", () => {
+    expect(pinFits({ ...at, bar: 90, actionsTop: 500, actionsBottom: 654 - 90 - PIN_FADE + 1 })).toBe(true);
+  });
+
+  it("still shows on a short thread: no room is too little for the one Approve in sight", () => {
+    expect(pinFits({ areaTop: 300, bottom: 430, actionsTop: 860, actionsBottom: 900 })).toBe(true);
   });
 });
 

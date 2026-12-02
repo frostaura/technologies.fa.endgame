@@ -33,7 +33,7 @@ export function Lightbox({ url, name, from, onClose }: { url: string; name: stri
   }, []);
   void from;
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={name} data-lightbox="" className="fixed inset-0 z-50 flex flex-col bg-ink/80 motion-safe:animate-fade" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={name} data-lightbox="" className="fixed inset-0 z-50 flex flex-col bg-ink/90 motion-safe:animate-fade" onClick={onClose}>
       <div className="flex shrink-0 items-center gap-2 bg-surface px-4 py-2" onClick={(e) => e.stopPropagation()}>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={name}>
           {name}
