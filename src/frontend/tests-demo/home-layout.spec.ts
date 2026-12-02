@@ -433,6 +433,20 @@ for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 13
   });
 }
 
+test("home's spent this month is the Credits page's, figure for figure (console-desktop 7 #37)", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await open(page, "default");
+  // The banner's figure, read by its label, and the Credits hero's: one rule (`treeSpendShown`), one figure.
+  const figure = (scope: string, label: RegExp) =>
+    page.locator(`${scope} [data-stat-label]`).filter({ hasText: label }).first().locator("xpath=..").locator("[data-stat-value]").first().innerText();
+  const home = await figure("[data-org-figures]", /spent this month/i);
+  await page.evaluate(() => (window as unknown as { endgameDemo: { goto: (a: { route: string }) => Promise<void> } }).endgameDemo.goto({ route: "/credits" }));
+  await page.evaluate(() => (window as unknown as { endgameDemo: { settled: (ms: number) => Promise<void> } }).endgameDemo.settled(6000));
+  const credits = await figure("section[aria-label=Balance]", /spent this month/i);
+  expect(home.trim()).not.toBe("");
+  expect(home.trim(), "home and Credits disagree on the month's spending").toBe(credits.trim());
+});
+
 test("a Viewer is offered no New idea, and is told what waits rather than that it needs them (console-small 11)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, "default", undefined, "viewer");
