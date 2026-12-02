@@ -31,12 +31,7 @@ public sealed class ResearchWorkflow : IWorkflow
     ];
 
     /// <summary>What each strand's web searches are for, as the owner is asked about them ("Let Iris search the web to …?").</summary>
-    public static readonly IReadOnlyDictionary<string, string> SearchPurposes = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["existing"] = "find products that already do this",
-        ["gap"] = "find what existing products leave undone",
-        ["demand"] = "find evidence people will pay for it",
-    };
+    public static readonly IReadOnlyDictionary<string, string> SearchPurposes = Endgame.Domain.Runs.StepWords.SearchPurposes;
 
     public string Kind => RunKinds.Research;
 

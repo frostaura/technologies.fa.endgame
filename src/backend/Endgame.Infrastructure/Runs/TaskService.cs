@@ -265,7 +265,15 @@ public sealed class TaskService(EndgameDbContext db, TenantSession session, Scop
             var type = finishedAs == TaskStatuses.Done ? RunEventTypes.TaskDone : RunEventTypes.TaskFailed;
             try
             {
-                await runs.AppendAsync(org, run, [new NewEvent(type, new JsonObject { ["taskId"] = taskId.ToString(), ["summary"] = patch.Summary ?? task.Title, ["employeeId"] = task.EmployeeId?.ToString() })], null, null, cancellationToken);
+                var said = patch.Summary ?? task.Title;
+                var payload = new JsonObject { ["taskId"] = taskId.ToString(), ["summary"] = said, ["employeeId"] = task.EmployeeId?.ToString() };
+                if (type == RunEventTypes.TaskFailed)
+                {
+                    // Why it failed, under the name a failed task's reader looks for it.
+                    payload["reason"] = said;
+                }
+
+                await runs.AppendAsync(org, run, [new NewEvent(type, payload)], null, null, cancellationToken);
             }
             catch (EndgameProblem problem) when (problem.Status == 409)
             {

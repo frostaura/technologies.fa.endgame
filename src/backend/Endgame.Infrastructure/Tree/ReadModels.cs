@@ -278,7 +278,8 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
                 if (active is not null)
                 {
                     var runTasks = tasks.Where(t => t.RunId == active.Id).ToList();
-                    var (step, done) = ProgressView.Counting(runTasks.Count(t => t.Status == TaskStatuses.Done), runTasks.Count);
+                    // A check that did not pass is finished as failed, and is a step behind the work as much as one that passed.
+                    var (step, done) = ProgressView.Counting(runTasks.Count(t => t.Status is TaskStatuses.Done or TaskStatuses.Failed), runTasks.Count);
                     progress = new ProgressView(active.Id, active.Title, step, runTasks.Count,
                         runSpend.GetValueOrDefault(active.Id), estimates.TryGetValue(active.Id, out var estimate) ? estimate : null, done);
                 }

@@ -305,7 +305,18 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
             if (ProgressLine().Match(line.Trim()) is { Success: true } m && parts.Count < PlanContract.MaxRequirements - 10)
             {
                 plain.Add(m.Groups[1].Value);
-                parts.Add(m.Groups[2].Value.Trim());
+                var said = m.Groups[2].Value.Trim();
+                if (OwnerText.IsPlain(said))
+                {
+                    parts.Add(said);
+                }
+                else
+                {
+                    // A factory line an older build wrote in the builder's words ("Delete web/src/notes/ entirely. Update
+                    // api.tests/AppShellTests.cs: …") is the evaluator's detail, never what the owner reads (real-stack review 8, #21).
+                    parts.Add($"Part {parts.Count + 1} of what was built before still works, as its note describes");
+                    notes.Add($"k{parts.Count} ({m.Groups[1].Value}): {OutputText.Truncate(said, 600)}");
+                }
             }
         }
 
@@ -740,6 +751,8 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
             ["text"] = item.Text,
             ["summary"] = summary,
             ["round"] = round,
+            // How many repair rounds a part is allowed: "Sent back for repair, round 2 of 3" is said from it (real-stack review 8, #16).
+            ["rounds"] = run.Options.MaxRepairRounds,
             ["tier"] = tier,
             ["taskId"] = taskId?.ToString(),
             ["employeeId"] = crew.Engineer?.ToString(),
@@ -786,8 +799,10 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
         }
 
         await run.AppendAsync(passedNow ? HarnessEvents.EvaluationPassed : HarnessEvents.EvaluationFailed, judgement, cancellationToken);
-        // The judgement above already says how the part fared, in the owner's words; the check's own task says only that it is done.
-        await FinishTaskAsync(run, checkTaskId, "done", CheckDone(item, passedNow, round, run.Options.MaxRepairRounds, stops, unverified || needsLook), cancellationToken);
+        // The judgement above already says how the part fared, in the owner's words; the check's own task says only how it ended.
+        // A check that did not pass is finished as failed, never "done" beside the judgement that sent the work back (real-stack
+        // review 8, #17: a green "Done" on the check, then "Task done", after "Checked and failed").
+        await FinishTaskAsync(run, checkTaskId, passedNow ? "done" : "failed", CheckDone(item, passedNow, round, run.Options.MaxRepairRounds, stops, unverified || needsLook), cancellationToken);
         await run.Journal.RecordAsync(key, evaluation, cancellationToken);
         return (evaluation, null);
     }

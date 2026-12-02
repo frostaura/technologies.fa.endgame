@@ -304,7 +304,45 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
         }
 
         session.UseOrganisation(organisationId);
+        // A build's step log said once, in short lines (real-stack review 8, #16, #17, #23): older runs too, on read.
+        if (views.Any(v => v.Type is RunEventTypes.TaskCreated or RunEventTypes.TaskClaimed or RunEventTypes.TaskDone or RunEventTypes.TaskFailed
+                or "evaluation.passed" or "evaluation.failed" or RunEventTypes.ApprovalRequested or "plan.proposed" or "plan.accepted"))
+        {
+            views = RunStepWords.Annotate(views, await StepContextAsync(organisationId, runId, cancellationToken));
+        }
+
         return views;
+    }
+
+    /// <summary>What the whole log says that one page of it needs: which task is which part, each judgement, each contractor.</summary>
+    private async Task<RunStepContext> StepContextAsync(Guid organisationId, Guid runId, CancellationToken cancellationToken)
+    {
+        var rows = new List<(string Type, JsonObject Payload)>();
+        await using (var command = await db.CommandAsync("""
+            SELECT type, payload::text FROM run_events
+            WHERE organisation_id = @org AND run_id = @run
+              AND (type IN ('evaluation.passed', 'evaluation.failed', 'subagent.started')
+                   OR (type = 'message' AND payload ->> 'kind' = 'workflow.step' AND payload ->> 'step' LIKE 'task:%'))
+            ORDER BY seq
+            """, cancellationToken, Db.P("org", organisationId), Db.P("run", runId)))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                if (JsonNode.Parse(reader.GetString(1)) is JsonObject payload)
+                {
+                    rows.Add((reader.GetString(0), payload));
+                }
+            }
+        }
+
+        var briefers = rows.Where(r => r.Type == "subagent.started").Select(r => r.Payload["briefedBy"]?.GetValue<string>()).OfType<string>()
+            .Select(b => Guid.TryParse(b, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToList();
+        var names = briefers.Count == 0 ? new Dictionary<string, string>()
+            : (await db.Employees.AsNoTracking().Where(e => e.OrganisationId == organisationId && briefers.Contains(e.Id)).Select(e => new { e.Id, e.Name }).ToListAsync(cancellationToken))
+                .ToDictionary(e => e.Id.ToString(), e => e.Name);
+        session.UseOrganisation(organisationId);
+        return RunStepContext.From(rows, names);
     }
 
     private static string? PayloadText(JsonObject payload, string key) =>
