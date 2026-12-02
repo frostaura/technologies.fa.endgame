@@ -228,7 +228,7 @@ public sealed partial class EmployeeService(
                      WHERE v.worker = @employeeText OR (v.worker IS NULL AND v.run_id IN (SELECT id FROM mine))),
                  led AS (
                      SELECT r.id, r.status FROM runs r
-                     WHERE r.organisation_id = @org AND r.kind <> 'conversation' AND (r.employee_id = @employee
+                     WHERE r.organisation_id = @org AND (r.employee_id = @employee OR r.kind <> 'conversation') AND (r.employee_id = @employee
                         OR EXISTS (SELECT 1 FROM tasks t WHERE t.organisation_id = r.organisation_id AND t.run_id = r.id AND t.employee_id = @employee)
                         OR EXISTS (SELECT 1 FROM credit_entries c WHERE c.organisation_id = r.organisation_id AND c.run_id = r.id AND c.employee_id = @employee)
                         OR EXISTS (SELECT 1 FROM employees b WHERE b.organisation_id = r.organisation_id AND b.brief_run_id = r.id AND b.briefed_by = @employee))),
