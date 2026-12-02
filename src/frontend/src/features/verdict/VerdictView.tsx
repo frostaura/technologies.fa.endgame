@@ -1,3 +1,4 @@
+import { shortRunName } from "../runs/runHeading";
 import { Children, cloneElement, Fragment, isValidElement, type ReactElement, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
@@ -69,8 +70,9 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   const desktop = useSideBeside(!!talk);
 
   // The shell builds the trail from the idea's place (or its organisation before it is placed); the page adds only the idea.
-  // The idea's whole title, cut by the room the trail has rather than at a fixed length (desktop 24).
-  const crumbs: Crumb[] = [idea ? { label: idea.title, short: apostrophes(idea.title) } : { label: "Idea" }];
+  // The idea named as a run is, by its first clause ("Allergen labels for the kitchen"), its whole sentence the tooltip: the
+  // trail's last place is a name, never the idea's whole sentence (real 48, desktop 31).
+  const crumbs: Crumb[] = [idea ? { label: idea.title, short: apostrophes(shortRunName(idea.title)) } : { label: "Idea" }];
   const scope = idea?.scope || active.organisation?.slug || undefined;
 
   // Beside a verdict: the decision, in view all the way down, and how research reached it. Before there is

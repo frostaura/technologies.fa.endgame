@@ -26,7 +26,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
   7. The page says one thing at a time: what a card's last action did is replaced by its next one, and cleared when another card acts.
   8. The page re-reads the app every 20 seconds, but only while the browser tab has focus.
 - **Variations and refusals:**
-  - On a phone: the heading, the address, a crashed or paused app's panel, **"Open the app"** and under it **"Talk to {app}"** across the screen (on a tablet, side by side), the four tiles two by two, then every section as a folded row — "Dashboard", "Change {app}", "Ask about this app" (opened, the row is the panel's heading, said once), "History", "Sharing", "Secrets", "What it may spend", "What it uses", "The app itself" (and "Technical details"), "Running and who can open it" — each one tap to open (SHL-07).
+  - On a phone: the heading, the address, a crashed or paused app's panel, **"Open the app"** and under it **"Talk to {app}"** across the screen (on a tablet, side by side), the four tiles two by two, then every section as a folded row — "Dashboard", "Change {app}", "Ask about this app" (opened, the row is the panel's heading, said once), "History", "Sharing" (only for a shared app), "Secrets", "What it may spend", "What it uses", "The app itself" (and "Technical details"), "Running and who can open it" — each one tap to open (SHL-07). Where the page column has the room, two fixed columns, the same on every app: "Change {app}", "Running and who can open it", "History" and "Secrets" on the left; "Ask about this app", "Sharing", "What it may spend", "What it uses" and "The app itself" on the right.
   - An unknown id gives "This app could not be found" — with "This was not found, or you cannot see it." and "Back to the org chart" in place of "Try again" (a not-found is an answer, so it does not say "Nothing here is known until it loads.").
   - Any other failure gives "The app could not be loaded", with the reason and a retry.
   - A stale cached copy shows a stale notice above the page.
@@ -128,7 +128,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Level:** Core
 - **Learn first:** APP-01, and roles (another reader's People area)
 - **What you learn:** who may open an app is one setting, private by default, and it inherits down the cascade.
-- **You know it worked when:** the chosen card is drawn in the accent (its edge and a tint) and the sharing card changes. Shared shows "Shared with"; private shows the "Sharing" explanation.
+- **You know it worked when:** the chosen card is drawn in the accent (its edge and a tint) and what sharing says changes. Shared shows the "Sharing" section with "Shared with"; private or public says how to share under the choices.
 - **Steps:**
   1. Three radios are shown:
      - "Private: only people in <org name>"
@@ -508,15 +508,15 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 
 ### SHR-01 Read how to start sharing when an app is private or public
 - **Who:** anyone who can open the page
-- **Starts at:** the "Sharing" card, shown when access is not Shared
+- **Starts at:** "Who can open it", which says it while access is not Shared (there is no "Sharing" section until the app is shared)
 - **Needs:** APP-01
 - **Level:** Foundation
 - **Learn first:** APP-06
 - **What you learn:** only a shared app has a list of people.
-- **You know it worked when:** the card explains the current state.
-- **Steps:** the card reads either "<App> is private to your organisation. Set it to Shared to invite people by e-mail." or "<App> is public, so anyone with the address can open it. To choose who can, set it to Shared."
+- **You know it worked when:** "Who can open it" explains the current state.
+- **Steps:** under its three choices, "Who can open it" reads either "<App> is private to your organisation. Set it to Shared to invite people by e-mail." or "<App> is public, so anyone with the address can open it. To choose who can, set it to Shared."
 - **Variations and refusals:** none.
-- **Where:** `AppView.tsx` (SharingOff)
+- **Where:** `AppView.tsx` (Settings, `data-sharing-off`)
 - **Reachable from:** UI
 - **Covered by tests:** `AppView.test.tsx` "tells a private app how to share it…"
 
