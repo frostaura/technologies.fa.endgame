@@ -244,7 +244,8 @@ export function lastReview(changes: MemoryChange[]): ReviewSummary | null {
 export function entryOrigin(entry: MemoryEntry, changes: MemoryChange[]): string {
   const latest = changes.find((c) => c.memoryId === entry.id);
   if (latest?.action === "corrected") return latest.by === "review" ? "Corrected at a review" : "Corrected by a person";
-  if (latest?.action === "merged") return "Merged at a review";
+  // The control plane folds same-headed notes itself (`MemoryService`, merged by `platform`): never called a review's work.
+  if (latest?.action === "merged") return latest.by === "platform" ? "Merged by Endgame" : "Merged at a review";
   if (latest?.by === "person") return "Added by a person";
   if (entry.sourceRunId) return "Learned on a task";
   return "Remembered";
