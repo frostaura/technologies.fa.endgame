@@ -1,4 +1,4 @@
-import { deflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 
 /**
  * Packs a PDF's small objects into compressed object streams (PDF 1.5), as Chromium does not.
@@ -20,6 +20,59 @@ interface Obj {
 }
 
 const latin = (b: Buffer) => b.toString("latin1");
+
+/**
+ * A picture Chromium stored as plain RGB that holds no more than 256 colours — every print copy,
+ * which `tools/palette.ts` captured as a palette PNG — stored as a palette again: one byte a pixel
+ * instead of three, each row predicted from the one above (PNG "up"), the colours the same exactly.
+ * Chromium decodes every PNG it prints and deflates its RGB bytes, so a 30 KB palette picture reached
+ * the PDF at 47 KB; this gives the PDF back the picture's own size. Anything else is left byte for byte.
+ */
+export function paletteImage(body: Buffer): Buffer {
+  const text = latin(body);
+  const at = text.indexOf("stream");
+  if (at < 0) return body;
+  const dict = text.slice(0, at);
+  if (!/\/Subtype\s*\/Image\b/.test(dict) || !/\/Filter\s*\/FlateDecode\b/.test(dict) || /\/DecodeParms|\/SMask|\/Mask|\/Decode\b/.test(dict)) return body;
+  if (!/\/BitsPerComponent 8\b/.test(dict)) return body;
+  const space = /\/ColorSpace\s*(\/DeviceRGB|\[\s*\/ICCBased \d+ 0 R\s*\])/.exec(dict)?.[1];
+  const width = Number(/\/Width (\d+)/.exec(dict)?.[1] ?? 0);
+  const height = Number(/\/Height (\d+)/.exec(dict)?.[1] ?? 0);
+  const length = Number(/\/Length (\d+)(?! \d+ R)/.exec(dict)?.[1] ?? -1);
+  if (!space || !width || !height || length < 0) return body;
+  let from = at + "stream".length;
+  if (text[from] === "\r") from++;
+  if (text[from] === "\n") from++;
+  let raw: Buffer;
+  try {
+    raw = inflateSync(body.subarray(from, from + length));
+  } catch {
+    return body;
+  }
+  if (raw.length !== width * height * 3) return body;
+  const entry = new Map<number, number>();
+  const pixels = Buffer.alloc(width * height);
+  for (let i = 0; i < width * height; i++) {
+    const c = ((raw[i * 3] ?? 0) << 16) | ((raw[i * 3 + 1] ?? 0) << 8) | (raw[i * 3 + 2] ?? 0);
+    let e = entry.get(c);
+    if (e === undefined) {
+      if (entry.size === 256) return body;
+      e = entry.size;
+      entry.set(c, e);
+    }
+    pixels[i] = e;
+  }
+  const rows = Buffer.alloc((width + 1) * height);
+  for (let y = 0; y < height; y++) {
+    rows[y * (width + 1)] = 2;
+    for (let x = 0; x < width; x++) rows[y * (width + 1) + 1 + x] = ((pixels[y * width + x] ?? 0) - (y ? (pixels[(y - 1) * width + x] ?? 0) : 0)) & 255;
+  }
+  const data = deflateSync(rows, { level: 9 });
+  if (data.length >= length) return body;
+  const palette = [...entry.keys()].map((c) => c.toString(16).padStart(6, "0")).join("");
+  const head = `\n<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace [/Indexed ${space} ${entry.size - 1} <${palette}>] /BitsPerComponent 8 /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns ${width} >> /Length ${data.length} >>\nstream\n`;
+  return Buffer.concat([Buffer.from(head, "latin1"), data, Buffer.from("\nendstream\n", "latin1")]);
+}
 
 /** Every indirect object in the file, in order, read by walking the file rather than its table. */
 export function readObjects(pdf: Buffer): Obj[] {
@@ -89,7 +142,7 @@ export function pack(pdf: Buffer, perStream = 200): Buffer {
   for (const o of loose) {
     entries.set(o.num, [1, offset, o.gen]);
     write(`${o.num} ${o.gen} obj`);
-    write(o.body);
+    write(o.stream ? paletteImage(o.body) : o.body);
     write("endobj\n");
   }
   for (let i = 0; i < packable.length; i += perStream) {

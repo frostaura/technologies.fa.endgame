@@ -7,7 +7,7 @@ import printsJson from "../generated/prints.json";
 import { CLIENT_LEVELS, type Content, type Flow, type Level, type Reach, type Role } from "../content/types.ts";
 import type { StepScript } from "../content/scripts.ts";
 import { curly } from "../content/text.ts";
-import { documentOf, loadIndex, search as runSearch, type Hit } from "../content/search.ts";
+import { documentOf, loadIndex, search as runSearch, type Hit, type SearchText } from "../content/search.ts";
 
 /**
  * Everything the site knows, built from docs/flows by `tools/build-content.ts` and bundled, so the
@@ -29,13 +29,24 @@ export function shotFor(flowId: string, key: number | string): string | undefine
   return shots[`${flowId}/${key}`];
 }
 /** A step's print picture: a detail around what it rings, or the whole screen (`make academy-shots`). */
-const prints = printsJson as unknown as Record<string, [string, number, number, number, number, string?]>;
-export function printFor(flowId: string, key: number | string): { file: string; whole: boolean; width: number; height: number; font: number; cut?: string } | undefined {
+const prints = printsJson as unknown as Record<string, [string, number, number, number, number, number, number?]>;
+export interface PrintPicture {
+  file: string;
+  whole: boolean;
+  width: number;
+  height: number;
+  font: number;
+  /** Its pixels across (twice its CSS width, as captured). */
+  pixels: number;
+  /** Lines of words its edge cuts: none, by the crop's rules; `tools/print-check.ts` fails the print on any. */
+  cuts: number;
+}
+export function printFor(flowId: string, key: number | string): PrintPicture | undefined {
   const p = prints[`${flowId}/${key}`];
   if (!p) return undefined;
-  const [name, whole, width, height, font, cut] = p;
-  // A bare name is a `print/<hash>.jpg` (tools/build-content.ts packPrints).
-  return { file: name.includes("/") || name.includes(".") ? name : `print/${name}.jpg`, whole: whole === 1, width, height, font, ...(cut ? { cut } : {}) };
+  const [name, whole, width, height, font, pixels, cuts] = p;
+  // A bare name is a `print/<hash>.png` (tools/build-content.ts packPrints).
+  return { file: name.includes("/") || name.includes(".") ? name : `print/${name}.png`, whole: whole === 1, width, height, font, pixels, cuts: cuts ?? 0 };
 }
 
 export const site = siteJson as {
@@ -111,15 +122,16 @@ export function nextInPath(f: Flow): Flow | undefined {
 }
 
 let index: ReturnType<typeof loadIndex> | null = null;
-const texts = new Map<string, { title: string; body: string }>();
-/** A flow's title and the rest of its searchable text, for ranking the flows that have a query as one phrase. */
-function textOf(id: string): { title: string; body: string } | undefined {
+const texts = new Map<string, SearchText>();
+/** A flow's title, the rest of its searchable text, its section's title and its place, for ranking (`search`). */
+export function textOf(id: string): SearchText | undefined {
   const f = byId.get(id);
   if (!f) return undefined;
   let t = texts.get(f.id);
   if (!t) {
     const d = documentOf(f);
-    t = { title: d.title, body: [d.code, d.labels, d.steps, d.refusals, d.about].join(" ") };
+    const section = area(f.area)?.sections.find((x) => x.id === f.section)?.title;
+    t = { title: d.title, body: [d.code, d.labels, d.steps, d.refusals, d.about].join(" "), ...(section ? { section } : {}), order: f.order };
     texts.set(f.id, t);
   }
   return t;

@@ -41,13 +41,19 @@ export function readPrints(dir = path.join(root, "public/shots")): Record<string
 
 /**
  * The print pictures as the site carries them: one short row per step — the picture's name (its
- * hash, when it is a `print/<hash>.jpg`), whole or detail, its size and its smallest text — since
- * every byte of it is in the one script every page loads. `printFor` (lib/data.ts) reads them back.
+ * hash, when it is a `print/<hash>.png`), whole or detail, its size, its smallest text, its pixels
+ * across, and (only where there are any) the lines of words its edge cuts — since every byte of it is
+ * in the one script every page loads. `printFor` (lib/data.ts) reads them back.
  */
-export function packPrints(prints: Record<string, { file: string; whole: boolean; width?: number; height?: number; font?: number; cut?: string }>): Record<string, [string, number, number, number, number] | [string, number, number, number, number, string]> {
-  const name = (file: string) => /^print\/[^/]+\.jpg$/.test(file) ? file.slice(6, -4) : file;
-  // The edges a crop cuts (`cut`) ride as a sixth field, only where there are any.
-  return Object.fromEntries(Object.entries(prints).map(([k, p]) => [k, p.cut ? [name(p.file), p.whole ? 1 : 0, p.width ?? 0, p.height ?? 0, p.font ?? 0, p.cut] : [name(p.file), p.whole ? 1 : 0, p.width ?? 0, p.height ?? 0, p.font ?? 0]]));
+export type PrintRow = [string, number, number, number, number, number] | [string, number, number, number, number, number, number];
+export function packPrints(prints: Record<string, { file: string; whole: boolean; width?: number; height?: number; font?: number; pixels?: number; cuts?: number }>): Record<string, PrintRow> {
+  const name = (file: string) => (/^print\/[^/]+\.png$/.test(file) ? file.slice(6, -4) : file);
+  return Object.fromEntries(
+    Object.entries(prints).map(([k, p]): [string, PrintRow] => {
+      const row: [string, number, number, number, number, number] = [name(p.file), p.whole ? 1 : 0, p.width ?? 0, p.height ?? 0, p.font ?? 0, p.pixels ?? 0];
+      return [k, p.cuts ? [...row, p.cuts] : row];
+    }),
+  );
 }
 
 export function readShots(dir = path.join(root, "public/shots")): Record<string, string> {

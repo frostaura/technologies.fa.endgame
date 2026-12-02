@@ -39,9 +39,19 @@ export const MOUSE_QUERY = "(hover: hover) and (pointer: fine)";
  * (at which 12 px text prints at 7 pt) and never wider than the page's text column `columnMm`
  * (A4 less its two 12.7 mm margins). A crop is never wider than `maxWidthPx` nor taller than
  * `maxHeightPx`, the most the column holds at `mmPerPx`. A picture up to `besideMm` wide sits
- * beside its step's words; a wider one goes under them.
+ * beside its step's words; a wider one goes under them. A picture prints at most `maxHeightMm` tall
+ * (drawn smaller, its pixels kept, where it would be taller): with its caption that is under 40% of
+ * a page, so a picture the printer has to move to the next page never leaves the page before it under
+ * 60% full (round seven, academy 37; `tools/print-check.ts`).
  */
-export const PRINT_SHOT = { mmPerPx: 0.206, smallestPt: 7.5, columnMm: 184, maxWidthPx: 890, maxHeightPx: 640, besideMm: 100 } as const;
+export const PRINT_SHOT = { mmPerPx: 0.206, smallestPt: 7.5, columnMm: 184, maxWidthPx: 890, maxHeightPx: 640, besideMm: 100, maxHeightMm: 96 } as const;
+
+/** The millimetres a step picture prints across: at `printMmPerPx`, drawn smaller where it would be taller than `maxHeightMm`. */
+export function printedWidthMm(width: number, height: number, font: number): number {
+  const mm = width * printMmPerPx(width, font);
+  const tall = height * printMmPerPx(width, font);
+  return tall > PRINT_SHOT.maxHeightMm ? (mm * PRINT_SHOT.maxHeightMm) / tall : mm;
+}
 
 /** The millimetres one CSS pixel of a step picture prints at, from its width and its smallest text (with no text, the `mmPerPx` cap). */
 export function printMmPerPx(width: number, font: number): number {
@@ -76,6 +86,8 @@ export const academy = {
     /** The player's title band: one or two lines, so the console keeps the height. */
     "player-title": ["28px", { lineHeight: "1.15", letterSpacing: "-0.025em" }],
     "player-title-sm": ["22px", { lineHeight: "1.2", letterSpacing: "-0.02em" }],
+    /** The academy's address on a phone's share card: small enough that it keeps to one line at 375 px. */
+    address: ["11px", { lineHeight: "1.45" }],
   },
   width: {
     /** The one page container: wide screens give the extra to content, up to this, never to gutters. */
