@@ -115,7 +115,7 @@ export function saidAt(at: string | null | undefined): { time: string; iso: stri
   if (!at) return null;
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return null;
-  return { time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), iso: d.toISOString(), whole: d.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) };
+  return { time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), iso: d.toISOString(), whole: `${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` };
 }
 
 /** A turn's run ended with nothing said for it — no reply and no notice — so the thread says so and offers to ask again. */

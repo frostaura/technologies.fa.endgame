@@ -577,7 +577,7 @@ function BusyDot({ waiting, pulse = true, className }: { waiting: boolean; pulse
 }
 
 /** Who is at work at this level, each in a sentence that says what they are doing in the right verb. */
-export function busyHere(tree: Tree, selection: Selection): Busy[] {
+function busyHere(tree: Tree, selection: Selection): Busy[] {
   const roles = new Map<string, string | null>();
   const visit = (workers: { id: string; standing: string | null }[]) => workers.forEach((w) => roles.set(w.id, w.standing));
   visit(tree.organisation?.workers ?? []);
@@ -615,7 +615,7 @@ function scopeCrumbs(selection: Selection): { label: string; selection: Selectio
  * The way up from what is talked to, by the breadcrumb's rule (console-desktop #14): every level from the organisation
  * down, none skipped, a place named like the level above it shown once (as the deeper of the two, `normaliseCrumbs`).
  */
-export function levelWay(selection: Selection): { label: string; selection: Selection }[] {
+function levelWay(selection: Selection): { label: string; selection: Selection }[] {
   const crumbs = scopeCrumbs(selection);
   // For an employee, their own place is the way up; for any other level, the levels above it.
   const way = selection.kind === "employee" ? crumbs : crumbs.slice(0, -1);
@@ -736,7 +736,7 @@ function LevelLine({ selection, onGo, className }: { selection: Selection; onGo:
       <span className="shrink-0 text-eyebrow font-semibold uppercase">{LEVEL[selection.kind]}</span>
       {way.length > 0 && <span aria-hidden className="shrink-0">·</span>}
       {way.map((c, i) => (
-        <span key={c.selection.scope} className={cn("flex min-w-0 items-center gap-1.5", i === way.length - 1 ? "shrink" : "shrink-[4]")}>
+        <span key={c.selection.scope} className={cn("flex min-w-0 items-center gap-1.5", i === way.length - 1 && way.length > 1 ? "min-w-24 shrink" : "shrink")}>
           {i > 0 && (
             <span aria-hidden className="shrink-0">
               /
@@ -784,7 +784,7 @@ function BusyCount({ busy, compact = false }: { busy: Busy[]; compact?: boolean 
         aria-label={`${busy.length} at work here`}
         title={busy.map((w) => w.line).join("\n")}
         data-busy-count=""
-        className={cn("flex min-h-touch items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-ink-muted hover:bg-ground hover:text-ink", compact && "-my-2.5", open && "bg-ground text-ink")}
+        className={cn("flex min-h-touch items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-ink-muted hover:bg-ground hover:text-ink", compact && "-my-2.5", open && "text-ink")}
       >
         <span aria-hidden className={cn("size-1.5 rounded-full", waiting ? "bg-warn" : "animate-pulse bg-primary motion-reduce:animate-none")} />
         {busy.length} at work
@@ -812,7 +812,7 @@ function BusyCount({ busy, compact = false }: { busy: Busy[]; compact?: boolean 
  * one border (conversation 4): who it is, a chat mark, its name read up the rail, typing dots while a reply is written,
  * the number at work here as a badge under the name, and a marker when a reply arrived while it was closed.
  */
-export function CollapsedRail({ selection, name, live, busy, runIds, onOpen }: { selection: Selection; name: string; live: boolean; busy: number; runIds: string[]; onOpen: () => void }) {
+function CollapsedRail({ selection, name, live, busy, runIds, onOpen }: { selection: Selection; name: string; live: boolean; busy: number; runIds: string[]; onOpen: () => void }) {
   const [unread, setUnread] = useState(false);
   const waiting = useAppSelector((s) => answerWaiting(s.runs, runIds));
   const was = useRef(live);
