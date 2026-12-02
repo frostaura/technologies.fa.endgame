@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeError, formatLatency, toViewState, unhealthyFirst } from "./statusModel";
+import { describeError, formatLatency, toViewState, unhealthyFirst, answering, asAnswered } from "./statusModel";
 
 describe("toViewState", () => {
   it("is loading with no data and no error", () => {
@@ -48,5 +48,17 @@ describe("the parts' grid leaves no empty cell (real-stack 7 #39)", () => {
     expect(partSpan(6, 7)).toBe("page-wide:col-span-4 page-medium:col-span-2");
     expect(partSpan(7, 8)).toBe("page-wide:col-span-3");
     expect(partSpan(4, 5)).toBe("page-wide:col-span-12 page-medium:col-span-2");
+  });
+});
+
+describe("a part that served this page is answering (real 39)", () => {
+  it("counts the console and the control plane as answering, and nothing else", () => {
+    const shown = asAnswered([
+      { key: "console", state: "unhealthy" },
+      { key: "control-plane", state: "unhealthy" },
+      { key: "runner", state: "unhealthy" },
+    ]);
+    expect(shown.map((s) => s.state)).toEqual(["healthy", "healthy", "unhealthy"]);
+    expect(answering({ key: "runner", state: "unhealthy" })).toBe(false);
   });
 });

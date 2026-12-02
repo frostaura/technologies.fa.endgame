@@ -336,7 +336,7 @@ export function RebuildAndRestart({ app, onResult }: { app: AppDetail; onResult?
   };
   return (
     <div className="flex flex-col gap-2">
-      <Button size="sm" className="self-start" disabled={state.isLoading} onClick={() => void run()}>
+      <Button className="self-start" disabled={state.isLoading} onClick={() => void run()}>
         {state.isLoading ? "Rebuilding…" : "Rebuild and restart"}
       </Button>
       {state.isLoading && (

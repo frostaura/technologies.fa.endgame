@@ -453,15 +453,16 @@ describe("whether the app can be opened", () => {
 });
 
 describe("the address", () => {
-  it("is written short, on one line cut in the middle when it must, and copies", async () => {
+  it("is written short, only its host giving way, and copies (small 12)", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     lookStub();
     renderWithStore(<AppView appId="a1" />);
     const address = await screen.findByTestId("app-address");
-    // Each part between slashes is kept whole; the app's own last two never give way (desktop 20, small 16).
+    // Each part after the host is kept whole and always shown; only the host may be cut, whole in the tooltip.
     const parts = [...address.querySelectorAll("p:first-child span.whitespace-nowrap")].map((p) => p.textContent);
-    expect(parts).toEqual(["acme.host.test/", "tools/", "ledger/", "web"]);
+    expect(parts).toEqual(["/tools", "/ledger", "/web"]);
+    expect(address.querySelector("p:first-child span.truncate")?.textContent).toBe("acme.host.test");
     fireEvent.click(within(address).getByRole("button", { name: "Copy the address" }));
     expect(writeText).toHaveBeenCalledWith("https://acme.host.test/tools/ledger/web/");
     expect(await within(address).findByRole("button", { name: "Copied" })).toBeTruthy();

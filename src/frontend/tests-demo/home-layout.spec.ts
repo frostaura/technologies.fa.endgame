@@ -91,16 +91,19 @@ for (const [width, height] of [
       // No two divisions overlap.
       for (const col of columns) for (let k = 1; k < col.length; k++) expect((col[k]?.top ?? 0) + 1, "two divisions overlap").toBeGreaterThanOrEqual(col[k - 1]?.bottom ?? 0);
       // Each division's wire: one node per branch, and the last branch's wire ends at its node.
-      for (const list of await chart.locator("ol[aria-label^='In ']").all()) {
-        const nodes = await list.locator(":scope > li > [data-node]").count();
-        const branches = await list.locator(":scope > li").count();
-        expect(nodes).toBe(branches);
-        const ends = await list.locator(":scope > li:last-child").evaluate((li) => {
-          const wire = li.querySelector("[data-wire]")?.getBoundingClientRect();
-          const node = li.querySelector("[data-node]")?.getBoundingClientRect();
-          return { wire: wire?.bottom ?? 0, node: node ? node.top + node.height / 2 : 0 };
-        });
-        expect(Math.abs(ends.wire - ends.node), "the wire runs past its last project").toBeLessThanOrEqual(2);
+      // Read in one pass: the live build places its project while the page is read, and the chart may re-flow between two reads.
+      const wires = await chart.locator("ol[aria-label^='In ']").evaluateAll((lists) =>
+        lists.map((list) => {
+          const items = [...list.children].filter((c) => c.tagName === "LI");
+          const last = items[items.length - 1];
+          const wire = last?.querySelector("[data-wire]")?.getBoundingClientRect();
+          const node = last?.querySelector("[data-node]")?.getBoundingClientRect();
+          return { nodes: items.filter((li) => li.querySelector(":scope > [data-node]")).length, branches: items.length, wire: wire?.bottom ?? 0, node: node ? node.top + node.height / 2 : 0 };
+        }),
+      );
+      for (const w of wires) {
+        expect(w.nodes).toBe(w.branches);
+        expect(Math.abs(w.wire - w.node), "the wire runs past its last project").toBeLessThanOrEqual(2);
       }
       // Archived divisions are folded away after the chart, not left in its columns.
       await expect(chart.locator("[data-archived]")).toHaveCount(0);
@@ -288,7 +291,7 @@ test.describe("Manage on a portrait tablet", () => {
 test.describe("home on a phone", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test("a long division name is two lines at most, and never broken inside a word (console-small 12)", async ({ page }) => {
+  test("a long division name is whole on a phone, four lines at most, and never broken inside a word (console-small 12, small 3)", async ({ page }) => {
     for (const width of [375, 320]) {
       await page.setViewportSize({ width, height: 812 });
       await open(page, "messy-tree", "/");
@@ -296,9 +299,16 @@ test.describe("home on a phone", () => {
         els.map((e) => ({ text: e.textContent ?? "", lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), widest: Math.max(...(e.textContent ?? "").split(/\s+/).map((w) => { const r = document.createRange(); const span = document.createElement("span"); span.textContent = w; span.style.font = getComputedStyle(e).font; span.style.whiteSpace = "nowrap"; document.body.appendChild(span); const width = span.getBoundingClientRect().width; span.remove(); r.detach(); return width; })), box: e.getBoundingClientRect().width })),
       );
       for (const n of names.filter((x) => x.box > 0)) {
-        expect(n.lines, `${n.text} at ${width}`).toBeLessThanOrEqual(2);
+        expect(n.lines, `${n.text} at ${width}`).toBeLessThanOrEqual(width < 375 ? 5 : 4);
         expect(n.widest, `${n.text} breaks inside a word at ${width}`).toBeLessThanOrEqual(n.box + 1);
       }
+      // "Technologies and the club's own digital services" is read whole, never cut to "Technologies and the…".
+      const tech = page.locator("[data-division-name]").filter({ hasText: "Technologies" }).first();
+      expect(await tech.evaluate((e) => e.scrollHeight <= e.clientHeight + 1), `the long name is cut at ${width}`).toBe(true);
+      // Its meta line stays clear of the Manage mark beside it.
+      const meta = await tech.evaluate((e) => (e.previousElementSibling as HTMLElement).getBoundingClientRect().right);
+      const mark = await page.getByRole("link", { name: /^Manage Technologies/ }).boundingBox();
+      expect(meta, `the meta line runs under the Manage mark at ${width}`).toBeLessThanOrEqual((mark?.x ?? 0) + 1);
     }
   });
 
@@ -426,10 +436,11 @@ for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 13
         return { tops, stretched };
       });
       expect(new Set(r.tops).size, "first project cards start at different heights").toBeLessThanOrEqual(1);
-      // Never more columns than projects: a lone project spans its division rather than leaving half of it empty (desktop 4).
-      expect(Number(await grid.getAttribute("data-project-columns")), "a division leaves an empty column beside its projects").toBeLessThanOrEqual(await grid.locator("article").count());
       expect(r.stretched, "a project card is stretched past its content").toBe(0);
     }
+    // One card width on one grid: a lone project keeps its column, never twice its siblings' width (desktop 8).
+    const widths = await chart.locator("article").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)).filter((w) => w > 0));
+    expect(Math.max(...widths) - Math.min(...widths), "project cards differ in width").toBeLessThanOrEqual(2);
   });
 }
 
@@ -477,7 +488,7 @@ test("at 1920 a notice's title runs its row's width, not a reading measure cut w
   await expect(title).toHaveText(/use-by\.$/);
 });
 
-test("at 2560 a notice's time and action end at its card's edge, and every title has one gap before its line (desktop 7, 10)", async ({ page }) => {
+test("at 2560 a notice's tags, time and action sit under its title, and the title runs the row's width (desktop 7, 10, 22)", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1300 });
   await open(page, "default", "/notifications");
   const rows = page.locator("main li[data-notification]");
@@ -486,11 +497,24 @@ test("at 2560 a notice's time and action end at its card's edge, and every title
       const card = li.getBoundingClientRect();
       const times = [...li.querySelectorAll("time")].filter((t) => (t as HTMLElement).offsetParent);
       const title = li.querySelector("a")?.getBoundingClientRect();
+      const tag = li.querySelector("[class*='rounded']")?.getBoundingClientRect();
       const line = li.querySelector("p")?.getBoundingClientRect();
-      return { gap: card.right - Math.max(...times.map((t) => t.getBoundingClientRect().right)), titleToLine: title && line ? Math.round(line.top - title.bottom) : null };
+      const time = times[0]?.getBoundingClientRect();
+      return {
+        // Its time and its tags never stand a screen from its words: they are the line under them, from the title's left.
+        apart: time && title ? time.left - title.left : 0,
+        under: time && title ? time.top >= title.bottom - 1 : false,
+        titleWidth: title ? title.width / card.width : 0,
+        tagLeft: tag && title ? Math.abs(tag.left - title.left) : 0,
+        titleToLine: title && line ? Math.round(line.top - title.bottom) : null,
+      };
     }),
   );
-  for (const x of r) expect(x.gap, "the row's time stops short of its card").toBeLessThan(160);
+  for (const x of r) {
+    expect(x.under, "the time is not under the title").toBe(true);
+    expect(x.apart, "the time stands far from the title's words").toBeLessThan(700);
+    expect(x.titleWidth, "the title does not take the row's width").toBeGreaterThan(0.8);
+  }
   const gaps = new Set(r.map((x) => x.titleToLine).filter((g): g is number => g !== null));
   expect(Math.max(...gaps) - Math.min(...gaps), "titles sit at different distances from their lines").toBeLessThanOrEqual(2);
 });
@@ -514,3 +538,25 @@ test("the System page says what each part does, four across where the page has t
   const tops = new Set(await parts.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top))));
   expect(tops.size).toBe(2);
 });
+
+for (const [width, height] of [
+  [320, 640],
+  [375, 812],
+  [390, 844],
+] as const) {
+  for (const scenario of ["status-unhealthy", "status-no-services"]) {
+    test(`at ${width} the System headline keeps the card's width, its tag above it (small 37, real 38) — ${scenario}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, scenario, "/system");
+      const card = page.getByRole("region", { name: "Whether Endgame is working" });
+      const head = card.getByRole("heading", { level: 2 });
+      const tag = card.locator("[data-verdict-head] > :last-child");
+      const [c, h, t] = await Promise.all([card.boundingBox(), head.boundingBox(), tag.boundingBox()]);
+      if (!c || !h || !t) throw new Error("the System card is not drawn");
+      expect(h.width / c.width, "the headline is squeezed beside its tag").toBeGreaterThanOrEqual(0.6);
+      expect(t.y + t.height, "the tag sits above the headline, never beside it").toBeLessThanOrEqual(h.y + 1);
+      const lines = await head.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+      expect(lines, "the headline wraps to more than two lines").toBeLessThanOrEqual(2);
+    });
+  }
+}

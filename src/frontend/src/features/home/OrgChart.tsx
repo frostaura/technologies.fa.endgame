@@ -230,8 +230,9 @@ function DivisionColumn({
   // A division with many projects shows its first few on the chart and "Show all": one long division never strands the rest.
   const { shown, control } = useShowAll(projects, PROJECTS_SHOWN, "projects");
   const hasWorkers = division.workers.length > 0;
-  // Never more columns than projects: a lone project spans its division's width rather than leaving half of it empty (desktop 4).
-  const across = Math.max(1, Math.min(inner, shown.length));
+  // One card width on one grid in every division: a lone project keeps its column rather than stretching across the row to
+  // twice its siblings' width, its figures in the left third of an empty panel (desktop 8).
+  const across = Math.max(1, inner);
   return (
     <div className={cn("flex min-w-0 flex-col", RISE, stagger(index + 2))}>
       <div
@@ -257,13 +258,15 @@ function DivisionColumn({
             {division.name.trim()[0]?.toUpperCase()}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="flex min-w-0 gap-x-1 whitespace-nowrap text-xs text-ink-muted">
+            {/* The meta wraps between its two facts rather than running under the Manage mark at 320 (small 3). */}
+            <span className="flex min-w-0 flex-wrap gap-x-1 text-xs text-ink-muted">
               <span>{phone ? plural(division.projects.length, "project") : "Division"}</span>
               <span aria-hidden>·</span>
               <span className="whitespace-nowrap">{formatCredits(spent(division))}</span>
             </span>
-            {/* Two lines at most, the whole name in the tooltip: a long name never stacks four lines high (console-small 12). */}
-            <span data-division-name="" className="line-clamp-2 break-words font-display text-lg font-semibold leading-snug max-sm:text-base">
+            {/* Whole: two lines cut "Technologies and the…" with nothing on the row to read it by (small 3). Three lines at most where
+                the row has a desktop's room (console-small 12); on a phone it wraps whole, beside its letter. */}
+            <span data-division-name="" className="line-clamp-3 break-words max-sm:line-clamp-none font-display text-lg font-semibold leading-snug max-sm:text-base">
               {division.name}
             </span>
           </span>
@@ -421,7 +424,8 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
         )}
       </div>
 
-      {projectNote && <p className="text-ink-body">{projectNote}</p>}
+      {/* With one app the reason is said inside its panel, so sibling cards' panels start on one line (desktop 10). */}
+      {projectNote && project.apps.length !== 1 && <p className="text-ink-body">{projectNote}</p>}
 
       {project.progress && (
         <div className="relative flex flex-col gap-2">
@@ -450,7 +454,7 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
       {project.apps.length > 0 && (
         <ul aria-label={`Apps in ${project.name}`} className="relative flex flex-col gap-2">
           {project.apps.map((app) => (
-            <AppRow key={app.id} app={app} merged={merged} saidAbove={!!projectNote && saysSame(projectNote, appNote(app))} />
+            <AppRow key={app.id} app={app} merged={merged} saidAbove={!!projectNote && saysSame(projectNote, appNote(app))} projectNote={project.apps.length === 1 ? projectNote : null} />
           ))}
         </ul>
       )}
@@ -465,7 +469,7 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
   );
 }
 
-function AppRow({ app, merged, saidAbove }: { app: TreeApp; merged: boolean; saidAbove: boolean }) {
+function AppRow({ app, merged, saidAbove, projectNote = null }: { app: TreeApp; merged: boolean; saidAbove: boolean; projectNote?: string | null }) {
   const spent = useContext(SpendShown);
   const archived = isArchived(app);
   const chips: Chip[] = archived ? [{ label: "Archived", tone: "neutral" }] : appChips(app);
@@ -473,7 +477,7 @@ function AppRow({ app, merged, saidAbove }: { app: TreeApp; merged: boolean; sai
   // Never built: its tag says so ("Not built yet"), and there is nothing to open (console-desktop 10).
   const unbuilt = !archived && chips.some((c) => c.label.startsWith("Not built"));
   // Why it is paused is said once: by its project, when the project says it (console-desktop 59).
-  const note = archived || saidAbove ? null : appNote(app);
+  const note = projectNote ?? (archived || saidAbove ? null : appNote(app));
   return (
     // On a phone the app sits in its project's card under a rule, not in a grey panel of its own: four containers deep left a
     // project's words a sliver of the screen (small 15).

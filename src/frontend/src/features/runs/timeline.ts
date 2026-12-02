@@ -43,7 +43,8 @@ export interface TimelineGroup {
   title: string;
   /** One line: what it came back with. */
   outcome: string | null;
-  status: "working" | "done" | "stopped";
+  /** `failed`: a check whose judgement did not pass — it did its job, but never reads as a green "Done" (real 17). */
+  status: "working" | "done" | "stopped" | "failed";
   /** Credits charged for its calls. */
   credits: number;
   /** Credits its calls used that were never billed: repairs of the work's own mistakes. */
@@ -166,15 +167,6 @@ function speaker(from: string | null): string {
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }
 
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-/** "Built: Keep the club's books", or "Built part 2 of 3 of the plan" when the item has no plain words. */
-function named(verb: string, label: string): string {
-  return /^Part \d/.test(label) ? `${verb} ${lowerFirst(label)}` : `${verb}: ${label}`;
-}
-
 /**
  * The factory's own agents, named for what they did: `builder-backend-books-0` is the build of one
  * part of the plan, `evaluator-…` its check, `security-reviewer-1` the second review.
@@ -189,8 +181,11 @@ export function factoryAgentTitle(agent: string, planItem: (id: string) => strin
   if (part) {
     const label = planItem(part[2] ?? "");
     if (!label) return null;
-    if (part[1] === "evaluator") return named(part[4] ? "Checked again, by a second checker" : "Checked", label);
-    return named(part[3] === "0" && !part[4] ? "Built" : "Rebuilt after a check", label);
+    // The piece sits under its part, whose heading says the part's words once: the line says only what was done, never the
+    // whole requirement again on row after row (real 16).
+    const round = Number(part[3] ?? "0");
+    if (part[1] === "evaluator") return part[4] ? "Checked again, by a second checker" : round > 0 ? `Checked again, after repair ${round}` : "Checked";
+    return round === 0 && !part[4] ? "Built" : `Repaired, round ${round || 1}`;
   }
   return null;
 }
@@ -200,6 +195,10 @@ const UNDER_WAY: [RegExp, string][] = [
   [/^Looked for /, "Looking for "],
   [/^Looked /, "Looking "],
   [/^Rebuilt after a check/, "Rebuilding after a check"],
+  [/^Repaired, /, "Repairing, "],
+  [/^Built$/, "Building"],
+  [/^Checked again, after /, "Checking again, after "],
+  [/^Checked$/, "Checking"],
   [/^Built:/, "Building:"],
   [/^Built /, "Building "],
   [/^Checked again, by a second checker/, "Checking again, by a second checker"],
@@ -594,7 +593,8 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
         const summary = str(p, "summary");
         if (summary) g.outcome = outcomeOf(summary);
         const stop = str(p, "stopReason");
-        g.status = stop && !/^completed/.test(stop) ? "stopped" : "done";
+        // A check already judged as not passing keeps that: its piece reporting back afterwards does not turn it green.
+        if (g.status !== "failed") g.status = stop && !/^completed/.test(stop) ? "stopped" : "done";
         const credits = num(p, "credits");
         if (credits !== null) {
           // The sub-agent's own total: what of it was not billed is what its calls settled unbilled.
@@ -614,7 +614,7 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
       const g = groups.get(owner)?.group;
       const text = str(p, "text");
       if (g && p.final !== false) {
-        g.status = "done";
+        if (g.status !== "failed") g.status = "done";
         if (text && !g.outcome) g.outcome = outcomeOf(text);
       }
     }
@@ -626,6 +626,14 @@ export function buildTimeline(events: readonly RunEvent[], mode: Mode, planItem:
       }
     }
     if (e.type === "tool.requested") addCredits(owner, p);
+    // A check that did not pass: its checker's piece of the work says so, never a green "Done" (real 17).
+    if (e.type === "evaluation.failed" || e.type === "evaluation.passed") {
+      const item = str(p, "item") ?? str(p, "part");
+      const round = num(p, "round");
+      const checks = [...groups.values()].map((x) => x.group).filter((g) => item && g.agent.startsWith(`evaluator-${item}-`) && (round === null || g.agent.match(/-(\d+)(?:-[a-z]+)?$/)?.[1] === String(round)));
+      const last = checks.sort((a, b) => b.seq - a.seq)[0];
+      if (last && e.type === "evaluation.failed") last.status = "failed";
+    }
 
     if (technical) {
       const step = describeEvent(e, "technical", planItem, stopped);

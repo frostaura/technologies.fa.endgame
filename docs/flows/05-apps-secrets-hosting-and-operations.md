@@ -21,12 +21,12 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
   2. The page loads. The breadcrumb shows the app's own organisation (not necessarily the person's first one), then the division and project names, then the app.
   3. The heading is the app's name. Under it is one address — the subdomain address, or the path address when there is no subdomain — written without "https://" and breaking only after a "/", with a button that copies it ("Copy the address", then "Copied"). When there is a subdomain, "Also at" beside it opens the path address on a line of its own under the first, the same size, with its own copy button ("Copy the other address").
   4. A button reads "Open the app", at the right of the heading's row (under the heading on a phone). It is the page's primary button while the app can be used. When it cannot, the same link is a quiet outline button and a line under it says why — and an app that crashed, or is paused by its budget, shows its panel with the one action that fixes it ("Rebuild and restart", HOST-07; "Raise the budget", HOST-03) under the heading's row (on a phone, above "Open the app"): "Nothing is published yet, so its visitors are told it is not ready.", "It is paused, so its visitors see a holding page until it is restored." or "It is not running, so its visitors are told it is unavailable." (an app asleep can be used: the first visit wakes it).
-  5. The four tiles appear (APP-02), four across where the page has the room and two by two otherwise — or, for an app never published with nothing measured, one card in their place: "Not published yet" with "Its health, visits and response times show here once a version is published." and what it has cost this month. Anything the tiles cannot say in a line (the health summary in full, why there are no visits or response times yet) is one note card under them. The "Dashboard" follows, across the page, on every app — with questions kept on it, or a short card saying nothing is kept yet.
-  6. Then the page's cards, in two stacks that end near each other where the page has the room (one column otherwise, in this order): "Change <app>", "Ask about this app", "Running" and "Who can open it", "History", the sharing card, "Secrets", "What it may spend", "What it uses" and "The app itself" (which ends with "It is yours"); in technical mode also "Underneath". In two, the left stack holds changing it, how it runs and who can open it, and what it may spend; the right asking about it, its history, sharing, its secrets, what it uses and the app itself.
+  5. The four tiles appear (APP-02), four across where the page has the room and two by two otherwise — or, for an app never published with nothing measured, one card in their place: "Not published yet" with "Its health, visits and response times show here once a version is published." and what it has cost this month — or, while a build of it is under way, "Being built" with the step home shows ("Planning, step 2 of 6") and **"Watch the work"**, which opens the build's run. Anything the tiles cannot say in a line (the health summary in full, why there are no visits or response times yet) is one note card under them. The "Dashboard" follows, across the page, on every app — with questions kept on it, or a short card saying nothing is kept yet.
+  6. Then the page's cards, in two fixed stacks where the page has the room (one column otherwise, in this order): "Change <app>", "Ask about this app", "Running" and "Who can open it", "History", "Sharing" (a shared app only), "Secrets", "What it may spend", "What it uses" and "The app itself" (which ends with "It is yours"); in technical mode also "Underneath". In two, the left stack holds changing it, how it runs and who can open it, its history and its secrets; the right asking about it, sharing, what it may spend, what it uses and the app itself — the same on every app.
   7. The page says one thing at a time: what a card's last action did is replaced by its next one, and cleared when another card acts.
   8. The page re-reads the app every 20 seconds, but only while the browser tab has focus.
 - **Variations and refusals:**
-  - On a phone: the heading, the address, a crashed or paused app's panel, **"Open the app"** and under it **"Talk to {app}"** across the screen (on a tablet, side by side), the four tiles two by two, then every section as a folded row — "Dashboard", "Change {app}", "Ask about this app" (opened, the row is the panel's heading, said once), "History", "Sharing", "Secrets", "What it may spend", "What it uses", "The app itself" (and "Technical details"), "Running and who can open it" — each one tap to open (SHL-07).
+  - On a phone: the heading, the address, a crashed or paused app's panel, **"Open the app"** and under it **"Talk to {app}"** across the screen (on a tablet, side by side), the four tiles two by two, then every section as a folded row — "Dashboard", "Change {app}", "Ask about this app" (opened, the row is the panel's heading, said once), "History", "Sharing" (only for a shared app), "Secrets", "What it may spend", "What it uses", "The app itself" (and "Technical details"), "Running and who can open it" — each one tap to open (SHL-07). Where the page column has the room, two fixed columns, the same on every app: "Change {app}", "Running and who can open it", "History" and "Secrets" on the left; "Ask about this app", "Sharing", "What it may spend", "What it uses" and "The app itself" on the right.
   - An unknown id gives "This app could not be found" — with "This was not found, or you cannot see it." and "Back to the org chart" in place of "Try again" (a not-found is an answer, so it does not say "Nothing here is known until it loads.").
   - Any other failure gives "The app could not be loaded", with the reason and a retry.
   - A stale cached copy shows a stale notice above the page.
@@ -128,7 +128,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Level:** Core
 - **Learn first:** APP-01, and roles (another reader's People area)
 - **What you learn:** who may open an app is one setting, private by default, and it inherits down the cascade.
-- **You know it worked when:** the chosen card is drawn in the accent (its edge and a tint) and the sharing card changes. Shared shows "Shared with"; private shows the "Sharing" explanation.
+- **You know it worked when:** the chosen card is drawn in the accent (its edge and a tint) and what sharing says changes. Shared shows the "Sharing" section with "Shared with"; private or public says how to share under the choices.
 - **Steps:**
   1. Three radios are shown:
      - "Private: only people in <org name>"
@@ -151,7 +151,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Level:** Core
 - **Learn first:** APP-06
 - **What you learn:** going public is a human act. No agent, token or service can do it.
-- **You know it worked when:** the Public radio is selected, the sharing card reads "<App> is public, so anyone with the address can open it. To choose who can, set it to Shared.", and the app opens signed out.
+- **You know it worked when:** the Public radio is selected, "Who can open it" reads "<App> is public, so anyone with the address can open it. To choose who can, set it to Shared.", and the app opens signed out.
 - **Steps:**
   1. The person picks Public. Nothing is saved yet.
   2. An alert dialog takes focus: "Make <App> public?" and "Anyone with the address will be able to open it, without signing in. Only a person can make this choice."
@@ -508,15 +508,15 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 
 ### SHR-01 Read how to start sharing when an app is private or public
 - **Who:** anyone who can open the page
-- **Starts at:** the "Sharing" card, shown when access is not Shared
+- **Starts at:** "Who can open it", which says it while access is not Shared (there is no "Sharing" section until the app is shared)
 - **Needs:** APP-01
 - **Level:** Foundation
 - **Learn first:** APP-06
 - **What you learn:** only a shared app has a list of people.
-- **You know it worked when:** the card explains the current state.
-- **Steps:** the card reads either "<App> is private to your organisation. Set it to Shared to invite people by e-mail." or "<App> is public, so anyone with the address can open it. To choose who can, set it to Shared."
+- **You know it worked when:** "Who can open it" explains the current state.
+- **Steps:** under its three choices, "Who can open it" reads either "<App> is private to your organisation. Set it to Shared to invite people by e-mail." or "<App> is public, so anyone with the address can open it. To choose who can, set it to Shared."
 - **Variations and refusals:** none.
-- **Where:** `AppView.tsx` (SharingOff)
+- **Where:** `AppView.tsx` (Settings, `data-sharing-off`)
 - **Reachable from:** UI
 - **Covered by tests:** `AppView.test.tsx` "tells a private app how to share it…"
 

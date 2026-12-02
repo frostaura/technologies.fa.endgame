@@ -1,5 +1,4 @@
-import { Children, Fragment, isValidElement, useId, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
-import { evenTwoColumns, stack, useActingInside, useMasonry } from "@/features/home/masonry";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import { CheckRow, Radio } from "@/components/ui/check";
 import { ConfirmCard } from "@/components/ui/confirm";
@@ -27,7 +26,7 @@ import { effectiveRole, roleRank } from "@/lib/roles";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useAppSelector } from "@/store";
 import { AppShell, type Crumb } from "../shell/AppShell";
-import { appHealthChip, namesFor } from "../home/treeModel";
+import { appHealthChip, namesFor, progressLine } from "../home/treeModel";
 import { ItIsYours, TechnicalDetails, WhatItUses } from "./AppAside";
 import { AppItself, AppSpending, IdleMinutes, RebuildAndRestart } from "./AppManage";
 import { capNote, measurementLine, notOpenable, visitsNote } from "./appModel";
@@ -127,59 +126,22 @@ function RunningAndWho({ app, orgName }: { app: AppDetail; orgName: string }) {
 /** One card of the page: the house card, which a phone's fold flattens into itself (never a card in a card). */
 const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card";
 
-/** A section's place in reading order, from its `order-N` class. */
-function orderOf(el: ReactElement): number {
-  return Number(/(?:^|\s)order-(\d+)/.exec(String((el.props as { className?: string }).className ?? ""))?.[1] ?? 99);
-}
-
-/** Every section, fragments opened, in reading order. */
-function sectionsOf(...groups: ReactNode[]): ReactElement[] {
-  const out: ReactElement[] = [];
-  const walk = (node: ReactNode) =>
-    Children.forEach(node, (child) => {
-      if (!isValidElement(child)) return;
-      if (child.type === Fragment) walk((child.props as { children?: ReactNode }).children);
-      else out.push(child);
-    });
-  groups.forEach(walk);
-  return out.map((el, i) => ({ el, i })).sort((a, b) => orderOf(a.el) - orderOf(b.el) || a.i - b.i).map(({ el }) => el);
-}
-
-/** Two columns from about 60 rem of page column (`pageAt.wide`), each at least half of it. */
-const SECTION_COLUMNS = { min: 468, gap: 24, max: 2 } as const;
-
 /**
- * The page's sections in reading order (`order`): the two ways to act on the app first, then how it runs, its history, sharing,
- * secrets, what it may spend, what it uses and the app itself. Where the page column has the room, two columns, each section
- * under whichever column is shortest so far, measured — so the two end together on every app, kept dashboard or not, busy
- * history or short (desktop 15, 19, real-stack 42); a fixed split of sections left one column 500–800 px longer on some apps.
+ * The page's sections, in two FIXED columns where the page column has the room (`page-wide`): acting on it, how it runs and
+ * who can open it, its history and its secrets on the left; asking about it, who has it, what it may spend, what it uses and
+ * the app itself on the right — the same place for every section on every app page, so two sibling apps are never laid out
+ * two ways (desktop 16: a measured masonry put Court booking's Secrets on the left and Shift Rota's on the right). One column
+ * reads in `order`: each column lets go of its box there, so its sections take their places among the other's.
  */
 function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
-  const items = sectionsOf(left, right);
-  const key = (el: ReactElement) => String(el.key ?? orderOf(el));
-  const acting = useActingInside();
-  const { container, columns, measure, heightOf } = useMasonry(items, key, () => 240, { ...SECTION_COLUMNS, place: evenTwoColumns, hold: acting.acting });
-  const placed = new Map(stack(columns, heightOf, SECTION_COLUMNS.gap).map((p) => [key(p.item), p] as const));
-  const two = columns.length > 1;
   return (
-    <div
-      ref={container}
-      onFocus={acting.onFocus}
-      onPointerDown={acting.onPointerDown}
-      onBlur={acting.onBlur}
-      data-testid="app-sections"
-      data-columns={columns.length}
-      className={two ? "grid items-start gap-x-6" : "flex flex-col gap-6 max-sm:gap-5"}
-      style={two ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" } : undefined}
-    >
-      {items.map((el) => {
-        const at = placed.get(key(el));
-        return (
-          <div key={key(el)} ref={measure(key(el))} data-app-section="" data-column={two ? at?.column : 0} className={cn("flex min-w-0 flex-col", two && "self-start")} style={two && at ? { gridColumn: at.column + 1, gridRow: `${at.top + 1} / span ${at.height}` } : undefined}>
-            {el}
-          </div>
-        );
-      })}
+    <div data-testid="app-sections" className="flex flex-col gap-6 max-sm:gap-5 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-6">
+      <div data-app-column="left" className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">
+        {left}
+      </div>
+      <div data-app-column="right" className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">
+        {right}
+      </div>
     </div>
   );
 }
@@ -207,8 +169,14 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
   // Never published and nothing measured: one line says so, rather than three figures of "—" that read as still loading
   // (console-desktop 22). What it has cost is still a real figure, and is said in that line.
   const waiting = !app.publishedAt && !t;
-  const healthValue: { value: string; tone: "ink" | "muted" | "good" | "bad" } =
-    (!app.publishedAt && !app.notBuilt && health.label === "Healthy") || health.label === "Health unknown" ? { value: NO_VALUE, tone: "muted" } : { value: health.label, tone: health.tone === "good" ? "good" : health.tone === "bad" ? "bad" : "ink" };
+  // The build under way on its project, as home reads it (the tree's `progress`): one source for both pages.
+  const tree = useActiveTree();
+  const project = app.scope.split("/").slice(0, 3).join("/");
+  const orgSlug = tree.data?.organisation?.slug;
+  const building = tree.data?.divisions.flatMap((d) => d.projects.map((p) => ({ path: `${orgSlug}/${d.slug}/${p.slug}`, progress: p.progress }))).find((p) => p.path === project)?.progress ?? null;
+  // Its health in its tag's tone: green, red, and amber for paused — never plain ink beside an amber banner (desktop 18).
+  const healthValue: { value: string; tone: "ink" | "muted" | "good" | "warn" | "bad" } =
+    (!app.publishedAt && !app.notBuilt && health.label === "Healthy") || health.label === "Health unknown" ? { value: NO_VALUE, tone: "muted" } : { value: health.label, tone: health.tone === "good" ? "good" : health.tone === "bad" ? "bad" : health.tone === "warn" ? "warn" : "ink" };
   return (
     <>
       {/* The title row: the name and its address, and "Open the app" at the row's right, as a run's controls are — never a lone
@@ -256,7 +224,18 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           {rebuilt}
         </p>
       )}
-      {waiting ? (
+      {waiting && building ? (
+        // Work under way on it: the same progress home shows, and the way to it, never only "Nothing is published yet" (small 13).
+        <div data-testid="being-built" className="flex flex-col items-start gap-2 rounded-md border bg-surface px-5 py-4 text-ink-body shadow-card max-sm:-order-2 sm:flex-row sm:items-center sm:gap-x-3">
+          <Badge tone="info" className="shrink-0">Being built</Badge>
+          <span className="min-w-0 sm:flex-1">
+            {progressLine(building)}. Its health, visits and response times show here once it is published.
+          </span>
+          <Link href={paths.run(building.runId)} className={cn(LINK_ALONE, "touch:min-h-touch flex items-center")}>
+            Watch the work
+          </Link>
+        </div>
+      ) : waiting ? (
         <p data-testid="not-published-yet" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-surface px-5 py-4 text-ink-body shadow-card max-sm:-order-2">
           <Badge tone="neutral">Not published yet</Badge>
           <span>
@@ -317,12 +296,17 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
               <div data-testid="app-settings" className="order-3 flex min-w-0 flex-col gap-6 max-sm:gap-5">
                 <RunningAndWho app={app} orgName={orgName} />
               </div>
-              <div className="order-7 min-w-0">
-                <Fold title="What it may spend">
-                  <ErrorBoundary name="What it may spend">
-                    <div className={CARD}>
-                      <AppSpending app={app} isAdmin={admin} nameOf={nameOf} />
-                    </div>
+              <div className="order-4 min-w-0">
+                <Fold title="History" summary="Every version, and bringing one back">
+                  <ErrorBoundary name="The history">
+                    <History app={app} canRestore={builder} />
+                  </ErrorBoundary>
+                </Fold>
+              </div>
+              <div className="order-6 min-w-0">
+                <Fold title="Secrets">
+                  <ErrorBoundary name="The secrets">
+                    <AppSecrets scope={app.scope} canSee={admin} />
                   </ErrorBoundary>
                 </Fold>
               </div>
@@ -337,22 +321,19 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
                   </ErrorBoundary>
                 </Fold>
               </div>
-              <div className="order-4 min-w-0">
-                <Fold title="History" summary="Every version, and bringing one back">
-                  <ErrorBoundary name="The history">
-                    <History app={app} canRestore={builder} />
-                  </ErrorBoundary>
-                </Fold>
-              </div>
-              <div className="order-5 min-w-0">
-                <Fold title="Sharing" summary={app.settings.access === "shared" ? plural(app.sharedWith, "person", "people") : capitalise(app.settings.access)}>
-                  <ErrorBoundary name="Sharing">{app.settings.access === "shared" ? admin ? <Sharing app={app} /> : <SharingForOthers app={app} /> : <SharingOff app={app} />}</ErrorBoundary>
-                </Fold>
-              </div>
-              <div className="order-6 min-w-0">
-                <Fold title="Secrets">
-                  <ErrorBoundary name="The secrets">
-                    <AppSecrets scope={app.scope} canSee={admin} />
+              {app.settings.access === "shared" && (
+                <div className="order-5 min-w-0">
+                  <Fold title="Sharing" summary={plural(app.sharedWith, "person", "people")}>
+                    <ErrorBoundary name="Sharing">{admin ? <Sharing app={app} /> : <SharingForOthers app={app} />}</ErrorBoundary>
+                  </Fold>
+                </div>
+              )}
+              <div className="order-7 min-w-0">
+                <Fold title="What it may spend">
+                  <ErrorBoundary name="What it may spend">
+                    <div className={CARD}>
+                      <AppSpending app={app} isAdmin={admin} nameOf={nameOf} />
+                    </div>
                   </ErrorBoundary>
                 </Fold>
               </div>
@@ -404,20 +385,19 @@ function shortAddress(url: string): string {
  * letters together, and a break opportunity follows each slash.
  */
 function Breakable({ url }: { url: string }) {
-  // One line at every width, cut in the middle when it must (desktop 20, small 16): the host and the places between give way to
-  // an ellipsis, and the app's own last two parts stay whole beside the copy button. The whole address is the tooltip.
+  // Only the host gives way (cut at 10 rem, whole in the tooltip): the organisation, division, project and app that tell two
+  // addresses apart are always shown, wrapping only after a "/" when the line is too short (small 12) — never cut in the
+  // middle, which hid exactly the part that differs.
   const parts = shortAddress(url).split("/");
-  const tail = Math.max(0, parts.length - 2);
-  const part = (p: string, i: number) => (
-    <span key={i} className="whitespace-nowrap">
-      {p}
-      {i < parts.length - 1 ? "/" : ""}
-    </span>
-  );
+  const [host, ...rest] = parts;
   return (
-    <span title={shortAddress(url)} className="flex min-w-0">
-      <span className="min-w-0 truncate">{parts.slice(0, tail).map((p, i) => part(p, i))}</span>
-      <span className="shrink-0">{parts.slice(tail).map((p, i) => part(p, tail + i))}</span>
+    <span title={shortAddress(url)} className="min-w-0">
+      <span className="inline-block max-w-40 truncate align-bottom">{host}</span>
+      {rest.map((p, i) => (
+        <span key={i} className="inline-block whitespace-nowrap">
+          /{p}
+        </span>
+      ))}
     </span>
   );
 }
@@ -556,23 +536,6 @@ function longHealth(app: AppDetail, technical: boolean): string | null {
 /** "12 Nov": a day without its year, for a caption. */
 function shortDate(iso: string): string {
   return formatDate(iso).replace(/\s\d{4}$/, "");
-}
-
-/** Private or public: there is no list of people to manage, and the page says how to start one. */
-function SharingOff({ app }: { app: AppDetail }) {
-  return (
-    <section aria-label="Sharing" className={cn("flex flex-col gap-2 rounded-md border bg-surface p-5 shadow-card", RISE, stagger(2))}>
-      <h2 className={cn(SECTION, "flex items-center gap-2")}>
-        <Icon name="employee" tinted />
-        Sharing
-      </h2>
-      <p className="text-ink-body">
-        {app.settings.access === "public"
-          ? `${app.name} is public, so anyone with the address can open it. To choose who can, set it to Shared.`
-          : `${app.name} is private to your organisation. Set it to Shared to invite people by e-mail.`}
-      </p>
-    </section>
-  );
 }
 
 /** A shared app, seen by someone below Admin: how many it is shared with, and who manages the list. */
@@ -896,6 +859,15 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
             </span>
           </Choice>
         ))}
+        {/* Sharing is said here, with who can open it, while the app is not shared: one card, never a "Sharing" card beside
+            "Who can open it" saying the same (desktop 16). A shared app's list of people is its own section. */}
+        {shown.access !== "shared" && (
+          <p data-sharing-off="" className="text-sm text-ink-body">
+            {shown.access === "public"
+              ? `${app.name} is public, so anyone with the address can open it. To choose who can, set it to Shared.`
+              : `${app.name} is private to your organisation. Set it to Shared to invite people by e-mail.`}
+          </p>
+        )}
         {!canChooseWho && <p className="text-sm text-ink-muted">An Admin or the Owner chooses who can open it.</p>}
         {confirmPublic && <ConfirmPublic appName={app.name} onConfirm={() => { setConfirmPublic(false); void save({ access: "public" }); }} onCancel={() => setConfirmPublic(false)} />}
       </fieldset>

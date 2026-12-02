@@ -317,7 +317,9 @@ function SavedCard({ appId, question, canChange, onRefused }: { appId: string; q
     }
   };
   return (
-    <li data-question={question.id} className="mb-4 flex min-w-0 break-inside-avoid last:mb-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card">
+    // On a phone the dashboard is inside its fold's card: its questions are divided by rules there, never cards in a card that
+    // cost the chart and the table 70 px of width (small 16).
+    <li data-question={question.id} className="mb-4 flex min-w-0 break-inside-avoid last:mb-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card max-sm:mb-0 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:px-0 max-sm:py-4 max-sm:shadow-none max-sm:first:border-t-0">
       {/* Every tile has one header: the question, and "Take off" as a small button at its top right. */}
       <div className="flex items-start gap-2">
         <h3 className="min-w-0 flex-1 break-words pt-0.5 font-display text-base font-semibold">{question.question}</h3>

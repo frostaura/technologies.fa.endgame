@@ -78,3 +78,19 @@ export function partSpan(index: number, count: number): string {
   const medium = count % 2 === 1 && index === count - 1 ? "page-medium:col-span-2" : "";
   return cn(wide, medium);
 }
+
+/**
+ * The parts that answered this very check: the console drew the page and the control plane sent the answer. A probe that calls
+ * either "not answering" from a page they just served contradicts itself (real 39), so the plain page counts them as answering;
+ * technical mode still shows what the probe said.
+ */
+const SERVED_THIS_PAGE = new Set(["console", "control-plane"]);
+
+export function answering(service: { key: string; state: string }): boolean {
+  return service.state === "healthy" || SERVED_THIS_PAGE.has(service.key);
+}
+
+/** The services as the plain page reads them: a part that served the page is answering. */
+export function asAnswered<T extends { key: string; state: string }>(services: readonly T[]): T[] {
+  return services.map((s) => (answering(s) && s.state !== "healthy" ? { ...s, state: "healthy" } : s));
+}

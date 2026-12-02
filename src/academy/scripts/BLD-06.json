@@ -19,7 +19,7 @@
         },
         {
           "wait": {
-            "text": "Built:"
+            "text": "Built"
           }
         },
         {
@@ -29,7 +29,7 @@
         }
       ],
       "highlight": {
-        "text": "Built:",
+        "text": "Built",
         "note": "Each part is built and committed before the next starts."
       }
     },

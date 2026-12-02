@@ -8,6 +8,7 @@ import { describeError } from "@/lib/queryState";
 import { useAppSelector } from "@/store";
 import { useAnswerApprovalMutation } from "@/store/api";
 import { answeredText, EXPIRED, type DerivedApproval } from "./runModel";
+import { gistOf } from "./runWords";
 import { ClampedText } from "@/components/Fold";
 
 /**
@@ -64,9 +65,11 @@ function OpenApproval({ runId, approval, compact, seePlan }: { runId: string; ap
       className={
         compact
           ? "flex flex-col gap-2.5 rounded-md border bg-surface px-4 py-3 shadow-card"
-          : // Where the page has the room, the question and its answer sit side by side, so a wide card is never words in its
-            // left third and white beside them (desktop 2).
-            "flex flex-col gap-3 rounded-md border border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8 [&>*]:max-w-prose"
+          : // Where the card has the page's width, the question and its answer sit side by side, so a wide card is never words in
+            // its left third and white beside them (desktop 2). From `page-split` the card heads the 32 rem side column, where
+            // two halves were 220 px each: the question was cut to two lines and Decline's confirmation ran out of the card and
+            // under the pane (desktop 1, 6) — there it is one column, as it is on a phone.
+            "flex flex-col gap-3 rounded-md border border-primary-line bg-surface px-5 py-5 shadow-card max-sm:px-4 max-sm:pt-4 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-8 page-split:flex page-split:flex-col [&>*]:max-w-prose"
       }
     >
       <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3"}>
@@ -77,8 +80,8 @@ function OpenApproval({ runId, approval, compact, seePlan }: { runId: string; ap
         {approval.detail &&
           (seePlan ? (
             <>
-              <p data-testid="approval-gist" className="line-clamp-2 break-words text-sm text-ink-body">
-                {approval.detail}
+              <p data-testid="approval-gist" className="break-words text-sm text-ink-body">
+                {gistOf(approval.detail)}
               </p>
               <Button variant="quiet" size="sm" className="-ml-3 self-start" onClick={seePlan}>
                 See the plan
@@ -89,7 +92,7 @@ function OpenApproval({ runId, approval, compact, seePlan }: { runId: string; ap
           ))}
         {technical && approval.technical && <p className="break-words font-mono text-xs text-ink-body">{approval.technical}</p>}
       </div>
-      <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3 page-wide:pt-9"}>
+      <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3 page-wide:pt-9 page-split:pt-0"}>
       {optimistic ? (
         <p role="status" className="font-medium text-ink">
           {state.isLoading ? `${optimistic === "approve" ? "Approved." : "Declined."} Sending…` : answeredText(optimistic, approval.onDecline)}

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronDown, CircleAlert } from "lucide-react";
+import { CheckCircle2, ChevronDown, CircleAlert, XCircle } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Disclosure, Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
@@ -23,8 +23,8 @@ import { paths } from "@/lib/router";
 import { plainOrNull } from "@/lib/plain";
 import { breakpoints } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/store";
-import { useControlRunMutation, useGetAppQuery, useGetIdeaQuery, useGetRunQuery } from "@/store/api";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { api, useControlRunMutation, useGetAppQuery, useGetIdeaQuery, useGetRunQuery } from "@/store/api";
 import { decidedSentence } from "@/features/verdict/verdictModel";
 import type { Run, RunEvent, RunStatus } from "@/store/types";
 import type { StreamStatus } from "@/store/runsSlice";
@@ -39,7 +39,7 @@ import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
 import { curlyQuotes, fullRequest, kindWord, shortRunName } from "./runHeading";
-import { hasMarkdown, plainMarkdown, withoutTryAgain } from "./runWords";
+import { hasMarkdown, plainMarkdown, underPart, withoutTryAgain } from "./runWords";
 import { hasLooseTasks, partOfTask, partTasks, taskPhrases, taskState } from "./runTasks";
 
 const STATUS: Record<RunStatus, { label: string; tone: BadgeTone }> = {
@@ -178,6 +178,18 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   useEffect(() => {
     if (logEnded && !isTerminal(run.status)) refetch();
   }, [logEnded, run.status, refetch]);
+  // Once the work is placed its scope moves to the project it now lives in: read the run again, so the trail and the
+  // conversation beside it follow it there rather than staying on the organisation (desktop 4).
+  const placed = log.events.some((e) => e.payload?.milestone === "placed" || (e.payload?.kind === "workflow.step" && e.payload?.step === "placement"));
+  // Once, and through the cache (the run's tag), never `refetch`: that is a new function on every render, so keyed on it the
+  // run was read over and over, and called before its query had started it threw (RTK 38) and blanked the page.
+  const dispatch = useAppDispatch();
+  const readAfterPlacing = useRef(false);
+  useEffect(() => {
+    if (!placed || readAfterPlacing.current) return;
+    readAfterPlacing.current = true;
+    dispatch(api.util.invalidateTags([{ type: "Run", id: run.id }]));
+  }, [placed, dispatch, run.id]);
   // A declined start finishes cancelled with reason declined_at_start (older runs: failed, known by the summary).
   const declined = (status === "failed" || status === "cancelled") && (isStartDeclined(derived.finishedSummary, derived.finishedReason) || isStartDeclined(run.summary, run.reason));
   const planDeclined = status === "failed" && !declined && [run.summary, derived.finishedSummary].some((s) => s?.startsWith("The owner rejected the plan"));
@@ -240,8 +252,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       </div>
       </div>
     ) : null;
-  // The confirmation opens straight under the header's last row, which holds "Cancel", anchored to its right
-  // edge: the actions stay where they were, rather than wrapping to make room for the card.
+  // The confirmation opens under the row that holds "Cancel", anchored to its right edge and beside the request: the actions
+  // stay where they were, rather than wrapping to make room for the card.
   const cancelCard =
     !terminal && confirmCancel ? (
       <ConfirmCard
@@ -252,7 +264,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         busy={controlState.isLoading}
         onConfirm={() => void act("cancel")}
         onCancel={() => setConfirmCancel(false)}
-        className="order-3 max-sm:-order-1 page-medium:order-none"
+        className="order-3 max-sm:-order-1 page-medium:order-last page-medium:mt-0"
       />
     ) : null;
 
@@ -304,7 +316,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const notChargedShown = partsShown && read.sections ? addShown(read.sections.map((x) => x.freeCredits)) : derived.notCharged;
   // The score is said from the same spent figure, in the card and in the step that scored it (real-stack 1).
   const scored = useMemo(() => (derived.scored ? onePageScored(derived.scored, spentShown) : null), [derived.scored, spentShown]);
-  const { timeline, sections } = useMemo(() => withScoredSentence(read, scored), [read, scored]);
+  const { timeline, sections } = useMemo(() => withScoredSentence(read, scored, planDeclined), [read, scored, planDeclined]);
   const cost = (
     <div className="flex flex-col gap-2">
       <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
@@ -360,7 +372,10 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
           </div>
           {actions && <div data-run-controls="" className={cn("order-2 shrink-0 max-sm:-order-1", !terminal && "page-medium:order-none")}>{actions}</div>}
         </div>
-        {cancelCard}
+        {/* The request and Cancel's confirmation share a row from a page column of 48 rem: the card sits under Cancel, beside the
+            request, so asking never opens an empty band the width of the page under the title (desktop 2). Narrower, the row lets
+            go of its box and the card comes after the controls. */}
+        <div data-run-request-row="" className="contents page-medium:flex page-medium:flex-row page-medium:items-start page-medium:justify-between page-medium:gap-6">
         <div data-run-request="" className="order-1 flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
           {request && <Request text={curlyQuotes(request)} />}
           <p className="text-sm text-ink-muted">
@@ -380,6 +395,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
                 ))}
             </code>
           )}
+        </div>
+        {cancelCard}
         </div>
       </header>
 
@@ -568,10 +585,11 @@ function StoppedPanel({ run, derived, declined }: { run: Run; derived: DerivedRu
 const STOPPED_EARLY = "Stopped early";
 
 /** The timeline and its parts, with the step that scored the estimate said from the page's own figures. */
-function withScoredSentence(read: { timeline: Timeline; sections: Section[] | null }, scored: { estimated: number; actual: number } | null): { timeline: Timeline; sections: Section[] | null } {
+function withScoredSentence(read: { timeline: Timeline; sections: Section[] | null }, scored: { estimated: number; actual: number } | null, unbuilt = false): { timeline: Timeline; sections: Section[] | null } {
   if (!scored) return read;
+  // A plan declined before building is not scored, in the step as in the cost's slot (desktop 5).
   const fix = (items: TimelineItem[]): TimelineItem[] =>
-    items.map((item) => (item.kind === "group" ? { ...item, items: fix(item.items) } : item.scored ? { ...item, detail: scoredWords(scored, item.scored.stopped).sentence } : item));
+    items.map((item) => (item.kind === "group" ? { ...item, items: fix(item.items) } : item.scored ? { ...item, detail: unbuilt ? "Not built, so not scored" : scoredWords(scored, item.scored.stopped).sentence } : item));
   return { timeline: { ...read.timeline, items: fix(read.timeline.items) }, sections: read.sections?.map((x) => ({ ...x, items: fix(x.items) })) ?? null };
 }
 
@@ -763,7 +781,10 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
             const evidence = technical ? item.evidence : null;
             const state = itemState(item, terminal);
             return (
-              <li key={item.id} data-item={item.id} className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 py-3 sm:grid-cols-numbered-tagged">
+              // Held to a width a little past the words' reading measure, so on a wide card each tag stands by its words, one
+              // column for every row, never 650 px away at the card's edge (desktop 6).
+              <li key={item.id} data-item={item.id} className="py-3">
+                <div className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 sm:max-w-4xl sm:grid-cols-numbered-tagged">
                 <span aria-hidden className="pt-0.5 text-sm tabular-nums text-ink-muted">
                   {formatNumber(index + 1)}
                 </span>
@@ -779,11 +800,13 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
                 {check && <span className="col-start-2 break-words text-sm text-ink-muted">{technical ? `Check: ${check}` : `How it is checked: ${check}`}</span>}
                 {evidence && <span className="col-start-2 break-words text-sm text-ink-body">{evidence}</span>}
                 <PartTasks tasks={partTasks(item, tasks)} />
+                </div>
               </li>
             );
           })}
           {stoppedAfter && (
-            <li data-item="stopped-after" className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 py-3 sm:grid-cols-numbered-tagged">
+            <li data-item="stopped-after" className="py-3">
+              <div className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 sm:max-w-4xl sm:grid-cols-numbered-tagged">
               <span aria-hidden className="pt-0.5 text-sm text-ink-muted">
                 <CircleAlert className="size-4 text-attention-text" />
               </span>
@@ -792,6 +815,7 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
                 <Badge tone="bad">Did not pass</Badge>
               </span>
               <span className="col-start-2 break-words text-sm text-ink-body">Every part passed its check; the work stopped after them. How it ended says why.</span>
+              </div>
             </li>
           )}
         </ol>
@@ -1201,15 +1225,13 @@ const OnPhone = createContext(false);
 const InGroup = createContext(false);
 
 /**
- * A line under a part, in its own words: the part is named, never "this part" or "the check of this part", which read as
- * a template's blanks (real-stack 14). The one thing said differently is the QA task's own label, "Check: {part}", which
- * is a task's name rather than a sentence: it reads "the check of “{part}”".
+ * A line under a part: the part's words are its heading's, said once there, so a line under it says only what happened —
+ * "Theo took on the build", "Checked — did not pass", "Sent back for repair, at no charge (3 of 4 …)" — never the whole
+ * requirement again on row after row (real 16; round nine: one sentence is said once, in the header). Never "this part",
+ * which read as a template's blank (real-stack 14).
  */
 function inPart(text: string, label: string | null): string {
-  if (!label) return text;
-  const bare = label.replace(/[.!?]+$/, "");
-  if (bare.length < 12) return text;
-  return text.split(`Check: ${bare}`).join(`the check of “${bare}”`).replace(/(^|[.!?]\s+|\n)the check of “/g, "$1The check of “");
+  return underPart(text, label);
 }
 
 function StepRow({ item }: { item: TimelineStep }) {
@@ -1271,6 +1293,8 @@ function StepIcon({ icon }: { icon: TimelineStep["icon"] }) {
     const Hand = STATES[icon].icon;
     return <Hand aria-hidden className="size-4" />;
   }
+  if (icon === "done") return <CheckCircle2 aria-hidden className="size-4" />;
+  if (icon === "failed") return <XCircle aria-hidden className="size-4" />;
   return <Icon name={icon} className="size-4" />;
 }
 
@@ -1278,6 +1302,7 @@ const GROUP_STATUS: Record<TimelineGroup["status"], { label: string; tone: Badge
   working: { label: "Working", tone: "info" },
   done: { label: "Done", tone: "good" },
   stopped: { label: "Stopped", tone: "bad" },
+  failed: { label: "Did not pass", tone: "bad" },
 };
 
 /** A sub-agent's piece of the work: one line with its outcome, its own steps folded beneath. */

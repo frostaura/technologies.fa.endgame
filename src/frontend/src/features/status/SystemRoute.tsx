@@ -12,7 +12,7 @@ import { useGetSystemStatusQuery, type SystemStatus } from "@/store/api";
 import { modeSet } from "@/store/uiSlice";
 import { AppShell } from "../shell/AppShell";
 import { SystemStatusView } from "./SystemStatusView";
-import { partSpan, plainPart, POLL_INTERVAL_MS, toViewState, unhealthyFirst } from "./statusModel";
+import { asAnswered, partSpan, plainPart, POLL_INTERVAL_MS, toViewState, unhealthyFirst } from "./statusModel";
 
 /**
  * The System page. Technical mode lists every service by name; normal mode never names infrastructure (CLAUDE.md
@@ -48,17 +48,24 @@ function PlainStatus() {
 /** What a person can expect while part of Endgame is not answering. */
 const WHILE_DOWN = ["Work under way waits, and carries on when it is back.", "An app that relies on the missing part may be slow to wake.", "Nothing is lost: data, code and memory are kept."];
 
-function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }) {
+function PlainAnswer({ status: read, stale }: { status: SystemStatus; stale: boolean }) {
+  // A part that served this page is answering, whatever its probe said (real 39).
+  const services = asAnswered(read.services);
+  const status = { ...read, services, overall: services.every((s) => s.state === "healthy") ? ("healthy" as const) : read.overall };
   const total = status.services.length;
   const answering = status.services.filter((s) => s.state === "healthy").length;
   const working = status.overall === "healthy" && total > 0 && answering === total;
   return (
     <>
       <section aria-label="Whether Endgame is working" data-state={working ? "healthy" : "unhealthy"} className={cn("flex flex-col gap-6 rounded-lg border bg-surface px-6 py-7 shadow-card max-sm:px-5 max-sm:py-5 sm:px-8", RISE, stagger(1))}>
-        {/* One row at every width: the words wrap beside the tag, never the tag dropped under them on a phone (real-stack 39). */}
-        <div data-verdict-head="" className="flex items-center gap-x-3">
+        {/* From `sm` the icon, the headline and the tag share one row; on a phone the tag goes above the headline, beside the icon,
+            as a run's and a verdict's do — a headline beside a tag that takes a third of the width wrapped to four lines of one
+            word each (small 37, real 38). */}
+        <div data-verdict-head="" className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {working ? <CheckCircle2 aria-hidden className="size-7 shrink-0 text-success" /> : <AlertTriangle aria-hidden className="size-7 shrink-0 text-attention-text" />}
-          <h2 className="min-w-0 text-balance font-display text-2xl font-semibold tracking-tight">{working ? "Everything is working" : total === 0 ? "Endgame could not list its parts" : "Part of Endgame is not answering"}</h2>
+          <h2 className="order-last min-w-0 basis-full text-balance font-display text-2xl font-semibold tracking-tight sm:order-none sm:flex-1 sm:basis-0">
+            {working ? "Everything is working" : total === 0 ? "Endgame could not list its parts" : "Part of Endgame is not answering"}
+          </h2>
           <Badge tone={working ? "good" : "bad"} className="shrink-0">
             {working ? "Healthy" : "Needs attention"}
           </Badge>
@@ -93,9 +100,10 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
           </h2>
           <ul aria-label="Parts" className="grid grid-cols-1 gap-x-8 page-medium:grid-cols-2 page-wide:grid-cols-12">
             {unhealthyFirst(status.services).map((s, i, all) => (
-              // Four across, a part's tag sits under its words, so a label never wraps to three lines beside it (desktop 41). The
+              // Four across, a part's tag sits above its words, so the tags of a row stand on one line however its labels wrap
+              // (desktop 26) and a label never wraps to three lines beside one (desktop 41). The
               // last row shares the width evenly, so seven parts never leave an empty cell (real-stack 39).
-              <li key={s.key} data-part={s.key} className={cn("flex min-w-0 items-center justify-between gap-3 border-t py-3 page-wide:flex-col page-wide:items-start page-wide:justify-start page-wide:gap-2", partSpan(i, all.length))}>
+              <li key={s.key} data-part={s.key} className={cn("flex min-w-0 items-center justify-between gap-3 border-t py-3 page-wide:flex-col-reverse page-wide:items-start page-wide:justify-end page-wide:gap-2", partSpan(i, all.length))}>
                 <span className="min-w-0 text-ink-body">{plainPart(s.key)}</span>
                 <Badge tone={s.state === "healthy" ? "good" : "bad"} className="shrink-0">
                   {s.state === "healthy" ? "Working" : "Not answering"}

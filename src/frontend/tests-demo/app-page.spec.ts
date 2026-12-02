@@ -66,9 +66,12 @@ for (const size of SIZES) {
         .locator("span.whitespace-nowrap")
         .evaluateAll((parts) => parts.filter((p) => new Set([...p.getClientRects()].map((r) => Math.round(r.top))).size > 1).map((p) => p.textContent));
       expect(split, "a part of the address broke mid-word").toEqual([]);
-      // The address is one line, cut in the middle when it must, never broken onto a second (desktop 20, small 16).
+      // Only the host gives way: every part after it is drawn whole, so two addresses are told apart by what differs (small 12);
+      // it wraps only after a "/", at most onto a second line.
       const lines = await address.locator("p").first().evaluate((p) => new Set([...p.querySelectorAll("span.whitespace-nowrap")].flatMap((s) => [...s.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)))).size);
-      expect(lines, "the address breaks onto a second line").toBeLessThanOrEqual(1);
+      expect(lines, "the address runs past two lines").toBeLessThanOrEqual(2);
+      const cutPath = await address.locator("p").first().locator("span.whitespace-nowrap").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+      expect(cutPath, "a part of the address after its host is cut").toBe(0);
       expect(problems).toEqual([]);
     });
 
@@ -282,12 +285,12 @@ for (const size of [{ width: 1920, height: 1080 }, { width: 2560, height: 1300 }
       });
       const sections = page.getByTestId("app-sections");
       expect(((await sections.boundingBox())?.width ?? 0) / room, `${scenario}: the sections leave the page's width empty`).toBeGreaterThan(0.97);
-      // Two columns, each section placed under the shorter one, measured (round seven: a fixed split left 500–800 px between them).
-      const ends = await sections.locator("[data-app-section]").evaluateAll((els) => {
-        const cols = new Map<string, number>();
-        for (const e of els) cols.set(e.getAttribute("data-column") ?? "0", Math.max(cols.get(e.getAttribute("data-column") ?? "0") ?? 0, e.getBoundingClientRect().bottom));
-        return [...cols.values()];
-      });
+      // Two fixed columns, every section in the same one on every app (desktop 16): History and Secrets left, What it uses right.
+      const columnOf = (title: string) => sections.locator("[data-app-column]").filter({ has: page.getByRole("heading", { name: title, exact: true }) }).first().getAttribute("data-app-column");
+      expect(await columnOf("History"), `${scenario}: History`).toBe("left");
+      expect(await columnOf("Secrets"), `${scenario}: Secrets`).toBe("left");
+      expect(await columnOf("What it uses"), `${scenario}: What it uses`).toBe("right");
+      const ends = await sections.locator("[data-app-column]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
       expect(ends).toHaveLength(2);
       expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0)), `${scenario}: the stacks end this far apart`).toBeLessThanOrEqual(400);
     }
@@ -297,13 +300,13 @@ for (const size of [{ width: 1920, height: 1080 }, { width: 2560, height: 1300 }
 test("at 2560 the two stacks of sections sit side by side, their tops level, every card the width of its stack", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1300 });
   await open(page, "app-busy");
-  const columns = await page.getByTestId("app-sections").locator("[data-app-section]").evaluateAll((els) => {
+  const columns = await page.getByTestId("app-sections").locator("[data-app-column] > *").evaluateAll((els) => {
     const cols = new Map<string, { left: number; right: number; top: number; widths: number[] }>();
     for (const e of els) {
       const r = e.getBoundingClientRect();
-      const c = e.getAttribute("data-column") ?? "0";
+      const c = e.parentElement?.getAttribute("data-app-column") ?? "0";
       const was = cols.get(c) ?? { left: r.left, right: r.right, top: r.top, widths: [] };
-      const card = (e.firstElementChild?.firstElementChild ?? e.firstElementChild)?.getBoundingClientRect().width ?? 0;
+      const card = e.firstElementChild?.getBoundingClientRect().width ?? 0;
       cols.set(c, { left: Math.min(was.left, r.left), right: Math.max(was.right, r.right), top: Math.min(was.top, r.top), widths: [...was.widths, card] });
     }
     return [...cols.values()].sort((a, b) => a.left - b.left);
@@ -382,3 +385,18 @@ for (const width of [1512, 1920, 2560]) {
     }
   });
 }
+
+// Round nine: an app being built says so on its own page, with the progress home shows and the way to the work (small 13).
+test("an app being built shows its build's progress and Watch the work, as home does", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${SUB}?scenario=default&persona=owner#/apps/5d85a580-ffb6-42e7-ad51-807e6a8ab911`);
+  await page.waitForFunction(() => !!(window as unknown as Partial<Demo>).endgameDemo);
+  await page.evaluate(() => (window as unknown as Demo).endgameDemo.settled(6000));
+  const note = page.getByTestId("being-built");
+  await expect(note).toBeVisible();
+  await expect(note).toContainText(/step \d of 6/);
+  await expect(note.getByRole("link", { name: "Watch the work" })).toHaveAttribute("href", /\/runs\//);
+  const [box, line] = [await note.boundingBox(), await note.locator("span").last().boundingBox()];
+  if (!box || !line) throw new Error("the note is not drawn");
+  expect(line.width / box.width, "the note's words are squeezed").toBeGreaterThan(0.6);
+});

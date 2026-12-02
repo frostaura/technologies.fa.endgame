@@ -77,7 +77,9 @@ export function TryAgain({ runId, why, ideaId = null, showCredits = false, flat 
               See credits
             </Link>
           )}
-          <span className="text-sm text-ink-body">It picks up where this stopped; you see what it costs first.</span>
+          {/* One sentence for what Try again does, the same one the steps say: a declined plan is planned afresh, never "picked up
+              where it stopped" (desktop 5). */}
+          <span className="text-sm text-ink-body">{why === "plan-declined" ? "It plans it afresh; you see what it costs first." : "It picks up where this stopped; you see what it costs first."}</span>
         </div>
       )}
       {error && (

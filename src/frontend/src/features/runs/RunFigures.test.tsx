@@ -158,8 +158,8 @@ describe("the run's header cards say one figure once (real-stack 1)", () => {
     // The score and the step that scored it say the spent figure the card shows, never a hundredth away.
     const against = cardValue("Against estimate");
     for (const n of against.match(/\d+(\.\d+)?/g) ?? []) if (n.includes(".")) expect(n).toBe(spent);
-    expect(against).toContain(`${spent} of ${base}`);
-    expect(screen.getByText(new RegExp(`Stopped at ${spent.replace(".", "\\.")} of an estimated ${base}`))).toBeTruthy();
+    expect(against).toContain(`${spent} (estimate ${base})`);
+    expect(screen.getByText(new RegExp(`Stopped after ${spent.replace(".", "\\.")} credits \\(estimate ${base}\\)`))).toBeTruthy();
     expect(document.body.textContent).not.toContain("7.47");
   });
 });
@@ -194,7 +194,9 @@ describe("a plan's approval leads to the plan rather than repeating it (desktop 
     const seePlan = vi.fn();
     const approval = { id: "a1", question: "Accept this plan?", detail: "A long plan summary. Left out: reminders.", technical: null, answer: null, note: null, seq: 3, onDecline: "stops" as const };
     renderWithStore(<ApprovalCard runId="r1" approval={approval} seePlan={seePlan} />);
-    expect(screen.getByTestId("approval-gist").className).toContain("line-clamp-2");
+    // Whole sentences, never cut mid-word (desktop 6).
+    expect(screen.getByTestId("approval-gist").className).not.toContain("line-clamp");
+    expect(screen.getByTestId("approval-gist").textContent).toBe("A long plan summary. Left out: reminders.");
     fireEvent.click(screen.getByRole("button", { name: "See the plan" }));
     expect(seePlan).toHaveBeenCalled();
   });
@@ -204,9 +206,18 @@ describe("scoredWords", () => {
   it("does not score a stopped run under its estimate, in either place", () => {
     const w = scoredWords({ estimated: 90, actual: 0.83 }, true);
     expect(w.value).toBe("Stopped early");
-    expect(w.caption).toBe("At 0.83 of 90");
-    expect(w.sentence).toBe("Stopped at 0.83 of an estimated 90");
+    expect(w.caption).toBe("After 0.83 (estimate 90)");
+    expect(w.sentence).toBe("Stopped after 0.83 credits (estimate 90)");
     expect(w.sentence).not.toMatch(/under/);
+  });
+  it("says work that stopped over its estimate as credits after, never an impossible fraction (real 15)", () => {
+    const w = scoredWords({ estimated: 15, actual: 19 }, true);
+    expect(w.caption).toBe("Stopped after 19 credits (estimate 15)");
+    expect(w.caption).not.toMatch(/19 of 15/);
+  });
+  it("never leaves a dash beside two real figures under a 1-credit estimate (real 18)", () => {
+    expect(scoredWords({ estimated: 0.04, actual: 0.02 }, false)).toMatchObject({ value: "Too small", caption: "Estimated 0.04, cost 0.02" });
+    expect(scoredWords({ estimated: 0.05, actual: 0.05 }, false).value).toBe("As estimated");
   });
   it("scores finished work as before", () => {
     expect(scoredWords({ estimated: 12, actual: 9.8 }, false).value).toBe("18% under");
@@ -226,5 +237,21 @@ describe("partTotals", () => {
   it("leaves a part with no priced pieces at its own figure", () => {
     expect(partTotals(5.314, 0, [{ credits: 0, freeCredits: 0 }])).toEqual({ charged: 5.31, free: 0, own: 0, ownFree: 0, includes: false });
     expect(shownCredits(12.6)).toBe(13);
+  });
+});
+
+describe("placed work follows its trail (desktop 4)", () => {
+  it("reads the run again once when the log says it was placed, never again and again", async () => {
+    const RUNNING = { ...BUILD, status: "running", finishedAt: null };
+    const api = stubApi({ "GET /api/me": json(ME), "GET /api/credits": json(CREDITS), "GET /api/runs/r1": json(RUNNING) });
+    renderWithStore(<RunView runId="r1" />);
+    await screen.findByRole("heading", { name: "Build: Pager" });
+    feed([["run.started", {}], ["message", { from: "builder", title: "Placed", text: "Pager is a new app.", milestone: "placed" }]]);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    const reads = api.calls.filter((c) => c.method === "GET" && c.path === "/api/runs/r1").length;
+    expect(reads).toBeGreaterThanOrEqual(2);
+    expect(reads).toBeLessThanOrEqual(3);
   });
 });
