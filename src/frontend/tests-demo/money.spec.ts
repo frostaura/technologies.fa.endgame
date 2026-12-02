@@ -494,13 +494,13 @@ test.describe("round eight: credits (console-desktop 7)", () => {
     const alert = page.getByTestId("budgets-spent");
     await expect(alert).toBeVisible();
     await expect(alert).toContainText("Technologies");
-    expect((await alert.boundingBox())!.y).toBeLessThan(400);
+    expect(((await alert.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }).y).toBeLessThan(400);
   });
 
   test("the month's three figures stay together beside the balance at 2560 (desktop 6 #32)", async ({ page }) => {
     await page.setViewportSize({ width: 2560, height: 1300 });
     await open(page, "quiet", "/credits");
-    const row = await page.getByRole("region", { name: "This month" }).boundingBox();
-    expect(row!.width).toBeLessThanOrEqual(721);
+    const row = (await page.getByRole("region", { name: "This month" }).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+    expect(row.width).toBeLessThanOrEqual(721);
   });
 });

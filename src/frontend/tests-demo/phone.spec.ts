@@ -595,9 +595,9 @@ test.describe("round eight on a phone (console-small 7)", () => {
     await open(page, "quiet", "/account");
     const card = page.getByRole("button", { name: /passkey/ }).locator("xpath=ancestor::div[contains(@class,'rounded-md')][1]");
     const shape = await card.evaluate((c) => {
-      const icon = c.querySelector("svg")!.getBoundingClientRect();
+      const icon = (c.querySelector("svg") as SVGElement).getBoundingClientRect();
       const words = [...c.querySelectorAll("p")].map((p) => p.getBoundingClientRect());
-      const first = words[0]!;
+      const first = words[0] ?? icon;
       return { lefts: new Set(words.map((w) => Math.round(w.left))).size, iconTop: icon.top - first.top };
     });
     expect(shape.lefts).toBe(1);

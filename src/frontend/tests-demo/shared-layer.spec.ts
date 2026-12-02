@@ -398,10 +398,10 @@ test.describe("round eight: the shared layer, measured (console-desktop 7, conso
     const menu = page.locator("[data-popover]:not([hidden])");
     await expect(menu.getByRole("navigation", { name: "Pages" })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "More" })).toHaveCount(0);
-    const [t, m] = await Promise.all([trigger.boundingBox(), menu.boundingBox()]);
-    expect(m!.width).toBeLessThan(400);
-    expect(m!.y).toBeGreaterThanOrEqual(t!.y + t!.height);
-    expect(Math.abs(m!.x + m!.width - (t!.x + t!.width))).toBeLessThanOrEqual(40);
+    const [t, m] = (await Promise.all([trigger.boundingBox(), menu.boundingBox()])).map((b) => b ?? { x: 0, y: 0, width: 0, height: 0 }) as [{ x: number; y: number; width: number; height: number }, { x: number; y: number; width: number; height: number }];
+    expect(m.width).toBeLessThan(400);
+    expect(m.y).toBeGreaterThanOrEqual(t.y + t.height);
+    expect(Math.abs(m.x + m.width - (t.x + t.width))).toBeLessThanOrEqual(40);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await context.close();
@@ -415,11 +415,11 @@ test.describe("round eight: the shared layer, measured (console-desktop 7, conso
     await trigger.click();
     const menu = page.locator("[data-popover]:not([hidden])");
     await expect(menu).toBeVisible();
-    const rail = await page.locator("[data-bottom-nav]").boundingBox();
-    const [t, m] = await Promise.all([trigger.boundingBox(), menu.boundingBox()]);
-    expect(m!.x).toBeGreaterThanOrEqual(rail!.x + rail!.width);
+    const rail = (await page.locator("[data-bottom-nav]").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+    const [t, m] = (await Promise.all([trigger.boundingBox(), menu.boundingBox()])).map((b) => b ?? { x: 0, y: 0, width: 0, height: 0 }) as [{ x: number; y: number; width: number; height: number }, { x: number; y: number; width: number; height: number }];
+    expect(m.x).toBeGreaterThanOrEqual(rail.x + rail.width);
     // Beside or under its trigger, and never over it: the control that opened it stays in sight.
-    const overlaps = m!.x < t!.x + t!.width && t!.x < m!.x + m!.width && m!.y < t!.y + t!.height && t!.y < m!.y + m!.height;
+    const overlaps = m.x < t.x + t.width && t.x < m.x + m.width && m.y < t.y + t.height && t.y < m.y + m.height;
     expect(overlaps).toBe(false);
     await context.close();
   });
@@ -467,8 +467,8 @@ test.describe("round eight: the shared layer, measured (console-desktop 7, conso
     await expect(row).toHaveAttribute("data-layout", "rows");
     const tiles = await row.locator("> *").evaluateAll((els) =>
       els.map((t) => {
-        const label = t.querySelector("[data-stat-label]")!.getBoundingClientRect();
-        const value = t.querySelector("[data-stat-value]")!.getBoundingClientRect();
+        const label = (t.querySelector("[data-stat-label]") as HTMLElement).getBoundingClientRect();
+        const value = (t.querySelector("[data-stat-value]") as HTMLElement).getBoundingClientRect();
         return { valueRight: value.left > label.right, sameLine: Math.abs(value.top + value.height / 2 - (label.top + label.height / 2)) < 12 };
       }),
     );

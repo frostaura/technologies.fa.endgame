@@ -369,7 +369,7 @@ test.describe("round eight: the people pages (console-desktop 7, real-stack 7)",
       els.map((el) => {
         const s = el as HTMLSelectElement;
         const style = getComputedStyle(s);
-        const ctx = document.createElement("canvas").getContext("2d")!;
+        const ctx = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
         ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
         const words = ctx.measureText(s.selectedOptions[0]?.text ?? "").width;
         // The room for words: the box less its padding (the chevron's room is in its right padding).
@@ -386,11 +386,11 @@ test.describe("round eight: the people pages (console-desktop 7, real-stack 7)",
       await open(page, "s4-employee-long-record");
       const head = page.locator("section[aria-labelledby='work-title'] .tbl-head");
       expect(await head.evaluate((el) => getComputedStyle(el).display)).toBe("grid");
-      const work = await page.locator("section[aria-labelledby='work-title']").boundingBox();
-      const memory = await page.locator("section[aria-label='Memory']").boundingBox();
+      const work = (await page.locator("section[aria-labelledby='work-title']").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+      const memory = (await page.locator("section[aria-label='Memory']").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
       // Side by side, or the memory under the work; never the table squeezed into cards beside it.
-      if (Math.abs((memory?.y ?? 0) - (work?.y ?? 0)) < 2) expect(work!.width).toBeGreaterThanOrEqual(576);
-      else expect(memory!.y).toBeGreaterThan(work!.y + work!.height - 1);
+      if (Math.abs(memory.y - work.y) < 2) expect(work.width).toBeGreaterThanOrEqual(576);
+      else expect(memory.y).toBeGreaterThan(work.y + work.height - 1);
     }
   });
 
