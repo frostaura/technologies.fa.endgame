@@ -94,9 +94,11 @@ routes by task type itself (`ARCH-003`).
 - **Web search is permission-checked like a tool.** It is the route's own capability, not a tool call, so before a session's
   first model call the loop asks the policy about `web_search` (read-only, the agent's stage). Allowed: nothing is logged.
   "May not": `tool.denied` (call id `capability:web_search`, `by: "rule"`), the session's calls carry `maxSearches: 0`, and a
-  nudge tells the model it may not search. "Asks you first": one approval for the step ("Let this step search the web:
-  {title}?", `continues`); declined, the same as "may not", but `by: "owner"` with `declined` ("search the web for what
-  they leave undone", `WebSearch.Declined`), so the run page says "You declined: …" and keeps "refused by your rules" for a
+  nudge tells the model it may not search. "Asks you first": one approval for the step, one sentence naming who searches and
+  what for ("Let Iris search the web to find what existing products leave undone?" — the agent's `Worker` and
+  `SearchPurpose`; without a purpose "… while {what the step is doing}?", without a worker "this step"; `continues`);
+  declined, the same as "may not", but `by: "owner"` with `declined` ("search the web to find what existing products leave
+  undone", `WebSearch.Declined`), so the run page says "You declined: …" and keeps "refused by your rules" for a
   rule that never asked (R6-1). A tool call declined at its approval carries the same two fields
   (`ApprovalDetail.Declined`: "change part of the app"). The decision is replayed from its event, so a resumed session never asks
   again.

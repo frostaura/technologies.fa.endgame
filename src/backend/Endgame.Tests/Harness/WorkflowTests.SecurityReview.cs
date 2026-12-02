@@ -65,7 +65,7 @@ public sealed partial class WorkflowTests
         Assert.Contains("docs/app.md", docsFix, StringComparison.Ordinal);
         Assert.Contains("Documentation says getDiveSignUp doesn't require sign-in", docsFix, StringComparison.Ordinal);
         Assert.Contains(cp.Events, e => e.Payload["agent"]?.GetValue<string>() == "builder-security-docs");
-        Assert.Contains(cp.Events, e => e.Type == "message" && e.Payload["title"]?.GetValue<string>() == "Security review passed" && e.Payload["text"]!.GetValue<string>().Contains("its documents", StringComparison.Ordinal));
+        Assert.Contains(cp.Events, e => e.Type == "message" && e.Payload["title"]?.GetValue<string>()?.StartsWith("Nothing blocks publishing;", StringComparison.Ordinal) == true && e.Payload["text"]!.GetValue<string>().Contains("its documents", StringComparison.Ordinal));
         AssertMessagesAreForPeople(cp);
         AssertOwnerFieldsArePlain(cp);
     }

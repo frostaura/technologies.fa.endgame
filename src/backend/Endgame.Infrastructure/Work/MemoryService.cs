@@ -7,6 +7,7 @@ using Endgame.Infrastructure.Persistence.Records;
 using Endgame.Infrastructure.Tenancy;
 using Endgame.Infrastructure.Tree;
 using Microsoft.EntityFrameworkCore;
+using static Endgame.Infrastructure.Persistence.Db;
 
 namespace Endgame.Infrastructure.Work;
 
@@ -134,6 +135,15 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
             }
 
             var same = distil ? Repeats(live.Concat(added), kind, about.DivisionId, about.ProjectId, about.AppId, title, body) : null;
+            // The same heading about the same place is the same entry: what this one adds goes into its body, never a second
+            // card under an identical title (real-stack review 7, #22 — three "Looked for existing products: …" rows).
+            var titled = distil && same is null ? Titled(live.Concat(added), kind, about.DivisionId, about.ProjectId, about.AppId, title) : null;
+            if (titled is not null)
+            {
+                MergeBody(titled, body);
+            }
+
+            same ??= titled;
             if (same is not null)
             {
                 same.Times += 1;
@@ -192,6 +202,50 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
             return MemoryText.Same(t, b, title, body);
         });
     }
+
+    /// <summary>The entry of the same kind, about the same place, under the same heading (case and spacing aside), if any.</summary>
+    public static EmployeeMemoryRecord? Titled(IEnumerable<EmployeeMemoryRecord> entries, string kind, Guid? divisionId, Guid? projectId, Guid? appId, string title)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var heading = Heading(title);
+        return entries.FirstOrDefault(m => m.Kind == kind && m.DivisionId == divisionId && m.ProjectId == projectId && m.AppId == appId
+            && Heading(MemoryText.Distil(m.Title, m.Body).Title) == heading);
+    }
+
+    /// <summary>A heading as two entries are compared by it: its words, lower-cased, one space apart, with no closing stop.</summary>
+    private static string Heading(string title) =>
+        string.Join(' ', MemoryText.Readable(title).TrimEnd('.', '…', ' ').ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>
+    /// What a second entry under the same heading adds, joined to the first's body: nothing when it says nothing new, and
+    /// never past <see cref="WorkforceLimits.MaxMemoryBody"/>, cut between sentences. The gist follows the body.
+    /// </summary>
+    public static void MergeBody(EmployeeMemoryRecord into, string body)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        var add = MemoryText.Readable(body);
+        var have = MemoryText.Readable(into.Body);
+        if (add.Length == 0 || have.Contains(add, StringComparison.OrdinalIgnoreCase) || MemoryText.Same("", have, "", add)
+            || string.Equals(add.TrimEnd('.'), MemoryText.Readable(into.Title).TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (have.Length == 0 || string.Equals(have.TrimEnd('.'), MemoryText.Readable(into.Title).TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+        {
+            // A body that only repeated its heading says nothing: the new words stand in for it.
+            into.Body = Fit(add);
+        }
+        else
+        {
+            var joined = $"{(have.EndsWith('.') || have.EndsWith('…') || have.EndsWith('!') || have.EndsWith('?') ? have : have + ".")} {add}";
+            into.Body = joined.Length <= WorkforceLimits.MaxMemoryBody ? joined : have;
+        }
+
+        into.Gist = MemoryText.Gist(into.Title, into.Body);
+    }
+
+    private static string Fit(string text) => text.Length <= WorkforceLimits.MaxMemoryBody ? text : text[..WorkforceLimits.MaxMemoryBody];
 
     /// <summary>A released employee's memory is archived and cannot be written until a rehire (UC-113 A1).</summary>
     private static void RequireWritable(EmployeeRecord employee)
@@ -340,6 +394,109 @@ public sealed class MemoryService(EndgameDbContext db, TenantSession session, Sc
         db.ChangeTracker.Clear();
         var paths = await PathsAsync(organisationId, cancellationToken);
         return new MemoryReviewResult(employeeId, runId, mergedRows.Select(m => View(m, paths(m))).ToList(), removedIds, correctedRows.Select(m => View(m, paths(m))).ToList(), kept.Count, now);
+    }
+
+    /// <summary>
+    /// What research learned about an idea is about the app the idea became, once it has one (real-stack review 7, #22 —
+    /// every research note read "About FrostAura", the level the research ran at, long after the idea was built in Community).
+    /// Entries a research run of the idea wrote, still about a level above the app on its own branch, move to the app.
+    /// <paramref name="ideaId"/> limits it to one idea (a build being placed); null repairs every organisation (the sweep).
+    /// Returns how many entries moved.
+    /// </summary>
+    public async Task<int> PlaceResearchAsync(Guid? organisationId, Guid? ideaId, CancellationToken cancellationToken)
+    {
+        if (organisationId is { } org)
+        {
+            session.UseOrganisation(org);
+        }
+        else
+        {
+            session.UseSystem();
+        }
+
+        var moved = await MoveResearchAsync(db, organisationId, ideaId, cancellationToken);
+        if (organisationId is null)
+        {
+            session.Clear();
+        }
+
+        return moved;
+    }
+
+    /// <summary><see cref="PlaceResearchAsync"/>'s statement, run in the caller's session (and transaction, when it has one).</summary>
+    public static async Task<int> MoveResearchAsync(EndgameDbContext db, Guid? organisationId, Guid? ideaId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        await using var command = await db.CommandAsync("""
+            UPDATE employee_memories m SET division_id = b.division_id, project_id = b.project_id, app_id = b.app_id
+            FROM runs src
+            JOIN LATERAL (SELECT division_id, project_id, app_id FROM runs b
+                          WHERE b.organisation_id = src.organisation_id AND b.idea_id = src.idea_id AND b.kind = 'build' AND b.app_id IS NOT NULL
+                          ORDER BY b.created_at DESC LIMIT 1) b ON TRUE
+            WHERE m.organisation_id = src.organisation_id AND m.source_run_id = src.id AND src.kind = 'research' AND src.idea_id IS NOT NULL
+              AND (@org::uuid IS NULL OR m.organisation_id = @org::uuid) AND (@idea::uuid IS NULL OR src.idea_id = @idea::uuid)
+              AND m.app_id IS NULL AND (m.division_id IS NULL OR m.division_id = b.division_id) AND (m.project_id IS NULL OR m.project_id = b.project_id)
+            """, cancellationToken, P("org", organisationId), P("idea", ideaId));
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Entries kept from before same-titled entries were merged at write (real-stack review 7, #22): live entries of one
+    /// employee, of one kind, about one place, under one heading, become the oldest of them — the others' bodies joined to
+    /// it, their counts added, the change logged as merged by Endgame. Idempotent; runs as the platform, across
+    /// organisations. Returns how many entries were folded into another.
+    /// </summary>
+    public async Task<int> CollapseDuplicatesAsync(CancellationToken cancellationToken)
+    {
+        session.UseSystem();
+        var groups = new List<(Guid Organisation, Guid Employee)>();
+        await using (var command = await db.CommandAsync("""
+            SELECT DISTINCT organisation_id, employee_id FROM employee_memories WHERE archived_at IS NULL
+            GROUP BY organisation_id, employee_id, kind, division_id, project_id, app_id, lower(btrim(title, ' .…'))
+            HAVING COUNT(*) > 1
+            """, cancellationToken))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                groups.Add((reader.GetGuid(0), reader.GetGuid(1)));
+            }
+        }
+
+        var folded = 0;
+        var now = clock.GetUtcNow();
+        foreach (var (org, employee) in groups.Distinct())
+        {
+            session.UseOrganisation(org);
+            var live = await db.EmployeeMemories.Where(m => m.OrganisationId == org && m.EmployeeId == employee && m.ArchivedAt == null)
+                .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).ToListAsync(cancellationToken);
+            foreach (var same in live.GroupBy(m => (m.Kind, m.DivisionId, m.ProjectId, m.AppId, Heading(m.Title))).Where(g => g.Count() > 1))
+            {
+                var into = same.First();
+                var from = same.Skip(1).ToList();
+                foreach (var other in from)
+                {
+                    MergeBody(into, other.Body);
+                    into.Times = Math.Max(1, into.Times) + Math.Max(1, other.Times);
+                }
+
+                into.UpdatedAt = now;
+                db.EmployeeMemories.RemoveRange(from);
+                db.EmployeeMemoryChanges.Add(Change(into, MemoryActions.Merged, MemoryActors.Platform, null, null, new JsonObject
+                {
+                    ["from"] = new JsonArray(from.Select(f => (JsonNode)new JsonObject { ["id"] = f.Id.ToString(), ["title"] = f.Title, ["body"] = f.Body }).ToArray()),
+                    ["title"] = into.Title,
+                    ["why"] = "The same heading about the same place, kept once.",
+                }, now));
+                folded += from.Count;
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+        }
+
+        session.Clear();
+        return folded;
     }
 
     /// <summary>Release archives the memory (kept, not read); a rehire restores it, so a rehire is not a cold start.</summary>

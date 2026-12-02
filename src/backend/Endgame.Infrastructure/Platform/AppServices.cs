@@ -469,15 +469,22 @@ public sealed class HostingMeter(EndgameDbContext db, TenantSession session, Sco
                    COALESCE((SELECT storage_bytes FROM hosting_samples l
                              WHERE l.organisation_id = @org AND l.app_id = @app AND l.period_start >= @since AND l.storage_bytes > 0
                              ORDER BY l.period_end DESC, l.received_at DESC LIMIT 1), 0)::numeric,
-                   COALESCE(SUM(requests), 0)::numeric
+                   COALESCE(SUM(requests), 0)::numeric,
+                   MIN(period_start)
             FROM hosting_samples WHERE organisation_id = @org AND app_id = @app AND period_start >= @since
             """, cancellationToken, P("org", organisationId), P("app", appId), P("since", since));
         decimal observedSeconds, awakeSeconds, memorySeconds, storage, requests;
+        DateTimeOffset? firstSample;
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             await reader.ReadAsync(cancellationToken);
             (observedSeconds, awakeSeconds, memorySeconds, storage, requests) = (reader.GetDecimal(0), reader.GetDecimal(1), reader.GetDecimal(2), reader.GetDecimal(3), reader.GetDecimal(4));
+            firstSample = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5);
         }
+
+        // The span the hours were measured over, said as it is: an app measured for 7 days reads "in the last 7 days", never
+        // "in the last 14" beside 168 hours (real-stack review 7, #2).
+        var window = MeasuredWindow(firstSample, clock.GetUtcNow());
 
         var o = options.Value;
         var prices = string.Create(CultureInfo.InvariantCulture,
@@ -506,15 +513,26 @@ public sealed class HostingMeter(EndgameDbContext db, TenantSession session, Sco
         var stored = Size(storage);
         var perMonth = decimal.Round(requestsPerMonth, 0);
         var measured = string.Create(CultureInfo.InvariantCulture,
-            $"Measured over the last {RunningCostWindowDays} days: awake {Figure(awakeHours)} of the {Figure(observedHours)} hours measured, using {Figure(memoryMb)} MB while awake, {stored} stored and about {perMonth:N0} requests a month.");
+            $"Measured over {window}: awake {Figure(awakeHours)} of the {Figure(observedHours)} hours measured, using {Figure(memoryMb)} MB while awake, {stored} stored and about {perMonth:N0} requests a month.");
         var sleep = new RunningChoiceCost(sleepCredits, decimal.Round(sleepHours, 1),
             string.Create(CultureInfo.InvariantCulture,
-                $"Awake about {Figure(decimal.Round(sleepHours, 0))} hours a month, as it was {Figure(awakeHours)} of the {Figure(observedHours)} hours measured in the last {RunningCostWindowDays} days, using {Figure(memoryMb)} MB while awake, with {stored} stored and about {perMonth:N0} requests a month."));
+                $"Awake about {Figure(decimal.Round(sleepHours, 0))} hours a month, as it was {Figure(awakeHours)} of the {Figure(observedHours)} hours measured in {window}, using {Figure(memoryMb)} MB while awake, with {stored} stored and about {perMonth:N0} requests a month."));
         var alwaysOn = new RunningChoiceCost(alwaysOnCredits, HoursInMonth,
             string.Create(CultureInfo.InvariantCulture,
                 $"Awake all 720 hours of a month at the {Figure(memoryMb)} MB it uses while awake, with the same {stored} stored and about {perMonth:N0} requests a month."));
         return new RunningCostView(RunningCostStates.Estimated, RunningCostWindowDays, RunningCostMinimumHours, observedHours, measured, prices, sleep, alwaysOn,
             new RunningCostMeasured(awakeHours, memoryMb, decimal.Round(storage / (1024m * 1024m), 0), perMonth));
+    }
+
+    /// <summary>
+    /// "the last 7 days": the whole days from the first measured sample to now, at most <see cref="RunningCostWindowDays"/> —
+    /// so the label never claims a longer span than the hours beside it cover.
+    /// </summary>
+    public static string MeasuredWindow(DateTimeOffset? firstSample, DateTimeOffset now)
+    {
+        var days = firstSample is { } first ? (int)Math.Ceiling(Math.Max(0, (now - first).TotalDays) - 1e-9) : RunningCostWindowDays;
+        days = Math.Clamp(days, 1, RunningCostWindowDays);
+        return days == 1 ? "the last day" : string.Create(CultureInfo.InvariantCulture, $"the last {days} days");
     }
 
     private static string Figure(decimal value) => value.ToString("0.####", CultureInfo.InvariantCulture);

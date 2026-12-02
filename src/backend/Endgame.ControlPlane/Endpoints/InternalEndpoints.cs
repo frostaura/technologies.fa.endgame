@@ -208,10 +208,13 @@ internal static class InternalEndpoints
         group.MapGet("/routes", async (TreeService tree, CancellationToken ct) => Results.Ok(await tree.RoutesAsync(ct)))
             .WithName("GetRoutes").WithSummary("The edge's routing table: every app's addresses, container target and sleep state.").Produces<RoutingTable>();
 
-        group.MapPost("/apps/{id:guid}/published", async (Guid id, PublishedRequest request, ScopeResolver scopes, TreeService tree, CancellationToken ct) =>
+        group.MapPost("/apps/{id:guid}/published", async (Guid id, PublishedRequest request, ScopeResolver scopes, TreeService tree, NotificationService notifications, CancellationToken ct) =>
         {
             var scope = await scopes.FindNodeAsync(NodeLevel.App, id, ct) ?? throw EndgameProblem.NotFound("The app");
-            return Results.Ok(await tree.PublishedAsync(scope, request.Version ?? "", ct));
+            var node = await tree.PublishedAsync(scope, request.Version ?? "", ct);
+            // A version running again (a restore of the last good one, or a fix) is a recovery too (real-stack review 7, #7).
+            await notifications.AppRecoveredAsync(scope, ct);
+            return Results.Ok(node);
         })
         .WithName("AppPublished").WithSummary("Dock reports a new running version of an app.").Produces<NodeView>();
 
@@ -225,6 +228,11 @@ internal static class InternalEndpoints
                 await notifications.RaiseAsync(scope, NotificationKinds.AppCrashed, $"{scope.Node.Name} stopped working",
                     "It crashed and visitors see an unavailable page. Its last good version can be restored from its history.",
                     new NotificationSubject("app", id), $"crash:{id:N}:{clock.GetUtcNow():yyyyMMddHHmm}", ct);
+            }
+            else if (request.Status is NodeStatuses.Running or NodeStatuses.Sleeping)
+            {
+                // Working again: its crash notices say it recovered, and when, and no longer need anyone (real-stack review 7, #7).
+                await notifications.AppRecoveredAsync(scope, ct);
             }
 
             return Results.Ok(node);

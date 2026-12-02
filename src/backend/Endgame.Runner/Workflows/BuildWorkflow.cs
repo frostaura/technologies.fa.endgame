@@ -1193,7 +1193,9 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
             passed ? "Nothing found that blocks publishing."
             : count == 0 ? $"Nothing in the app blocks publishing; {lines.ToLowerInvariant()} less than the code does, and are corrected."
             : $"Found {count} problem{plural} that block{(count == 1 ? "s" : "")} publishing.", cancellationToken);
-        await Workforce.SayAsync(run, "security-reviewer", passed || count == 0 ? "Security review passed" : "Security review found problems",
+        // The heading says what was found, never "Security review" again: the console puts the speaker ("Security review")
+        // before it, and "Security review · Security review passed" said it twice (real-stack review 7, #14).
+        await Workforce.SayAsync(run, "security-reviewer", SecurityHeading(passed, count, documents.Count),
             passed
                 ? "The security review checked secrets, sign-in, data, model calls and outbound calls, and found nothing that blocks publishing."
                 : count == 0
@@ -1206,6 +1208,12 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
             cancellationToken, attempt switch { 0 => "security.reviewed", 1 => "security.rechecked", _ => null });
         return (findings, null);
     }
+
+    /// <summary>The security review's line on the run page, after its speaker: what it found, in one whole phrase.</summary>
+    public static string SecurityHeading(bool passed, int count, int documents) =>
+        passed ? "Nothing found that blocks publishing"
+        : count == 0 ? $"Nothing blocks publishing; {(documents == 1 ? "a document is" : "its documents are")} corrected"
+        : $"Found {count} problem{(count == 1 ? "" : "s")} that block{(count == 1 ? "s" : "")} publishing";
 
     /// <summary>
     /// One unbilled repair of the blocking findings, the engineer's own task. The brief (<c>security-repair.md</c>) says to bring

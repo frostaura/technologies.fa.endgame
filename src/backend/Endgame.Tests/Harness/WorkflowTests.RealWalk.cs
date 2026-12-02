@@ -57,7 +57,8 @@ public sealed partial class WorkflowTests
 
         Assert.Equal("succeeded", cp.Run["status"]!.GetValue<string>());
         Assert.Equal(
-            ["Let this step search the web: looking for evidence people will pay?", "Let this step search the web: looking for existing products?", "Let this step search the web: looking for what they leave undone?"],
+            // One whole question naming who searches and what for (real-stack review 7, #17), never "Let this step …: Looked for …?".
+            ["Let Iris search the web to find evidence people will pay for it?", "Let Iris search the web to find products that already do this?", "Let Iris search the web to find what existing products leave undone?"],
             cp.Approvals.Order(StringComparer.Ordinal));
         Assert.All(cp.ApprovalsAsked, a =>
         {
@@ -70,7 +71,7 @@ public sealed partial class WorkflowTests
         {
             // R6-1: a search the owner declined by hand is said as theirs ("You declined: search the web for …").
             Assert.Equal(
-                ["search the web for evidence people will pay", "search the web for existing products", "search the web for what they leave undone"],
+                ["search the web to find evidence people will pay for it", "search the web to find products that already do this", "search the web to find what existing products leave undone"],
                 cp.Events.Where(e => e.Type == "tool.denied").Select(e => e.Payload["declined"]!.GetValue<string>()).Order(StringComparer.Ordinal));
             Assert.All(cp.Events.Where(e => e.Type == "tool.denied"), e => Assert.Equal("owner", e.Payload["by"]!.GetValue<string>()));
         }

@@ -157,8 +157,10 @@ public sealed class FactoryAttributionTests(PostgresServer postgres) : IAsyncLif
         Assert.Equal(1, theoTrack["repairsNotCharged"]!["calls"]!.GetValue<int>());
         Assert.Equal(0.06m, theoTrack["cost"]!["toDateCredits"]!.GetValue<decimal>());
         Assert.Equal(1, theoTrack["estimates"]!["pieces"]!.GetValue<int>());
-        Assert.Equal(-83.8m, theoTrack["estimates"]!["typicalGapPercent"]!.GetValue<decimal>());
-        Assert.Equal("under", theoTrack["estimates"]!["typically"]!.GetValue<string>());
+        // One scored piece is not a "usually" (real-stack review 7, #10): the count stands, the typical gap is not said.
+        Assert.Null(theoTrack["estimates"]!["typicalGapPercent"]);
+        Assert.Null(theoTrack["estimates"]!["typically"]);
+        Assert.False(theoTrack["estimates"]!["enoughToSay"]!.GetValue<bool>());
 
         // The QA engineer: three judgements made, its three checks its own accepted work, nothing of its own sent back.
         var nadiaTrack = await ControlPlaneApp.Ok(owner.GetAsync($"/api/employees/{nadia}/track-record"));
@@ -166,9 +168,10 @@ public sealed class FactoryAttributionTests(PostgresServer postgres) : IAsyncLif
         Assert.Equal(1, nadiaTrack["runs"]!["finished"]!.GetValue<int>());
         Assert.Null(nadiaTrack["estimates"]);
 
-        // The reviewer: its review accepted; two runs worked in (one by a task, one by a model call charged to it).
+        // The reviewer: its review accepted, and the finished run nobody judged that it worked in by a model call — both
+        // listed under its recent work, so both counted (real-stack review 7, #5); two runs worked in.
         var reviewerTrack = await ControlPlaneApp.Ok(owner.GetAsync($"/api/employees/{reviewer}/track-record"));
-        Assert.Equal((1, 0), (reviewerTrack["work"]!["accepted"]!.GetValue<int>(), reviewerTrack["work"]!["sentBack"]!.GetValue<int>()));
+        Assert.Equal((2, 0), (reviewerTrack["work"]!["accepted"]!.GetValue<int>(), reviewerTrack["work"]!["sentBack"]!.GetValue<int>()));
         Assert.Equal(2, reviewerTrack["runs"]!["finished"]!.GetValue<int>());
 
         // Recent work: the tasks each one claimed, kept once they are done.
@@ -189,9 +192,10 @@ public sealed class FactoryAttributionTests(PostgresServer postgres) : IAsyncLif
         var after = (await ControlPlaneApp.Ok(owner.GetAsync("/api/tree")))["divisions"]!.AsArray().SelectMany(d => d!["projects"]!.AsArray()).Single(p => p!["slug"]!.GetValue<string>() == "squash")!;
         Assert.All(after["workers"]!.AsArray(), w => Assert.Equal("idle", w!["status"]!.GetValue<string>()));
 
-        // Accuracy on the credits page: the build came in far under its estimate, and says so.
+        // Accuracy on the credits page: one piece scored, far under its estimate — counted, but too few to say what is usual.
         var credits = await ControlPlaneApp.Ok(owner.GetAsync("/api/credits?scope=frostaura"));
-        Assert.Equal(("under", -83.8m), (credits["estimates"]!["typically"]!.GetValue<string>(), credits["estimates"]!["typicalGapPercent"]!.GetValue<decimal>()));
+        Assert.Equal((1L, 1L, false), (credits["estimates"]!["pieces"]!.GetValue<long>(), credits["estimates"]!["under"]!.GetValue<long>(), credits["estimates"]!["enoughToSay"]!.GetValue<bool>()));
+        Assert.Null(credits["estimates"]!["typically"]);
 
         // A viewer of the project alone sees the engineer's tasks but not the division's run, which is above what they may see.
         await ControlPlaneApp.Ok(owner.PostAsJsonAsync("/api/members", new { scope = Project, email = "pia@example.com", displayName = "Pia", role = "viewer" }));

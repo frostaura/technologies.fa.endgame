@@ -30,6 +30,14 @@ public sealed class ResearchWorkflow : IWorkflow
         ("demand", "Looked for evidence people will pay", "Demand: evidence that real people want this and would pay — searches, communities, waiting lists, people paying for workarounds. Say plainly if you find none."),
     ];
 
+    /// <summary>What each strand's web searches are for, as the owner is asked about them ("Let Iris search the web to …?").</summary>
+    public static readonly IReadOnlyDictionary<string, string> SearchPurposes = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["existing"] = "find products that already do this",
+        ["gap"] = "find what existing products leave undone",
+        ["demand"] = "find evidence people will pay for it",
+    };
+
     public string Kind => RunKinds.Research;
 
     public async Task<WorkflowOutcome> RunAsync(RunContext run, CancellationToken cancellationToken)
@@ -106,7 +114,9 @@ public sealed class ResearchWorkflow : IWorkflow
 
         // The contractors, in parallel, each with its own context; their sources go into one pool.
         var pool = new SourcePool();
-        var reports = await Task.WhenAll(strands.Select(strand => StrandAsync(run, strand, idea, constraints, researcher, searches, slice, pool, cancellationToken)));
+        // The researcher by name, for what the owner is asked (real-stack review 7, #17); their researchers when none is hired yet.
+        var worker = await Workforce.NameOfAsync(run, researcher, cancellationToken) ?? "the researchers";
+        var reports = await Task.WhenAll(strands.Select(strand => StrandAsync(run, strand, idea, constraints, researcher, worker, searches, slice, pool, cancellationToken)));
         foreach (var report in reports.Where(r => !r.Result.Unreachable))
         {
             if (WorkflowOutcome.FromAgent(report.Result) is { } stopped)
@@ -248,7 +258,7 @@ public sealed class ResearchWorkflow : IWorkflow
     }
 
     private static async Task<StrandReport> StrandAsync(RunContext run, (string Id, string Title, string Strand) strand, string idea, string constraints,
-        Guid? researcher, int searches, decimal? slice, SourcePool pool, CancellationToken cancellationToken)
+        Guid? researcher, string worker, int searches, decimal? slice, SourcePool pool, CancellationToken cancellationToken)
     {
         var agentId = $"contractor-{strand.Id}";
         var started = run.History.FirstOrDefault(e => e.Type == HarnessEvents.SubagentStarted && Json.Str(e.Payload, "subagent") == agentId);
@@ -296,6 +306,8 @@ public sealed class ResearchWorkflow : IWorkflow
         var agent = run.Agents.Researcher(run, agentId, prompt) with
         {
             Title = strand.Title,
+            Worker = worker,
+            SearchPurpose = SearchPurposes.GetValueOrDefault(strand.Id),
             EmployeeId = contractor ?? run.Run.EmployeeId,
             Limits = new AgentLimits { MaxSteps = 4, MaxOutputTokens = 8000, MaxSearchesPerCall = searches, CreditBudget = slice },
         };

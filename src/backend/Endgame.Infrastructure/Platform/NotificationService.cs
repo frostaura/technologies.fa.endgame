@@ -45,8 +45,9 @@ public sealed record NotificationSubject(string Kind, Guid Id);
 /// it no longer counts as unread (D40).
 /// </param>
 /// <param name="Technical">For an approval: technical mode's detail beside the plain <paramref name="Detail"/> (D71); null otherwise.</param>
+/// <param name="ResolvedAt">When what it reported stopped being true, where that is known: an app that stopped working and has since recovered (real-stack review 7, #7).</param>
 public sealed record NotificationView(Guid Id, string Kind, string Severity, string Title, string Detail, string Scope, NotificationSubject? Subject, DateTimeOffset CreatedAt, bool Read, DateTimeOffset? EmailedAt, bool Resolved = false,
-    string? Technical = null);
+    string? Technical = null, DateTimeOffset? ResolvedAt = null);
 
 public sealed record NotificationFeed(string Organisation, int Unread, IReadOnlyList<NotificationView> Notifications);
 
@@ -68,6 +69,28 @@ public sealed class NotificationService(
     public const string ApprovalNeededPrefix = "Approval needed: ";
 
     public const int MaxFeed = 200;
+
+    /// <summary>
+    /// What each hire proposal still waiting in an organisation asks, as Home asks it (<see cref="Work.HireText"/>): the place
+    /// named where the same role waits in more than one (real-stack review 7, #3), a role-named proposal asked once (#19).
+    /// A notice raised before either rule reads as a new one would.
+    /// </summary>
+    public async Task<Dictionary<Guid, string>> HireQuestionsAsync(Guid organisationId, CancellationToken cancellationToken)
+    {
+        session.UseOrganisation(organisationId);
+        var open = await db.HireProposals.AsNoTracking().Where(h => h.OrganisationId == organisationId && h.Status == Domain.Workforce.HireStatuses.Proposed)
+            .OrderBy(h => h.CreatedAt).ToListAsync(cancellationToken);
+        var at = new Dictionary<Guid, string?>();
+        foreach (var h in open)
+        {
+            var scope = await scopes.ForRowAsync(h.OrganisationId, h.DivisionId, h.ProjectId, h.AppId, cancellationToken);
+            at[h.Id] = scope.Level == NodeLevel.Organisation ? null : scope.Node.Name;
+        }
+
+        session.UseOrganisation(organisationId);
+        var places = Work.HireText.PlacesToName(open.Select(h => (h.Id, h.Role, at[h.Id])).ToList());
+        return open.ToDictionary(h => h.Id, h => Work.HireText.Question(h.Name, h.Role, places.GetValueOrDefault(h.Id)));
+    }
 
     /// <summary>Raises one notification unless its key was raised before. True when it is new.</summary>
     public async Task<bool> RaiseAsync(ResolvedScope at, string kind, string title, string detail, NotificationSubject? subject, string dedupeKey, CancellationToken cancellationToken)
@@ -91,6 +114,23 @@ public sealed class NotificationService(
         }
 
         return inserted;
+    }
+
+    /// <summary>
+    /// An app that stopped working reports itself running again: each of its crash notices still open records when it
+    /// recovered (in the notice's subject), so the feed says "recovered" and the notice no longer needs anyone (real-stack
+    /// review 7, #7). Returns how many notices it settled.
+    /// </summary>
+    public async Task<int> AppRecoveredAsync(ResolvedScope app, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        session.UseOrganisation(app.OrganisationId);
+        await using var command = await db.CommandAsync("""
+            UPDATE notifications SET subject = subject || jsonb_build_object('recoveredAt', @now::timestamptz)
+            WHERE organisation_id = @org AND kind = @kind AND subject ->> 'kind' = 'app' AND subject ->> 'id' = @app
+              AND subject -> 'recoveredAt' IS NULL
+            """, cancellationToken, P("org", app.OrganisationId), P("kind", NotificationKinds.AppCrashed), P("app", app.AppId!.Value.ToString()), P("now", clock.GetUtcNow()));
+        return await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <summary>
@@ -139,6 +179,8 @@ public sealed class NotificationService(
         var read = (await db.NotificationReads.AsNoTracking().Where(r => r.OrganisationId == org.OrganisationId && r.UserId == userId && ids.Contains(r.NotificationId))
             .Select(r => r.NotificationId).ToListAsync(cancellationToken)).ToHashSet();
         var answered = await AnsweredAsync(org.OrganisationId, userId, visible, cancellationToken);
+        var recovered = await RecoveredAsync(org.OrganisationId, visible, answered, cancellationToken);
+        var hireQuestions = visible.Any(n => n.Kind == NotificationKinds.Hire) ? await HireQuestionsAsync(org.OrganisationId, cancellationToken) : [];
         bool Unread(NotificationRecord n) => !read.Contains(n.Id) && !answered.ContainsKey(n.Id);
         var paths = new Dictionary<(Guid?, Guid?, Guid?), string>();
         var views = new List<NotificationView>();
@@ -156,7 +198,15 @@ public sealed class NotificationService(
 
             var subject = JsonNode.Parse(n.SubjectJson);
             var resolved = answered.TryGetValue(n.Id, out var outcome);
+            var recoveredAt = recovered.TryGetValue(n.Id, out var back) ? back : null;
             var (noticeTitle, noticeDetail, noticeTechnical) = (n.Title, n.Detail, (string?)null);
+            if (n.Kind == NotificationKinds.Hire && n.DedupeKey.StartsWith("hire:", StringComparison.Ordinal)
+                && Guid.TryParseExact(n.DedupeKey["hire:".Length..], "N", out var hireId) && hireQuestions.TryGetValue(hireId, out var question))
+            {
+                // A proposal still waiting asks what Home asks, whenever its notice was raised (real-stack review 7, #3 and #19).
+                noticeTitle = question;
+            }
+
             if (n.Kind == NotificationKinds.Approval && n.Title.StartsWith(ApprovalNeededPrefix, StringComparison.Ordinal))
             {
                 // A notice raised before the plain-detail fix reads as a new one would (R2-5).
@@ -168,7 +218,8 @@ public sealed class NotificationService(
                 subject?["kind"] is JsonValue k && Guid.TryParse(subject["id"]?.GetValue<string>(), out var sid) ? new NotificationSubject(k.GetValue<string>(), sid) : null,
                 n.CreatedAt, read.Contains(n.Id) || resolved, n.EmailedAt, resolved,
                 n.Kind == NotificationKinds.Approval && Guid.TryParseExact(n.DedupeKey.StartsWith("approval:", StringComparison.Ordinal) ? n.DedupeKey["approval:".Length..] : "", "N", out var aid)
-                    ? technical.GetValueOrDefault(aid) ?? noticeTechnical : null));
+                    ? technical.GetValueOrDefault(aid) ?? noticeTechnical : null,
+                recoveredAt));
         }
 
         session.UseOrganisation(org.OrganisationId);
@@ -219,9 +270,7 @@ public sealed class NotificationService(
                     _ => $"No longer waiting: “{a.Title}”",
                 },
                 NotificationKinds.Hire when Keyed(n, "hire:") is { } id && hires.TryGetValue(id, out var h) =>
-                    h.Status == Domain.Workforce.HireStatuses.Accepted ? $"{h.Name} was hired as {h.Role}"
-                    : Work.HireService.IsWithdrawn(h.Status, h.DecidedVia, h.DecidedBy) ? $"Hiring {h.Name} as {h.Role} was withdrawn"
-                    : $"{h.Name} was not hired as {h.Role}",
+                    Work.HireText.Outcome(h.Name, h.Role, h.Status == Domain.Workforce.HireStatuses.Accepted, Work.HireService.IsWithdrawn(h.Status, h.DecidedVia, h.DecidedBy)),
                 // A verdict auto-mode acted on has no person as its decider: it says so, never "Someone chose to build".
                 NotificationKinds.Verdict when Keyed(n, "verdict:") is { } id && ideas.TryGetValue(id, out var i) => i.Status switch
                 {
@@ -235,6 +284,44 @@ public sealed class NotificationService(
             {
                 result[n.Id] = Clip(outcome, 300);
             }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The crash notices among <paramref name="rows"/> whose app has recovered (real-stack review 7, #7): each is added to
+    /// <paramref name="answered"/> with a title that says so, and returned with when it recovered — recorded on the notice
+    /// when the app reported itself running again, or unknown (null) for a notice from before that was recorded, whose app
+    /// is running now. An app that is down again leaves its newest notice open.
+    /// </summary>
+    private async Task<Dictionary<Guid, DateTimeOffset?>> RecoveredAsync(Guid organisationId, IReadOnlyList<NotificationRecord> rows, Dictionary<Guid, string> answered, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, DateTimeOffset?>();
+        var crashes = rows.Where(n => n.Kind == NotificationKinds.AppCrashed)
+            .Select(n => (Row: n, Subject: JsonNode.Parse(n.SubjectJson) as JsonObject))
+            .Where(x => x.Subject?["kind"]?.GetValue<string>() == "app" && Guid.TryParse(x.Subject["id"]?.GetValue<string>(), out _))
+            .ToList();
+        if (crashes.Count == 0)
+        {
+            return result;
+        }
+
+        var appIds = crashes.Select(x => Guid.Parse(x.Subject!["id"]!.GetValue<string>())).Distinct().ToList();
+        session.UseOrganisation(organisationId);
+        var apps = await db.Apps.AsNoTracking().Where(a => a.OrganisationId == organisationId && appIds.Contains(a.Id)).Select(a => new { a.Id, a.Name, a.Status }).ToDictionaryAsync(a => a.Id, cancellationToken);
+        foreach (var (row, subject) in crashes)
+        {
+            var id = Guid.Parse(subject!["id"]!.GetValue<string>());
+            DateTimeOffset? at = subject["recoveredAt"] is JsonValue v && v.TryGetValue<DateTimeOffset>(out var when) ? when : null;
+            var upNow = apps.TryGetValue(id, out var app) && app.Status is NodeStatuses.Running or NodeStatuses.Sleeping;
+            if (at is null && !upNow)
+            {
+                continue;
+            }
+
+            result[row.Id] = at;
+            answered[row.Id] = Clip($"{app?.Name ?? "The app"} stopped working, and has recovered", 300);
         }
 
         return result;
@@ -413,9 +500,10 @@ public sealed class NotificationSweep(IServiceScopeFactory scopeFactory, IOption
                 new NotificationSubject("run", a.RunId), $"approval:{a.Id:N}");
         }
 
+        var questions = await notifications.HireQuestionsAsync(organisationId, cancellationToken);
         foreach (var h in await db.HireProposals.AsNoTracking().Where(h => h.OrganisationId == organisationId && h.Status == Domain.Workforce.HireStatuses.Proposed).ToListAsync(cancellationToken))
         {
-            await Raise(h.DivisionId, h.ProjectId, h.AppId, NotificationKinds.Hire, Work.HireText.Question(h.Name, h.Role), h.Reason, new NotificationSubject("hire", h.Id), $"hire:{h.Id:N}");
+            await Raise(h.DivisionId, h.ProjectId, h.AppId, NotificationKinds.Hire, questions.GetValueOrDefault(h.Id) ?? Work.HireText.Question(h.Name, h.Role), h.Reason, new NotificationSubject("hire", h.Id), $"hire:{h.Id:N}");
         }
 
         // Budgets: every monthly cap on a node, against this month's spend at it.

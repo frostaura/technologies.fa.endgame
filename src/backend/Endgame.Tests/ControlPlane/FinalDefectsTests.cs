@@ -186,6 +186,11 @@ public sealed class FinalDefectsTests(PostgresServer postgres) : IAsyncLifetime
         Assert.Equal(59586m, cost["measured"]!["requestsPerMonth"]!.GetValue<decimal>());
         var sleepBasis = cost["sleep"]!["basis"]!.GetValue<string>();
         Assert.Contains("8 of the 58 hours", sleepBasis);
+        // The span is the one measured — 58 hours since the first sample is the last 3 days, never "the last 14 days"
+        // beside a figure that covers a fraction of them (real-stack review 7, #2).
+        Assert.Contains("58 hours measured in the last 3 days", sleepBasis);
+        Assert.StartsWith("Measured over the last 3 days:", cost["basis"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("14 days", sleepBasis, StringComparison.Ordinal);
         Assert.Contains("448 MB", sleepBasis);
         Assert.Contains("2 GB", sleepBasis);
         Assert.Contains("720 hours", cost["alwaysOn"]!["basis"]!.GetValue<string>());

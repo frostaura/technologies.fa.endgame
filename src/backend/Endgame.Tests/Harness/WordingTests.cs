@@ -8,14 +8,33 @@ namespace Endgame.Tests.Harness;
 public sealed class WordingTests
 {
     [Theory]
-    [InlineData("Looked for what they leave undone", "Let this step search the web: looking for what they leave undone?")]
-    [InlineData("Looked for evidence people will pay.", "Let this step search the web: looking for evidence people will pay?")]
-    [InlineData("Weighed the evidence and wrote the verdict", "Let this step search the web: weighing the evidence and writing the verdict?")]
-    [InlineData("Drew up the plan", "Let this step search the web: drawing up the plan?")]
-    [InlineData("Checked the idea against FrostAura's red lines", "Let this step search the web: checking the idea against FrostAura's red lines?")]
+    [InlineData("Looked for what they leave undone", "Let this step search the web while looking for what they leave undone?")]
+    [InlineData("Looked for evidence people will pay.", "Let this step search the web while looking for evidence people will pay?")]
+    [InlineData("Weighed the evidence and wrote the verdict", "Let this step search the web while weighing the evidence and writing the verdict?")]
+    [InlineData("Drew up the plan", "Let this step search the web while drawing up the plan?")]
+    [InlineData("Checked the idea against FrostAura's red lines", "Let this step search the web while checking the idea against FrostAura's red lines?")]
     [InlineData(null, "Let this step search the web?")]
     public void A_web_search_approval_names_the_step_by_what_it_is_doing(string? step, string title) =>
         Assert.Equal(title, WebSearch.ApprovalTitle(step));
+
+    /// <summary>
+    /// Real-stack review 7, #17: "Let this step search the web: Looked for what they leave undone?" was two strings spliced.
+    /// The question is one sentence that names the person and what the search is for.
+    /// </summary>
+    [Theory]
+    [InlineData("Looked for what they leave undone", "Iris", "find what existing products leave undone", "Let Iris search the web to find what existing products leave undone?")]
+    [InlineData("Looked for competitors", "Iris", null, "Let Iris search the web while looking for competitors?")]
+    [InlineData(null, "Iris", null, "Let Iris search the web?")]
+    public void A_web_search_approval_is_one_sentence_naming_the_person_and_the_purpose(string? step, string worker, string? purpose, string title)
+    {
+        Assert.Equal(title, WebSearch.ApprovalTitle(step, worker, purpose));
+        Assert.DoesNotContain(": ", title, StringComparison.Ordinal);
+        Assert.DoesNotContain("this step", title, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_declined_web_search_with_a_purpose_says_the_purpose() =>
+        Assert.Equal("search the web to find what existing products leave undone", WebSearch.Declined("Looked for what they leave undone", "find what existing products leave undone"));
 
     [Theory]
     [InlineData("court booking apps", "Let the agent search the web for “court booking apps”")]

@@ -40,6 +40,39 @@ public static partial class OlderApprovals
         return (named, plain, detail);
     }
 
+    /// <summary>
+    /// A change approval raised before the app was named by its place (C-1) read "Change Web: …" — the app's slug in words.
+    /// Its technical line names the app's path (<c>change_app: frostaura/community/book-club/web: …</c>), so on read the
+    /// title names the app as the console does (real-stack review 7, #18). Any other title is returned as it is.
+    /// </summary>
+    public static async Task<string> NamedAsync(string title, string? technical, ScopeResolver scopes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(scopes);
+        if (ChangeTitle().Match(title) is not { Success: true } said || ChangeLine().Match(technical ?? "") is not { Success: true } line)
+        {
+            return title;
+        }
+
+        string name;
+        try
+        {
+            name = (await scopes.RequireAsync(line.Groups[1].Value, cancellationToken)).Node.Name;
+        }
+        catch (Application.Common.EndgameProblem)
+        {
+            return title;
+        }
+
+        return name.Length == 0 || name == said.Groups[1].Value ? title : $"Change {name}: {title[said.Length..]}";
+    }
+
+    [GeneratedRegex(@"^Change ([^:“”""]{1,80}): ")]
+    private static partial Regex ChangeTitle();
+
+    [GeneratedRegex(@"^change_app: ([a-z0-9][a-z0-9/-]*): ")]
+    private static partial Regex ChangeLine();
+
     [GeneratedRegex(@"^([a-z_]+): (.*)$", RegexOptions.Singleline)]
     private static partial Regex ToolLine();
 

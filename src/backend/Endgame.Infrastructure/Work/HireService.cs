@@ -455,8 +455,9 @@ public sealed class HireService(
     /// <summary>
     /// The sweep's repair of open proposals the live rules would never have left waiting (R2-3) — rows from before those
     /// rules existed, or raised just before the work ended: a factory need someone up the chain now covers is withdrawn
-    /// ("Withdrawn: {name} already does this work here."), and a hire raised by a build that ended unpublished, with nothing
-    /// built, is withdrawn with the build's reason (D81). Idempotent: only proposals still open are touched, and each is
+    /// ("Withdrawn: {name} already does this work here."), a hire raised by a build that ended unpublished, with nothing
+    /// built, is withdrawn with the build's reason (D81), and a stage hire raised by a build that finished and published its
+    /// app is withdrawn because the build it was for has happened (real-stack review 7, #3). Idempotent: only proposals still open are touched, and each is
     /// declined by the platform with no person deciding. Runs as the platform, across organisations. Returns how many.
     /// </summary>
     public async Task<int> TidyOpenProposalsAsync(CancellationToken cancellationToken)
@@ -469,7 +470,7 @@ public sealed class HireService(
             .ToListAsync(cancellationToken);
         var runIds = open.Select(h => h.RaisedByRunId).OfType<Guid>().Distinct().ToList();
         var builds = await db.Runs.AsNoTracking()
-            .Where(r => runIds.Contains(r.Id) && r.Kind == RunKinds.Build && (r.Status == RunStatuses.Failed || r.Status == RunStatuses.Cancelled))
+            .Where(r => runIds.Contains(r.Id) && r.Kind == RunKinds.Build && (r.Status == RunStatuses.Failed || r.Status == RunStatuses.Cancelled || r.Status == RunStatuses.Succeeded))
             .Select(r => new { r.Id, r.Status, r.AppId, r.CreatedAt }).ToListAsync(cancellationToken);
         var appIds = builds.Select(b => b.AppId).OfType<Guid>().ToList();
         var apps = await db.Apps.AsNoTracking().Where(a => appIds.Contains(a.Id)).Select(a => new { a.Id, a.Name, a.PublishedAt }).ToDictionaryAsync(a => a.Id, cancellationToken);
@@ -477,12 +478,21 @@ public sealed class HireService(
         foreach (var hire in open)
         {
             string? note = null;
-            if (builds.FirstOrDefault(b => b.Id == hire.RaisedByRunId) is { } build
-                && (build.AppId is not { } placed || !apps.TryGetValue(placed, out var app) || Runs.RunService.PublishedNothing(app.PublishedAt, build.CreatedAt)))
+            if (builds.FirstOrDefault(b => b.Id == hire.RaisedByRunId) is { } build)
             {
-                note = Runs.RunService.WithdrawnReason(build.Status, build.AppId is { } a && apps.TryGetValue(a, out var named) && named.PublishedAt is null ? named.Name : null);
+                var published = build.AppId is { } placed && apps.TryGetValue(placed, out var app) && !Runs.RunService.PublishedNothing(app.PublishedAt, build.CreatedAt);
+                if (build.Status != RunStatuses.Succeeded && !published)
+                {
+                    note = Runs.RunService.WithdrawnReason(build.Status, build.AppId is { } a && apps.TryGetValue(a, out var named) && named.PublishedAt is null ? named.Name : null);
+                }
+                else if (build.Status == RunStatuses.Succeeded && published && hire.Trigger == HireTriggers.Stage)
+                {
+                    // The build it was raised for finished and published: "X is entering its build" has passed (real-stack review 7, #3).
+                    note = Runs.RunService.PassedReason(apps[build.AppId!.Value].Name);
+                }
             }
-            else if (await ScopeOfAsync(hire, cancellationToken) is { } scope && await CoveringAsync(scope, hire.Role, cancellationToken) is { } covering && covering.Id != hire.EmployeeId)
+
+            if (note is null && await ScopeOfAsync(hire, cancellationToken) is { } scope && await CoveringAsync(scope, hire.Role, cancellationToken) is { } covering && covering.Id != hire.EmployeeId)
             {
                 note = $"Withdrawn: {covering.Name} already does this work here.";
             }

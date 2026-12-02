@@ -177,9 +177,15 @@ public sealed class OntologyService(EndgameDbContext db, TenantSession session, 
         var usedEmail = (await db.EmailMessages.AsNoTracking().Where(m => m.OrganisationId == org && m.AppId != null && appIds.Contains(m.AppId.Value)).Select(m => m.AppId!.Value).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         // Identity: anyone has signed in to it (an app session, a member's or an end user's), registered for it,
         // or been invited to it — not only end users, or a private app its members use reads as using nothing.
+        // A published app that is private or shared signs in everyone who opens it at the door, members included — whose
+        // console session stands in for an app session and leaves no row of its own — so it uses sign-in as surely as one
+        // with end users (real-stack review 7, #6: two private apps showed a signed-in owner and were listed without it).
+        var accessEntries = await db.CascadeEntries.AsNoTracking()
+            .Where(e => e.OrganisationId == org && e.Kind == "setting" && e.Key == Domain.Cascade.CascadeKeys.Access).ToListAsync(cancellationToken);
         var usedIdentity = (await db.AppEndUsers.AsNoTracking().Where(u => u.OrganisationId == org && appIds.Contains(u.AppId)).Select(u => u.AppId).Distinct().ToListAsync(cancellationToken))
             .Concat(await db.AppSessions.AsNoTracking().Where(x => x.OrganisationId == org && appIds.Contains(x.AppId)).Select(x => x.AppId).Distinct().ToListAsync(cancellationToken))
             .Concat(await db.AppShares.AsNoTracking().Where(x => x.OrganisationId == org && appIds.Contains(x.AppId)).Select(x => x.AppId).Distinct().ToListAsync(cancellationToken))
+            .Concat(apps.Where(a => a.PublishedAt is not null && AccessOf(a, projects.First(p => p.Id == a.ProjectId).DivisionId, accessEntries) != Domain.Platform.AppAccess.Public).Select(a => a.Id))
             .ToHashSet();
         var usedTelemetry = (await db.TelemetryEvents.AsNoTracking().Where(t => t.OrganisationId == org && appIds.Contains(t.AppId)).Select(t => t.AppId).Distinct().ToListAsync(cancellationToken))
             .Concat(await db.TelemetrySpans.AsNoTracking().Where(t => t.OrganisationId == org && appIds.Contains(t.AppId)).Select(t => t.AppId).Distinct().ToListAsync(cancellationToken))
@@ -256,5 +262,19 @@ public sealed class OntologyService(EndgameDbContext db, TenantSession session, 
         var used = shown.SelectMany(e => new[] { e.From, e.To }).ToHashSet(StringComparer.Ordinal);
         var shownNodes = nodes.Values.Where(n => view is null or "" or "all" || used.Contains(n.Id) || n.Type is "organisation" or "division" or "project" or "app").ToList();
         return new OntologyView(scope.Path.ToString(), clock.GetUtcNow(), shownNodes, shown, Views);
+    }
+
+    /// <summary>Who may open an app, as the cascade resolves it down its chain (private when nothing sets it), as Edge reads it.</summary>
+    private static string AccessOf(Domain.Tree.App app, Guid divisionId, IReadOnlyList<CascadeEntryRecord> entries)
+    {
+        var chain = entries
+            .Where(e => (e.DivisionId == null || e.DivisionId == divisionId) && (e.ProjectId == null || e.ProjectId == app.ProjectId) && (e.AppId == null || e.AppId == app.Id))
+            .Select(e => new Domain.Cascade.CascadeEntry(Domain.Cascade.CascadeKind.Setting, e.Key, e.ValueJson, e.Level(), e.NodeId(), "", e.SetAt))
+            .ToList();
+        var entry = Domain.Cascade.CascadeResolver.ResolveKey(Domain.Cascade.CascadeKind.Setting, Domain.Cascade.CascadeKeys.Access, chain);
+        return entry is not null && JsonNode.Parse(entry.Entry.ValueJson) is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.String
+            && Domain.Platform.AppAccess.All.Contains(v.GetValue<string>())
+            ? v.GetValue<string>()
+            : Domain.Platform.AppAccess.Private;
     }
 }
