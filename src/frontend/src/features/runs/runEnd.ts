@@ -38,3 +38,9 @@ export function askDeclinedEnd(kind: string, approvals: readonly { answer: strin
   if (!conversationDeclined(approvals)) return false;
   return kind === "conversation" || approvals.some((a) => a.answer !== null && a.answer !== EXPIRED && answerWord(a.answer) === "declined" && a.onDecline === "stops");
 }
+
+/** The earlier of a run's own start and its first event's time: no step is ever shown before the work began (real-stack 8). */
+export function firstAt(startedAt: string, events: readonly { at: string }[]): string {
+  const first = events[0]?.at;
+  return first && Date.parse(first) < Date.parse(startedAt) ? first : startedAt;
+}

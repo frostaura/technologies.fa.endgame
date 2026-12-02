@@ -34,7 +34,7 @@ import { deriveRun, onePageScored, scoredWords, EXPIRED, isStartDeclined, isTerm
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
-import { askDeclinedEnd, planState, stoppedAfterParts } from "./runEnd";
+import { askDeclinedEnd, firstAt, planState, stoppedAfterParts } from "./runEnd";
 import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
@@ -203,6 +203,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // cost (spentCredits); the run's figure stands in until the log has caught up.
   const spent = log.events.length > 0 && caughtUp ? derived.settledCredits : run.spentCredits;
   const request = useMemo(() => fullRequest(run.title, log.events), [run.title, log.events]);
+  // When it started is its first step's time when that came first: a page never shows a step before the work began (real-stack 8).
+  const startedAt = firstAt(run.startedAt, log.events);
 
   const act = async (action: "pause" | "resume" | "cancel") => {
     setControlError(null);
@@ -358,8 +360,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         <div data-run-request="" className="flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
           {request && <Request text={curlyQuotes(request)} />}
           <p className="text-sm text-ink-muted">
-            Started {formatDate(run.startedAt)}, {formatTime(run.startedAt)}
-            {terminal && run.finishedAt && ` · ended ${sameDay(run.startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
+            Started {formatDate(startedAt)}, {formatTime(startedAt)}
+            {terminal && run.finishedAt && ` · ended ${sameDay(startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
           </p>
           {mode === "technical" && (
             // Each fact kept whole on its line: "last event" never leaves its number alone on the next (desktop 22).
