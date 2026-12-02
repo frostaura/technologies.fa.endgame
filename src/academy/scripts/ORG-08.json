@@ -25,7 +25,7 @@
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "text": "Manage",
+        "selector": "[data-division-header]:has(a[aria-label='Manage Technologies'])",
         "note": "Beside “Division”, this month's spend summed from everything beneath it (361 credits); then “Manage”."
       }
     },

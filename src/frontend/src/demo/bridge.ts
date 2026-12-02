@@ -4,7 +4,7 @@ import { approveWhileWaiting, deviceAsking, newScreen, pressed } from "./device"
 import { currentAddress } from "@/lib/router";
 import { breakpoints } from "@/lib/tokens";
 import { currentViewport } from "@/lib/useViewport";
-import { clearSpotlight, clipFor, coveringLayer, forgetSteps, moveCursor, pageRect, ringState, showSpotlight, subjectOf } from "./overlay";
+import { clearSpotlight, clipFor, coveringLayer, forgetSteps, hideCursor, moveCursor, pageRect, ringState, showSpotlight, subjectOf } from "./overlay";
 import { snapScroll, type Box } from "./placement";
 
 /**
@@ -52,6 +52,30 @@ export interface ClockArgs {
 type Envelope = { source: string; id: string; op: string; args?: Record<string, unknown> };
 
 let instantNow = false;
+
+/**
+ * The lesson's moment: bumped by `interrupt` (the learner moved to another step) and by a new act or
+ * highlight. A step that is still playing when the learner moves on finishes at once, with no
+ * motion and no ring of its own: its number never stands under the next step's caption (visual
+ * review 7, frame #1). An act or highlight holds the moment it started in; once that has passed it
+ * is "hurried".
+ */
+let moment = 0;
+/** The moment the act now playing started in. */
+let actingIn = -1;
+const hurried = () => actingIn !== -1 && actingIn !== moment;
+/** Motion and pauses are skipped: a catch-up (`instant`) or an act the learner has moved on from. */
+const quick = () => instantNow || hurried();
+
+/**
+ * How long the motion of one action may take, at most. A step's state lands within about a second of
+ * Next even when it types a long address and presses a button (frame #1: ID-01 step 3 took 5 s to type
+ * and press, CHG-02 step 3 8 s): typing is paced to fit `TYPE_BUDGET`, the pointer travels in
+ * `CURSOR_MS`.
+ */
+const TYPE_BUDGET = 240;
+/** A step's `wait` for a time lasts this long at most: the clock runs faster for it, so the work moves as far. */
+const WAIT_BUDGET = 450;
 /** Inside the academy's frame: the learner's keyboard (← → to walk the steps) stays with the academy. */
 let embeddedNow = false;
 
@@ -174,14 +198,20 @@ function findIn(document: Document, target: Target | string, field: boolean, str
   if (!want) return null;
   if (field) {
     const fields = [...document.querySelectorAll<HTMLElement>("input, textarea, select")].filter(visible);
-    for (const label of [...document.querySelectorAll("label")].filter(visible)) {
-      if (norm(label.textContent) === want || norm(label.textContent).startsWith(want)) {
+    const labels = [...document.querySelectorAll("label")].filter(visible);
+    // A field whose label is exactly the words, before one whose label merely starts with them: the
+    // invite form's "Role", not a member row's "Role for Lena Fischer" above it (visual review 7,
+    // frame #3: PPL-04 chose Builder in Lena's row and left the invite at Viewer).
+    const exactLabel = labels.find((label) => norm(label.textContent) === want && controlFor(label));
+    if (exactLabel) return controlFor(exactLabel);
+    const byAttr = fields.find((f) => norm(f.getAttribute("aria-label")) === want || norm(f.getAttribute("placeholder")) === want || norm(f.getAttribute("name")) === want);
+    if (byAttr) return byAttr;
+    for (const label of labels) {
+      if (norm(label.textContent).startsWith(want)) {
         const c = controlFor(label);
         if (c) return c;
       }
     }
-    const byAttr = fields.find((f) => norm(f.getAttribute("aria-label")) === want || norm(f.getAttribute("placeholder")) === want || norm(f.getAttribute("name")) === want);
-    if (byAttr) return byAttr;
     const near = fields.find((f) => norm(f.getAttribute("placeholder")).includes(want) || norm(f.getAttribute("aria-label")).includes(want));
     if (near) return near;
   }
@@ -274,7 +304,7 @@ export function revealHidden(target: Target | string): boolean {
  * `sheetsAfter`: from how many milliseconds a phone's sheets are looked in (`lookInSheets`) — never
  * (Infinity) for a step waiting for something to appear, which must not open a sheet over it.
  */
-async function waitFor(target: Target | string, field = false, ms = 6000, preferControls = false, show = false, sheetsAfter = Infinity): Promise<HTMLElement> {
+async function waitFor(target: Target | string, field = false, ms = 6000, preferControls = false, show = false, sheetsAfter = Infinity, stop: () => boolean = () => false): Promise<HTMLElement> {
   const until = performance.now() + ms;
   // What a step acts on is a control: while one may still be loading, plain text that happens to
   // hold the same words ("…replace it.", "Ask it again…") is not taken for it.
@@ -302,7 +332,7 @@ async function waitFor(target: Target | string, field = false, ms = 6000, prefer
     const el = find(target, field, performance.now() < patient, show);
     if (el) return el;
     const asked = revealHidden(target);
-    if (performance.now() > until) throw new Error(`Nothing on the screen matches ${JSON.stringify(target)}.`);
+    if (performance.now() > until || stop()) throw new Error(`Nothing on the screen matches ${JSON.stringify(target)}.`);
     await sleep(asked ? 60 : 100);
   }
 }
@@ -384,6 +414,15 @@ const WAIT_PATIENCE = 15_000;
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+/** A pause in a step's motion: cut short the moment the learner moves on to another step. */
+async function pause(ms: number) {
+  const until = performance.now() + ms;
+  while (performance.now() < until) {
+    if (hurried()) return;
+    await sleep(Math.min(40, until - performance.now()));
+  }
 }
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -514,7 +553,7 @@ function loading(subject: Element | null = null): boolean {
 }
 
 /** Waits, up to `ms`, until nothing on the screen is still loading, so a step is shown as it settles, never half-drawn. */
-export async function settled(ms = 4000, subject: () => Element | null = () => null) {
+export async function settled(ms = 4000, subject: () => Element | null = () => null, stop: () => boolean = () => false) {
   const until = performance.now() + ms;
   let quietSince = 0;
   let current: Element | null = null;
@@ -528,7 +567,7 @@ export async function settled(ms = 4000, subject: () => Element | null = () => n
     if (loading(current)) quietSince = 0;
     else if (!quietSince) quietSince = now;
     else if (now - quietSince >= 150) return;
-    if (now > until) return;
+    if (now > until || stop()) return;
     await sleep(50);
   }
 }
@@ -560,9 +599,10 @@ export function state() {
 }
 
 async function approach(el: HTMLElement) {
-  reveal(el, !(instantNow || reduced()));
-  if (instantNow) return;
-  await sleep(250);
+  reveal(el, !(quick() || reduced()));
+  if (quick()) return;
+  await pause(60);
+  if (hurried()) return;
   const r = pageRect(el);
   // The pointer's tip rests just inside the control's lower edge, its body below it: never over the label it presses.
   await moveCursor(r.left + Math.min(r.width / 2, 24), r.bottom - Math.min(6, r.height / 4));
@@ -624,7 +664,8 @@ async function perform(action: Action) {
     el = await pressable(action.click, el);
     focusUnlessEmbedded(el);
     el.click();
-    await sleep(instantNow ? 30 : 200);
+    if (quick()) await sleep(30);
+    else await pause(120);
     await closeOpenedSheet();
   } else if ("hover" in action) {
     // The pointer comes to rest on it, as a mouse would: what the page shows on hover (a line's name) appears.
@@ -641,14 +682,20 @@ async function perform(action: Action) {
     const el = await waitFor(action.type.into, true, 6000, true, false, 1200);
     await approach(el);
     focusUnlessEmbedded(el);
-    if (instantNow || reduced()) setValue(el, action.type.text);
+    if (quick() || reduced()) setValue(el, action.type.text);
     else {
+      // Typed as a person types, paced to land within the budget: a long address takes as long as a name.
+      const chars = [...action.type.text];
+      const per = Math.max(1, Math.ceil(chars.length / Math.max(1, Math.floor(TYPE_BUDGET / 16))));
       let typed = "";
-      for (const ch of action.type.text) {
-        typed += ch;
+      for (let i = 0; i < chars.length; i += per) {
+        typed += chars.slice(i, i + per).join("");
         setValue(el, typed);
-        await sleep(28);
+        // Moved on: the rest of the words land at once.
+        if (hurried()) break;
+        await sleep(16);
       }
+      if (typed !== action.type.text) setValue(el, action.type.text);
     }
   } else if ("select" in action) {
     const el = await waitFor(action.select.into, true, 6000, true, false, 1200);
@@ -703,10 +750,20 @@ async function perform(action: Action) {
     // also whatever the step started (a sign-in, a send) finishing, so played or caught up the step
     // ends at the same moment; a wait for something on screen ends when it shows, even a passing
     // state ("Working on it").
-    approveWhileWaiting(true, instantNow || reduced() ? 0 : 400);
+    approveWhileWaiting(true, quick() || reduced() ? 0 : 150);
     try {
       if (typeof action.wait === "number") {
-        await sleep(instantNow ? Math.min(action.wait, 50) : action.wait);
+        // The time a step waits is the work moving on: the clock runs faster for a moment, so the work
+        // goes as far in at most `WAIT_BUDGET` as it would in the time the script names.
+        const real = quick() ? Math.min(action.wait, 50) : Math.min(action.wait, WAIT_BUDGET);
+        const was = clock.speed;
+        // Played for the learner only: a catch-up's short wait keeps the clock as it is, as it always has.
+        if (!quick() && real < action.wait) clock.speed = was * (action.wait / real);
+        try {
+          await sleep(real);
+        } finally {
+          clock.speed = was;
+        }
         await quiet();
       // On state, not on time: what the step waits for shows when the work it started gets there,
       // however loaded the machine (RUN-07, VERD-07, BLD-08, CHG-01 timed out at 6 s under load).
@@ -719,7 +776,7 @@ async function perform(action: Action) {
     if (action.clock.hold) await settleBeforeHolding();
     runClock(action.clock);
   }
-  if (!instantNow) await sleep(220);
+  if (!quick()) await pause(60);
 }
 
 /** What an action presses, types into or rests on, if it names something on screen. */
@@ -788,6 +845,7 @@ export const endgameDemo = {
   async highlight(args: Target & { note?: string; marker?: number; region?: boolean; none?: string }) {
     // The ring of the step before names what that step showed; it goes while this one is found.
     clearSpotlight();
+    const mine = ++moment;
     // A sheet the step before opened to show what it rang (a phone's More, for the mode) is closed
     // again, as a person would, before this step looks at the page (SHL-01 step 2: it stayed over the heading).
     await closeRingedSheet();
@@ -801,9 +859,12 @@ export const endgameDemo = {
     }
     // A spotlight is guidance, not an action: when nothing matches, the step still goes on, unlit.
     // With answers held, the passing state is the lesson: it is not waited out.
-    if (!holdingAnswers()) await settled(4000, () => find(target, false, false, true));
+    const gone = () => mine !== moment;
+    if (!holdingAnswers()) await settled(4000, () => find(target, false, false, true), gone);
     // A spotlight looks in a phone's sheets only once what it names has had time to appear on the page.
-    const el = await waitFor(target, false, 5000, false, true, 2500).catch(() => null);
+    const el = gone() ? null : await waitFor(target, false, 5000, false, true, 2500, gone).catch(() => null);
+    // The learner moved on while it was found: the ring would name a step no longer shown.
+    if (mine !== moment) return true;
     // Found in a sheet opened for it: closed by the next step.
     const sheet = openedSheet as HTMLElement | null;
     ringedSheet = el && sheet?.contains(el) ? openedSheetClose : null;
@@ -827,6 +888,7 @@ export const endgameDemo = {
       closed = true;
       await sleep(300);
     }
+    if (mine !== moment) return true;
     // A prompt still standing over it (the device asking, a confirmation) is what the learner sees and
     // answers: the ring goes round that dialog, above its scrim — never round the page behind it
     // (visual review 6, frame #1).
@@ -850,6 +912,7 @@ export const endgameDemo = {
     // play (the form a name is typed into, the button pressed), and the motion plays inside it — the
     // step's own spotlight then lands where the actions ended (visual review 6, frame #14: ID-01 step 3
     // showed no ring for 6.5 s while its form was filled in).
+    actingIn = ++moment;
     if (!instant && typeof marker === "number") ringWhereActing(actions, marker);
     instantNow = instant;
     keepFocusOut(Infinity);
@@ -857,11 +920,22 @@ export const endgameDemo = {
       for (const a of actions) await perform(a);
     } finally {
       instantNow = false;
+      actingIn = -1;
       // A screen that focuses a field as it opens (a form shown by the click) does so just after.
       keepFocusOut(performance.now() + 1500);
     }
   },
   clock: runClock,
+  /**
+   * The learner moved to another step: the ring and number come off at once, and whatever the step
+   * before is still playing finishes with no motion, its own ring never drawn. What follows (that
+   * step's catch-up, then the new step) is sent as usual.
+   */
+  interrupt() {
+    moment += 1;
+    clearSpotlight();
+    hideCursor();
+  },
   /**
    * The console's layout in this frame: which one it draws (`phone`, `tablet`, `desktop` — decided by
    * the frame's own width, never by a parameter), the widths it changes at, and the room its own
@@ -1018,6 +1092,10 @@ async function handle(m: Envelope) {
         break;
       case "layout":
         post({ id: m.id, op: "layout", args: { ...endgameDemo.layout() } });
+        break;
+      case "interrupt":
+        endgameDemo.interrupt();
+        post({ id: m.id, op: "interrupt" });
         break;
       case "reset":
         endgameDemo.reset();

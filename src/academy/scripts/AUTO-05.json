@@ -21,8 +21,8 @@
         }
       ],
       "highlight": {
-        "text": "Building",
-        "note": "On the Building card, “Set rules here”."
+        "selector": "li[data-stage='build'] > div:has(fieldset)",
+        "note": "Set rules here, the Building row’s one action, opens its editor across the row, under it."
       }
     },
     {

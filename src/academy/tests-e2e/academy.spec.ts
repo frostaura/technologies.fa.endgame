@@ -582,8 +582,9 @@ test("a laptop window always gets the laptop's console as large as its height al
   // [window, layout, least scale]: the frame as tall as the window allows under the site's header, the column beside it headed by
   // the flow's title (academy #4); only a window about as wide as the frame (1,100) puts the title over the frame.
   const cases: [number, number, "desk" | "stack", number][] = [
-    [1280, 800, "desk", 0.75], [1366, 768, "desk", 0.7], [1512, 900, "desk", 0.87], [1100, 900, "stack", 0.79],
-    [1920, 1080, "desk", 1.1], [2560, 1300, "desk", 1.25], [1490, 930, "desk", 0.9],
+    // The console gives up scale for a column at least 320 px wide (visual review 7, academy #1): 0.67 at 1280 × 800.
+    [1280, 800, "desk", 0.67], [1366, 768, "desk", 0.7], [1512, 900, "desk", 0.85], [1100, 900, "stack", 0.79],
+    [1920, 1080, "desk", 1.1], [2560, 1300, "desk", 1.25], [1490, 930, "desk", 0.83],
   ];
   for (const [width, height, layout, least] of cases) {
     const context = await browser.newContext({ viewport: { width, height } });
@@ -606,6 +607,7 @@ test("a laptop window always gets the laptop's console as large as its height al
       // The column beside the frame: the trail and the title at its head, level with the frame's top; the steps once, each whole.
       const [crumbs, title, side] = [await page.getByTestId("desk-crumbs").boundingBox(), await page.getByRole("heading", { level: 1 }).boundingBox(), await page.getByTestId("side-column").boundingBox()];
       expect(crumbs && title && side && f && side.x >= f.x + f.width && Math.abs(crumbs.y - f.y) <= 12 && title.y > crumbs.y && side.x + side.width <= width, `${width}×${height}: the column`).toBe(true);
+      expect(side?.width ?? 0, `${width}×${height}: the column's width`).toBeGreaterThanOrEqual(319);
       await expect(page.getByRole("list", { name: "Steps" })).toHaveCount(1);
       await page.getByRole("list", { name: "Steps" }).getByRole("button").nth(2).click();
       await expect(page).toHaveURL(/step\/3$/);
@@ -1015,9 +1017,20 @@ test("at 768 the frame has one place and size, chosen by the window alone: the s
   const frame = async () => {
     await expect(page.getByTestId("demo-frame")).toBeVisible();
     await page.waitForTimeout(400);
-    // Where it sits on the page (the learner may have scrolled to choose a branch), and its size.
-    const [b, y] = [await page.getByTestId("frame").boundingBox(), await page.evaluate(() => window.scrollY)];
-    return b && [Math.round(b.x), Math.round(b.y + y), Math.round(b.width), Math.round(b.height)];
+    // Where it sits on the page (the learner may have scrolled to choose a branch), and its size —
+    // read in one frame once the page is at rest: choosing a branch scrolls the page back up to the
+    // frame smoothly, and a box and a scroll offset read apart during that scroll disagreed by 2 px
+    // (the CI failure: 208 against 210), which is the reading, not the frame, moving.
+    await expect.poll(async () => {
+      const a = await page.evaluate(() => window.scrollY);
+      await page.waitForTimeout(120);
+      return a === (await page.evaluate(() => window.scrollY));
+    }).toBe(true);
+    const b = await page.getByTestId("frame").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y + window.scrollY, width: r.width, height: r.height };
+    });
+    return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
   };
   const seen: (number[] | null)[] = [];
   for (const address of ["./#/flow/ID-02/step/1", "./#/flow/IDEA-02/step/1", "./#/flow/TALK-01/step/2", "./#/flow/ID-02/step/3"]) {
@@ -1044,4 +1057,105 @@ test("opening a flow of one step does not finish it: “Finish” does", async (
   expect(await read()).toBe(false);
   await page.getByRole("group", { name: "Step controls" }).getByRole("button", { name: "Finish" }).click();
   await expect.poll(read).toBe(true);
+});
+
+/* ------------------------------------------------------------------ round eight: the player keeps pace */
+
+/** Whether the assembled site carries the real console (the tests below need it, not the double). */
+async function hasRealDemo(browser: import("@playwright/test").Browser): Promise<boolean> {
+  const context = await browser.newContext();
+  const ok = (await (await context.newPage()).request.get("./demo/index.html")).ok();
+  await context.close();
+  return ok;
+}
+
+/** The number on the ring in the console now, or null while none shows. */
+async function ringNumber(page: Page): Promise<string | null> {
+  const frame = page.frameLocator("[data-testid=demo-frame]");
+  const marker = frame.locator("[data-demo-marker]");
+  return (await marker.isVisible().catch(() => false)) ? ((await marker.textContent().catch(() => null))?.trim() ?? null) : null;
+}
+
+test("with the real console, a lesson that types and sends never shows a ring numbered for another step, and each step's own ring lands within its budget (frame #1)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  test.skip(!(await hasRealDemo(browser)), "the assembled site has no demo");
+  // The rule: on Next the step before's ring and number come off at once (`interrupt`), and the step's
+  // own ring — round where its actions play, then round what it shows — is up within the budget.
+  // A step that acts on what is on screen rings it within about 0.6 s; one that waits on the control plane
+  // (a sign-in: the device approves, the session opens, the next screen loads) rings what it shows once
+  // that has landed, about 1.4 s here. The budget holds both, with room for a loaded CI machine.
+  const BUDGET_MS = 2000;
+  for (const [flow, from, to] of [["ID-01", 2, 6], ["CHG-02", 1, 3]] as const) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    await page.goto(`./#/flow/${flow}/step/${from}`);
+    await expect.poll(() => ringNumber(page), { timeout: 30_000 }).toBe(String(from));
+    await expect.poll(() => page.getByTestId("demo-frame").evaluate((f) => !f.hasAttribute("data-busy")), { timeout: 30_000 }).toBe(true);
+    for (let n = from + 1; n <= to; n++) {
+      const started = Date.now();
+      await page.getByRole("group", { name: "Step controls" }).getByRole("button", { name: "Next step" }).click();
+      await expect(page).toHaveURL(new RegExp(`step/${n}$`));
+      let own: number | null = null;
+      const stale: string[] = [];
+      while (Date.now() - started < 8000) {
+        const shown = await ringNumber(page);
+        if (shown !== null && shown !== String(n)) stale.push(`${Date.now() - started} ms: ${shown}`);
+        if (shown === String(n) && own === null) own = Date.now() - started;
+        if (own !== null && Date.now() - started > own + 600) break;
+        await page.waitForTimeout(40);
+      }
+      expect(stale, `${flow} step ${n}: a ring numbered for another step under its caption`).toEqual([]);
+      expect(own, `${flow} step ${n}: its own ring`).not.toBeNull();
+      expect(own ?? Infinity, `${flow} step ${n}: its own ring landed after ${own} ms`).toBeLessThanOrEqual(BUDGET_MS);
+      await expect.poll(() => page.getByTestId("demo-frame").evaluate((f) => !f.hasAttribute("data-busy")), { timeout: 8000, message: `${flow} step ${n} settles` }).toBe(true);
+    }
+    await context.close();
+  }
+});
+
+test("with the real console, at a phone's and a tablet's width, Next walks EMP-11 one step at a time and each step plays its own state (frame #2)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  test.skip(!(await hasRealDemo(browser)), "the assembled site has no demo");
+  for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }]) {
+    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: viewport.width < 640 });
+    const page = await context.newPage();
+    await page.goto("./#/flow/EMP-11/step/1");
+    const controls = page.getByRole("group", { name: "Step controls" });
+    await expect.poll(() => ringNumber(page), { timeout: 30_000 }).toBe("1");
+    for (let n = 2; n <= 4; n++) {
+      // Pressed as a learner does, by tap, and by the keyboard on the last step.
+      if (n < 4) await controls.getByRole("button", { name: "Next step" }).tap();
+      else await page.keyboard.press("ArrowRight");
+      await expect(page, `${viewport.width}: Next from step ${n - 1}`).toHaveURL(new RegExp(`step/${n}$`));
+      await expect(controls.getByText(`Step ${n} of 4`)).toBeVisible();
+      await expect.poll(() => ringNumber(page), { timeout: 15_000, message: `${viewport.width}: step ${n}'s own ring` }).toBe(String(n));
+      // The console's own confirmation never takes the keyboard from the lesson.
+      expect(await page.evaluate(() => document.activeElement?.tagName), `${viewport.width}: step ${n}`).not.toBe("IFRAME");
+    }
+    await context.close();
+  }
+});
+
+test("at 1,280 × 800 the column beside the console is at least 320 px, “More below” never stands over its words, and the frame's bar ends with the column (academy #1, #2, #7)", async ({ browser }) => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 1512, height: 900 }, { width: 2560, height: 1300 }]) {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    await withDemo(page);
+    await page.goto("./#/flow/ID-01/step/1");
+    await expect(page.getByTestId("demo-frame")).toBeVisible();
+    await page.waitForTimeout(500);
+    const at = `${viewport.width}×${viewport.height}`;
+    const column = await page.getByTestId("side-column").boundingBox();
+    expect(column?.width ?? 0, at).toBeGreaterThanOrEqual(320);
+    // "More below" sits in its own gutter, under the column's view: nothing of the column's words is under it.
+    const more = page.getByTestId("side-more");
+    await expect(more, at).toBeVisible();
+    const [m, c] = [await more.boundingBox(), column];
+    expect(m && c && m.y >= c.y + c.height - 1, `${at}: "More below" under the column's view`).toBe(true);
+    // The frame's bar and the column's foot end on one line.
+    const [bar, foot] = [await page.getByTestId("stage-bar").boundingBox(), await page.getByTestId("side-footer").boundingBox()];
+    expect(Math.abs((bar?.y ?? 0) + (bar?.height ?? 0) - ((foot?.y ?? 0) + (foot?.height ?? 0))), at).toBeLessThanOrEqual(2);
+    expect(await fitsWidth(page)).toBe(true);
+    await context.close();
+  }
 });

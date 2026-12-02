@@ -516,7 +516,10 @@ function place() {
   const named = boxOf(tracked);
   const clip = clipFor(tracked);
   const view = { width: window.innerWidth, height: window.innerHeight };
-  const key = [named.left, named.top, named.right, named.bottom, clip.top, clip.bottom, view.width, view.height].map(Math.round).join(",");
+  // What the ring goes round as well as what was named: a card that grows as its figure loads ("0.09
+  // credits this month") is re-fitted the moment it does, never cut for seconds (visual review 7, frame #10).
+  const around0 = subjectEl && subjectEl !== tracked && onPage(subjectEl) ? boxOf(subjectEl) : named;
+  const key = [named.left, named.top, named.right, named.bottom, around0.left, around0.top, around0.right, around0.bottom, clip.top, clip.bottom, view.width, view.height].map(Math.round).join(",");
   const now = performance.now();
   // Measured again when the control moves, and every so often while it stays (the page may still be filling in).
   if (!placed || placed.key !== key || now - placed.at > 400) {
@@ -575,6 +578,12 @@ function place() {
       if (inside(grown) || !inside(subject)) subject = grown;
     }
     let around = ringBox(subject, ringInsets(subject, content));
+    // A dialog or sheet rung whole (the device's prompt over the page): the ring is drawn on its own
+    // edge, never out over the dimmed page behind it, where its line ran across that page's words and
+    // its number sat on them (visual review 7, frame #12: ID-08 step 2 on the phone).
+    const panelBox = modal ? boxOf(modal) : null;
+    const panel = !!panelBox && holds(panelBox, subject, 1) && holds(subject, panelBox, 1);
+    if (panel) around = ringBox(subject, { top: 0, right: 0, bottom: 0, left: 0 }, 1);
     // Inside a card or a bar of its own (a hosted app's address strip, a tile), the ring stays inside
     // it: its room around the subject never runs over the card's edge into the next one.
     // A layer floating over the page holds its ring even when it is rung as a region (a dropdown, rung whole).
@@ -629,7 +638,9 @@ function place() {
     const drawn = whole || bigger ? keepInside(bigger ? intersect(around, clip) : around, clip, EDGE_MIN, bigger ? undefined : subject) : keepInside(around, { left: 0, top: -Infinity, right: view.width, bottom: Infinity });
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
-    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, [...content, ...controlBoxes(modal)], MARKER, clearGround);
+    // Round a dialog rung whole, the page behind its scrim is still under any number hung outside it: its words are avoided too.
+    const avoid = panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)];
+    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, clip, avoid, MARKER, clearGround);
     placed = { key, at: now, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
       // page sets against its own edge (a bottom bar's labels) are where that ring has to run.
@@ -850,13 +861,19 @@ export function ringState() {
 /** A small pointer, its tip on the point it names: an arrow outlined in white so it reads on any ground. */
 const POINTER = '<svg viewBox="0 0 16 20" width="16" height="20" aria-hidden="true"><path d="M1.5 1.5v15l4-3.6 2.6 5.6 2.6-1.2-2.6-5.5h5.4z" fill="currentColor" stroke="white" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 
+/** The learner moved on: the pointer of the step before is not left over the next one. */
+export function hideCursor() {
+  window.clearTimeout(cursorFade);
+  cursor?.classList.add("opacity-0");
+}
+
 /**
  * Glide the soft cursor to a point; resolves when it has arrived and pressed. It fades once the
  * press is done, so it never stays behind over what the press opened.
  */
 export function moveCursor(x: number, y: number): Promise<void> {
   if (!cursor) {
-    cursor = layer("pointer-events-none fixed z-50 text-ink opacity-0 drop-shadow transition-all duration-500 ease-out motion-reduce:transition-none");
+    cursor = layer("pointer-events-none fixed z-50 text-ink opacity-0 drop-shadow transition-all duration-200 ease-out motion-reduce:transition-none");
     cursor.innerHTML = POINTER;
     cursor.setAttribute("data-demo-cursor", "");
     Object.assign(cursor.style, { left: `${window.innerWidth / 2}px`, top: `${window.innerHeight / 2}px` });
@@ -873,8 +890,8 @@ export function moveCursor(x: number, y: number): Promise<void> {
           c.classList.remove("scale-90");
           cursorFade = window.setTimeout(() => c.classList.add("opacity-0"), 450);
           resolve();
-        }, 140);
-      }, 520);
+        }, 80);
+      }, 240);
     });
   });
 }

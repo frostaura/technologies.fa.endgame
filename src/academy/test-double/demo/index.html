@@ -52,6 +52,8 @@
           var m = e.data;
           if (e.source !== parentWin || !m || m.source !== "endgame-academy" || typeof m.id !== "string") return;
           var args = m.args || {};
+          // The learner moved on: the spotlight comes off at once. Counted apart, so the op order the tests read is the step's own.
+          if (m.op === "interrupt") { window.__interrupts = (window.__interrupts || 0) + 1; document.getElementById("spot").style.display = "none"; post({ id: m.id, op: "interrupt" }); return; }
           log(m.op, args);
           switch (m.op) {
             case "goto":

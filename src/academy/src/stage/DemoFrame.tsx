@@ -94,6 +94,10 @@ export function DemoFrame({
     const b = bridge.current;
     if (!b || state !== "ready" || !request) return;
     const gen = ++generation.current;
+    // The learner moved to another step: the ring and number of the step before come off at once, and
+    // whatever it is still playing finishes with no motion — sent now, not after it in the queue, so a
+    // caption is never shown over the step before's ring (visual review 7, frame #1).
+    if (gen > 1) void b.send("interrupt").catch(() => undefined);
     queue.current = queue.current.then(async () => {
       setBusy(true);
       let found = true;

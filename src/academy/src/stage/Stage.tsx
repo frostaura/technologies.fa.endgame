@@ -10,7 +10,7 @@ import { RequestPanel } from "./RequestPanel.tsx";
 import { EmailCard } from "./EmailCard.tsx";
 import { CodePanel } from "./CodePanel.tsx";
 import { Facts } from "./Facts.tsx";
-import { chooseConsole, deskPlan, fitFrame, PHONE_MOST, PLAYER, type Arrangement, type FrameFit } from "./geometry.ts";
+import { chooseConsole, deskPlan, fitFrame, PHONE_MOST, PLAYER, TABLET_MOST, type Arrangement, type FrameFit } from "./geometry.ts";
 import { Inline } from "../components/Inline.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { shotFor } from "../lib/data.ts";
@@ -209,7 +209,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       // beside it left a dead middle column under the caption (visual review 6, frame #16).
       const next = mode === "landscape" && !big ? { ...chooseConsole({ ...space, caption: 0 }, "phone"), arrangement: "stacked" as const }
         : mode === "desk" && !full ? { fit: fitFrame({ width: space.width, height: space.height - space.caption - space.nav }, "phone", PHONE_MOST), arrangement: "stacked" as const }
-          : chooseConsole(space, device);
+          : chooseConsole(space, device, 0.05, mode === "tablet" ? TABLET_MOST : PHONE_MOST);
       setChoice((was) => (was && was.arrangement === next.arrangement && was.fit.width === next.fit.width && was.fit.height === next.fit.height && was.fit.device === next.fit.device ? was : next));
     };
     measure();
@@ -233,13 +233,25 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   // Whether this step's subject is missing from the phone's console (a laptop's control).
   const [laptopOnly, setLaptopOnly] = useState<string | null>(null);
   const requestKey = useRef("");
+  /** The lesson, branch and step the request now playing is for. */
+  const requestStep = useRef("");
+  const stepId = `${flow.id}/${branch?.title ?? ""}/${active}`;
+  /**
+   * A step whose actions could not be done on the laptop's console (a branch that stalled on
+   * "Adding…", frame #4) is played again from the lesson's start, once: the console recovers to the
+   * step's state rather than stand still under its caption.
+   */
+  const [retry, setRetry] = useState(0);
+  const lastRetry = useRef(0);
+  const retried = useRef(new Set<string>());
 
   useEffect(() => {
     if (!usesFrame || media !== "demo" || !drawn) return;
     const redrawn = lastDrawn.current !== undefined && lastDrawn.current !== drawn;
     if (redrawn) played.current = 0;
     lastDrawn.current = drawn;
-    const replay = lastRun.current !== run || lastScript.current !== script || redrawn;
+    const replay = lastRun.current !== run || lastScript.current !== script || redrawn || lastRetry.current !== retry;
+    lastRetry.current = retry;
     lastRun.current = run;
     lastScript.current = script;
     const ops = script ? plan(script, played.current, active, replay) : played.current ? [] : planExplore(flow.startRoute ?? "/");
@@ -247,18 +259,27 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     // A spotlight carries the step's number for its ring, and never its words: those are set in the
     // strip under the frame, so nothing is written over the console.
     const spot = (args: Record<string, unknown>) => Object.fromEntries(Object.entries({ ...args, marker }).filter(([k]) => k !== "note"));
-    const key = `${flow.id}:${active}:${run}:${attempt}:${drawn}`;
+    const key = `${stepId}:${run}:${attempt}:${drawn}:${retry}`;
     requestKey.current = key;
+    requestStep.current = stepId;
     // The step's own actions carry its number too: the demo rings where they play at once, so the
     // number is on screen from the moment Next is pressed, not only once the motion is over.
     if (ops.length) setRequest({ key, ops: ops.map((o) => (o.op === "highlight" && !o.catchUp ? { ...o, args: spot(o.args) } : o.op === "act" && !o.catchUp ? { ...o, args: { ...o.args, marker } } : o)) });
     // The step's words are read again from their start.
     setExpanded(false);
-  }, [active, run, media, usesFrame, script, flow, marker, attempt, drawn]);
+  }, [active, run, media, usesFrame, script, flow, marker, attempt, drawn, retry, stepId]);
 
   const onPlayed = useCallback((key: string, r: { found: boolean; failed: boolean }) => {
-    if (key === requestKey.current) setLaptopOnly(!r.found || r.failed ? key : null);
-  }, []);
+    if (key !== requestKey.current) return;
+    // The step itself, whatever the retries: a step is recovered once, never in a loop.
+    const step = requestStep.current;
+    if (r.failed && drawn === "desk" && !retried.current.has(step)) {
+      retried.current.add(step);
+      setRetry((n) => n + 1);
+      return;
+    }
+    setLaptopOnly(!r.found || r.failed ? key : null);
+  }, [drawn]);
 
   const unavailable = frameState === "unavailable";
   useEffect(() => {
@@ -369,6 +390,25 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       )}
     </Sheet>
   );
+  /**
+   * Beside the column, the bar under a laptop's console takes the height the frame leaves, so the
+   * frame-and-bar and the column end on one line (academy #7) — and the caption uses that height:
+   * as many lines as it holds, never cut at two with room to spare (frame #25, academy #4).
+   */
+  const barRef = useRef<HTMLDivElement>(null);
+  const [captionLines, setCaptionLines] = useState(2);
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const line = parseFloat(getComputedStyle(captionRef.current ?? el).lineHeight) || 20;
+      setCaptionLines(Math.max(2, Math.floor((el.clientHeight - 16) / line)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit?.width, mode, full, interactive]);
   useLayoutEffect(() => {
     const el = captionRef.current;
     if (!el) return;
@@ -395,9 +435,12 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     // the bar is fixed to the window's foot, like a phone's.
     const stacked = mode === "stack" && !full;
     const room = fit.width - (extra ? 96 : 0);
+    // Beside the steps column (`desk`), the bar fills the height under the frame; elsewhere it is one row.
+    const grows = mode === "desk" && !full;
     const bar = (
       <div
-        className={`flex h-bar min-w-0 items-center gap-3 rounded-md border bg-surface px-3 ${interactive ? "border-primary bg-primary-tint" : ""}`}
+        ref={barRef}
+        className={`flex min-w-0 items-center gap-3 rounded-md border bg-surface px-3 ${grows ? "h-full min-h-bar py-2" : "h-bar"} ${interactive ? "border-primary bg-primary-tint" : ""}`}
         data-testid="caption-strip"
         data-arrangement="bar"
         data-print="hide"
@@ -414,7 +457,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {leave}
             {markerDot}
-            <p ref={captionRef} className="line-clamp-2 min-w-0 flex-1 text-balance text-sm leading-snug text-ink 4xl:text-base" aria-live="polite" data-testid="caption">{branchTag}{lead}</p>
+            <p ref={captionRef} className="min-w-0 flex-1 overflow-hidden text-balance text-sm leading-snug text-ink 4xl:text-base" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: grows ? captionLines : 2 }} aria-live="polite" data-testid="caption">{branchTag}{lead}</p>
             {/* Cut at two lines: the rest is a press away, never lost (academy review 5, #2). */}
             {clipped && (
               <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="-my-2 inline-flex min-h-touch shrink-0 items-center whitespace-nowrap px-1 text-sm font-medium text-primary-link" data-testid="caption-more-button">
@@ -451,7 +494,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         {/* With the steps under the frame, the bar is held at the window's foot while the player is in
             view (a window too short for frame and bar) and goes with the player when it is scrolled
             away, so it never stands over the steps it no longer drives. */}
-        <div className={`shrink-0 ${left ? "" : "mx-auto"} ${stacked ? "sticky bottom-0 z-30 bg-surface" : ""}`} style={{ width: `${fit.width}px`, maxWidth: "100%" }} data-testid="stage-bar">{bar}</div>
+        <div className={`${grows ? "min-h-0 flex-1" : "shrink-0"} ${left ? "" : "mx-auto"} ${stacked ? "sticky bottom-0 z-30 bg-surface" : ""}`} style={{ width: `${fit.width}px`, maxWidth: "100%" }} data-testid="stage-bar">{bar}</div>
       </div>
     );
   }
@@ -541,7 +584,11 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     >
       {big && (
         <div ref={headRef} className="flex shrink-0 items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-sm font-semibold text-ink">{flow.title}</p>
+          {/* Which flow, and where in it: the larger console covers the page's own count (academy #15). */}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-ink">{flow.title}</p>
+            <p className="text-xs tabular-nums text-ink-muted" data-testid="big-count">Step {marker} of {branch ? branch.total : flow.steps.length}</p>
+          </div>
           <button type="button" onClick={() => onBig?.(false)} className={`${ui.quiet} shrink-0 px-4`} autoFocus>
             <Icon d={CLOSE} />
             Close
@@ -549,7 +596,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         </div>
       )}
       <div className={beside ? `flex min-h-0 gap-6 ${fill ? "flex-1" : ""}` : "contents"}>
-        <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside ? "min-h-0 flex-1" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
+        {/* The larger console: the frame at its own height with its caption right under it — no band between
+            them (academy #15) — and the controls at the foot of the sheet. */}
+        <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside && !big ? "min-h-0 flex-1" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill || big ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
           {frame}
           {elsewhere && fit && (
             // A laptop's control the phone's console does not have: the frame says so over the console,
@@ -586,7 +635,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       </div>
       {/* Under the frame and as wide as it (or as wide as the controls need), so the three line up. */}
       {nav && (
-        <div ref={navRef} className={`w-full shrink-0 ${mode === "desk" && !full ? "" : "mx-auto"}`} style={fit && !big && !beside ? { maxWidth: `${Math.max(fit.width, 720)}px` } : undefined} data-print="hide">
+        <div ref={navRef} className={`w-full shrink-0 ${mode === "desk" && !full ? "" : "mx-auto"} ${big ? "mt-auto" : ""}`} style={fit && !big && !beside ? { maxWidth: `${Math.max(fit.width, 720)}px` } : undefined} data-print="hide">
           {nav(!big && (fit?.width ?? 0) >= 640)}
         </div>
       )}

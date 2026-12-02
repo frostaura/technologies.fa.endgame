@@ -178,7 +178,7 @@ export function startHost(params: URLSearchParams): AppStore {
   const scenario = params.get("scenario") ?? "default";
   const persona = params.get("persona") ?? "";
   begin(scenario, persona, false);
-  const cp = createControlPlane({ base: DEMO_BASE, world: () => world, afterChange: changed, latency: (method) => (method === "GET" ? 90 + Math.floor(Math.random() * 120) : 650 + Math.floor(Math.random() * 350)) });
+  const cp = createControlPlane({ base: DEMO_BASE, world: () => world, afterChange: changed, latency: (method) => (method === "GET" ? 90 + Math.floor(Math.random() * 120) : 380 + Math.floor(Math.random() * 200)) });
   // Every address the console prints is the demo world's own host, never the page's (a static site's origin is no Endgame address).
   installTransport({
     base: cp.base,
