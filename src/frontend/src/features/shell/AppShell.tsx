@@ -10,7 +10,9 @@ import { navigate, paths, useLocation } from "@/lib/router";
 import { Loading, Skeleton } from "@/components/states";
 import { cn } from "@/lib/utils";
 import { useFitsScreen } from "@/components/ui/page";
-import { conversationTrail, crumbShort, normaliseCrumbs, scopeTrail, trailFromScope } from "./crumbs";
+import { conversationTrail, crumbShort, normaliseCrumbs, scopeTrail, trailFromScope, type Place } from "./crumbs";
+import { useAppDispatch } from "@/store";
+import { selected } from "@/store/uiSlice";
 import { highestGrant } from "@/lib/roles";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useGetMeQuery } from "@/store/api";
@@ -174,7 +176,15 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   const scopeOrg = scope?.split("/")[0];
   const otherOrg = scopeOrg && org && scopeOrg !== org.slug ? me?.memberships.find((m) => m.organisationSlug === scopeOrg) : undefined;
   const orgCrumb = otherOrg && scopeOrg ? { label: otherOrg.organisationName, href: paths.homeOf(scopeOrg) } : org ? { label: org.name, href: home } : null;
-  const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, (p) => paths.manage(p, active.entered ? org?.slug : undefined)), crumbs) : crumbs;
+  // Each level of the trail opens its OWN page (console-desktop 8 #13): an app its page; a division or a project the org
+  // chart with that level chosen — never Manage, whose own trail is these levels with "Manage" after them.
+  const dispatch = useAppDispatch();
+  const toPlace = (_: string, place: Place): Pick<Crumb, "href" | "onSelect"> =>
+    place.level === "app" && place.appId
+      ? { href: paths.app(place.appId) }
+      : // A link to the org chart (a real address: opened in a new tab it still lands there), choosing the level as it goes.
+        { href: home, onSelect: () => void dispatch(selected({ scope: place.path, kind: place.level, trail: place.names })) };
+  const given = scope ? trailFromScope(orgCrumb, scopeTrail(tree.data, scope, toPlace), crumbs) : crumbs;
   const trail = normaliseCrumbs(given, orgCrumb);
   const pageTrail = normaliseCrumbs(given, orgCrumb, true);
   // The conversation filling the page: the trail names it, and the place it is about leads back to the page.
@@ -216,7 +226,7 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
               sideways between pages; only the page column below is capped.
             */}
             <div className="flex w-full flex-nowrap items-center gap-2 px-4 py-3 sm:px-8 xl:gap-3">
-              <Link href={paths.home()} aria-label="Endgame home" className="mr-1 flex min-h-touch min-w-touch shrink-0 items-center gap-2.5 rounded-xs text-ink">
+              <Link href={paths.home()} aria-label="Endgame home" className="-ml-2 flex min-h-touch min-w-touch shrink-0 items-center gap-2.5 rounded-xs px-2 text-ink">
                 <img src="/brand/endgame-mark.svg" alt="" width={30} height={30} className="size-8" />
                 <span className={cn("font-display text-lg font-bold tracking-tight", trail.length > 0 && "hidden xl:inline")}>Endgame</span>
               </Link>
@@ -504,12 +514,12 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
               )}
             >
               {i > 0 && <span aria-hidden className={cn("shrink-0 text-ink-muted", i === firstShownOnPhone && "hidden sm:inline")}>/</span>}
-              {crumb.onSelect && !last ? (
+              {crumb.onSelect && !crumb.href && !last ? (
                 <button type="button" onClick={crumb.onSelect} className="min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover touch:min-h-touch touch:leading-touch">
                   {label}
                 </button>
               ) : crumb.href && !last ? (
-                <Link href={crumb.href} className="min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover touch:min-h-touch touch:leading-touch">
+                <Link href={crumb.href} onClick={crumb.onSelect} className="min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover touch:min-h-touch touch:leading-touch">
                   {label}
                 </Link>
               ) : last ? (

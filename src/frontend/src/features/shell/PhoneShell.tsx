@@ -9,10 +9,11 @@ import type { IconName } from "@/components/iconNames";
 import { formatNumber } from "@/lib/format";
 import { effectiveRole, highestGrant, roleRank } from "@/lib/roles";
 import { navigate, paths, useLocation } from "@/lib/router";
-import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
+import { useActiveOrganisation, useActiveTree, useOrganisationUnknown } from "@/lib/useActiveOrganisation";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { useAppSelector } from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { selected } from "@/store/uiSlice";
 import { useGetCreditsQuery, useGetMeQuery } from "@/store/api";
 import { OrganisationSwitcher } from "@/features/account/OrganisationSwitcher";
 import { BellIcon } from "../notifications/NotificationFeed";
@@ -129,7 +130,8 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
               return (
                 <li key={`${i}-${crumb.label}`} className="border-b last:border-b-0">
                   {!last && (crumb.href || crumb.onSelect) ? (
-                    <Step crumb={crumb} className={cn(row, "font-medium text-primary-link")} onDone={() => setTrail(false)}>
+                    // One row style on every page (console-small 8 #6): dark words, a chevron to go there, a check on where you are.
+                    <Step crumb={crumb} className={cn(row, "font-medium text-ink hover:bg-ground")} onDone={() => setTrail(false)}>
                       <span className="min-w-0 flex-1 break-words">{crumb.label}</span>
                       <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
                     </Step>
@@ -145,6 +147,9 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
             })}
           </ol>
         </nav>
+        {/* The rest of the tree, so this sheet can take you anywhere in it, not only up (real-stack 8 #13: on the org chart it
+            listed the organisation twice and nothing else). */}
+        <TreePlaces here={here?.label} onDone={() => setTrail(false)} />
         {/* With more than one organisation, this is where you change which one too (nothing is drawn with one). */}
         <OrganisationSwitcher stacked className="mt-4" />
       </Sheet>
@@ -263,8 +268,47 @@ function useTitleScrolledAway(): { away: boolean; title: string | null } {
 }
 
 /** A level of where you are: a link to it, or — on the org chart — selecting it in place. */
+/**
+ * Every division, project and app of the organisation, as rows in the "Where you are" sheet: a division or a project opens
+ * the org chart with it chosen, an app its page. The place you are on carries the check, as in the trail above it.
+ */
+function TreePlaces({ here, onDone }: { here?: string; onDone: () => void }) {
+  const tree = useActiveTree();
+  const active = useActiveOrganisation();
+  const dispatch = useAppDispatch();
+  const org = tree.data?.organisation;
+  if (!org || !tree.data || tree.data.divisions.length === 0) return null;
+  const home = active.entered ? paths.homeOf(org.slug) : paths.home();
+  const choose = (scope: string, kind: "division" | "project", trail: string[]) => () => void dispatch(selected({ scope, kind, trail }));
+  const rows: { key: string; label: string; depth: number; crumb: Crumb }[] = [];
+  for (const d of tree.data.divisions) {
+    const dScope = `${org.slug}/${d.slug}`;
+    rows.push({ key: dScope, label: d.name, depth: 0, crumb: { label: d.name, href: home, onSelect: choose(dScope, "division", [org.name, d.name]) } });
+    for (const p of d.projects) {
+      const pScope = `${dScope}/${p.slug}`;
+      rows.push({ key: pScope, label: p.name, depth: 1, crumb: { label: p.name, href: home, onSelect: choose(pScope, "project", [org.name, d.name, p.name]) } });
+      for (const a of p.apps) if (a.name !== p.name) rows.push({ key: `${pScope}/${a.slug}`, label: a.name, depth: 2, crumb: { label: a.name, href: paths.app(a.id) } });
+    }
+  }
+  return (
+    <nav aria-label={`Everywhere in ${org.name}`} className="mt-4 border-t pt-3">
+      <h3 className="pb-1 text-sm font-semibold text-ink-muted">Everywhere in {org.name}</h3>
+      <ul className="flex flex-col">
+        {rows.map((r) => (
+          <li key={r.key} className={cn(r.depth === 1 && "pl-4", r.depth === 2 && "pl-8")}>
+            <Step crumb={r.crumb} className={cn("flex min-h-touch w-full items-center gap-3 rounded-xs py-2 text-left hover:bg-ground", r.depth === 0 ? "font-medium text-ink" : "text-ink")} onDone={onDone}>
+              <span className="min-w-0 flex-1 break-words">{r.label}</span>
+              {r.label === here ? <Check aria-hidden className="size-4 shrink-0 text-primary" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />}
+            </Step>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; className: string; label?: string; onDone?: () => void; children: ReactNode }) {
-  if (crumb.onSelect)
+  if (crumb.onSelect && !crumb.href)
     return (
       <button
         type="button"
@@ -279,7 +323,15 @@ function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; cla
       </button>
     );
   return (
-    <Link href={crumb.href ?? paths.home()} aria-label={label} className={className} onClick={onDone}>
+    <Link
+      href={crumb.href ?? paths.home()}
+      aria-label={label}
+      className={className}
+      onClick={() => {
+        crumb.onSelect?.();
+        onDone?.();
+      }}
+    >
       {children}
     </Link>
   );
@@ -290,17 +342,21 @@ function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; cla
  * else. "Talk" opens this page's conversation; a page without one goes to the org chart and opens its.
  */
 export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk, waiting = false }: { creditsScope: string | null; talkLabel: string | null; talkOpen: boolean; onTalk: () => void; waiting?: boolean }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const active = useActiveOrganisation();
   const org = active.organisation;
   const [more, setMore] = useState(false);
-  const unread = useUnread(org?.slug ?? null);
+  // While the organisation cannot be read, the bar's counts are greyed — no unread badge, the balance muted — rather than
+  // contradict a page that says nothing is known until it loads (console-small 8 #8).
+  const unknown = useOrganisationUnknown();
+  const counted = useUnread(org?.slug ?? null);
+  const unread = unknown ? null : counted;
   const credits = useGetCreditsQuery(creditsScope ?? "", { skip: !creditsScope, pollingInterval: 30_000, skipPollingIfUnfocused: true });
   const home = org && active.entered ? paths.homeOf(org.slug) : paths.home();
   const balance = credits.data?.balance;
   // While a sheet is open (the conversation, More) that sheet is where you are; otherwise the page's own tab.
   const nowhere = useSyncExternalStore(nowhereStore.subscribe, nowhereStore.get, () => false);
-  const tab = talkOpen || more || nowhere ? null : phoneTab(pathname);
+  const tab = talkOpen || more || nowhere ? null : phoneTab(pathname, search);
   const items: NavItem[] = [
     { key: "home", label: "Home", icon: <House className="size-5" />, href: home, current: tab === "home" },
     {
@@ -337,7 +393,7 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk, waiting = 
             // topped up has no balance to show: the icon, not a "0" that reads like a count.
             label: "Credits",
             ...(balance !== undefined && !credits.data?.neverToppedUp
-              ? { figure: { text: compactNumber(balance), tone: credits.data && credits.data.available <= 0 ? ("bad" as const) : ("neutral" as const) } }
+              ? { figure: { text: compactNumber(balance), tone: unknown ? ("muted" as const) : credits.data && credits.data.available <= 0 ? ("bad" as const) : ("neutral" as const) } }
               : {}),
             icon: <Icon name="credits" className="size-5" />,
             href: paths.credits(),

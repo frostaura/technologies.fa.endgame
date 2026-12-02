@@ -82,7 +82,7 @@ describe("HireView", () => {
     expect(screen.getByText("Build Ledger to its plan.")).toBeTruthy();
     expect(screen.getByText("Strong, for building")).toBeTruthy();
     expect(screen.getByText("300")).toBeTruthy();
-    expect(screen.getByText("More than the budget has room for")).toBeTruthy();
+    expect(screen.getByText("Over budget").closest("[title]")?.getAttribute("title")).toBe("More than the budget has room for");
     expect(document.body.textContent).not.toContain("build-t1");
   });
 
@@ -95,7 +95,7 @@ describe("HireView", () => {
     expect(screen.queryByRole("button", { name: /^Hire / })).toBeNull();
     expect(screen.queryByText("This hire was declined")).toBeNull();
     // A withdrawn hire is weighed against no budget: no red warning (ARCH-011).
-    expect(screen.queryByText("More than the budget has room for")).toBeNull();
+    expect(screen.queryByText("Over budget")).toBeNull();
     expect(screen.queryByText("Fits the budget")).toBeNull();
   });
 
@@ -175,7 +175,15 @@ describe("HiresView", () => {
     });
     renderWithStore(<HiresView />);
     expect(await screen.findByRole("link", { name: /Lin, Engineer for Tools/ })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Decided" }).textContent).toContain("Ruth");
+    const decided = screen.getByRole("region", { name: "Decided" });
+    expect(decided.textContent).toContain("Ruth");
+    // A decided row is one line: its reason is folded under "Why" (real-stack 8 #43).
+    const why = within(decided).getByRole("button", { name: "Why" });
+    expect(why.getAttribute("aria-expanded")).toBe("false");
+    const before = decided.textContent ?? "";
+    fireEvent.click(why);
+    expect(why.getAttribute("aria-expanded")).toBe("true");
+    expect((decided.textContent ?? "").length).toBeGreaterThan(before.length);
     // A waiting proposal's state is whether it fits the budget; the section already says it waits (real-stack 47).
     const waiting = screen.getByRole("region", { name: "Waiting for you" });
     // A short tag (console-small 6): the whole sentence is its tooltip.

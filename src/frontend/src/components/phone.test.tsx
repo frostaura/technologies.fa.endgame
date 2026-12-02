@@ -249,7 +249,14 @@ describe("the bottom bar, round five", () => {
     const { phoneTab } = await import("@/features/shell/phoneModel");
     expect(phoneTab("/")).toBe("home");
     for (const p of ["/apps/a1", "/runs/r1", "/ideas/i1", "/employees/e1", "/start"]) expect(phoneTab(p), p).toBe("home");
-    for (const p of ["/tree", "/people", "/hires", "/hires/h1", "/secrets", "/autonomy", "/system", "/account", "/operator", "/assistants"]) expect(phoneTab(p), p).toBe("more");
+    for (const p of ["/tree", "/people", "/hires", "/secrets", "/autonomy", "/system", "/account", "/operator", "/assistants"]) expect(phoneTab(p), p).toBe("more");
+    // The organisation-wide page is More's; the same page about a place in the tree is Home's (console-small 8 #9).
+    const at = (scope: string) => new URLSearchParams({ scope });
+    for (const p of ["/tree", "/people", "/hires", "/secrets", "/autonomy"]) {
+      expect(phoneTab(p, at("northwind")), p).toBe("more");
+      expect(phoneTab(p, at("northwind/technologies/court-booking")), p).toBe("home");
+    }
+    expect(phoneTab("/hires/h1")).toBe("home");
     expect(phoneTab("/notifications")).toBe("alerts");
     expect(phoneTab("/credits")).toBe("credits");
   });

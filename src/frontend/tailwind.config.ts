@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 import plugin from "tailwindcss/plugin";
-import { coarseQuery, cssVariables, layout, lowQuery, masks, motion, pageAt, radius, railQuery, screens, shortQuery, surfaces, tableAt, tableTracks, tailwindColors, typography, viewportQueries } from "./src/lib/tokens";
+import { coarseQuery, confirmAt, cssVariables, layout, lowQuery, masks, motion, pageAt, radius, railQuery, screens, shortQuery, surfaces, tableAt, tableTracks, tailwindColors, typography, viewportQueries } from "./src/lib/tokens";
 
 /**
  * The Tailwind theme. It holds no values: every colour, radius, shadow, typeface and motion comes
@@ -111,6 +111,12 @@ const config: Config = {
       addComponents({ ".page-column": { containerType: "inline-size", containerName: "page" } });
       for (const [name, at] of Object.entries(pageAt)) addVariant(`page-${name}`, `@container page (min-width: ${at}) { .page-column & }`);
     }),
+    // The one confirmation (`components/ui/confirm.tsx`): its box is the container `confirm`, so its layout follows the room
+    // its column really gives it (`confirmAt`) — choices side by side from `pair`, question and choices in one row from `row`.
+    plugin(({ addComponents, addVariant }) => {
+      addComponents({ ".confirm-box": { containerType: "inline-size", containerName: "confirm" } });
+      for (const [name, at] of Object.entries(confirmAt)) addVariant(`confirm-${name}`, `@container confirm (min-width: ${at})`);
+    }),
     // The one table (`components/ui/table.tsx`): a list of cards in a narrow box, a table from its threshold up —
     // measured on the table's own box (a container query), so it switches wherever it has the room.
     plugin(({ addComponents, theme }) => {
@@ -127,6 +133,9 @@ const config: Config = {
           // One right edge per figure column: a bar or a note under the number ends where the number ends.
           [`.tbl-frame[data-at="${at}"] [data-kind="figure"] > .tbl-value`]: { display: "flex", flexDirection: "column", alignItems: "flex-end" },
           [`.tbl-frame[data-at="${at}"] [data-kind="action"]`]: { display: "flex", justifyContent: "flex-end" },
+          // A gutter after a right-aligned figure, so the next column never reads as the number's own word ("300 Over budget",
+          // console-desktop 8 #21): the column after it starts a step further on, its header with it.
+          [`.tbl-frame[data-at="${at}"] [data-kind="figure"] + [data-kind]:not([data-kind="figure"]):not([data-kind="action"])`]: { paddingLeft: theme("spacing.6") },
           // Words standing where a field's words start (a role not changed here, beside rows whose role is a select).
           [`.tbl-frame[data-at="${at}"] [data-field-text]`]: { paddingInline: theme("spacing.3") },
         },

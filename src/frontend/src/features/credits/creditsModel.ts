@@ -68,6 +68,19 @@ export function capAbove(lines: BudgetLine[], line: BudgetLine): BudgetLine | nu
   return null;
 }
 
+/**
+ * The cap above a row that is LOWER than its own, so its own can never be reached (real-stack 8 #28: Theo's 1,500 under a
+ * project held to 300): the tightest cap on the way up, or null when its own cap is the one that binds.
+ */
+export function tighterAbove(lines: BudgetLine[], line: BudgetLine): BudgetLine | null {
+  if (line.capCredits === null) return null;
+  const chain = (line.level === "employee" ? [line.scope, ...ancestors(line.scope)] : ancestors(line.scope))
+    .map((scope) => lines.find((l) => l.scope === scope && l.level !== "employee" && l.capCredits !== null))
+    .filter((l): l is BudgetLine => !!l);
+  const tightest = chain.reduce<BudgetLine | null>((min, l) => (min === null || (l.capCredits ?? Infinity) < (min.capCredits ?? Infinity) ? l : min), null);
+  return tightest && (tightest.capCredits ?? Infinity) < line.capCredits ? tightest : null;
+}
+
 function ancestors(scope: string): string[] {
   const parts = scope.split("/");
   return parts.slice(0, -1).map((_, i) => parts.slice(0, parts.length - 1 - i).join("/"));

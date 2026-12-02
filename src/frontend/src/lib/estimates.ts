@@ -32,6 +32,18 @@ export function estimateFigure(e: Estimates): string {
   return e.typically === "within" ? `±${formatNumber(Math.max(1, gap))}%` : `${formatNumber(gap)}% ${e.typically}`;
 }
 
+/**
+ * What a figure tile can say before there are enough pieces to say what is usual (real-stack 8 #27): how many of the
+ * pieces scored so far came within 10% of their estimate ("1 of 2"), never a bare "—" beside a sentence that knows more.
+ * Its caption is {@link FEW_CAPTION}.
+ */
+export function estimateFewFigure(e: Estimates): string {
+  return `${formatNumber(Math.max(0, e.pieces - e.under - e.over))} of ${formatNumber(e.pieces)}`;
+}
+
+/** The caption under {@link estimateFewFigure}. */
+export const FEW_CAPTION = "Came within 10%; too few to say what is usual";
+
 /** How many pieces came close, and how many cost less or more than estimated. */
 export function estimateSpread(e: Estimates): string {
   const close = Math.max(0, e.pieces - e.under - e.over);

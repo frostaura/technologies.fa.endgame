@@ -615,3 +615,36 @@ test.describe("round eight on a phone (console-small 7)", () => {
     await context.close();
   });
 });
+
+/** Round nine: the phone's chrome tells the truth about where you are (console-small 8 #6, #8, #9; real-stack 8 #13). */
+test.describe("round nine: where you are, on a phone", () => {
+  test("Where you are lists the whole tree in one row style, and takes you to a project", async ({ page }) => {
+    await open(page, "quiet");
+    await page.locator("header").getByRole("button", { name: /^Where you are/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Where you are" });
+    const tree = sheet.getByRole("navigation", { name: /^Everywhere in / });
+    await expect(tree.getByRole("link", { name: "Technologies" })).toBeVisible();
+    await expect(tree.getByRole("link", { name: "Court booking" })).toBeVisible();
+    // One row style: dark words, never the link colour on one page and ink on another.
+    const colours = await sheet.locator("nav button, nav a").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).color))]);
+    expect(colours).toHaveLength(1);
+    await tree.getByRole("link", { name: "Court booking" }).click();
+    // The org chart, with the project chosen: the header's trail now ends at it.
+    await expect(page.getByRole("banner").getByRole("button", { name: /^Where you are: .*Court booking$/ })).toBeVisible();
+  });
+
+  test("the bar marks Home for a page about a place in the tree, More for the organisation-wide page", async ({ page }) => {
+    await open(page, "quiet", "/people?scope=northwind%2Ftechnologies");
+    expect(await page.locator("[data-nav=home]").getAttribute("aria-current")).toBe("page");
+    await open(page, "quiet", "/people?scope=northwind");
+    expect(await page.locator("[data-nav=more]").getAttribute("aria-current")).toBe("page");
+  });
+
+  test("while the organisation cannot be read, the bar shows no unread count and greys the balance", async ({ page }) => {
+    await open(page, "tree-unreachable");
+    await expect(page.getByText("Nothing here is known until it loads", { exact: false })).toBeVisible();
+    await expect(page.locator("[data-nav=alerts]")).not.toContainText(/\d/);
+    const figure = page.locator("[data-nav-figure]");
+    if (await figure.count()) expect(await figure.evaluate((el) => el.className)).toContain("text-ink-muted");
+  });
+});

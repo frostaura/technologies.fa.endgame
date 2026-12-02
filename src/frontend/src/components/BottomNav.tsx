@@ -20,7 +20,7 @@ export interface NavItem {
    * A short figure shown as the tab's word, under its icon (the balance): the icon says what it is, so it never reads as
    * an unread count on an icon, and it sits inside its slot on a bar and on a rail alike. Red only at a real limit.
    */
-  figure?: { text: string; tone?: "neutral" | "bad" };
+  figure?: { text: string; tone?: "neutral" | "bad" | "muted" };
 }
 
 /**
@@ -53,7 +53,7 @@ export function BottomNav({ items, label = "Main" }: { items: NavItem[]; label?:
               </span>
               {item.figure ? (
                 // In the same weight and colour as every other tab's word (console-small 5 #4): only a real limit turns it red.
-                <span aria-hidden data-nav-figure="" className={cn("max-w-full truncate text-xs font-medium leading-tight tabular-nums", item.figure.tone === "bad" && "text-attention-text")}>
+                <span aria-hidden data-nav-figure="" className={cn("max-w-full truncate text-xs font-medium leading-tight tabular-nums", item.figure.tone === "bad" && "text-attention-text", item.figure.tone === "muted" && "text-ink-muted")}>
                   {item.figure.text}
                 </span>
               ) : (

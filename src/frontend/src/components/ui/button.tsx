@@ -26,7 +26,8 @@ import { cn } from "@/lib/utils";
  * - `danger`: the confirm of a confirmation that removes, cancels, declines or lets go.
  * - `danger-outline`: the control that asks to remove, before its confirmation — THE one look of every "Remove",
  *   "Delete", "Let go", "Revoke" or "Stop sharing" a page offers (never a plain link, never red words); `size="sm"` in a
- *   table row.
+ *   table row. Quiet — an outline and body-coloured words, red only under the pointer or the focus — so rows of them never
+ *   stack into a column of red; red belongs to the confirmation it opens.
  *
  * `icon`: a square button holding only an icon (it carries an `aria-label`).
  */
@@ -39,7 +40,9 @@ const buttonVariants = cva(
         secondary: "border border-border-field bg-surface text-ink hover:bg-ground",
         quiet: "bg-transparent text-primary-link hover:bg-primary-tint hover:text-primary-hover",
         danger: "bg-attention-text text-primary-ink hover:bg-attention-strong",
-        "danger-outline": "border border-attention-text bg-surface text-attention-text hover:bg-attention-tint",
+        // Quiet until it is pointed at: a page of rows never reads as a column of red buttons (console-desktop 8 #19, small
+        // 8 #17 #28). The red is the confirmation's, which this opens; here it shows only under the pointer or the focus.
+        "danger-outline": "border border-border-field bg-surface text-ink-body hover:border-attention-text hover:bg-attention-tint hover:text-attention-text focus-visible:border-attention-text focus-visible:text-attention-text",
         /** @deprecated Retired names, kept only for the conversation lane's files until they adopt the five (design.test.ts holds them there). */
         outline: "border border-border-field bg-surface text-ink hover:bg-ground",
         /** @deprecated See `outline`. */

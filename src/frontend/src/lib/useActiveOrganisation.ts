@@ -149,3 +149,14 @@ export function organisationsOf(me: Pick<Me, "memberships"> | undefined): Organi
   for (const m of me?.memberships ?? []) if (!seen.has(m.organisationSlug)) seen.set(m.organisationSlug, { id: m.organisationId, slug: m.organisationSlug, name: m.organisationName });
   return [...seen.values()];
 }
+
+/**
+ * True while the active organisation cannot be read (its tree did not load): the chrome around a page that says "nothing
+ * here is known until it loads" greys its live counts — the balance, the unread alerts — rather than contradict it
+ * (console-small 8 #8, console-desktop 7 #42).
+ */
+export function useOrganisationUnknown(): boolean {
+  const active = useActiveOrganisation();
+  const tree = useActiveTree({ skip: !active.organisation });
+  return !!active.organisation && tree.isError && !tree.data;
+}

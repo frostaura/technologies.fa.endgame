@@ -26,29 +26,60 @@ export function crumbShort(crumb: Crumb, max = 32): string {
   return crumb.short ?? shortTitle(crumb.label, max);
 }
 
+/** One level of the tree a trail names: where it is, what it is, the names down to it, and an app's id. */
+export interface Place {
+  path: string;
+  level: "division" | "project" | "app";
+  /** Display names from the organisation down to this level. */
+  names: string[];
+  appId?: string;
+}
+
 /**
  * The places between the organisation and the page, read from a scope path (console-desktop 6 #9, #19, #28 — a run, a
  * project and a hire each built their own trail and skipped the division, the project or both): every level of
- * `org/division/project/app` below the organisation, by its name in the tree and linked to its own page under Manage.
- * While the tree is still being read the levels are left out rather than shown as their address names (real-stack #16:
- * "Hiring for book-club" flashing before "Club Reading List").
+ * `org/division/project/app` below the organisation, by its name in the tree. `to` says where each level's crumb goes —
+ * a link (a string) or what it opens — and the shell's own trail sends every level to ITS OWN page (console-desktop 8
+ * #13): a division and a project to the org chart with that level chosen, an app to its page. While the tree is still
+ * being read the levels are left out rather than shown as their address names (real-stack #16: "Hiring for book-club"
+ * flashing before "Club Reading List").
  */
-export function scopeTrail(tree: Tree | undefined | null, scope: string | null | undefined, href: (path: string) => string): Crumb[] {
+export function scopeTrail(tree: Tree | undefined | null, scope: string | null | undefined, to: (path: string, place: Place) => string | Pick<Crumb, "href" | "onSelect">): Crumb[] {
   if (!scope || !tree?.organisation) return [];
   const [orgSlug, divSlug, projSlug, appSlug] = scope.split("/");
   if (orgSlug !== tree.organisation.slug || !divSlug) return [];
   const out: Crumb[] = [];
+  const crumb = (label: string, place: Place): Crumb => {
+    const where = to(place.path, place);
+    return typeof where === "string" ? { label, href: where } : { label, ...where };
+  };
   const d = tree.divisions.find((x) => x.slug === divSlug);
   if (!d) return [];
-  out.push({ label: d.name, href: href(`${orgSlug}/${divSlug}`) });
+  const names = [tree.organisation.name, d.name];
+  out.push(crumb(d.name, { path: `${orgSlug}/${divSlug}`, level: "division", names }));
   if (!projSlug) return out;
   const p = d.projects.find((x) => x.slug === projSlug);
   if (!p) return out;
-  out.push({ label: p.name, href: href(`${orgSlug}/${divSlug}/${projSlug}`) });
+  out.push(crumb(p.name, { path: `${orgSlug}/${divSlug}/${projSlug}`, level: "project", names: [...names, p.name] }));
   if (!appSlug) return out;
   const a = p.apps.find((x) => x.slug === appSlug);
-  if (a) out.push({ label: a.name, href: href(`${orgSlug}/${divSlug}/${projSlug}/${appSlug}`) });
+  if (a) out.push(crumb(a.name, { path: `${orgSlug}/${divSlug}/${projSlug}/${appSlug}`, level: "app", names: [...names, p.name, a.name], appId: a.id }));
   return out;
+}
+
+/** The one separator between the levels of a trail, in the breadcrumb and in any line that names a place's levels. */
+export const TRAIL_SEPARATOR = "/";
+
+/**
+ * A place's levels as one line of words — "Acme / Tools / Ledger" — for any line that names where
+ * something is beside the breadcrumb (the conversation pane's context line, console-desktop 8 #14): the same levels as
+ * the trail, from the organisation, with the trail's separator; an app named like its project is said once.
+ */
+export function placeLine(tree: Tree | undefined | null, scope: string | null | undefined): string {
+  const org = tree?.organisation;
+  if (!org || !scope) return "";
+  const names = [org.name, ...scopeTrail(tree, scope, () => ({})).map((c) => c.label)];
+  return names.filter((n, i) => names[i + 1] !== n).join(` ${TRAIL_SEPARATOR} `);
 }
 
 /**

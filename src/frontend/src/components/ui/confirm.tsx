@@ -18,37 +18,21 @@ if (typeof document !== "undefined")
   );
 
 /**
- * Anchor `card` horizontally to the control that opened it: under it, starting at its left edge when the
- * control sits in the left half of the card's column, ending at its right edge when it sits in the right
- * half. Vertically the card is in the flow — the page puts it in the same row or cell as its trigger, so it
- * pushes what follows down and never covers the next row. Its pointer (the distance from the card's left edge, which
- * it returns) is set over the middle of the control, so the card reads as that control's, wherever
- * the page put it.
+ * Anchor `card` to the control that opened it. The card is always its column's width — in the flow, directly after the
+ * row or cell that holds its trigger — so it can never leave its card or column, never run under the docked pane or the
+ * rail, and never open a band of white beside itself: the band it opens is the card. What ties it to the control is its
+ * pointer, a notch in its top edge over the middle of that control (the distance from the card's left edge, which this
+ * returns), wherever the control sits along the column.
  */
 function anchorToTrigger(el: HTMLElement | null): number | null {
-    const column = el?.parentElement;
     const press = lastPress;
-    if (!el || !column || !press || Date.now() - press.at > 2000) return null;
-    // The column's content box: the card lines up with the trigger inside the column's own padding.
-    const outer = column.getBoundingClientRect();
-    const pad = getComputedStyle(column);
-    const left = outer.left + parseFloat(pad.paddingLeft || "0") + parseFloat(pad.borderLeftWidth || "0");
-    const right = outer.right - parseFloat(pad.paddingRight || "0") - parseFloat(pad.borderRightWidth || "0");
-    const box = { left, right, width: right - left };
-    const width = Math.min(el.getBoundingClientRect().width, box.width);
+    if (!el || !press || Date.now() - press.at > 2000) return null;
+    const card = el.getBoundingClientRect();
     const trigger = press.rect;
-    if (trigger.right < box.left || trigger.left > box.right) return null;
-    const atRight = trigger.left + trigger.width / 2 > box.left + box.width / 2;
-    const offset = atRight ? Math.max(0, box.right - trigger.right) : Math.max(0, trigger.left - box.left);
-    const shift = Math.min(offset, Math.max(0, box.width - width));
-    if (atRight) {
-      el.style.marginLeft = "auto";
-      el.style.marginRight = `${shift}px`;
-    } else el.style.marginLeft = `${shift}px`;
-    const cardLeft = atRight ? box.right - shift - width : box.left + shift;
-    const middle = trigger.left + trigger.width / 2 - cardLeft;
+    if (trigger.right < card.left || trigger.left > card.right) return null;
+    const middle = trigger.left + trigger.width / 2 - card.left;
     // Only where it really points at the control: a card that could not reach it shows no pointer.
-    return middle >= 16 && middle <= width - 16 ? Math.round(middle) : null;
+    return middle >= 16 && middle <= card.width - 16 ? Math.round(middle) : null;
 }
 
 /**
@@ -79,6 +63,7 @@ export function ConfirmCard({
   focus = false,
   flat = false,
   className,
+  also,
   children,
 }: {
   /** The accessible name of the card ("Confirm letting go"). */
@@ -99,6 +84,11 @@ export function ConfirmCard({
   /** Inside a card already drawn: part of that card, not a raised card of its own. */
   flat?: boolean;
   className?: string;
+  /**
+   * A further, rarer way out of the same form ("Remove the cap" beside "Save the cap"): a quiet control on a line of its
+   * own UNDER the two choices, never between a field and its save.
+   */
+  also?: ReactNode;
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -118,31 +108,40 @@ export function ConfirmCard({
       {pointer !== null && (
         <span aria-hidden data-confirm-pointer="" style={{ left: pointer }} className="absolute -top-1.5 size-3 -translate-x-1/2 rotate-45 border-l border-t border-border-strong bg-surface" />
       )}
-      <p id={questionId} className="font-semibold text-ink">
-        {question}
-      </p>
-      {detail && <p className="text-sm text-ink-body">{detail}</p>}
-      {children}
       {/*
-        The two choices, always laid out the same way: what was asked first, then the safe way back. Side by side from
-        sm, each hugging its words above one least width (a "Yes" is never a sliver beside a "Keep"); on a phone stacked,
-        each the card's full width, so no label is ever cut or a row left uneven by the length of its words.
+        One layout: the question (and what follows, and any field) first, then the two choices — what was asked, then the safe
+        way back. In a column with the room (`confirm-row`) the question sits on the left and the choices on the right of one
+        slim band; narrower, the choices come under it, side by side where two fit (`confirm-pair`, from sm), each hugging
+        its words above one least width, and stacked, each the card's full width, on a phone or in a narrow side column.
       */}
-      <div data-confirm-choices="" className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
-        <Button variant={destructive ? "danger" : "primary"} type={onSubmit ? "submit" : "button"} onClick={onSubmit ? undefined : onConfirm} disabled={busy} className="sm:min-w-28">
-          {confirm}
-        </Button>
-        <Button variant="secondary" onClick={onCancel} className="sm:min-w-28">
-          {cancel}
-        </Button>
+      <div className={cn("flex flex-col gap-3 confirm-row:flex-row confirm-row:justify-between confirm-row:gap-8", children ? "confirm-row:items-end" : "confirm-row:items-center")}>
+        <div className="flex min-w-0 max-w-prose flex-col gap-2 confirm-row:flex-1">
+          <p id={questionId} className="font-semibold text-ink">
+            {question}
+          </p>
+          {detail && <p className="text-sm text-ink-body">{detail}</p>}
+          {children}
+        </div>
+        <div data-confirm-choices="" className="flex shrink-0 flex-col gap-2 sm:confirm-pair:flex-row sm:confirm-pair:items-center">
+          <Button variant={destructive ? "danger" : "primary"} type={onSubmit ? "submit" : "button"} onClick={onSubmit ? undefined : onConfirm} disabled={busy} className="sm:confirm-pair:min-w-28">
+            {confirm}
+          </Button>
+          <Button variant="secondary" onClick={onCancel} className="sm:confirm-pair:min-w-28">
+            {cancel}
+          </Button>
+        </div>
       </div>
+      {also && (
+        <div data-confirm-also="" className="mt-3 flex border-t pt-3">
+          {also}
+        </div>
+      )}
     </>
   );
   const look = cn(
-    "flex w-full max-w-form shrink-0 scroll-mb-nav-safe scroll-mt-4 flex-col gap-2 text-left outline-none",
-    // Sized to what it holds — a question and two buttons is a compact card, not a 640 px box — and a form's fields
-    // (children) give it the form's width.
-    !children && "sm:w-fit sm:min-w-80",
+    // ONE width: its column's (in a row of controls it takes a line of its own). It never leaves the card or
+    // column it belongs to, and its own box is the container its layout reads (`confirm-box`).
+    "confirm-box w-full min-w-0 shrink-0 scroll-mb-nav-safe scroll-mt-4 text-left outline-none",
     flat
       ? "pt-2"
       : "relative mt-2 rounded-md border border-border-strong bg-surface p-4 shadow-raised",

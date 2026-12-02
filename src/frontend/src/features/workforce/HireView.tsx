@@ -214,6 +214,10 @@ function Decide({ hire, onEdit, onError }: { hire: Hire; onEdit: () => void; onE
   );
 }
 
+/** The over-budget state of a hire waiting for an answer, as the hiring list names it. */
+const OVER_BUDGET = "Over budget";
+const OVER_BUDGET_SAID = "More than the budget has room for";
+
 function Decided({ hire }: { hire: Hire }) {
   const d = hire.decision;
   return (
@@ -340,8 +344,10 @@ function DecisionCard({ hire, tree, editing, onEdit }: { hire: Hire; tree: Tree 
             {capped && <span className="text-ink-body">Its own budget caps it.</span>}
             {open && (
               <>
-                <Badge tone={hire.withinBudget ? "good" : "bad"} className="self-start">
-                  {hire.withinBudget ? "Fits the budget" : "More than the budget has room for"}
+                {/* One state, one name and one colour on the list and on this page (console-desktop 8 #20): amber, a question for
+                    a person, never the red of a failure. */}
+                <Badge tone={hire.withinBudget ? "good" : "warn"} className="self-start" title={hire.withinBudget ? undefined : OVER_BUDGET_SAID}>
+                  {hire.withinBudget ? "Fits the budget" : OVER_BUDGET}
                 </Badge>
                 <span className="text-ink-body">{formatCredits(hire.headroomCredits)} of room left this month where it would work.</span>
               </>

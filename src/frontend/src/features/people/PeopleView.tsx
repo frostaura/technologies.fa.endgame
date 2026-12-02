@@ -262,6 +262,7 @@ function MemberRow({
       </span>
     );
 
+  const actionShown = variant === "invitation" ? editable && !inherited && !renewed : true;
   return (
     <TableRow
       data-member={member.email}
@@ -300,11 +301,13 @@ function MemberRow({
     >
       <Cell col="person" primary>
         <div className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold" title={member.displayName}>
+          {/* Whole names and addresses, wrapped where they must be, never cut while a column beside them has room
+              (console-desktop 8 #35, real-stack 8 #41). */}
+          <span className="break-words font-semibold">
             {member.displayName}
             {self && <span className="font-normal text-ink-muted"> (you)</span>}
           </span>
-          <span className="truncate text-sm text-ink-body" title={member.email}>
+          <span className="break-words text-sm text-ink-body">
             {member.email}
           </span>
           {technical && <code className="break-all font-mono text-xs text-ink-muted">{member.membershipId}</code>}
@@ -315,10 +318,13 @@ function MemberRow({
       <Cell col="where">
         <span className="text-sm text-ink-body">{inherited ? `Set at ${scopeName(tree, member.scope)}` : "Set here"}</span>
       </Cell>
-      <Cell col="since">
+      {/* An invitation with nothing to do on its row lets its sentence take the action's empty room, so it never wraps to three
+          lines beside 180 px of nothing (console-desktop 8 #21); the columns still stand where the people table's do. */}
+      <Cell col="since" className={variant === "invitation" && !actionShown ? "col-span-2" : undefined}>
         {/* The column says "Since"; the cell is the date alone (real-stack 6 #39, console-small 6 #24). */}
         <span className="text-sm text-ink-muted">{member.hasPasskey ? formatDate(member.grantedAt) : pendingLine(member.invitationExpiresAt)}</span>
       </Cell>
+      {(variant === "member" || actionShown) && (
       <Cell col="action">
         {/* It stays while its confirmation is open, so the card's pointer has the control it belongs to (console-desktop 27). */}
         {variant === "member" && editable && !inherited && (
@@ -332,6 +338,7 @@ function MemberRow({
           </Button>
         )}
       </Cell>
+      )}
     </TableRow>
   );
 }

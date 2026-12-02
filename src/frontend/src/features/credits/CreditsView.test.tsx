@@ -80,12 +80,10 @@ describe("CreditsView", () => {
     renderWithStore(<CreditsView />);
     expect(await screen.findByRole("heading", { name: "4,321" })).toBeTruthy();
     expect(screen.getByText("At the last 30 days’ pace, about 14 months.")).toBeTruthy();
-    // A phone says each label shorter, so three figures share a line (console-small 4); the desktop's words are there too.
+    // One figure for the month, its two parts its line (console-small 8 #33): the parts add up to the figure shown.
     const month = screen.getByRole("region", { name: "This month" });
-    expect(month.textContent).toContain("On AI work");
-    expect(month.textContent).toContain("200");
-    expect(month.textContent).toContain("On hosting");
-    expect(month.textContent).toContain("100");
+    expect(month.textContent).toContain("Spent this month300");
+    expect(month.textContent).toContain("200 on AI work · 100 on hosting");
     const budgets = screen.getByRole("list", { name: "Budgets" });
     expect(within(budgets).getAllByRole("listitem")).toHaveLength(3);
     expect(within(budgets).getByLabelText("No cap here; the cap on Acme, 1,000 credits, holds")).toBeTruthy();
@@ -111,9 +109,11 @@ describe("CreditsView", () => {
   it("never calls one piece of work what usually happens (real-stack 7 #10)", async () => {
     stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates: { pieces: 1, withinPercent: 0, under: 0, over: 1, largestMissPercent: 60, typicalGapPercent: null, typically: null, enoughToSay: false } }) });
     renderWithStore(<CreditsView />);
-    // The control plane says there are too few to say what is usual; the figure is "—" and the caption says how few.
+    // The control plane says there are too few to say what is usual: the figure still says what the sentence knows — how
+    // many of those scored came within 10% (real-stack 8 #27) — never a bare "—".
     expect(await screen.findByText(/Only 1 piece of work scored so far this month\./)).toBeTruthy();
-    expect(screen.getByText("Only 1 piece of work scored so far")).toBeTruthy();
+    expect(screen.getByText("0 of 1")).toBeTruthy();
+    expect(screen.getByText("Came within 10%; too few to say what is usual")).toBeTruthy();
     expect(screen.queryByText(/Usually/)).toBeNull();
   });
 

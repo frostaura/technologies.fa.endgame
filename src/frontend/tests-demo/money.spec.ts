@@ -500,10 +500,17 @@ test.describe("round eight: credits (console-desktop 7)", () => {
     expect(((await alert.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }).y).toBeLessThan(400);
   });
 
-  test("the month's three figures stay together beside the balance at 2560 (desktop 6 #32)", async ({ page }) => {
-    await page.setViewportSize({ width: 2560, height: 1300 });
-    await open(page, "quiet", "/credits");
-    const row = (await page.getByRole("region", { name: "This month" }).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
-    expect(row.width).toBeLessThanOrEqual(721);
-  });
+  for (const width of [1920, 2560]) {
+    test(`at ${width} the balance hero uses its width: the balance on the left, the month on the right (desktop 8 #7)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1300 });
+      await open(page, "quiet", "/credits");
+      const hero = (await page.getByRole("region", { name: "Balance" }).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+      const month = (await page.getByRole("region", { name: "This month" }).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+      // The month stands in the hero's right half, never bunched at its left with half the card empty.
+      expect(month.x - hero.x).toBeGreaterThan(hero.width * 0.4);
+      // One figure for the month, its parts its line: never three equals, one of them their sum.
+      await expect(page.getByRole("region", { name: "This month" })).toContainText(/on AI work · .* on hosting/);
+    });
+  }
+
 });

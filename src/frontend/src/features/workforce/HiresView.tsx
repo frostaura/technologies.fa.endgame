@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
@@ -183,8 +184,13 @@ function HireRow({ hire, tree }: { hire: Hire; tree: Tree | undefined }) {
           <Link href={paths.hire(hire.id)} className="font-semibold text-ink after:absolute after:inset-0">
             {nameWithRole(hire.name, hire.role)} for {scopeName(tree, hire.scope)}
           </Link>
-          <span className="text-sm text-ink-muted">{TRIGGER[hire.trigger]}</span>
-          {hire.withdrawn && hire.decision?.note && <span className="text-sm text-ink-body">{hire.decision.note}</span>}
+          {waiting ? (
+            <span className="text-sm text-ink-muted">{TRIGGER[hire.trigger]}</span>
+          ) : (
+            // Decided: one line per hire, the reason folded under it (real-stack 8 #43 — eight rows each a 10-line paragraph,
+            // the same "Withdrawn: … was built while this hire waited" on row after row).
+            <Why id={hire.id} text={[TRIGGER[hire.trigger], hire.withdrawn ? hire.decision?.note : null].filter(Boolean).join(" ")} />
+          )}
         </span>
       </Cell>
       <Cell col="raised">
@@ -199,6 +205,26 @@ function HireRow({ hire, tree }: { hire: Hire; tree: Tree | undefined }) {
         </Badge>
       </Cell>
     </TableRow>
+  );
+}
+
+/** A decided proposal's reason, folded: a quiet "Why" that opens it under the row's title, above the row's own link. */
+function Why({ id, text }: { id: string; text: string }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = `why-${id}`;
+  if (!text) return null;
+  return (
+    <>
+      <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((x) => !x)} className="relative z-10 -my-1 flex min-h-8 items-center gap-1 self-start text-sm font-medium text-primary-link hover:underline touch:min-h-touch">
+        Why
+        <ChevronDown aria-hidden className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+      </button>
+      {open && (
+        <span id={bodyId} className="relative z-10 max-w-prose text-sm text-ink-body">
+          {text}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -420,7 +446,8 @@ function LetGo({ scope, tree }: { scope: string; tree: Tree | undefined }) {
                   </span>
                   <span className="text-sm text-ink-body">
                     {e.role} · was at {scopeName(tree, e.scope)}
-                    {e.releasedAt ? ` · ${formatDate(e.releasedAt)}` : ""}
+                    {/* A date is never broken across lines ("26 / Nov 2026", console-small 8 #27). */}
+                    {e.releasedAt && <span className="whitespace-nowrap">{` · ${formatDate(e.releasedAt)}`}</span>}
                   </span>
                 </Link>
               </li>
