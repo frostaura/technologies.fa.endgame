@@ -737,6 +737,7 @@ export const notificationsGuard: Guard<NotificationFeed> = obj<NotificationFeed>
       emailedAt: withDefault(ns, null),
       resolved: withDefault(bool, false),
       technical: withDefault(ns, null),
+      resolvedAt: withDefault(ns, null),
     }),
   ),
 });

@@ -222,6 +222,8 @@ export interface DemoNotification extends Omit<NotificationItem, "resolved"> {
   answered?: boolean;
   /** The approval an approval notice asks about (the server's `approval:{id}` key), read for its answer as it is now. */
   approvalId?: string;
+  /** An app's crash notice: when the app reported itself running again (`NotificationService.AppRecoveredAsync`). */
+  recoveredAt?: string;
 }
 
 export interface DemoOperatorAction extends OperatorAction {

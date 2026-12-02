@@ -233,27 +233,39 @@ export function noticeTime(iso: string, now: Date = new Date()): string {
 }
 
 /**
- * Whether a notice still needs the person now: urgent, unread and unanswered, and — for an app that stopped — the app not
- * working again since (real-stack 7). The one test the "Needs you" tag, the bell's popover and the page all go by.
+ * Whether a notice still needs the person now: urgent, unread and unanswered. An app that stopped and has recovered is
+ * settled by the control plane (`NotificationService.RecoveredAsync`: resolved, with `resolvedAt`), so it never needs
+ * anyone beside a healthy app (real-stack 7). The one test the "Needs you" tag, the bell's popover and the page all go by.
  */
-export function needsYouNow(n: Pick<NotificationItem, "kind" | "severity" | "resolved" | "subject" | "read">, recovered: ReadonlySet<string> = new Set()): boolean {
-  if (n.resolved || n.read || n.severity !== "urgent") return false;
-  return !(n.kind === "app.crashed" && n.subject?.kind === "app" && recovered.has(n.subject.id));
+export function needsYouNow(n: Pick<NotificationItem, "severity" | "resolved" | "read">): boolean {
+  return !n.resolved && !n.read && n.severity === "urgent";
 }
 
-/** An app that stopped and works again: its notice says so, rather than "Needs you" beside a healthy app (real-stack 7). */
-export function isRecovered(n: Pick<NotificationItem, "kind" | "resolved" | "subject">, recovered: ReadonlySet<string>): boolean {
-  return !n.resolved && n.kind === "app.crashed" && n.subject?.kind === "app" && recovered.has(n.subject.id);
+/** An app that stopped and works again: the control plane settled its notice (real-stack 7). */
+export function isRecovered(n: Pick<NotificationItem, "kind" | "resolved">): boolean {
+  return n.resolved && n.kind === "app.crashed";
+}
+
+/**
+ * When a recovered app came back, as the row says it: "Recovered at 14:05", the date too when it was not today; null when
+ * the control plane does not know (a notice from before recoveries were recorded, whose app is running now).
+ */
+export function recoveredLine(n: Pick<NotificationItem, "kind" | "resolved" | "resolvedAt">, now: Date = new Date()): string | null {
+  if (!isRecovered(n) || !n.resolvedAt) return null;
+  const at = new Date(n.resolvedAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return at.toDateString() === now.toDateString() ? `Recovered at ${time}` : `Recovered on ${at.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} at ${time}`;
 }
 
 /**
  * The one order of notices, in the bell's popover and on the page alike (desktop 8, small 3): what needs you now first, then
  * the rest, each newest first.
  */
-export function noticeOrder<T extends Pick<NotificationItem, "kind" | "severity" | "resolved" | "subject" | "read" | "createdAt">>(items: readonly T[], recovered: ReadonlySet<string> = new Set()): T[] {
+export function noticeOrder<T extends Pick<NotificationItem, "severity" | "resolved" | "read" | "createdAt">>(items: readonly T[]): T[] {
   const newest = (a: T, b: T) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
-  const now = items.filter((n) => needsYouNow(n, recovered)).sort(newest);
-  return [...now, ...items.filter((n) => !needsYouNow(n, recovered)).sort(newest)];
+  const now = items.filter((n) => needsYouNow(n)).sort(newest);
+  return [...now, ...items.filter((n) => !needsYouNow(n)).sort(newest)];
 }
 
 /** A verdict research refused over a red line: worded and tagged as the refusal it is, never "A verdict is waiting" (desktop 8). */

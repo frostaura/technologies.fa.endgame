@@ -1176,6 +1176,11 @@ export interface NotificationItem {
   resolved: boolean;
   /** Technical mode's detail (an approval's tool line), beside the plain `detail`. */
   technical?: string | null;
+  /**
+   * When what it reported stopped being true, where that is known: an app that stopped working and has since recovered
+   * (`NotificationView.ResolvedAt`; its notice is then `resolved`, titled "… stopped working, and has recovered").
+   */
+  resolvedAt?: string | null;
 }
 
 export interface NotificationFeed {

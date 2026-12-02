@@ -6,7 +6,7 @@ import { startRun } from "../mutations";
 import { gitBundle, gzip, tar } from "../archive";
 import { createIdea } from "./work";
 import { memberView, parseRole } from "./tree";
-import { creditsView, noticeAsNow } from "../views";
+import { appRecovered, creditsView, noticeAsNow } from "../views";
 import { charge, newId, node, organisation, orgOf, uuidFor, within, type DemoApp, type DemoNotification, type World } from "../world";
 
 /** `BreadthEndpoints.cs`: tokens, asking about an app, the dashboard, versions and export, roles, top-up requests, the overdraft, notifications, suggestions. */
@@ -132,7 +132,7 @@ function exportArchive(world: World, a: DemoApp, slug: string): Uint8Array {
       changes.push(`- ${v.message.split("\n")[0] ?? ""}`);
       return {
         message: v.message,
-        author: v.author.name ?? "The factory",
+        author: v.author.name ?? "Endgame",
         email: `${(v.author.name ?? "factory").toLowerCase().replace(/[^a-z0-9]+/g, ".")}@${orgOf(a.path)}.example`,
         at: Math.floor(Date.parse(v.at) / 1000),
         files: { "README.md": `# ${a.name}\n\nAn Endgame app, built on the app kit.\n\n## Changes\n\n${changes.join("\n")}\n` },
@@ -317,7 +317,10 @@ area("BreadthEndpoints", {
       world.changed.push("Versions", "App", "Tree");
       return ok({ version: { ...version, live: false }, published: false, madePrivate, publishError: BUILD_LOG_TAIL });
     }
-    if (a.status === "failed") Object.assign(a, { status: "running", health: "healthy", healthSummary: "Running again on the restored version.", running: a.runningSetting === "always-on" ? "always-on" : "awake" });
+    if (a.status === "failed") {
+      Object.assign(a, { status: "running", health: "healthy", healthSummary: "Running again on the restored version.", running: a.runningSetting === "always-on" ? "always-on" : "awake" });
+      appRecovered(world, a.id);
+    }
     a.version = version.commit;
     world.changed.push("Versions", "App", "Tree");
     return ok({ version, published: true, madePrivate, publishError: null });
@@ -332,7 +335,7 @@ area("BreadthEndpoints", {
     for (const v of world.versions[a.id] ?? []) v.live = v === newest;
     Object.assign(a, { status: "running", health: "healthy", healthSummary: "Running again: its newest version was built and restarted.", running: a.runningSetting === "always-on" ? "always-on" : "awake", version: newest.commit, pausedReason: a.pausedReason });
     if (a.running === "paused") a.running = "awake";
-    world.notifications = world.notifications.map((n) => (n.kind === "app.crashed" && n.subject?.id === a.id ? { ...n, read: true } : n));
+    appRecovered(world, a.id);
     world.changed.push("Versions", "App", "Tree");
     return ok({ version: newest, published: true, madePrivate: false, publishError: null });
   },

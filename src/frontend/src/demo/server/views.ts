@@ -463,12 +463,35 @@ export function namesOn(world: World, path: string): string[] {
  * comes back resolved and read, titled with what happened, and is not counted unread.
  */
 export function noticeAsNow(world: World, n: DemoNotification, viewer: DemoUser): NotificationItem {
-  const { organisation: _organisation, answered, approvalId: _approvalId, ...rest } = n;
+  const { organisation: _organisation, answered, approvalId: _approvalId, recoveredAt: _recoveredAt, ...rest } = n;
   void _organisation;
   void _approvalId;
+  void _recoveredAt;
+  const recovered = recovery(world, n);
+  if (recovered) return { ...rest, title: recovered.title, read: true, resolved: true, resolvedAt: recovered.at };
   const outcome = noticeOutcome(world, n, viewer);
-  if (outcome !== null) return { ...rest, title: outcome, read: true, resolved: true };
-  return { ...rest, read: n.read || answered === true, resolved: answered === true };
+  if (outcome !== null) return { ...rest, title: outcome, read: true, resolved: true, resolvedAt: null };
+  return { ...rest, read: n.read || answered === true, resolved: answered === true, resolvedAt: null };
+}
+
+/**
+ * `NotificationService.RecoveredAsync`: a crash notice whose app has recovered is settled, titled so, with when it recovered —
+ * recorded when the app reported itself running again, or unknown (null) for one whose app is simply running now
+ * (real-stack 7). An app that is down again leaves it open.
+ */
+function recovery(world: World, n: DemoNotification): { title: string; at: string | null } | null {
+  if (n.kind !== "app.crashed" || n.subject?.kind !== "app") return null;
+  const app = world.apps.find((a) => a.id === n.subject?.id);
+  const upNow = !!app && (app.status === "running" || app.status === "sleeping");
+  if (!n.recoveredAt && !upNow) return null;
+  return { title: `${app?.name ?? "The app"} stopped working, and has recovered`, at: n.recoveredAt ?? null };
+}
+
+/** `NotificationService.AppRecoveredAsync`: an app running again records the moment on each of its crash notices still open. */
+export function appRecovered(world: World, appId: string): void {
+  const at = new Date().toISOString();
+  world.notifications = world.notifications.map((n) => (n.kind === "app.crashed" && n.subject?.kind === "app" && n.subject.id === appId && !n.recoveredAt ? { ...n, recoveredAt: at } : n));
+  world.changed.push("Notifications");
 }
 
 function noticeOutcome(world: World, n: DemoNotification, viewer: DemoUser): string | null {

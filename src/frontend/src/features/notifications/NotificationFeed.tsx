@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from "react";
-import type { Tree } from "@/store/types";
 import { TAP } from "@/lib/touch";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -11,9 +10,8 @@ import { describeError, viewOf } from "@/lib/queryState";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useGetIdeaQuery, useGetNotificationsQuery, useMarkAllReadMutation, useMarkReadMutation } from "@/store/api";
-import { useActiveTree } from "@/lib/useActiveOrganisation";
 import type { NotificationItem } from "@/store/types";
-import { byDay, isRecovered, needsYouNow, notificationHref, notificationLines, noticeOrder, noticeTime, PHONE_PAGE, phoneShown, refusalTitle, settledLabel } from "./notificationModel";
+import { byDay, isRecovered, needsYouNow, notificationHref, notificationLines, noticeOrder, noticeTime, PHONE_PAGE, phoneShown, recoveredLine, refusalTitle, settledLabel } from "./notificationModel";
 import { NOTIFICATIONS_POLL_MS } from "./useUnread";
 
 /** The feed of what needs the person, newest first: each links to what it is about, and can be marked read. */
@@ -24,10 +22,7 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
   const [problem, setProblem] = useState<string | null>(null);
   // The feed opens on what is unread and the newest few, and shows older ones a page at a time.
   const [older, setOlder] = useState(0);
-  // Apps working again since they stopped: their notices no longer need anyone (real-stack 7).
-  const tree = useActiveTree().data;
-  const recovered = useMemo(() => healthyApps(tree), [tree]);
-  const ordered = useMemo(() => (view.kind === "loaded" ? noticeOrder(view.data.notifications, recovered) : []), [view, recovered]);
+  const ordered = useMemo(() => (view.kind === "loaded" ? noticeOrder(view.data.notifications) : []), [view]);
 
   const readAll = async () => {
     setProblem(null);
@@ -72,12 +67,12 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
             // small 3) — as flat rows under its header, never cards inside it (desktop 9).
             <ul aria-label="Notifications" className="-mx-1 flex flex-col divide-y border-y">
               {ordered.slice(0, limit).map((n) => (
-                <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} recovered={isRecovered(n, recovered)} compact />
+                <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} compact />
               ))}
             </ul>
           ) : (
-            <Feed items={ordered} recovered={recovered} older={older} onOlder={() => setOlder((n) => n + PHONE_PAGE)}>
-              {(n) => <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} recovered={isRecovered(n, recovered)} />}
+            <Feed items={ordered} older={older} onOlder={() => setOlder((n) => n + PHONE_PAGE)}>
+              {(n) => <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} />}
             </Feed>
           )}
         </>
@@ -90,10 +85,10 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
  * The whole feed, by day: every unread notice and the newest ten, at every size, then older ones ten
  * at a time — so thirty notices are never one 6,000-pixel column (real-stack 21).
  */
-function Feed({ items, recovered, older, onOlder, children }: { items: NotificationItem[]; recovered: ReadonlySet<string>; older: number; onOlder: () => void; children: (n: NotificationItem) => ReactNode }) {
+function Feed({ items, older, onOlder, children }: { items: NotificationItem[]; older: number; onOlder: () => void; children: (n: NotificationItem) => ReactNode }) {
   // What needs you now leads, as in the bell (desktop 8, small 3); the rest by day, newest first.
-  const now = items.filter((n) => needsYouNow(n, recovered));
-  const rest = items.filter((n) => !needsYouNow(n, recovered));
+  const now = items.filter((n) => needsYouNow(n));
+  const rest = items.filter((n) => !needsYouNow(n));
   const shown = phoneShown(rest, older);
   const hidden = rest.length - shown.length;
   const groups = [...(now.length > 0 ? [{ day: "Needs you", items: now }] : []), ...byDay(shown)];
@@ -122,7 +117,7 @@ function Feed({ items, recovered, older, onOlder, children }: { items: Notificat
  * neither. Its kind is one tag, the time sits in one place, and "Mark read" is a quiet action at the end
  * of the tag's line.
  */
-function Row({ organisation, item, onNavigate, recovered = false, compact = false }: { organisation: string; item: NotificationItem; onNavigate?: () => void; recovered?: boolean; compact?: boolean }) {
+function Row({ organisation, item, onNavigate, compact = false }: { organisation: string; item: NotificationItem; onNavigate?: () => void; compact?: boolean }) {
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
   const [markRead] = useMarkReadMutation();
   const [problem, setProblem] = useState<string | null>(null);
@@ -134,6 +129,9 @@ function Row({ organisation, item, onNavigate, recovered = false, compact = fals
   // An answered notice is settled: its title already says what happened, so it is never new and has nothing to mark (D40).
   const unread = !item.read && !item.resolved;
   const settled = settledLabel(item);
+  // An app that stopped and has recovered: the control plane settled it and says when (real-stack 7).
+  const recovered = isRecovered(item);
+  const back = recoveredLine(item);
   const read = async () => {
     setProblem(null);
     try {
@@ -179,7 +177,11 @@ function Row({ organisation, item, onNavigate, recovered = false, compact = fals
         >
           {lines.title}
         </Link>
-        {lines.line && <p className="col-span-2 row-start-2 mt-1 max-w-prose break-words text-sm text-ink-body page-wide:col-span-1">{lines.line}</p>}
+        {(lines.line || back) && (
+          <p className="col-span-2 row-start-2 mt-1 max-w-prose break-words text-sm text-ink-body page-wide:col-span-1">
+            {back ? (lines.line ? `${back}. ${lines.line}` : `${back}.`) : lines.line}
+          </p>
+        )}
         {technical && (
           <span className="col-span-2 row-start-3 mt-1 flex min-w-0 flex-col gap-0.5 page-wide:col-span-1">
             <code className="font-mono text-xs text-ink-muted">{item.kind}</code>
@@ -191,7 +193,7 @@ function Row({ organisation, item, onNavigate, recovered = false, compact = fals
             {/* What kind of notice it is, in one tone on every row (desktop 45); an urgent one still open says so in a tag of its own. */}
             <Badge tone={refused ? "bad" : "neutral"}>{lines.kind}</Badge>
             {recovered ? <Badge tone="good">Working again</Badge> : needsYouNow(item) && <Badge tone="warn">Needs you</Badge>}
-            {item.resolved && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
+            {item.resolved && !recovered && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
             {/* Narrower than a wide row, the time is on this line, after the tags: a column of its own beside the title squeezed
                 the title to five lines at 320 (console-small 36). */}
             {!compact && (
@@ -247,11 +249,4 @@ export function BellIcon({ unread }: { unread: number | null }) {
       )}
     </span>
   );
-}
-
-/** The apps the tree shows healthy now: a notice that one stopped no longer needs anyone. */
-function healthyApps(tree: Tree | undefined): ReadonlySet<string> {
-  const ids = new Set<string>();
-  for (const d of tree?.divisions ?? []) for (const p of d.projects) for (const a of p.apps) if (a.health === "healthy") ids.add(a.id);
-  return ids;
 }
