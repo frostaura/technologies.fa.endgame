@@ -461,8 +461,18 @@ describe("after the real-stack walk", () => {
   });
 
   // D37 + D79: "The app itself" says one thing at a time, and a refused delete is a plain sentence.
+  it("offers Delete only when the app can be deleted, and says why not otherwise (console-small 15)", async () => {
+    stub();
+    renderWithStore(<AppView appId="a1" />);
+    const del = await screen.findByRole("button", { name: /^Delete Ledger/ });
+    expect((del as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Only an empty app can be deleted, and Ledger web holds its published versions/)).toBeTruthy();
+  });
+
   it("replaces the rename note with the delete refusal, worded plainly", async () => {
+    // A draft that holds nothing the page can see is offered Delete; the control plane may still refuse it.
     stub({
+      "GET /api/apps/a1": json({ ...APP, version: null, publishedAt: null, notBuilt: null, status: "draft", cost: { ...APP.cost, monthCredits: 0 } }),
       "PATCH /api/apps/a1": json({ id: "a1", level: "app", slug: "web", name: "Ledger site", path: APP.scope, status: "active", createdAt: "t" }),
       "DELETE /api/apps/a1": problem(409, `'${APP.scope}' still has children, work or credit history attached. Archive it instead (status: archived).`),
     });

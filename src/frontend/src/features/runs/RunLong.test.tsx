@@ -55,7 +55,7 @@ describe("a long run", () => {
     expect(cut).not.toMatch(/\s…$/);
     expect(fullRequest(LONG.run.title, LONG.events)).toContain("Any signed-in member can also add a new outing to the schedule.");
     expect(curlyQuotes("'Keep the books' still failed")).toBe("“Keep the books” still failed");
-    expect(curlyQuotes("the club's books")).toBe("the club's books");
+    expect(curlyQuotes("the club's books")).toBe("the club’s books");
   });
 
   it("never shows a status the run does not have while its log is still arriving", async () => {

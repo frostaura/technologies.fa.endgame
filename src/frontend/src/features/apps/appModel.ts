@@ -171,3 +171,34 @@ export function niceStep(range: number, steps = 5): number {
   const unit = rough / power;
   return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * power;
 }
+
+/**
+ * What keeps an app from being deleted, in words for "Only an empty app can be deleted, and {name} holds …" — or null when it
+ * holds nothing. Only an app with no work, no published version and no spending can be deleted (the control plane's rule), so
+ * Delete is offered only then, never confirmed and then refused (console-small 15).
+ */
+export function appHolds(app: Pick<AppDetail, "version" | "publishedAt" | "notBuilt" | "cost" | "status">): string | null {
+  if (app.version !== null || app.publishedAt !== null) return "its published versions";
+  if (app.status === "building") return "the work building it";
+  if (app.notBuilt) return "the work that tried to build it";
+  if (app.cost.monthCredits > 0) return "this month’s spending";
+  return null;
+}
+
+/** A size in megabytes as a person reads it: "448 MB", "2 GB". */
+function size(mb: number): string {
+  return mb < 1024 ? `${formatNumber(mb)} MB` : `${formatNumber(mb / 1024)} GB`;
+}
+
+/**
+ * What the running estimate was measured on, said once under the choices (real-stack 2): the window it names is the one the
+ * hours cover — 168 hours is "the 7 days measured so far", never "the last 14 days" — and the figures come from the
+ * measurement itself, so the sentence and the hours never disagree. With nothing measured, the control plane's own words.
+ */
+export function measurementLine(cost: Pick<AppDetail["runningCost"], "state" | "windowDays" | "measuredHours" | "basis" | "measured">): string {
+  const m = cost.measured;
+  if (cost.state !== "estimated" || !m) return cost.state === "estimated" ? cost.basis : `Not enough history yet. ${cost.basis}`;
+  const days = Math.max(1, Math.round(cost.measuredHours / 24));
+  const window = days >= cost.windowDays ? `the last ${formatNumber(cost.windowDays)} days` : `the ${days === 1 ? "day" : `${formatNumber(days)} days`} measured so far`;
+  return `Measured over ${window}: awake ${formatNumber(m.awakeHours)} of ${formatNumber(cost.measuredHours)} hours, using ${size(m.memoryMb)} while awake, ${size(m.storageMb)} stored and about ${formatNumber(m.requestsPerMonth)} requests a month.`;
+}

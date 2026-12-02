@@ -1,7 +1,7 @@
 import { paths } from "@/lib/router";
 import { plainDetail } from "@/lib/plain";
 import type { NotificationItem } from "@/store/types";
-import { meaningfulLine } from "../home/needsYouModel";
+import { apostrophes, meaningfulLine } from "../home/needsYouModel";
 
 /** Where a notification takes the person: to what needs them. */
 export function notificationHref(n: NotificationItem): string {
@@ -89,6 +89,10 @@ function withoutRunKind(text: string): string {
  * so a title never mixes "straight" and “curly” marks.
  */
 export function curlyQuotes(text: string): string {
+  return apostrophes(curlyPairs(text));
+}
+
+function curlyPairs(text: string): string {
   let out = "";
   // How many double quotations are open; a straight mark inside one is a single quotation.
   let depth = 0;
@@ -226,4 +230,33 @@ export function noticeTime(iso: string, now: Date = new Date()): string {
   // (desktop 35). The bell's popover, which has no day headings, says how long ago.
   void now;
   return at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * Whether a notice still needs the person now: urgent, unread and unanswered, and — for an app that stopped — the app not
+ * working again since (real-stack 7). The one test the "Needs you" tag, the bell's popover and the page all go by.
+ */
+export function needsYouNow(n: Pick<NotificationItem, "kind" | "severity" | "resolved" | "subject" | "read">, recovered: ReadonlySet<string> = new Set()): boolean {
+  if (n.resolved || n.read || n.severity !== "urgent") return false;
+  return !(n.kind === "app.crashed" && n.subject?.kind === "app" && recovered.has(n.subject.id));
+}
+
+/** An app that stopped and works again: its notice says so, rather than "Needs you" beside a healthy app (real-stack 7). */
+export function isRecovered(n: Pick<NotificationItem, "kind" | "resolved" | "subject">, recovered: ReadonlySet<string>): boolean {
+  return !n.resolved && n.kind === "app.crashed" && n.subject?.kind === "app" && recovered.has(n.subject.id);
+}
+
+/**
+ * The one order of notices, in the bell's popover and on the page alike (desktop 8, small 3): what needs you now first, then
+ * the rest, each newest first.
+ */
+export function noticeOrder<T extends Pick<NotificationItem, "kind" | "severity" | "resolved" | "subject" | "read" | "createdAt">>(items: readonly T[], recovered: ReadonlySet<string> = new Set()): T[] {
+  const newest = (a: T, b: T) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  const now = items.filter((n) => needsYouNow(n, recovered)).sort(newest);
+  return [...now, ...items.filter((n) => !needsYouNow(n, recovered)).sort(newest)];
+}
+
+/** A verdict research refused over a red line: worded and tagged as the refusal it is, never "A verdict is waiting" (desktop 8). */
+export function refusalTitle(title: string): string {
+  return `Refused over a red line: ${title.replace(/^A verdict is waiting: /, "")}`;
 }

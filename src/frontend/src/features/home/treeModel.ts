@@ -1,7 +1,7 @@
 import type { BadgeTone } from "@/components/ui/badge";
 import type { IconName } from "@/components/iconNames";
 import { capitalise, formatNumber, plural } from "@/lib/format";
-import type { AppAccess, AppHealth, AppRunning, ProjectStage, Tree, TreeApp, Worker } from "@/store/types";
+import type { AppAccess, AppHealth, AppRunning, EmployeeDetail, ProjectStage, Tree, TreeApp, Worker } from "@/store/types";
 import type { Selection } from "@/store/uiSlice";
 
 export interface Chip {
@@ -115,6 +115,8 @@ export interface OrgCounts {
   divisions: number;
   projects: number;
   apps: number;
+  /** Of the apps, those never built: counted, and said so (real-stack 4). */
+  notBuilt?: number;
   employees: number;
 }
 
@@ -125,6 +127,7 @@ export function countTree(tree: Tree): OrgCounts {
   add(tree.organisation?.workers ?? []);
   let projects = 0;
   let apps = 0;
+  let notBuilt = 0;
   for (const d of tree.divisions) {
     add(d.workers);
     for (const p of d.projects) {
@@ -132,11 +135,12 @@ export function countTree(tree: Tree): OrgCounts {
       add(p.workers);
       for (const a of p.apps) {
         apps += 1;
+        if (a.notBuilt) notBuilt += 1;
         add(a.workers);
       }
     }
   }
-  return { divisions: tree.divisions.length, projects, apps, employees: employees.size };
+  return { divisions: tree.divisions.length, projects, apps, notBuilt, employees: employees.size };
 }
 
 export function findApp(tree: Tree | undefined, appId: string): { app: TreeApp; trail: { label: string; scope: string }[] } | null {
@@ -255,7 +259,8 @@ export function orgFigures(counts: OrgCounts, monthCredits: number): { value: st
   return [
     { value: formatNumber(counts.divisions), label: counts.divisions === 1 ? "division" : "divisions" },
     { value: formatNumber(counts.projects), label: counts.projects === 1 ? "project" : "projects" },
-    { value: formatNumber(counts.apps), label: counts.apps === 1 ? "app" : "apps" },
+    // An app never built is counted with the rest, and said so, so "6 apps" never sits beside a chart of 5 running (real-stack 4).
+    { value: formatNumber(counts.apps), label: counts.apps === 1 ? "app" : "apps", ...(counts.notBuilt ? { caption: `${formatNumber(counts.notBuilt)} not built yet` } : {}) },
     { value: formatNumber(counts.employees), label: counts.employees === 1 ? "employee" : "employees" },
     monthFigure(monthCredits),
   ];
@@ -352,4 +357,27 @@ export function scopeSummary(tree: Tree, selection: Selection | null): ScopeSumm
     return { kind: `Division in ${org.name}`, name: d.name, line: null, figures: [count(d.projects.length, "project", "projects"), count(apps, "app", "apps"), count(people, "employee", "employees"), month(d.spend.monthCredits)] };
   }
   return { kind: "Organisation", name: org.name, line: null, figures: orgFigures(countTree(tree), org.spend.monthCredits) };
+}
+
+/**
+ * The tree as the chart shows it below the top (desktop 2, real-stack 13): the division chosen, or the project chosen inside its
+ * division (an app or an employee: the place they belong to), never the whole organisation beside a card about one place.
+ */
+export function scopedTree(tree: Tree, selection: Selection): Tree {
+  const [, divSlug, projSlug] = selection.scope.split("/");
+  if (!divSlug) return tree;
+  const d = tree.divisions.find((x) => x.slug === divSlug);
+  if (!d) return tree;
+  const projects = projSlug ? d.projects.filter((x) => x.slug === projSlug) : d.projects;
+  return { ...tree, divisions: [{ ...d, projects: projects.length > 0 ? projects : d.projects }] };
+}
+
+/** A chosen employee's own figures, from their record: what they cost this month, the work they led, and what they remember. */
+export function employeeFigures(detail: EmployeeDetail): { value: string; label: string; caption?: string }[] {
+  const { trackRecord: t, employee: e } = detail;
+  return [
+    { value: formatNumber(t.cost.ownMonthCredits ?? t.cost.monthCredits), label: "spent this month" },
+    { value: formatNumber(t.runs.finished), label: t.runs.finished === 1 ? "piece of work led" : "pieces of work led" },
+    { value: formatNumber(e.memoryEntries), label: e.memoryEntries === 1 ? "memory note" : "memory notes" },
+  ];
 }

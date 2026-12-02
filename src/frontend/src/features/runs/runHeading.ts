@@ -1,3 +1,4 @@
+import { apostrophes } from "../home/needsYouModel";
 import type { Run, RunEvent } from "@/store/types";
 import { str } from "./runModel";
 
@@ -47,7 +48,7 @@ export function fullRequest(title: string, events: readonly RunEvent[]): string 
 
 /** A quoted phrase in straight quotes ('like this', "like this") set in typographic quotes (“like this”). */
 export function curlyQuotes(text: string): string {
-  return text.replace(/(^|[\s(])'([^'\n]+)'(?=$|[\s.,:;!?)…])/g, "$1“$2”").replace(/(^|[\s(])"([^"\n]+)"(?=$|[\s.,:;!?)…])/g, "$1“$2”");
+  return apostrophes(text.replace(/(^|[\s(])'([^'\n]+)'(?=$|[\s.,:;!?)…])/g, "$1“$2”").replace(/(^|[\s(])"([^"\n]+)"(?=$|[\s.,:;!?)…])/g, "$1“$2”"));
 }
 
 /** What the work is, said beside its status when its name does not already say it. */

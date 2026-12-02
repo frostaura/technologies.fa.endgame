@@ -30,7 +30,7 @@ import { AppShell, type Crumb } from "../shell/AppShell";
 import { appHealthChip, namesFor } from "../home/treeModel";
 import { ItIsYours, TechnicalDetails, WhatItUses } from "./AppAside";
 import { AppItself, AppSpending, IdleMinutes, RebuildAndRestart } from "./AppManage";
-import { capNote, notOpenable, visitsNote } from "./appModel";
+import { capNote, measurementLine, notOpenable, visitsNote } from "./appModel";
 import { TITLE, SECTION } from "@/components/ui/page";
 import { AskPanel, Dashboard } from "./AskPanel";
 import { useCardNote } from "@/components/cardNote";
@@ -217,6 +217,9 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
         <header className={cn("flex min-w-0 flex-col gap-2 max-sm:-order-4 page-medium:flex-1", RISE)}>
           <h1 className={cn(TITLE, "break-words")}>{app.name}</h1>
           <AppAddress addresses={app.addresses} />
+          {/* Why its visitors cannot use it, under the title where it is read with the name, never a right-aligned paragraph
+              under the button (desktop 20). */}
+          <OpenNote app={app} />
         </header>
         <OpenTheApp app={app} />
       </div>
@@ -401,18 +404,20 @@ function shortAddress(url: string): string {
  * letters together, and a break opportunity follows each slash.
  */
 function Breakable({ url }: { url: string }) {
+  // One line at every width, cut in the middle when it must (desktop 20, small 16): the host and the places between give way to
+  // an ellipsis, and the app's own last two parts stay whole beside the copy button. The whole address is the tooltip.
   const parts = shortAddress(url).split("/");
+  const tail = Math.max(0, parts.length - 2);
+  const part = (p: string, i: number) => (
+    <span key={i} className="whitespace-nowrap">
+      {p}
+      {i < parts.length - 1 ? "/" : ""}
+    </span>
+  );
   return (
-    <span className="min-w-0 break-normal">
-      {parts.map((part, i) => (
-        <span key={i}>
-          <span className="whitespace-nowrap">
-            {part}
-            {i < parts.length - 1 ? "/" : ""}
-          </span>
-          {i < parts.length - 1 && <wbr />}
-        </span>
-      ))}
+    <span title={shortAddress(url)} className="flex min-w-0">
+      <span className="min-w-0 truncate">{parts.slice(0, tail).map((p, i) => part(p, i))}</span>
+      <span className="shrink-0">{parts.slice(tail).map((p, i) => part(p, tail + i))}</span>
     </span>
   );
 }
@@ -487,20 +492,24 @@ function AppAddress({ addresses }: { addresses: AppDetail["addresses"] }) {
 function OpenTheApp({ app }: { app: AppDetail }) {
   const why = notOpenable(app);
   return (
-    <div data-open-app="" className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:-order-2 page-medium:max-w-sm page-medium:shrink-0 page-medium:flex-col page-medium:items-end">
+    <div data-open-app="" className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:-order-2 page-medium:shrink-0 page-medium:flex-col page-medium:items-end">
       <a href={app.addresses.subdomain ?? app.addresses.path} target="_blank" rel="noreferrer noopener" className={cn(buttonVariants({ variant: why ? "secondary" : "primary" }), "max-sm:w-full")}>
         Open the app
       </a>
       {/* A phone or a tablet: the button that opens this app's conversation, beside "Open the app" (under it on a phone), the
           page's two ways in kept together rather than a lone bar between the figures and the sections (console-small 21). */}
       <TalkLauncher className="sm:w-auto max-sm:order-last" />
-      {why && (
-        <p data-testid="open-note" className="max-w-prose text-sm text-ink-muted page-medium:text-right">
-          {why}
-        </p>
-      )}
     </div>
   );
+}
+
+function OpenNote({ app }: { app: AppDetail }) {
+  const why = notOpenable(app);
+  return why ? (
+    <p data-testid="open-note" className="max-w-prose text-sm text-ink-muted">
+      {why}
+    </p>
+  ) : null;
 }
 
 /** Held by money: the control plane's pause, or an app paused and not down. */
@@ -835,8 +844,9 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
   const cost = app.runningCost;
   const monthly = (choice: AppDetail["runningCost"]["sleep"]) => (choice ? `About ${formatCredits(choice.credits)} a month.` : "Not enough history yet to say what it costs a month.");
   const options: { value: AppDetail["settings"]["running"]; title: string; text: string; basis: string | null }[] = [
-    { value: "sleep", title: "Sleeps when unused", text: `Cheapest. The first visitor waits a few seconds. ${monthly(cost.sleep)}`, basis: cost.sleep?.basis ?? null },
-    { value: "always-on", title: "Always on", text: `Instant for everyone. ${monthly(cost.alwaysOn)}`, basis: cost.alwaysOn?.basis ?? null },
+    // Each choice says its figure; what both were measured on is said once, under them (real-stack 2).
+    { value: "sleep", title: "Sleeps when unused", text: `Cheapest. The first visitor waits a few seconds. ${monthly(cost.sleep)}`, basis: cost.sleep ? `Awake about ${formatNumber(cost.sleep.awakeHoursPerMonth)} hours a month, as it has been.` : null },
+    { value: "always-on", title: "Always on", text: `Instant for everyone. ${monthly(cost.alwaysOn)}`, basis: cost.alwaysOn ? `Awake all ${formatNumber(cost.alwaysOn.awakeHoursPerMonth)} hours of a month.` : null },
   ];
   const access: { value: AppAccess; text: string }[] = [
     { value: "private", text: `Private: only people in ${orgName}` },
@@ -865,7 +875,7 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
           </Choice>
         ))}
         <p data-state={cost.state} className="text-sm text-ink-muted">
-          {cost.state === "estimated" ? cost.basis : `Not enough history yet. ${cost.basis}`} {cost.prices}
+          {measurementLine(cost)} {cost.prices}
         </p>
         {shown.running === "sleep" && <IdleMinutes app={app} canChange={canRun} />}
         {!canRun && <p className="text-sm text-ink-muted">A Builder or above changes how it runs.</p>}

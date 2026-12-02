@@ -18,7 +18,7 @@ import type { AppDetail, CascadeValue, RestoreResult } from "@/store/types";
 import { parseCredits } from "../credits/creditsModel";
 import { ArchiveNode, DeleteNode, Outcome, RenameNode } from "../tree/NodeControls";
 import { isArchived } from "../tree/treeManage";
-import { ALLOWANCE_KEY, CAP_KEY, numberOf as number } from "./appModel";
+import { ALLOWANCE_KEY, appHolds, CAP_KEY, numberOf as number } from "./appModel";
 import { useCardNote } from "@/components/cardNote";
 
 type Said = { ok: boolean; text: string };
@@ -275,7 +275,7 @@ export function AppItself({ app, canChange, isAdmin }: { app: AppDetail; canChan
       {(canChange || isAdmin) && (
         <div className="flex min-w-0 flex-wrap items-start gap-2">
           {canChange && <ArchiveNode level="app" id={app.id} name={app.name} archived={archived} published={app.version !== null || app.publishedAt !== null} tree={tree} />}
-          {isAdmin && <DeleteNode level="app" id={app.id} name={app.name} tree={tree} onDeleted={() => navigate(entered ? paths.homeOf(entered) : paths.home())} />}
+          {isAdmin && <DeleteNode level="app" id={app.id} name={app.name} tree={tree} holds={appHolds(app)} onDeleted={() => navigate(entered ? paths.homeOf(entered) : paths.home())} />}
         </div>
       )}
       <Link href={paths.manage(app.scope, entered)} className={cn(LINK_ALONE, "self-start text-sm")}>

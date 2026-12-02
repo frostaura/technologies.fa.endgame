@@ -3,7 +3,7 @@ import { Failed, Loading, Skeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader, SECTION, SIDE_TITLE, Updated } from "@/components/ui/page";
-import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
+import { Stat, StatRow } from "@/components/ui/stat";
 import { formatNumber } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -71,10 +71,13 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
         {/* Two figures side by side at every width, and when it was asked as a line under them — never a clock set as the page's
             biggest figure (small 47); red only for parts really not answering, never a red "0" (desktop 34). */}
         <div className="flex flex-col gap-3">
-          <StatRow cols={2} className="max-w-xl">
-            <Stat plain label="Parts answering" value={total === 0 ? NO_VALUE : `${formatNumber(answering)} of ${formatNumber(total)}`} tone={total === 0 ? "muted" : "ink"} />
-            <Stat plain label="Not answering" value={total === 0 ? NO_VALUE : formatNumber(total - answering)} tone={total === 0 ? "muted" : total - answering > 0 ? "bad" : "ink"} />
-          </StatRow>
+          {/* With nothing listed there is nothing to count: no pair of dashes that reads as a page not finished (small 32). */}
+          {total > 0 && (
+            <StatRow cols={2} className="max-w-xl">
+              <Stat plain label="Parts answering" value={`${formatNumber(answering)} of ${formatNumber(total)}`} />
+              <Stat plain label="Not answering" value={formatNumber(total - answering)} tone={total - answering > 0 ? "bad" : "ink"} />
+            </StatRow>
+          )}
           <Updated at={status.checkedAt} verb="Checked" className="text-sm text-ink-muted" />
         </div>
       </section>
@@ -87,7 +90,8 @@ function PlainAnswer({ status, stale }: { status: SystemStatus; stale: boolean }
           </h2>
           <ul aria-label="Parts" className="grid grid-cols-1 gap-x-8 page-medium:grid-cols-2 page-wide:grid-cols-4">
             {unhealthyFirst(status.services).map((s) => (
-              <li key={s.key} data-part={s.key} className="flex min-w-0 items-center justify-between gap-3 border-t py-3">
+              // Four across, a part's tag sits under its words, so a label never wraps to three lines beside it (desktop 41).
+              <li key={s.key} data-part={s.key} className="flex min-w-0 items-center justify-between gap-3 border-t py-3 page-wide:flex-col page-wide:items-start page-wide:justify-start page-wide:gap-2">
                 <span className="min-w-0 text-ink-body">{plainPart(s.key)}</span>
                 <Badge tone={s.state === "healthy" ? "good" : "bad"} className="shrink-0">
                   {s.state === "healthy" ? "Working" : "Not answering"}

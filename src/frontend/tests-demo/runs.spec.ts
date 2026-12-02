@@ -35,7 +35,7 @@ for (const width of [375, 768, 1024, 1512, 1920, 2560]) {
     const problems = await open(page, "run-long", width, width < 640 ? 812 : 900);
     await noSideways(page);
     const h1 = page.getByRole("heading", { level: 1 });
-    await expect(h1).toHaveText("Build: A sign-up sheet for the rowing club's Saturday outings");
+    await expect(h1).toHaveText("Build: A sign-up sheet for the rowing club’s Saturday outings");
     // Two lines at most, never three.
     const lines = await h1.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
     expect(lines).toBeLessThanOrEqual(width < 640 ? 3 : 2);
@@ -254,7 +254,8 @@ test("a build waiting on its plan at 2560: the question and its answer side by s
   const card = page.getByTestId("approval-card");
   const words = await card.getByText("Accept this plan?").boundingBox();
   const approve = await card.getByRole("button", { name: "Approve" }).boundingBox();
-  expect(words && approve && approve.x > words.x + 400, "Approve stands beside the question, not under it").toBe(true);
+  // The card heads the sticky column beside the steps (desktop 25): the answer still stands beside the question.
+  expect(words && approve && approve.x >= words.x + words.width, "Approve stands beside the question, not under it").toBe(true);
   // The run's tag and the card's say one thing in one tone (small 18).
   const tones = await page.locator("main").getByText(/^(Waiting for you|Needs you)$/).evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e.closest("[class*='bg-']") ?? e).backgroundColor))]);
   expect(tones).toHaveLength(1);
@@ -300,7 +301,8 @@ test("a plan's decline that stops the work is asked twice, then the plan no long
 test("a build that failed part-way scores no saving against its estimate (console-small 32)", async ({ page }) => {
   await open(page, "build-failed", 1512);
   const cost = page.getByRole("region", { name: "Cost" });
-  await expect(cost.getByText(/Stopped at .* of 90/)).toBeVisible();
+  await expect(cost.getByText("Stopped early")).toBeVisible();
+  await expect(cost.getByText(/At .* of 90/)).toBeVisible();
   await expect(cost.getByText(/% under/)).toHaveCount(0);
 });
 
@@ -364,3 +366,26 @@ test("at 2560 a step's words take the row's width up to its cost column (desktop
   // No step's words are held to a reading measure: their box runs to the cost column (the row less its mark and two figure columns).
   for (const x of r) expect(x.cap, "a step's words stop short of the row").toBeGreaterThan(x.row - 2 * 16 - 32 - 12 * 3 - 104 - 84 - 40);
 });
+
+// Round eight. A waiting run keeps its decision in view where the page has a sticky column (desktop 25), and a long run's trail
+// is cut by the room the row has, never at a fixed length while the header has room to spare (desktop 24).
+for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
+  test(`at ${width} the decision a run waits on stays in view as the steps scroll (desktop 25)`, async ({ page }) => {
+    await open(page, "build-waiting-on-plan", width, height);
+    const decision = page.getByRole("region", { name: "Waiting for your approval" });
+    await expect(decision).toBeVisible();
+    await page.mouse.wheel(0, 1200);
+    await page.waitForTimeout(300);
+    const box = await decision.boundingBox();
+    expect(box && box.y >= 0 && box.y + 40 <= height, "the decision scrolled away").toBe(true);
+    await expect(decision.getByRole("button", { name: /Approve|Agree|Accept/ }).first()).toBeInViewport();
+  });
+
+  test(`at ${width} a run's trail says its whole name when the header has the room (desktop 24)`, async ({ page }) => {
+    await open(page, "run-long", width, height);
+    const last = page.getByRole("navigation", { name: "Where you are" }).locator("[aria-current='page']");
+    const r = await last.evaluate((el) => ({ text: el.textContent ?? "", sw: el.scrollWidth, cw: el.clientWidth }));
+    expect(r.text.endsWith("…"), `the trail is cut at a fixed length: ${r.text}`).toBe(false);
+    expect(r.sw, "the trail's name is cut").toBeLessThanOrEqual(r.cw + 1);
+  });
+}

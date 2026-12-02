@@ -379,8 +379,8 @@ for (const [width, height] of [
 
 // Round six: the banner, the bell, the notifications and the System page. Round seven: the banner's figures are one compact
 // group by the name, not spread a screen apart (desktop 4), and its month figure says it is spending (desktop 3).
-for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
-  test(`at ${width} the banner's figures are one even, compact group labelled as what they are (desktop 3, 4)`, async ({ page }) => {
+for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 1300]] as const) {
+  test(`at ${width} the banner's figures are one even, compact group labelled as what they are, under its header row (desktop 1, 3, 4)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, "default");
     const figures = await page.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => ({ left: b.left, right: b.right })));
@@ -390,10 +390,19 @@ for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
     expect(Math.max(...gaps), "the figures float far apart").toBeLessThan(200);
     const band = page.locator("[data-org-figures]");
     await expect(band.getByText("Spent this month")).toBeVisible();
+    // "New idea" is the card's header row's, at its right: above the figures, never a row of its own or adrift (desktop 1).
+    const button = await page.locator("[data-new-idea]").boundingBox();
+    const card = await page.getByRole("region", { name: "Organisation", exact: true }).boundingBox();
+    const name = await page.getByRole("heading", { level: 1 }).boundingBox();
+    expect(button && name && button.y < name.y + name.height, "New idea is not on the name's row").toBe(true);
+    expect(button && card && card.x + card.width - (button.x + button.width), "New idea is not at the card's right").toBeLessThan(48);
+    const row = await band.boundingBox();
+    expect(button && row && button.y + button.height <= row.y + 1, "New idea sits beside or under the figures").toBe(true);
     await expect(band.getByText("Credits", { exact: true })).toHaveCount(0);
   });
 
   test(`at ${width} the chart's columns end together and its projects are never stretched (desktop 1, 2, real-stack 20)`, async ({ page }) => {
+    test.skip(width < 1920, "the chart's balance is held where it has the room");
     await page.setViewportSize({ width, height });
     await open(page, "default", "/");
     const chart = page.getByRole("region", { name: "Organisation chart" });
@@ -417,6 +426,8 @@ for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
         return { tops, stretched };
       });
       expect(new Set(r.tops).size, "first project cards start at different heights").toBeLessThanOrEqual(1);
+      // Never more columns than projects: a lone project spans its division rather than leaving half of it empty (desktop 4).
+      expect(Number(await grid.getAttribute("data-project-columns")), "a division leaves an empty column beside its projects").toBeLessThanOrEqual(await grid.locator("article").count());
       expect(r.stretched, "a project card is stretched past its content").toBe(0);
     }
   });
@@ -450,6 +461,24 @@ test("at 1920 a notice's title runs its row's width, not a reading measure cut w
   await open(page, "default", "/notifications");
   const title = page.locator("li[data-notification]").filter({ hasText: "Allergen labels" }).getByRole("link").first();
   await expect(title).toHaveText(/use-by\.$/);
+});
+
+test("at 2560 a notice's time and action end at its card's edge, and every title has one gap before its line (desktop 7, 10)", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await open(page, "default", "/notifications");
+  const rows = page.locator("main li[data-notification]");
+  const r = await rows.evaluateAll((els) =>
+    els.map((li) => {
+      const card = li.getBoundingClientRect();
+      const times = [...li.querySelectorAll("time")].filter((t) => (t as HTMLElement).offsetParent);
+      const title = li.querySelector("a")?.getBoundingClientRect();
+      const line = li.querySelector("p")?.getBoundingClientRect();
+      return { gap: card.right - Math.max(...times.map((t) => t.getBoundingClientRect().right)), titleToLine: title && line ? Math.round(line.top - title.bottom) : null };
+    }),
+  );
+  for (const x of r) expect(x.gap, "the row's time stops short of its card").toBeLessThan(160);
+  const gaps = new Set(r.map((x) => x.titleToLine).filter((g): g is number => g !== null));
+  expect(Math.max(...gaps) - Math.min(...gaps), "titles sit at different distances from their lines").toBeLessThanOrEqual(2);
 });
 
 test("at 320 a notice's time is on its tags' line, so its title keeps the width (console-small 36)", async ({ page }) => {

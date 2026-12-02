@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, CircleAlert } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { Fold } from "@/components/Fold";
+import { Disclosure, Fold } from "@/components/Fold";
 import { useViewport } from "@/lib/useViewport";
 import { useActiveOrganisation } from "@/lib/useActiveOrganisation";
 import { Icon } from "@/components/Icon";
@@ -14,7 +14,7 @@ import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { SECTION, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LINK } from "@/components/ui/layout";
-import { capitalise, formatCredits, formatDate, headlineCredits, formatNumber, formatTime, plural, share } from "@/lib/format";
+import { capitalise, formatCredits, formatDate, headlineCredits, formatNumber, formatTime, plural, roundShown, share } from "@/lib/format";
 import { ESTIMATE_FLOOR, spentAgainst } from "@/lib/estimates";
 import { addShown, partTotals } from "./partTotals";
 import { RISE } from "@/lib/motion";
@@ -30,11 +30,11 @@ import type { Run, RunEvent, RunStatus } from "@/store/types";
 import type { StreamStatus } from "@/store/runsSlice";
 import { AppShell } from "../shell/AppShell";
 import { usePageConversation } from "../conversation/pageConversation";
-import { deriveRun, scoredWords, EXPIRED, isStartDeclined, isTerminal, lastSeq, planItemLabel, type DerivedApproval, type DerivedPlan, type DerivedRun, type DerivedTask, type Mode, type PlanItem, type StepTone } from "./runModel";
+import { deriveRun, onePageScored, scoredWords, EXPIRED, isStartDeclined, isTerminal, lastSeq, planItemLabel, type DerivedApproval, type DerivedPlan, type DerivedRun, type DerivedTask, type Mode, type PlanItem, type StepTone } from "./runModel";
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
-import { conversationDeclined, planState, stoppedAfterParts } from "./runEnd";
+import { askDeclinedEnd, firstAt, planState, stoppedAfterParts } from "./runEnd";
 import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
@@ -114,7 +114,9 @@ export function RunView({ runId }: { runId: string }) {
   const name = view.kind === "loaded" ? shortRunName(view.data.title) : "Work";
   // The trail runs through the division and project the work is in (desktop 19): the shell builds it from the work's scope
   // (organisation / division / project), and the page adds only its own tail.
-  const crumbs: { label: string; href?: string }[] = [{ label: name }];
+  // The trail's last step is the page's whole name, cut by the room the row has rather than at a fixed length (desktop 24); the
+  // run's whole title is its tooltip.
+  const crumbs: { label: string; short?: string; href?: string }[] = [view.kind === "loaded" ? { label: view.data.title, short: curlyQuotes(name) } : { label: name }];
   const scope = view.kind === "loaded" ? view.data.scope : (org?.slug ?? null);
   // The conversation at the level the work belongs to (its app, project or division), docked beside it (ARCH-012).
   const talk = usePageConversation(view.kind === "loaded" && view.data.scope ? { scope: view.data.scope } : null);
@@ -188,7 +190,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const budgetStopped = terminal && status !== "finished" && !!run.budgetExhausted;
   // A conversation whose every ask was declined did not do what it was asked: its reply says so, and a green "Finished"
   // beside "…was not done" contradicted it (real-stack 4). It reads as the owner's own decision, never as a failure.
-  const askDeclined = run.kind === "conversation" && status === "finished" && conversationDeclined(derived.approvals);
+  const askDeclined = status === "finished" && askDeclinedEnd(run.kind, derived.approvals);
   const badge = declined ? DECLINED : planDeclined || askDeclined ? PLAN_DECLINED : budgetStopped ? BUDGET_STOPPED : STATUS[status];
   const kind = kindWord(run);
   const live = log.stream === "open" && (status === "running" || status === "queued");
@@ -201,6 +203,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // cost (spentCredits); the run's figure stands in until the log has caught up.
   const spent = log.events.length > 0 && caughtUp ? derived.settledCredits : run.spentCredits;
   const request = useMemo(() => fullRequest(run.title, log.events), [run.title, log.events]);
+  // When it started is its first step's time when that came first: a page never shows a step before the work began (real-stack 8).
+  const startedAt = firstAt(run.startedAt, log.events);
 
   const act = async (action: "pause" | "resume" | "cancel") => {
     setControlError(null);
@@ -247,7 +251,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         busy={controlState.isLoading}
         onConfirm={() => void act("cancel")}
         onCancel={() => setConfirmCancel(false)}
-        className="max-sm:-order-1"
+        className="order-3 max-sm:-order-1 page-medium:order-none"
       />
     ) : null;
 
@@ -290,15 +294,19 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         {stopped && <StoppedPanel run={run} derived={derived} declined={declined} />}
       </EndCard>
     ) : null;
-  const { timeline, sections } = useSections(log.events, mode, derived, status, declined || planDeclined);
+  const read = useSections(log.events, mode, derived, status, declined || planDeclined);
   // The figures beside the steps are the sums of what the steps show, so the card, the line over the steps and the parts can
   // never be a hundredth (or a repair) apart (desktop 21, real-stack 3); before the parts are read, the run's own figures.
-  const partsShown = sections && caughtUp && log.events.length > 0 && sections.some((x) => x.credits > 0 || x.freeCredits > 0);
-  const spentShown = partsShown ? addShown(sections.map((x) => x.credits)) : spent;
-  const notChargedShown = partsShown ? addShown(sections.map((x) => x.freeCredits)) : derived.notCharged;
+  const partsShown = read.sections && caughtUp && log.events.length > 0 && read.sections.some((x) => x.credits > 0 || x.freeCredits > 0);
+  // A log that carries no call of its own (an older run) has only its score to say what it cost.
+  const spentShown = roundShown(partsShown && read.sections ? addShown(read.sections.map((x) => x.credits)) : spent === 0 && derived.scored ? derived.scored.actual : spent);
+  const notChargedShown = partsShown && read.sections ? addShown(read.sections.map((x) => x.freeCredits)) : derived.notCharged;
+  // The score is said from the same spent figure, in the card and in the step that scored it (real-stack 1).
+  const scored = useMemo(() => (derived.scored ? onePageScored(derived.scored, spentShown) : null), [derived.scored, spentShown]);
+  const { timeline, sections } = useMemo(() => withScoredSentence(read, scored), [read, scored]);
   const cost = (
     <div className="flex flex-col gap-2">
-      <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={derived.scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
+      <CostPanel estimate={estimate} planned={planned} spent={spentShown} reserved={terminal ? 0 : derived.reservedCredits} scored={scored} notCharged={notChargedShown} declined={declined} unbuilt={planDeclined} finished={terminal} stopped={terminal && status !== "finished"} />
       <CreditsNote />
     </div>
   );
@@ -313,7 +321,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const trace = <Trace timeline={timeline} sections={sections} mode={mode} stream={log.stream} status={status} replaying={!caughtUp} />;
   // Beside a long page, the parts as an index: where the work is, or where it stopped, a press away from anywhere on the page.
   const index = caughtUp && sections && derived.plan && sections.length > 1 ? <PartsIndex sections={withPartsAhead(sections, derived.plan, mode, terminal)} /> : null;
-  const lead = derived.approvals.length > 0 || endCard;
+  const closedAsks = derived.approvals.some((a) => a.answer === EXPIRED);
+  const lead = !!endCard || closedAsks;
+  const waiting = derived.approvals.some((a) => a.answer === null);
 
   return (
     <>
@@ -325,7 +335,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       <header className={cn("flex flex-col gap-2 max-sm:contents", RISE)}>
         {/* Pause and Cancel are small and sit beside the title; what a finished build leads to (two buttons naming the app) sits
             under it, so a long title is never squeezed into a third of the row beside them (real-stack 22). */}
-        <div data-run-heading="" className={cn("flex flex-col gap-x-6 gap-y-3 max-sm:contents", terminal ? "" : "page-medium:flex-row page-medium:items-end page-medium:justify-between")}>
+        {/* Narrower than the controls' row, the heading lets go of its box so one order holds at every width: the title, what
+            was asked, then the controls (small 18, real-stack 47). */}
+        <div data-run-heading="" className={cn("contents gap-x-6 gap-y-3", terminal ? "" : "page-medium:flex page-medium:flex-row page-medium:items-end page-medium:justify-between")}>
           <div className="flex min-w-0 flex-col gap-2 max-sm:-order-3 page-medium:flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {/* Followed live: the breathing dot sits inside the status it belongs to, never loose beside it (desktop 6, small 17). */}
@@ -345,14 +357,14 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
               {curlyQuotes(shortRunName(run.title))}
             </h1>
           </div>
-          {actions && <div data-run-controls="" className="shrink-0 max-sm:-order-1">{actions}</div>}
+          {actions && <div data-run-controls="" className={cn("order-2 shrink-0 max-sm:-order-1", !terminal && "page-medium:order-none")}>{actions}</div>}
         </div>
         {cancelCard}
-        <div data-run-request="" className="flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
+        <div data-run-request="" className="order-1 flex min-w-0 max-w-prose flex-col gap-2 max-sm:-order-3 max-sm:-mt-4">
           {request && <Request text={curlyQuotes(request)} />}
           <p className="text-sm text-ink-muted">
-            Started {formatDate(run.startedAt)}, {formatTime(run.startedAt)}
-            {terminal && run.finishedAt && ` · ended ${sameDay(run.startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
+            Started {formatDate(startedAt)}, {formatTime(startedAt)}
+            {terminal && run.finishedAt && ` · ended ${sameDay(startedAt, run.finishedAt) ? "" : `${formatDate(run.finishedAt)}, `}${formatTime(run.finishedAt)}`}
           </p>
           {mode === "technical" && (
             // Each fact kept whole on its line: "last event" never leaves its number alone on the next (desktop 22).
@@ -394,11 +406,18 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       <div data-split="" className="flex flex-col gap-6 max-sm:contents page-split:grid page-split:grid-cols-run-wide page-split:grid-rows-lead-rest page-split:items-start">
         {lead && (
           <div data-split-lead="" className="contents page-split:col-start-1 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
-            <Approvals runId={run.id} approvals={derived.approvals} planBelow={!!derived.plan && !derived.plan.accepted} />
             {endCard && <div className="order-1 flex min-w-0 flex-col">{endCard}</div>}
+            {closedAsks && <Approvals runId={run.id} approvals={derived.approvals} only="expired" />}
           </div>
         )}
+        {/* What waits for an answer heads the column that stays in view, so Approve and Decline never scroll away while the
+            figures stay (desktop 25); narrower, it is still first. */}
         <div data-split-side="" className="contents page-split:sticky page-split:top-chrome page-split:-mt-6 page-split:pt-6 page-split:col-start-2 page-split:row-span-2 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
+          {waiting && (
+            <div data-split-decision="" className="contents page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
+              <Approvals runId={run.id} approvals={derived.approvals} planBelow={!!derived.plan && !derived.plan.accepted} only="pending" />
+            </div>
+          )}
           <div className="order-2 flex min-w-0 flex-col">{cost}</div>
           {index && <div className="order-5 hidden min-w-0 flex-col page-split:flex">{index}</div>}
           {inline && tasks && <div className="order-5 flex min-w-0 flex-col">{tasks}</div>}
@@ -495,7 +514,8 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
         ) : (
           <h2 className={SECTION}>Outcome</h2>
         )}
-        {technical ? <p className="max-w-prose whitespace-pre-line break-words text-ink-body">{outcome}</p> : <Markdown text={outcome} className="max-w-prose text-ink-body" />}
+        {/* Technical mode keeps the summary whole, code set as code rather than its backticks printed (real-stack 16). */}
+        <Markdown text={outcome} className="max-w-prose text-ink-body" />
       </div>
     ) : null],
     ["children", children ? <div>{children}</div> : null],
@@ -509,7 +529,9 @@ function EndCard({ tone, outcome, technical, children, after }: { tone: "bad" | 
       {shown.map(([key, part], i) => (
         <div key={key} className={cn("flex min-w-0 flex-col", i > 0 && "border-t pt-4", // With nothing said beside it (a cancel says itself by the offer to start again), the way to the idea runs under
           // the offer as a line of its own, never a half-empty second column (real-stack 27).
-          outcome && i === 1 && "page-wide:h-full page-wide:border-l page-wide:border-t-0 page-wide:pl-8 page-wide:pt-0", i > 1 && "page-wide:col-span-2")}>
+          outcome && i === 1 && "page-wide:h-full page-wide:border-l page-wide:border-t-0 page-wide:pl-8 page-wide:pt-0", i > 1 && "page-wide:col-span-2",
+          // A long technical summary takes the card's width, never squeezed into its left half (real-stack 16).
+          technical && key === "outcome" && "page-wide:col-span-2", technical && i === 1 && "page-wide:border-l-0 page-wide:pl-0")}>
           {part}
         </div>
       ))}
@@ -542,10 +564,24 @@ function StoppedPanel({ run, derived, declined }: { run: Run; derived: DerivedRu
   );
 }
 
+const STOPPED_EARLY = "Stopped early";
+
+/** The timeline and its parts, with the step that scored the estimate said from the page's own figures. */
+function withScoredSentence(read: { timeline: Timeline; sections: Section[] | null }, scored: { estimated: number; actual: number } | null): { timeline: Timeline; sections: Section[] | null } {
+  if (!scored) return read;
+  const fix = (items: TimelineItem[]): TimelineItem[] =>
+    items.map((item) => (item.kind === "group" ? { ...item, items: fix(item.items) } : item.scored ? { ...item, detail: scoredWords(scored, item.scored.stopped).sentence } : item));
+  return { timeline: { ...read.timeline, items: fix(read.timeline.items) }, sections: read.sections?.map((x) => ({ ...x, items: fix(x.items) })) ?? null };
+}
+
 function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, declined, unbuilt = false, finished, stopped = false }: { estimate: number | null; planned: number | null; spent: number; reserved: number; scored: { estimated: number; actual: number } | null; notCharged: number; declined: boolean; unbuilt?: boolean; finished: boolean; stopped?: boolean }) {
-  const replanned = planned !== null && estimate !== null && Math.abs(planned - estimate) >= 0.005 ? planned : null;
+  // Every figure as it is shown, and every percentage taken between figures as shown, so "65% of 12" is never 7.46 of 11.5
+  // (real-stack 1).
+  const shownPlan = planned !== null ? roundShown(planned) : null;
+  const shownEstimate = estimate !== null ? roundShown(estimate) : null;
+  const replanned = shownPlan !== null && shownEstimate !== null && shownPlan !== shownEstimate ? shownPlan : null;
   // Spending is held against the latest figure: the plan's, once there is one.
-  const against = replanned ?? estimate;
+  const against = replanned ?? shownEstimate;
   const estimateTile = (
     <Stat
       label="Estimate"
@@ -582,7 +618,7 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
       ) : scored ? (
         // One wording for the slot and the step that scored it (scoredWords): the figure ("79% under", "70% over"); work that
         // stopped under its estimate is not scored, since "99% under" read as a saving (small 35), but over it is (real-stack 2).
-        <Stat label="Against estimate" value={scoredShown?.value ?? NO_VALUE} tone={scoredShown?.value ? undefined : "muted"} caption={scoredShown?.caption ?? ""} />
+        <Stat label="Against estimate" value={scoredShown?.value ?? NO_VALUE} tone={scoredShown?.value && scoredShown.value !== STOPPED_EARLY ? undefined : "muted"} caption={scoredShown?.caption ?? ""} />
       ) : (
         <Stat label="Held for calls" value={formatCredits(reserved)} caption="Until settled" />
       )}
@@ -595,9 +631,9 @@ function CostPanel({ estimate, planned, spent, reserved, scored, notCharged, dec
  * The approvals the work waits on, each answerable; and those its end closed before anyone answered (R3-2), shown closed
  * with that said, so a question nobody answered is never left looking like one still waiting.
  */
-function Approvals({ runId, approvals, planBelow = false }: { runId: string; approvals: DerivedApproval[]; planBelow?: boolean }) {
-  const pending = approvals.filter((a) => a.answer === null);
-  const expired = approvals.filter((a) => a.answer === EXPIRED);
+function Approvals({ runId, approvals, planBelow = false, only }: { runId: string; approvals: DerivedApproval[]; planBelow?: boolean; only: "pending" | "expired" }) {
+  const pending = only === "pending" ? approvals.filter((a) => a.answer === null) : [];
+  const expired = only === "expired" ? approvals.filter((a) => a.answer === EXPIRED) : [];
   const phone = useViewport() === "phone";
   const ref = useRef<HTMLElement>(null);
   const [outOfView, setOutOfView] = useState(false);
@@ -637,13 +673,25 @@ function Approvals({ runId, approvals, planBelow = false }: { runId: string; app
           ))}
         </section>
       )}
-      {expired.length > 0 && (
-        <section aria-label="No longer waiting" className="flex flex-col gap-3">
+      {/* Asks the work's end closed come after how it ended, and several are one line that opens (real-stack 25): a cancelled
+          run never leads with three stale cards above its outcome. */}
+      {expired.length > 1 ? (
+        <section aria-label="No longer waiting" className="order-1 flex flex-col">
+          <Disclosure title={`${formatNumber(expired.length)} asks closed before anyone answered`} summary="The work ended first, so none of them was needed">
+            <div className="flex flex-col gap-3">
+              {expired.map((a) => (
+                <ApprovalCard key={a.id} runId={runId} approval={a} />
+              ))}
+            </div>
+          </Disclosure>
+        </section>
+      ) : expired.length === 1 ? (
+        <section aria-label="No longer waiting" className="order-1 flex flex-col gap-3">
           {expired.map((a) => (
             <ApprovalCard key={a.id} runId={runId} approval={a} />
           ))}
         </section>
-      )}
+      ) : null}
     </>
   );
 }
@@ -881,7 +929,7 @@ function useSections(events: RunEvent[], mode: Mode, derived: DerivedRun, status
   const parts = useMemo(() => (plan ? plan.items.map((i) => ({ id: i.id, text: i.text })) : []), [plan]);
   const timeline = useMemo(() => buildTimeline(events, mode, (id: string) => planItemLabel(plan, id, mode), parts), [events, mode, plan, parts]);
   const sections = useMemo(() => (plan && parts.length > 0 ? sectionsOf(timeline.items, plan, mode, derived.tasks, status, declined, timeline.partCredits) : null), [plan, parts, timeline, mode, derived.tasks, status, declined]);
-  return { timeline, sections };
+  return useMemo(() => ({ timeline, sections }), [timeline, sections]);
 }
 
 /** The index names every part of the plan: the ones the work never reached follow the last it did, said as such. */

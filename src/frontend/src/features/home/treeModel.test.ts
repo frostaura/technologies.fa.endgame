@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tree, Worker } from "@/store/types";
-import { activeWork, sharedNames } from "./treeModel";
+import { activeWork, orgFigures, sharedNames } from "./treeModel";
 
 const person = (id: string, name: string, kind: Worker["kind"] = "employee"): Worker => ({ id, name, role: "Builder", kind, activity: null, status: "idle", idle: false, standing: null }) as Worker;
 
@@ -40,5 +40,13 @@ describe("work under way, and work waiting on a person (conversation #28)", () =
       ["Wren", true],
       ["Lena", false],
     ]);
+  });
+});
+
+describe("home's counts say what they count (real-stack 4)", () => {
+  it("counts an app never built, and says so", () => {
+    const figures = orgFigures({ divisions: 1, projects: 2, apps: 6, notBuilt: 1, employees: 3 }, 10);
+    expect(figures.find((f) => f.label === "apps")).toEqual({ value: "6", label: "apps", caption: "1 not built yet" });
+    expect(orgFigures({ divisions: 1, projects: 2, apps: 5, notBuilt: 0, employees: 3 }, 10).find((f) => f.label === "apps")?.caption).toBeUndefined();
   });
 });

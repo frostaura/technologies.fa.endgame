@@ -28,7 +28,7 @@
   ],
   "variations": [
     {
-      "title": "An app that has run is archived instead",
+      "title": "An app that has run cannot be deleted: archive it instead",
       "persona": "admin",
       "scenario": "app-busy",
       "start": "/apps/{app}",
@@ -36,21 +36,9 @@
         {
           "step": 1,
           "kind": "demo",
-          "act": [
-            {
-              "click": {
-                "text": "Delete Court booking"
-              }
-            },
-            {
-              "click": {
-                "text": "Yes, delete Court booking"
-              }
-            }
-          ],
           "highlight": {
-            "text": "Archive it instead",
-            "note": "It has history, so it cannot be deleted: archive it instead."
+            "text": "Only an empty app can be deleted",
+            "note": "It has published versions, so Delete is off and says why: archive it instead."
           }
         }
       ]

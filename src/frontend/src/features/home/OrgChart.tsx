@@ -219,6 +219,8 @@ function DivisionColumn({
   // A division with many projects shows its first few on the chart and "Show all": one long division never strands the rest.
   const { shown, control } = useShowAll(projects, PROJECTS_SHOWN, "projects");
   const hasWorkers = division.workers.length > 0;
+  // Never more columns than projects: a lone project spans its division's width rather than leaving half of it empty (desktop 4).
+  const across = Math.max(1, Math.min(inner, shown.length));
   return (
     <div className={cn("flex min-w-0 flex-col", RISE, stagger(index + 2))}>
       <div
@@ -287,8 +289,8 @@ function DivisionColumn({
               // Side by side in columns, each project under the shortest so far and as tall as its own content: never stretched
               // to its neighbour's height with a dead band at its foot (real-stack 20), never a hole under a short one.
               // Every division's cards are one width, whatever how many it holds: a lone project is never stretched across the row.
-              <div data-project-columns={inner} className="grid items-start gap-3.5" style={{ gridTemplateColumns: `repeat(${inner}, minmax(0, 1fr))` }}>
-                {placeInColumns(shown, inner, projectEstimate, 14).map((column, c) => (
+              <div data-project-columns={across} className="grid items-start gap-3.5" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
+                {placeInColumns(shown, across, projectEstimate, 14).map((column, c) => (
                   <div key={c} className="flex min-w-0 flex-col gap-3.5">
                     {column.map((project) => (
                       <ProjectCard key={project.id} project={project} scope={`${scope}/${project.slug}`} trail={[...trail, project.name]} selection={selection} onSelect={onSelect} manage={manage} />

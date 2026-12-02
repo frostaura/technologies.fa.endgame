@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { capitalise } from "@/lib/format";
@@ -21,7 +21,7 @@ import { paths } from "@/lib/router";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { useGetIdeaQuery, useGetMeQuery } from "@/store/api";
+import { useGetEmployeeQuery, useGetIdeaQuery, useGetMeQuery } from "@/store/api";
 import type { NeedsYou, Tree } from "@/store/types";
 import { selected, type Selection } from "@/store/uiSlice";
 import { OperatorHome } from "../operator/OperatorHome";
@@ -31,7 +31,7 @@ import { ConversationDock } from "./ConversationDock";
 import { AddDivision, OrgChart } from "./OrgChart";
 import { QuickLinks, type QuickLink } from "./QuickLinks";
 import { needLines } from "./needsYouModel";
-import { organisationSelection, scopeSummary, sharedNames, workerActivity, workerLabel } from "./treeModel";
+import { employeeFigures, organisationSelection, scopedTree, scopeSummary, sharedNames, workerActivity, workerLabel } from "./treeModel";
 
 /** The two graphs load when their tab is first chosen: the org chart opens without them. */
 const OntologyView = lazy(() => import("./OntologyView").then((x) => ({ default: x.OntologyView })));
@@ -171,6 +171,9 @@ function Organisation({
   // The banner says the level selected (console-desktop 4); at the top, the organisation and its own people.
   const summary = scopeSummary(tree, isRootSelected ? root : at) ?? { kind: "Organisation", name: org.name, figures: [], line: null };
   const atOrganisation = isRootSelected && root.kind === "organisation";
+  // A chosen employee shows their own figures, from their record (real-stack 13), never an empty card.
+  const employee = useGetEmployeeQuery(at.employeeId ?? "", { skip: at.kind !== "employee" || !at.employeeId }).data;
+  const figures = at.kind === "employee" ? (employee ? employeeFigures(employee) : []) : summary.figures;
   const shared = sharedNames(tree);
   // A Viewer everywhere cannot start an idea: "New idea" is not offered to lead to a refusal (console-small 11).
   const starts = canStartIdeas(tree);
@@ -178,8 +181,10 @@ function Organisation({
     <>
       {/* The banner: white, the level's name as the title, its figures beside it where the page has the room, its people as chips. */}
       <section aria-label="Organisation" data-scope-kind={at.kind} className={cn("flex flex-col gap-5 rounded-lg border bg-surface px-6 py-6 shadow-card max-sm:gap-4 max-sm:px-5 max-sm:py-5 sm:px-8", RISE)}>
-        <div className="flex flex-wrap items-start gap-x-12 gap-y-5">
-          <div className="flex min-w-0 max-w-prose flex-1 flex-col gap-1.5 page-wide:flex-none">
+        {/* The card's header row: the level's name, and "New idea" at its right on every width — never a row of its own, never
+            adrift beyond the figures (desktop 1). */}
+        <div data-org-head="" className="flex items-start justify-between gap-x-6 gap-y-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             {/* What it is, and — below the top — the way back up beside it, so the banner's actions stay one button. */}
             <span className="flex flex-wrap items-center gap-x-1">
               <span className="text-eyebrow font-semibold uppercase text-ink-muted">{summary.kind}</span>
@@ -191,39 +196,38 @@ function Organisation({
             </span>
             <h1 className={cn(TITLE, "break-words")}>
               {isRootSelected ? (
-                <button type="button" aria-pressed onClick={() => onSelect(root)} className="rounded-xs text-left touch:min-h-touch">
+                <button type="button" aria-pressed onClick={() => onSelect(root)} className="rounded-xs text-left focus-visible:ring-offset-4 focus-visible:ring-offset-surface touch:min-h-touch">
                   {summary.name}
                 </button>
               ) : (
                 summary.name
               )}
             </h1>
-            {summary.line && <p className="text-ink-body">{summary.line}</p>}
+            {summary.line && <p className="max-w-prose text-ink-body">{summary.line}</p>}
             {/* The control plane's summary line is the same counts as the figures below: they say it once (real-stack 5). */}
           </div>
-          {/* Its figures, grouped beside the name (console-desktop 6): under it where the page is narrower. An empty organisation shows no row of zeros. */}
-          {!empty && summary.figures.length > 0 && (
-            // Where the row has the room, the figures share it in equal columns between the name and "New idea", so a wide banner
-            // never holds its figures at the left with a screen of white before its button (console-desktop 7, real-stack r4 11).
-            <div data-org-figures="" className="order-last basis-full page-wide:order-none page-wide:min-w-0 page-wide:max-w-3xl page-wide:flex-1 page-wide:basis-auto page-wide:self-end">
-              <StatRow cols={figureColumns(summary.figures.length)} label={`${summary.name} in figures`} className={cn(
-                  // On a phone one grid of thirds, so a second row of two starts under the first row's columns, not on halves of
-                  // its own (console-small 8).
-                  summary.figures.length >= 3 && summary.figures.length !== 4 && "grid-cols-3",
-                  "sm:flex sm:flex-wrap sm:gap-x-10 page-wide:grid page-wide:auto-cols-fr page-wide:grid-flow-col page-wide:gap-x-6",
-                )}>
-                {summary.figures.map((f) => (
-                  <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} caption={f.caption && capitalise(f.caption)} className="sm:min-w-16" />
-                ))}
-              </StatRow>
-            </div>
-          )}
           {!empty && starts && (
-            <Link href={paths.start()} className={cn(buttonVariants(), "ml-auto shrink-0")}>
+            <Link href={paths.start()} data-new-idea="" className={cn(buttonVariants(), "shrink-0")}>
               New idea
             </Link>
           )}
         </div>
+        {/* Its figures, in equal columns under the name, one compact group held to a readable width (desktop 4, round seven):
+            the button is the header row's, so no figure has to reach for it (desktop 1). An empty organisation shows no row of zeros. */}
+        {!empty && figures.length > 0 && (
+          <div data-org-figures="" className="max-w-4xl">
+            <StatRow cols={figureColumns(figures.length)} label={`${summary.name} in figures`} className={cn(
+                // On a phone one grid of thirds, so a second row of two starts under the first row's columns, not on halves of
+                // its own (console-small 8).
+                figures.length >= 3 && figures.length !== 4 && "grid-cols-3",
+                "sm:grid sm:auto-cols-fr sm:grid-flow-col sm:gap-x-6",
+              )}>
+              {figures.map((f) => (
+                <Stat key={f.label} plain label={capitalise(f.label)} value={f.value} caption={f.caption && capitalise(f.caption)} />
+              ))}
+            </StatRow>
+          </div>
+        )}
         {atOrganisation && org.workers.length > 0 && (
           // The organisation's own people: a few chips that wrap, each cut short with its whole label as a tooltip.
           <div className="flex flex-wrap items-center gap-2">
@@ -252,24 +256,25 @@ function Organisation({
         )}
       </section>
 
-      <NeedsYouStrip items={tree.needsYou} canAct={starts} />
+      {/* What waits is the whole organisation's (an item says no place of its own): below the top it says so (desktop 2). */}
+      <NeedsYouStrip items={tree.needsYou} canAct={starts} across={isRootSelected ? null : org.name} />
 
       <ManageLinks tree={tree} selection={at} home={root} />
 
       {empty ? (
         // One empty state, in the chart's place, with the one thing to do (console-desktop 7, console-small 24).
-        <section aria-label="Organisation chart" data-state="empty" className={cn("flex flex-col items-center gap-4 rounded-lg border bg-surface px-6 py-14 text-center shadow-card sm:px-10", RISE)}>
+        <section aria-label="Organisation chart" data-state="empty" className={cn("mx-auto flex w-full max-w-welcome flex-col items-center gap-4 rounded-lg border bg-surface px-6 py-14 text-center shadow-card sm:px-10", RISE)}>
           <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-primary-tint">
             <Icon name="division" className="size-7 text-primary" />
           </span>
           <h2 className="font-display text-xl font-semibold text-ink">{org.name} has nothing in it yet</h2>
-          <p className="max-w-prose text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
+          <p className="max-w-prose text-pretty text-ink-body">Describe an idea and Endgame researches it, suggests a division and a name for it, and builds it once you agree.</p>
           <Link href={paths.start()} className={buttonVariants()}>
             Describe your first idea
           </Link>
         </section>
       ) : (
-        <ChartViews tree={tree} selection={at} onSelect={onSelect} />
+        <ChartViews tree={tree} selection={at} scoped={!isRootSelected} onSelect={onSelect} />
       )}
     </>
   );
@@ -331,7 +336,7 @@ function needHref(item: NeedsYou): string {
   }
 }
 
-function NeedsYouStrip({ items, canAct = true }: { items: NeedsYou[]; canAct?: boolean }) {
+function NeedsYouStrip({ items, canAct = true, across = null }: { items: NeedsYou[]; canAct?: boolean; across?: string | null }) {
   const technical = useAppSelector((st) => st.ui.mode) === "technical";
   const phone = useViewport() === "phone";
   if (items.length === 0) {
@@ -346,18 +351,19 @@ function NeedsYouStrip({ items, canAct = true }: { items: NeedsYou[]; canAct?: b
     item.kind === "verdict" && item.verdict === "do-not-build" ? <RefusableVerdictCard key={item.id} item={item} technical={technical} /> : <NeedCard key={item.id} item={item} technical={technical} redLine={null} />,
   );
   // A phone says how many wait and what the first is, in one row; the list opens from it.
-  if (phone) return <NeedsYouSummary items={items} canAct={canAct}>{cards}</NeedsYouSummary>;
-  return <NeedsYouGrid cards={cards} />;
+  if (phone) return <NeedsYouSummary items={items} canAct={canAct} across={across}>{cards}</NeedsYouSummary>;
+  return <NeedsYouGrid cards={cards} across={across} />;
 }
 
 /** At most two full rows of three (three of two on a tablet), then "Show all": a long queue never pushes the chart off the page. */
 const NEEDS_SHOWN = 6;
 
-function NeedsYouGrid({ cards }: { cards: ReactNode[] }) {
+function NeedsYouGrid({ cards, across }: { cards: ReactNode[]; across: string | null }) {
   const [all, setAll] = useState(false);
   const more = cards.length > NEEDS_SHOWN;
   return (
     <section aria-label="Needs you" className={cn("flex flex-col gap-3", RISE, stagger(1))}>
+      {across && <h2 data-needs-across="" className="text-sm font-semibold text-ink-muted">Needs you across {across}</h2>}
       {/* Cards in a row are one height (the grid stretches them), so a headline that wraps leaves no neighbour short. */}
       <ContentGrid equal className="gap-4 sm:grid-cols-2 2xl:grid-cols-3 3xl:grid-cols-3">
         {all || !more ? cards : cards.slice(0, NEEDS_SHOWN)}
@@ -384,7 +390,7 @@ function waitingKinds(items: NeedsYou[]): string {
   return [...counts].map(([kind, n]) => `${n} ${words[kind][n === 1 ? 0 : 1]}`).join(", ");
 }
 
-function NeedsYouSummary({ items, canAct, children }: { items: NeedsYou[]; canAct: boolean; children: ReactNode }) {
+function NeedsYouSummary({ items, canAct, across, children }: { items: NeedsYou[]; canAct: boolean; across: string | null; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const first = items[0];
   return (
@@ -399,7 +405,10 @@ function NeedsYouSummary({ items, canAct, children }: { items: NeedsYou[]; canAc
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-attention-text font-display text-base font-bold text-primary-ink">{items.length}</span>
         <span className="flex min-w-0 flex-1 flex-col">
           {/* Someone who cannot answer them is told what is waiting, not that it needs them (console-small 11). */}
-          <span className="font-semibold">{canAct ? (items.length === 1 ? "1 thing needs you" : `${items.length} things need you`) : items.length === 1 ? "1 thing is waiting" : `${items.length} things are waiting`}</span>
+          <span className="font-semibold">
+            {canAct ? (items.length === 1 ? "1 thing needs you" : `${items.length} things need you`) : items.length === 1 ? "1 thing is waiting" : `${items.length} things are waiting`}
+            {across && ` across ${across}`}
+          </span>
           <span className="line-clamp-2 text-sm text-attention-deep">{first && items.length === 1 ? needLines(first).headline : capitalise(waitingKinds(items))}</span>
         </span>
         <ChevronRight aria-hidden className="size-5 shrink-0 text-attention-text" />
@@ -432,7 +441,8 @@ function NeedCard({ item, technical, redLine }: { item: NeedsYou; technical: boo
       <Badge tone={style.tone} className="self-start">
         {style.badge}
       </Badge>
-      <span className="line-clamp-2 break-words text-base font-semibold">{lines.headline}</span>
+      {/* Three lines before a headline is cut, so a long one is read whole on touch, where there is no tooltip (small 13). */}
+      <span className="line-clamp-3 break-words text-base font-semibold" title={lines.headline}>{lines.headline}</span>
       <span className="line-clamp-2 break-words text-ink-body">{lines.line}</span>
       {technical && lines.technical && <code className="break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
     </Link>
@@ -448,7 +458,11 @@ const VIEWS: { value: ChartView; label: string; short: string }[] = [
 ];
 
 /** The living org chart, and the same organisation read as a graph: responsibility, and data. */
-function ChartViews({ tree, selection, onSelect }: { tree: Tree; selection: Selection; onSelect: (s: Selection) => void }) {
+function ChartViews({ tree, selection, scoped, onSelect }: { tree: Tree; selection: Selection; scoped: boolean; onSelect: (s: Selection) => void }) {
+  // Below the top the chart shows the place chosen and what is in it, and the tab says so (desktop 2, real-stack 13).
+  const shown = useMemo(() => (scoped ? scopedTree(tree, selection) : tree), [scoped, tree, selection]);
+  const placeKind = (selection.kind === "employee" ? (["organisation", "division", "project", "app"] as const)[selection.scope.split("/").length - 1] : selection.kind) ?? "organisation";
+  const views = VIEWS.map((v) => (v.value === "chart" && scoped ? { ...v, label: `The ${placeKind}`, short: capitalise(placeKind) } : v));
   const [view, setView] = useState<ChartView>("chart");
   const phone = useViewport() === "phone";
   const head = useRef<HTMLDivElement>(null);
@@ -473,7 +487,7 @@ function ChartViews({ tree, selection, onSelect }: { tree: Tree; selection: Sele
       {/* The chart's header row: the three views, and adding a division as a quiet action at its end. */}
       <div ref={head} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div role="tablist" aria-label="View" className="flex gap-1 rounded-xs bg-quiet p-1 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
-        {VIEWS.map((v) => (
+        {views.map((v) => (
           <button
             key={v.value}
             type="button"
@@ -490,12 +504,12 @@ function ChartViews({ tree, selection, onSelect }: { tree: Tree; selection: Sele
         ))}
       </div>
       {/* Adding a division belongs to the chart it adds to, not to the two readings of it (console-desktop 11). */}
-      {view === "chart" && <AddDivision tree={tree} />}
+      {view === "chart" && !scoped && <AddDivision tree={tree} />}
       </div>
       <div id="chart-panel" role="tabpanel" aria-labelledby={`view-${view}`} className="min-w-0 max-sm:min-h-screen">
-        <ErrorBoundary name={VIEWS.find((v) => v.value === view)?.label ?? "The chart"} resetKey={view}>
+        <ErrorBoundary name={views.find((v) => v.value === view)?.label ?? "The chart"} resetKey={view}>
           {view === "chart" ? (
-            <OrgChart tree={tree} selection={selection} onSelect={onSelect} />
+            <OrgChart tree={shown} selection={selection} onSelect={onSelect} />
           ) : (
             <Suspense fallback={<Loading label="Loading the graph"><Skeleton className="h-64 rounded-md" /></Loading>}>
               <OntologyView scope={scope} view={view} />

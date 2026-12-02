@@ -28,3 +28,19 @@ export function planState(plan: Pick<DerivedPlan, "accepted">, terminal: boolean
   if (plan.accepted) return { label: "Agreed", tone: "good" };
   return terminal ? { label: "Not agreed", tone: "neutral" } : { label: "Proposed", tone: "info" };
 }
+
+/**
+ * Whether work that finished did not do what it was asked because the owner declined it: a conversation whose every ask was
+ * declined, or any work whose answered asks were all declined and one of them stopped it (real-stack 12: "making the app
+ * public was not done" under a green "Finished").
+ */
+export function askDeclinedEnd(kind: string, approvals: readonly { answer: string | null; onDecline?: "continues" | "stops" }[]): boolean {
+  if (!conversationDeclined(approvals)) return false;
+  return kind === "conversation" || approvals.some((a) => a.answer !== null && a.answer !== EXPIRED && answerWord(a.answer) === "declined" && a.onDecline === "stops");
+}
+
+/** The earlier of a run's own start and its first event's time: no step is ever shown before the work began (real-stack 8). */
+export function firstAt(startedAt: string, events: readonly { at: string }[]): string {
+  const first = events[0]?.at;
+  return first && Date.parse(first) < Date.parse(startedAt) ? first : startedAt;
+}

@@ -248,10 +248,15 @@ describe("AppView", () => {
     renderWithStore(<AppView appId="a1" />);
     const sleeps = (await screen.findByRole("radio", { name: /Sleeps when unused/ })).closest("label") as HTMLElement;
     expect(sleeps.textContent).toContain("About 10 credits a month.");
-    expect(sleeps.textContent).toContain("Awake about 99 hours a month, as it was 8 of the 58 hours measured in the last 14 days");
+    expect(sleeps.textContent).toContain("Awake about 99 hours a month, as it has been.");
     const always = screen.getByRole("radio", { name: /Always on/ }).closest("label") as HTMLElement;
     expect(always.textContent).toContain("About 80 credits a month.");
-    expect(always.textContent).toContain("Awake all 720 hours of a month at the 448 MB");
+    expect(always.textContent).toContain("Awake all 720 hours of a month.");
+    // What both were measured on is said once, under the choices, over the days the hours cover (real-stack 2): 58 hours are
+    // two days measured, never "the last 14 days".
+    expect(screen.getAllByText(/hours measured|of 58 hours/)).toHaveLength(1);
+    expect(screen.getByText(/Measured over the 2 days measured so far: awake 8 of 58 hours, using 448 MB while awake, 2 GB stored/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/58 hours measured in the last 14 days/);
     expect(screen.getByText(/Today's prices: 0\.2 credits an awake hour/)).toBeTruthy();
     expect(screen.queryByText(/Not enough history yet/)).toBeNull();
   });
@@ -448,13 +453,13 @@ describe("whether the app can be opened", () => {
 });
 
 describe("the address", () => {
-  it("is written short, breaks only after a slash, and copies", async () => {
+  it("is written short, on one line cut in the middle when it must, and copies", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     lookStub();
     renderWithStore(<AppView appId="a1" />);
     const address = await screen.findByTestId("app-address");
-    // Each part between slashes is kept whole; a break opportunity follows each slash.
+    // Each part between slashes is kept whole; the app's own last two never give way (desktop 20, small 16).
     const parts = [...address.querySelectorAll("p:first-child span.whitespace-nowrap")].map((p) => p.textContent);
     expect(parts).toEqual(["acme.host.test/", "tools/", "ledger/", "web"]);
     fireEvent.click(within(address).getByRole("button", { name: "Copy the address" }));

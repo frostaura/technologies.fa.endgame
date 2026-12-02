@@ -10,7 +10,7 @@ import { Alert, StatusTag } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { filled, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { stack, useActingInside, useMasonry } from "@/features/home/masonry";
+import { evenTwoColumns, stack, useActingInside, useMasonry } from "@/features/home/masonry";
 import { SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import { breakpoints } from "@/lib/tokens";
 import { useAppSelector } from "@/store";
 import { api, useDecideIdeaMutation, useGetIdeaQuery, useGetMeQuery } from "@/store/api";
 import type { DecisionChoice, ExistingProduct, Idea, Verdict, VerdictOutcome } from "@/store/types";
+import { apostrophes } from "../home/needsYouModel";
 import { AppShell, type Crumb } from "../shell/AppShell";
 import { usePageConversation } from "../conversation/pageConversation";
 import { useDockState } from "../conversation/dockLayout";
@@ -68,7 +69,8 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   const desktop = useSideBeside(!!talk);
 
   // The shell builds the trail from the idea's place (or its organisation before it is placed); the page adds only the idea.
-  const crumbs: Crumb[] = [{ label: idea?.title ?? "Idea" }];
+  // The idea's whole title, cut by the room the trail has rather than at a fixed length (desktop 24).
+  const crumbs: Crumb[] = [idea ? { label: idea.title, short: apostrophes(idea.title) } : { label: "Idea" }];
   const scope = idea?.scope || active.organisation?.slug || undefined;
 
   // Beside a verdict: the decision, in view all the way down, and how research reached it. Before there is
@@ -240,7 +242,7 @@ function VerdictBody({ idea, verdict, desktop }: { idea: Idea; verdict: Verdict;
           {/* Two sentences across the card's width, under the heading's words (not its mark): a reading measure left the card's
               right third empty twice over (desktop 11, r4 11). */}
           <p className="text-ink max-sm:text-sm sm:pl-7">FrostAura never builds it, and no one can overrule that — not research, not auto-mode, not you. You can change the idea and have it researched again, or drop it.</p>
-          {redLineReason && <p className="max-w-prose text-ink-body">{redLineReason}</p>}
+          {redLineReason && <p className="text-ink-body max-sm:text-sm sm:pl-7">{redLineReason}</p>}
         </section>
       )}
 
@@ -370,13 +372,13 @@ function flatten(children: ReactNode, prefix = ""): ReactElement[] {
 }
 
 /**
- * The evidence in columns, each section under whichever column is shortest so far, measured — so a long section never
- * leaves a 700 px hole under its neighbour (desktop 25, real-stack 21), as the browser's own column balancing did.
+ * The evidence in columns, measured, and placed so the two end as close together as the sections allow (`evenTwoColumns`) — so
+ * a long section never leaves a 700 px hole under its neighbour (desktop 25, real-stack 21), nor 380 px at 768 (small 20).
  */
 function Columns({ children }: { children: ReactNode }) {
   const items = flatten(children);
   const acting = useActingInside();
-  const { container, columns, measure, heightOf } = useMasonry(items, (x) => String(x.key), () => 320, { ...EVIDENCE_COLUMN, hold: acting.acting });
+  const { container, columns, measure, heightOf } = useMasonry(items, (x) => String(x.key), () => 320, { ...EVIDENCE_COLUMN, hold: acting.acting, place: evenTwoColumns });
   const placed = new Map(stack(columns, heightOf, EVIDENCE_COLUMN.gap).map((p) => [String(p.item.key), p] as const));
   return (
     <div ref={container} onFocus={acting.onFocus} onPointerDown={acting.onPointerDown} onBlur={acting.onBlur} data-columns={columns.length} className="grid items-start gap-x-6" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`, gridAutoRows: "1px" }}>
@@ -477,7 +479,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
           </Badge>
           <ResearchLine idea={idea} />
         </div>
-        <h1 className={cn(TITLE, "[text-wrap:balance] max-sm:[text-wrap:pretty]")}>{verdict.headline}</h1>
+        <h1 className={cn(TITLE, "[text-wrap:pretty]")}>{verdict.headline}</h1>
         {short &&
           (open ? (
             <div id="full-reasoning" aria-label="The full reasoning" role="region" className="flex flex-col gap-3">

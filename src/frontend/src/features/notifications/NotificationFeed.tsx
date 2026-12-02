@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import type { Tree } from "@/store/types";
 import { TAP } from "@/lib/touch";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -9,9 +10,10 @@ import { formatNumber, plural, timeAgo } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
-import { useGetNotificationsQuery, useMarkAllReadMutation, useMarkReadMutation } from "@/store/api";
+import { useGetIdeaQuery, useGetNotificationsQuery, useMarkAllReadMutation, useMarkReadMutation } from "@/store/api";
+import { useActiveTree } from "@/lib/useActiveOrganisation";
 import type { NotificationItem } from "@/store/types";
-import { byDay, notificationHref, notificationLines, noticeTime, PHONE_PAGE, phoneShown, settledLabel } from "./notificationModel";
+import { byDay, isRecovered, needsYouNow, notificationHref, notificationLines, noticeOrder, noticeTime, PHONE_PAGE, phoneShown, refusalTitle, settledLabel } from "./notificationModel";
 import { NOTIFICATIONS_POLL_MS } from "./useUnread";
 
 /** The feed of what needs the person, newest first: each links to what it is about, and can be marked read. */
@@ -22,6 +24,10 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
   const [problem, setProblem] = useState<string | null>(null);
   // The feed opens on what is unread and the newest few, and shows older ones a page at a time.
   const [older, setOlder] = useState(0);
+  // Apps working again since they stopped: their notices no longer need anyone (real-stack 7).
+  const tree = useActiveTree().data;
+  const recovered = useMemo(() => healthyApps(tree), [tree]);
+  const ordered = useMemo(() => (view.kind === "loaded" ? noticeOrder(view.data.notifications, recovered) : []), [view, recovered]);
 
   const readAll = async () => {
     setProblem(null);
@@ -62,15 +68,16 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
               Verdicts waiting, approvals, hires, budgets running low and anything that breaks appear here.
             </Empty>
           ) : limit !== undefined ? (
-            // The bell's popover: the few that matter most, in the server's order (what is unread first).
-            <ul aria-label="Notifications" className="flex flex-col divide-y overflow-hidden rounded-sm border bg-surface">
-              {view.data.notifications.slice(0, limit).map((n) => (
-                <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} compact />
+            // The bell's popover: the few that matter most, in the page's own order — what needs you first, then newest (desktop 8,
+            // small 3) — as flat rows under its header, never cards inside it (desktop 9).
+            <ul aria-label="Notifications" className="-mx-1 flex flex-col divide-y border-y">
+              {ordered.slice(0, limit).map((n) => (
+                <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} recovered={isRecovered(n, recovered)} compact />
               ))}
             </ul>
           ) : (
-            <Feed items={view.data.notifications} older={older} onOlder={() => setOlder((n) => n + PHONE_PAGE)}>
-              {(n) => <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} />}
+            <Feed items={ordered} recovered={recovered} older={older} onOlder={() => setOlder((n) => n + PHONE_PAGE)}>
+              {(n) => <Row key={n.id} organisation={organisation} item={n} onNavigate={onNavigate} recovered={isRecovered(n, recovered)} />}
             </Feed>
           )}
         </>
@@ -83,13 +90,17 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
  * The whole feed, by day: every unread notice and the newest ten, at every size, then older ones ten
  * at a time — so thirty notices are never one 6,000-pixel column (real-stack 21).
  */
-function Feed({ items, older, onOlder, children }: { items: NotificationItem[]; older: number; onOlder: () => void; children: (n: NotificationItem) => ReactNode }) {
-  const shown = phoneShown(items, older);
-  const hidden = items.length - shown.length;
+function Feed({ items, recovered, older, onOlder, children }: { items: NotificationItem[]; recovered: ReadonlySet<string>; older: number; onOlder: () => void; children: (n: NotificationItem) => ReactNode }) {
+  // What needs you now leads, as in the bell (desktop 8, small 3); the rest by day, newest first.
+  const now = items.filter((n) => needsYouNow(n, recovered));
+  const rest = items.filter((n) => !needsYouNow(n, recovered));
+  const shown = phoneShown(rest, older);
+  const hidden = rest.length - shown.length;
+  const groups = [...(now.length > 0 ? [{ day: "Needs you", items: now }] : []), ...byDay(shown)];
   return (
     <>
       <ul aria-label="Notifications" className="flex flex-col gap-5">
-        {byDay(shown).map((group) => (
+        {groups.map((group) => (
           <li key={group.day} className="flex flex-col gap-2">
             <h2 className="text-sm font-semibold text-ink-muted">{group.day}</h2>
             <ul className="flex flex-col divide-y overflow-hidden rounded-md border bg-surface shadow-card">{group.items.map(children)}</ul>
@@ -111,11 +122,15 @@ function Feed({ items, older, onOlder, children }: { items: NotificationItem[]; 
  * neither. Its kind is one tag, the time sits in one place, and "Mark read" is a quiet action at the end
  * of the tag's line.
  */
-function Row({ organisation, item, onNavigate, compact = false }: { organisation: string; item: NotificationItem; onNavigate?: () => void; compact?: boolean }) {
+function Row({ organisation, item, onNavigate, recovered = false, compact = false }: { organisation: string; item: NotificationItem; onNavigate?: () => void; recovered?: boolean; compact?: boolean }) {
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
   const [markRead] = useMarkReadMutation();
   const [problem, setProblem] = useState<string | null>(null);
-  const lines = notificationLines(item);
+  // A verdict research refused over a red line has nothing to decide: it is worded and tagged as the refusal (desktop 8).
+  const idea = useGetIdeaQuery(item.subject?.id ?? "", { skip: item.kind !== "verdict" || item.subject?.kind !== "idea" || item.resolved }).data;
+  const refused = !!idea?.redLine;
+  const said = notificationLines(item);
+  const lines = refused ? { ...said, kind: "Refused", title: refusalTitle(said.title) } : said;
   // An answered notice is settled: its title already says what happened, so it is never new and has nothing to mark (D40).
   const unread = !item.read && !item.resolved;
   const settled = settledLabel(item);
@@ -130,7 +145,9 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
   // Every row has one shape (real-stack 16), each part drawn once and placed by the row's grid: narrow, the title with
   // the time at the end of its first line, its line under it, then the tags with "Mark read" at the end of their line;
   // where the page is wide, the tags, the time and "Mark read" sit on the title's line right after its words, which are held
-  // at a reading measure (`measure-end`), so a wide row never strands its time a screen from its words, however wide the
+  // at a reading measure (`measure-end`); where the page column is wider still (`page-split`) they sit at the row's right edge
+  // and the title takes the width, so a 2,560 row never ends 780 px short of its card (desktop 7). The tag group spans the
+  // title's and the line's rows, so a one-line title gets the same gap before its line as a two-line one (desktop 10). Narrow, a wide row never strands its time a screen from its words, however wide the
   // page column runs, or puts "Mark read" on a line by itself (real-stack 21). The bell's
   // narrow popover puts the time on the tag line.
   const time = compact ? timeAgo(item.createdAt) : noticeTime(item.createdAt);
@@ -150,7 +167,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
       {/* One grid of two columns, every part placed: the title and its time on the first row; the line and the technical
           line under it; the tags and "Mark read" last. Where the page is wide, the tags, the time and "Mark read" are one
           group at the end of the title's row. */}
-      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3 page-wide:grid-cols-measure-end">
+      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3 page-wide:grid-cols-measure-end page-split:grid-cols-grow-end">
         <Link
           href={notificationHref(item)}
           onClick={() => {
@@ -169,11 +186,11 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             {lines.technical && <code className="break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
           </span>
         )}
-        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3"}>
+        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-span-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3"}>
           <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:w-64 page-wide:shrink-0 page-wide:flex-nowrap page-wide:self-start")}>
             {/* What kind of notice it is, in one tone on every row (desktop 45); an urgent one still open says so in a tag of its own. */}
-            <Badge tone="neutral">{lines.kind}</Badge>
-            {!item.resolved && item.severity === "urgent" && <Badge tone="warn">Needs you</Badge>}
+            <Badge tone={refused ? "bad" : "neutral"}>{lines.kind}</Badge>
+            {recovered ? <Badge tone="good">Working again</Badge> : needsYouNow(item) && <Badge tone="warn">Needs you</Badge>}
             {item.resolved && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
             {/* Narrower than a wide row, the time is on this line, after the tags: a column of its own beside the title squeezed
                 the title to five lines at 320 (console-small 36). */}
@@ -230,4 +247,11 @@ export function BellIcon({ unread }: { unread: number | null }) {
       )}
     </span>
   );
+}
+
+/** The apps the tree shows healthy now: a notice that one stopped no longer needs anyone. */
+function healthyApps(tree: Tree | undefined): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const d of tree?.divisions ?? []) for (const p of d.projects) for (const a of p.apps) if (a.health === "healthy") ids.add(a.id);
+  return ids;
 }

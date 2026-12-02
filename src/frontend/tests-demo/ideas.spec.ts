@@ -162,6 +162,22 @@ test.describe("a long verdict's columns end together (desktop 25, real-stack 21)
   }
 });
 
+// Round eight: at 768 the two columns end within a section's height of each other — the evidence is placed to balance them,
+// not under whichever is shortest so far (console-small 20: a 380 px hole beside "How this was researched").
+test("at 768 a verdict's two columns of evidence end together (small 20)", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  expect(await open(page, "verdict-build")).toEqual([]);
+  const ends = await page.getByRole("group", { name: "The evidence" }).locator("[data-evidence-item]").evaluateAll((els) => {
+    const cols = new Map<string, number>();
+    for (const e of els) {
+      const r = e.getBoundingClientRect();
+      cols.set(String(Math.round(r.left)), Math.max(cols.get(String(Math.round(r.left))) ?? 0, r.bottom));
+    }
+    return [...cols.values()];
+  });
+  if (ends.length === 2) expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0)), "a column ends far above the other").toBeLessThan(200);
+});
+
 test.describe("a verdict's layout", () => {
   for (const width of [1280, 1512, 1920, 2560]) {
     test(`at ${width} sets the evidence in two columns with level tops, the hero's figures in one row, and the record as one card`, async ({ page }) => {
