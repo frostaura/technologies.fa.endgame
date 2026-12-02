@@ -665,7 +665,7 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
             // Never repaired and never escalated: the builder cannot change how a checker showed its work, and a correct app
             // was sent to three repair rounds on ever stronger models for it (run 67018a21). The part stops, saying so plainly.
             var failing = Json.Strings(lastEvaluation, "failing");
-            var what = StuckOn(plan, item, failing, "in a way the factory’s own check can verify");
+            var what = StuckOn(plan, item, failing, "in a way Endgame’s own check can verify");
             await FinishTaskAsync(run, taskId, "failed", $"Stopped after a second look at the same build: {what}. Nothing in it was shown not to work, so it was not sent for repair.", cancellationToken);
             return WorkflowOutcome.Failure($"'{item.Deliverable}' could not be verified by code's gate after a second look at the same build ({string.Join(", ", failing)}), so it was not sent to repair: {string.Join(" ", Json.Strings(lastEvaluation, "faults"))}")
                 with
@@ -677,11 +677,11 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
             // The escalation guard: the evaluator found it working, code's own check decided otherwise twice, and the repair between
             // changed no app code or disputed the fault. A stronger model cannot fix a check, so the part stops for a person to look
             // (run 67018a21 spent three repair rounds and ever stronger models on a correct app this way).
-            var what = StuckOn(plan, item, Json.Strings(lastEvaluation, "failing"), "by the factory’s own check");
-            await FinishTaskAsync(run, taskId, "failed", $"Stopped: the check needs a look. The checker found it working, the factory's own {ReadingOf(lastEvaluation)} disagreed twice, and the repair between found nothing in the app to change, so it was not sent to another repair. {what}.", cancellationToken);
+            var what = StuckOn(plan, item, Json.Strings(lastEvaluation, "failing"), "by Endgame’s own check");
+            await FinishTaskAsync(run, taskId, "failed", $"Stopped: the check needs a look. The checker found it working, Endgame's own {ReadingOf(lastEvaluation)} disagreed twice, and the repair between found nothing in the app to change, so it was not sent to another repair. {what}.", cancellationToken);
             return WorkflowOutcome.Failure($"'{item.Deliverable}' stopped before another repair round: code's gate decided {string.Join(", ", Json.Strings(lastEvaluation, "failing"))} over an evaluator that marked it met, twice, with a repair between that changed no application code or disputed it — the check needs a look. The calls it read are on the judgement (trigger): {string.Join(" ", Json.Strings(lastEvaluation, "faults"))}")
                 with
-            { ForOwner = $"\"{item.Text.TrimEnd('.')}\" was stopped because the check needs a look: the checker who used the app found it working, the factory’s own {(ReadingOf(lastEvaluation) == "reading of its calls" ? "reading of the same calls" : "run of the page’s own tests")} disagreed twice, and the repair between found nothing in the app to change. Nothing in it was shown not to work, so it was not sent to another repair on a stronger model, and the app was not {(change ? "changed" : "published")}. Technical mode shows the calls the check read. Its work so far is saved and the repair was not charged; “Try again” carries on from it." };
+            { ForOwner = $"\"{item.Text.TrimEnd('.')}\" was stopped because the check needs a look: the checker who used the app found it working, Endgame’s own {(ReadingOf(lastEvaluation) == "reading of its calls" ? "reading of the same calls" : "run of the page’s own tests")} disagreed twice, and the repair between found nothing in the app to change. Nothing in it was shown not to work, so it was not sent to another repair on a stronger model, and the app was not {(change ? "changed" : "published")}. Technical mode shows the calls the check read. Its work so far is saved and the repair was not charged; “Try again” carries on from it." };
         }
 
         if (Json.Bool(lastEvaluation, "passed") != true && stoppedEarly)
@@ -1575,7 +1575,7 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
     {
         var shown = requirements.Count(r => Json.Bool(r, "met") == true);
         var count = requirements.Count == 0 ? "" : $" ({shown} of {requirements.Count} of your requirements shown working in the running app)";
-        return $"Not sent back for repair: the check needs a look. The checker found it working, the factory's own {ReadingOf(evaluation)} disagreed twice, and the repair between found nothing in the app to change, so nothing in it was shown not to work: {item.Text.TrimEnd('.')}{count}.";
+        return $"Not sent back for repair: the check needs a look. The checker found it working, Endgame's own {ReadingOf(evaluation)} disagreed twice, and the repair between found nothing in the app to change, so nothing in it was shown not to work: {item.Text.TrimEnd('.')}{count}.";
     }
 
     /// <summary>What code read to decide over the checker: its calls, or — for a form's bad-input check alone — the page's own tests.</summary>

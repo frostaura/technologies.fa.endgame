@@ -304,13 +304,13 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
         }
 
         session.UseOrganisation(organisationId);
-        // A build's step log said once, in short lines (real-stack review 8, #16, #17, #23): older runs too, on read.
-        if (views.Any(v => v.Type is RunEventTypes.TaskCreated or RunEventTypes.TaskClaimed or RunEventTypes.TaskDone or RunEventTypes.TaskFailed
-                or "evaluation.passed" or "evaluation.failed" or RunEventTypes.ApprovalRequested or "plan.proposed" or "plan.accepted"))
-        {
-            views = RunStepWords.Annotate(views, await StepContextAsync(organisationId, runId, cancellationToken));
-        }
-
+        // A build's step log said once, in short lines (real-stack review 8, #16, #17, #23), and an older run's words as the
+        // console says them now (#49): older runs too, on read.
+        var context = views.Any(v => v.Type is RunEventTypes.TaskCreated or RunEventTypes.TaskClaimed or RunEventTypes.TaskDone or RunEventTypes.TaskFailed
+                or "evaluation.passed" or "evaluation.failed" or RunEventTypes.ApprovalRequested)
+            ? await StepContextAsync(organisationId, runId, cancellationToken)
+            : new RunStepContext();
+        views = RunStepWords.Annotate(views, context);
         return views;
     }
 

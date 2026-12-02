@@ -249,7 +249,7 @@ public sealed partial class WorkflowTests
         Assert.DoesNotContain(model.Calls, c => c.TaskType is "build-t1" or "build-t2" or "build-t3");
         Assert.DoesNotContain(model.Calls, c => c.Messages[1]!["content"]!.GetValue<string>().StartsWith("The evaluator checked your work", StringComparison.Ordinal));
         var told = cp.Events.Last(e => e.Type == "message" && e.Payload["milestone"]?.GetValue<string>() == "finished").Payload["text"]!.GetValue<string>();
-        Assert.Contains("“Recipe box for families” could not be shown working in a way the factory’s own check can verify", told, StringComparison.Ordinal);
+        Assert.Contains("“Recipe box for families” could not be shown working in a way Endgame’s own check can verify", told, StringComparison.Ordinal);
         Assert.Contains("even after a second look at the same build. Nothing in it was shown not to work, so it was not sent for repair", told, StringComparison.Ordinal);
     }
 

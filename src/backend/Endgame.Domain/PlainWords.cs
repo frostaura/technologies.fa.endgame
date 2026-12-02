@@ -71,6 +71,38 @@ public static partial class PlainWords
 
     public static bool IsPlain(string? text) => Technical(text).Count == 0;
 
+    /// <summary>
+    /// Text an older run stored with the pipeline's internal name, said as the console says it now (round eight: a person
+    /// never reads "the factory"; real-stack review 8, #49 — "The factory proposes hiring Theo…", "I have asked the factory
+    /// to change…"). Its possessive is Endgame's ("Endgame’s own check"), a sentence it opens is Endgame's ("Endgame proposes
+    /// hiring"), anywhere else it is Endgame's builders. Stored events are never rewritten; this is applied when they are read.
+    /// </summary>
+    public static string WithoutFactory(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (!text.Contains("factory", StringComparison.OrdinalIgnoreCase))
+        {
+            return text;
+        }
+
+        var said = FactoryPossessive().Replace(text, m => $"Endgame{m.Groups[1].Value}s");
+        said = FactoryOpens().Replace(said, m => $"{m.Groups[1].Value}Endgame ");
+        said = FactoryMakes().Replace(said, "Endgame’s builders make");
+        return FactoryAnywhere().Replace(said, "Endgame’s builders");
+    }
+
+    [GeneratedRegex(@"\b[Tt]he factory(['’])s\b")]
+    private static partial Regex FactoryPossessive();
+
+    [GeneratedRegex(@"(^|[.!?:]\s+|\n)The factory ")]
+    private static partial Regex FactoryOpens();
+
+    [GeneratedRegex(@"\bthe factory makes\b")]
+    private static partial Regex FactoryMakes();
+
+    [GeneratedRegex(@"\b[Tt]he factory\b")]
+    private static partial Regex FactoryAnywhere();
+
     private static bool Word(string lower, string word)
     {
         for (var at = lower.IndexOf(word, StringComparison.Ordinal); at >= 0; at = lower.IndexOf(word, at + 1, StringComparison.Ordinal))

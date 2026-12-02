@@ -98,6 +98,9 @@ public sealed class RunStepContext
 /// </summary>
 public static partial class RunStepWords
 {
+    /// <summary>The fields of an event a person reads, where an older run may still say "the factory" (#49).</summary>
+    private static readonly string[] SaidKeys = ["text", "title", "summary", "question", "detail", "reason"];
+
     /// <summary>"task:check:checklist-api:2" → a check of checklist-api, round 2; "task:build:checklist-api" → its build.</summary>
     public static StepTask? TaskOf(string step)
     {
@@ -129,6 +132,15 @@ public static partial class RunStepWords
             {
                 result.Add(view);
                 continue;
+            }
+
+            // A person's own words are theirs, whatever they call it.
+            foreach (var key in RunStepContext.Text(p, "from") == "owner" ? [] : SaidKeys)
+            {
+                if (RunStepContext.Text(p, key) is { } said && PlainWords.WithoutFactory(said) is var now && !ReferenceEquals(now, said))
+                {
+                    p[key] = now;
+                }
             }
 
             var type = view.Type;
