@@ -130,23 +130,22 @@ function LevelFilter({ levels, all, on, set, column = false }: { levels: Level[]
 }
 
 /**
- * One result: its id in a fixed column, then the title with its path (and how it is reached, and how
- * far the learner is) straight after it, and under them the line that shows why it matched.
+ * One result: its id in a fixed column, then the title and under it the line that shows why it
+ * matched, and its path (and how it is reached, and how far the learner is) in a column at the end.
  */
 function ResultRow({ hit: h, state, handbook = false }: { hit: Hit & { flow: Flow }; state: State | undefined; handbook?: boolean }) {
   return (
     <a href={href(`/flow/${h.flow.id}`)} className="group flex h-full flex-col gap-1 px-4 py-4 hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0 sm:flex-row sm:gap-4 sm:px-6">
       <span className={`${ui.id} text-xs leading-6 sm:w-16 sm:shrink-0`}>{h.flow.id}</span>
       <span className="block min-w-0 max-w-read flex-1">
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-base font-medium leading-6 text-ink group-hover:text-primary-link">{highlight(h.flow.title, h.terms)}</span>
-          <span className="flex flex-wrap items-center gap-2">
-            {handbook ? <Tag>Operator handbook</Tag> : <LevelBadge level={h.flow.level} />}
-            {h.flow.reach !== "screen" && <ReachChip reach={h.flow.reach} />}
-            <ProgressWord state={state} />
-          </span>
-        </span>
+        <span className="text-base font-medium leading-6 text-ink group-hover:text-primary-link">{highlight(h.flow.title, h.terms)}</span>
         <span className="mt-1 block text-sm text-ink-muted"><Inline text={snippet(h.flow, h.terms)} plainIds mark={h.terms} /></span>
+      </span>
+      {/* Its path, how it is reached and how far along, in a column of their own: never trailing each title at a different place (round seven, academy 28). */}
+      <span className="flex flex-wrap items-center gap-2 sm:min-h-6 sm:w-36 sm:shrink-0 sm:flex-col sm:items-end sm:gap-1.5">
+        {handbook ? <Tag>Operator handbook</Tag> : <LevelBadge level={h.flow.level} />}
+        {h.flow.reach !== "screen" && <ReachChip reach={h.flow.reach} />}
+        <ProgressWord state={state} />
       </span>
     </a>
   );

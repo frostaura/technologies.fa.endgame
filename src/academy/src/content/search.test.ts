@@ -14,7 +14,8 @@ const text = (id: string) => {
   const f = byId.get(id);
   if (!f) return undefined;
   const d = documentOf(f);
-  return { title: d.title, body: [d.code, d.labels, d.steps, d.refusals, d.about].join(" ") };
+  const section = content.areas.find((a) => a.id === f.area)?.sections.find((x) => x.id === f.section)?.title;
+  return { title: d.title, body: [d.code, d.labels, d.steps, d.refusals, d.about].join(" "), section, order: f.order };
 };
 const words = (id: string) => new Set(tokenize(`${text(id)?.title} ${text(id)?.body}`).map((w) => w.toLowerCase()));
 
@@ -139,5 +140,15 @@ describe("search", () => {
   it("names a flow whose id is the query's words joined, as well as typed whole", () => {
     expect(search(index, "ops 12", all, 5, text)[0]?.id).toBe("OPS-12");
     expect(search(index, "OPS-12", all, 5, text)[0]?.id).toBe("OPS-12");
+  });
+
+  it("puts a section or a title that names the words above flows that only mention them (round seven, academy 29)", () => {
+    const top = (q: string, n: number) => search(index, q, all, n, text).map((h) => h.id);
+    // The credits section's overview first, not a conversation that mentions credits.
+    expect(top("credits", 1)).toEqual(["CRED-01"]);
+    expect(top("credits", 9).every((id) => id.startsWith("CRED-"))).toBe(true);
+    // Creating the first passkey is near the top of a sign-in search, under the flows titled with every word.
+    expect(top("sign in passkey", 3)).toContain("ID-01");
+    expect(top("god mode", 5).every((id) => /god mode/i.test(text(id)?.title ?? ""))).toBe(true);
   });
 });
