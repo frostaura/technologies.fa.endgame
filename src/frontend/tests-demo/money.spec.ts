@@ -264,7 +264,10 @@ test.describe("round three", () => {
         const mark = row.getByRole("button", { name: "Mark read" });
         const markBox = await mark.boundingBox();
         const middle = (b: { y: number; height: number } | null) => (b?.y ?? 0) + (b?.height ?? 0) / 2;
-        if (width >= 1920) expect(Math.abs((time?.y ?? 0) - (title?.y ?? 0)), `${width}: the time is not on the title's line`).toBeLessThanOrEqual(14);
+        // Round nine: where the page column is widest (here, beside the collapsed pane) the time joins the tags under the title as
+        // it does narrow, never 1,300 px from the words at the row's edge (desktop 22); between the two, on the title's line.
+        const underTitle = await row.locator("time:visible").evaluate((t, w) => w < 1920 || !!t.parentElement?.querySelector("span"), width);
+        if (!underTitle) expect(Math.abs((time?.y ?? 0) - (title?.y ?? 0)), `${width}: the time is not on the title's line`).toBeLessThanOrEqual(14);
         else {
           // Narrow, the time follows the tags, in their block beside "Mark read", under the title and its line.
           const block = await row.locator("time:visible").evaluate((t) => {
@@ -416,7 +419,7 @@ test.describe("round four", () => {
     expect(new Set(caps).size).toBe(1);
   });
 
-  test("notifications: a day group's times agree with it, and a wide row keeps its time and 'Mark read' on the title's line (real-stack 20–21)", async ({ page }) => {
+  test("notifications: a day group's times agree with it, and a wide row keeps its time and 'Mark read' on one line under its title (real-stack 20–21, desktop 22)", async ({ page }) => {
     await page.setViewportSize({ width: 2560, height: 1300 });
     await open(page, "default", "/notifications");
     const groups = page.getByRole("main").getByRole("list", { name: "Notifications" }).locator(":scope > li");
@@ -424,13 +427,16 @@ test.describe("round four", () => {
       const day = (await group.locator("h2").textContent()) ?? "";
       for (const time of await group.locator("time").allTextContents()) {
         // One way on every row, the clock under its day's heading (desktop 35): never "2 days ago" under "Yesterday".
-        expect(time, `${day}: ${time}`).toMatch(/^\d\d:\d\d$/);
+        expect(time, `${day}: ${time}`).toMatch(/^\d\d:\d\d( · Also e-mailed)?$/);
       }
     }
     const row = page.getByRole("main").locator('li[data-notification][data-read="false"]').first();
     const title = await row.getByRole("link").first().boundingBox();
     const mark = await row.getByRole("button", { name: "Mark read" }).boundingBox();
-    expect(Math.abs((mark?.y ?? 0) - (title?.y ?? 0))).toBeLessThanOrEqual(12);
+    const time = await row.locator("time:visible").boundingBox();
+    // Round nine: the line under the title holds the tags, the time and "Mark read" (desktop 22).
+    expect((mark?.y ?? 0) + (mark?.height ?? 0) / 2 - ((time?.y ?? 0) + (time?.height ?? 0) / 2), "Mark read is not on the time's line").toBeLessThanOrEqual(12);
+    expect(time?.y ?? 0, "the time is not under the title").toBeGreaterThan((title?.y ?? 0) + (title?.height ?? 0) - 1);
     // Round eight: where the page column is this wide, the title takes the row and "Mark read" ends at its edge, never 780 px
     // short of its card (desktop 7).
     const edge = await row.boundingBox();

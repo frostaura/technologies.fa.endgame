@@ -91,16 +91,19 @@ for (const [width, height] of [
       // No two divisions overlap.
       for (const col of columns) for (let k = 1; k < col.length; k++) expect((col[k]?.top ?? 0) + 1, "two divisions overlap").toBeGreaterThanOrEqual(col[k - 1]?.bottom ?? 0);
       // Each division's wire: one node per branch, and the last branch's wire ends at its node.
-      for (const list of await chart.locator("ol[aria-label^='In ']").all()) {
-        const nodes = await list.locator(":scope > li > [data-node]").count();
-        const branches = await list.locator(":scope > li").count();
-        expect(nodes).toBe(branches);
-        const ends = await list.locator(":scope > li:last-child").evaluate((li) => {
-          const wire = li.querySelector("[data-wire]")?.getBoundingClientRect();
-          const node = li.querySelector("[data-node]")?.getBoundingClientRect();
-          return { wire: wire?.bottom ?? 0, node: node ? node.top + node.height / 2 : 0 };
-        });
-        expect(Math.abs(ends.wire - ends.node), "the wire runs past its last project").toBeLessThanOrEqual(2);
+      // Read in one pass: the live build places its project while the page is read, and the chart may re-flow between two reads.
+      const wires = await chart.locator("ol[aria-label^='In ']").evaluateAll((lists) =>
+        lists.map((list) => {
+          const items = [...list.children].filter((c) => c.tagName === "LI");
+          const last = items[items.length - 1];
+          const wire = last?.querySelector("[data-wire]")?.getBoundingClientRect();
+          const node = last?.querySelector("[data-node]")?.getBoundingClientRect();
+          return { nodes: items.filter((li) => li.querySelector(":scope > [data-node]")).length, branches: items.length, wire: wire?.bottom ?? 0, node: node ? node.top + node.height / 2 : 0 };
+        }),
+      );
+      for (const w of wires) {
+        expect(w.nodes).toBe(w.branches);
+        expect(Math.abs(w.wire - w.node), "the wire runs past its last project").toBeLessThanOrEqual(2);
       }
       // Archived divisions are folded away after the chart, not left in its columns.
       await expect(chart.locator("[data-archived]")).toHaveCount(0);
