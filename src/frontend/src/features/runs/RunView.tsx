@@ -114,7 +114,9 @@ export function RunView({ runId }: { runId: string }) {
   const name = view.kind === "loaded" ? shortRunName(view.data.title) : "Work";
   // The trail runs through the division and project the work is in (desktop 19): the shell builds it from the work's scope
   // (organisation / division / project), and the page adds only its own tail.
-  const crumbs: { label: string; href?: string }[] = [{ label: name }];
+  // The trail's last step is the page's whole name, cut by the room the row has rather than at a fixed length (desktop 24); the
+  // run's whole title is its tooltip.
+  const crumbs: { label: string; short?: string; href?: string }[] = [view.kind === "loaded" ? { label: view.data.title, short: curlyQuotes(name) } : { label: name }];
   const scope = view.kind === "loaded" ? view.data.scope : (org?.slug ?? null);
   // The conversation at the level the work belongs to (its app, project or division), docked beside it (ARCH-012).
   const talk = usePageConversation(view.kind === "loaded" && view.data.scope ? { scope: view.data.scope } : null);
@@ -317,7 +319,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const trace = <Trace timeline={timeline} sections={sections} mode={mode} stream={log.stream} status={status} replaying={!caughtUp} />;
   // Beside a long page, the parts as an index: where the work is, or where it stopped, a press away from anywhere on the page.
   const index = caughtUp && sections && derived.plan && sections.length > 1 ? <PartsIndex sections={withPartsAhead(sections, derived.plan, mode, terminal)} /> : null;
-  const lead = derived.approvals.length > 0 || endCard;
+  const lead = !!endCard;
+  const waiting = derived.approvals.length > 0;
 
   return (
     <>
@@ -398,11 +401,17 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
       <div data-split="" className="flex flex-col gap-6 max-sm:contents page-split:grid page-split:grid-cols-run-wide page-split:grid-rows-lead-rest page-split:items-start">
         {lead && (
           <div data-split-lead="" className="contents page-split:col-start-1 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
-            <Approvals runId={run.id} approvals={derived.approvals} planBelow={!!derived.plan && !derived.plan.accepted} />
             {endCard && <div className="order-1 flex min-w-0 flex-col">{endCard}</div>}
           </div>
         )}
+        {/* What waits for an answer heads the column that stays in view, so Approve and Decline never scroll away while the
+            figures stay (desktop 25); narrower, it is still first. */}
         <div data-split-side="" className="contents page-split:sticky page-split:top-chrome page-split:-mt-6 page-split:pt-6 page-split:col-start-2 page-split:row-span-2 page-split:row-start-1 page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
+          {waiting && (
+            <div data-split-decision="" className="contents page-split:flex page-split:min-w-0 page-split:flex-col page-split:gap-6">
+              <Approvals runId={run.id} approvals={derived.approvals} planBelow={!!derived.plan && !derived.plan.accepted} />
+            </div>
+          )}
           <div className="order-2 flex min-w-0 flex-col">{cost}</div>
           {index && <div className="order-5 hidden min-w-0 flex-col page-split:flex">{index}</div>}
           {inline && tasks && <div className="order-5 flex min-w-0 flex-col">{tasks}</div>}

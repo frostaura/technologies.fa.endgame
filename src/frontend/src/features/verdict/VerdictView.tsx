@@ -24,6 +24,7 @@ import { breakpoints } from "@/lib/tokens";
 import { useAppSelector } from "@/store";
 import { api, useDecideIdeaMutation, useGetIdeaQuery, useGetMeQuery } from "@/store/api";
 import type { DecisionChoice, ExistingProduct, Idea, Verdict, VerdictOutcome } from "@/store/types";
+import { apostrophes } from "../home/needsYouModel";
 import { AppShell, type Crumb } from "../shell/AppShell";
 import { usePageConversation } from "../conversation/pageConversation";
 import { useDockState } from "../conversation/dockLayout";
@@ -68,7 +69,8 @@ export function VerdictView({ ideaId }: { ideaId: string }) {
   const desktop = useSideBeside(!!talk);
 
   // The shell builds the trail from the idea's place (or its organisation before it is placed); the page adds only the idea.
-  const crumbs: Crumb[] = [{ label: idea?.title ?? "Idea" }];
+  // The idea's whole title, cut by the room the trail has rather than at a fixed length (desktop 24).
+  const crumbs: Crumb[] = [idea ? { label: idea.title, short: apostrophes(idea.title) } : { label: "Idea" }];
   const scope = idea?.scope || active.organisation?.slug || undefined;
 
   // Beside a verdict: the decision, in view all the way down, and how research reached it. Before there is
