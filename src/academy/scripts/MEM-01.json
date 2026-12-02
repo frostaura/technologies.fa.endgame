@@ -18,14 +18,14 @@
       "kind": "demo",
       "highlight": {
         "selector": "ul[aria-label='Memory entries'] li",
-        "note": "An entry: title, body, what kind it is, which place it is about, and where it came from — “the task” links to the run."
+        "note": "An entry: title, body, what kind it is, where it came from, and the place it is about when that is not where Kasper works — “the task” links to the run."
       }
     },
     {
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "text": "How it works here · About Court booking",
+        "text": "How it works here · Remembered",
         "note": "Kinds: A fact, How it works here, A preference, A lesson learned."
       }
     },
@@ -33,7 +33,7 @@
       "step": 4,
       "kind": "demo",
       "highlight": {
-        "text": "A preference · About Court booking · Corrected by a person",
+        "text": "A preference · Corrected by a person",
         "note": "Origins: Added by a person, Corrected by a person, Corrected at a review, Merged at a review, Learned on a task, Remembered."
       }
     }
