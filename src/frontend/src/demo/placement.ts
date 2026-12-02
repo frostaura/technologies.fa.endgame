@@ -382,6 +382,47 @@ export function innerCorners(ring: Box, size = MARKER, subject?: Box): { left: n
 /** How far inside its ring's line the number may sit at a corner, each way: the academy's check holds it within 12 px of the corner. */
 export const INNER_REACH = 8;
 
+/**
+ * Whether a subject is the whole screen, or most of it: taller than the view it is seen in, or over
+ * `share` of its area. Judged on the subject's own size across the view, never on the part of it now
+ * in view — so a scroll never changes what is ringed. Judged on what showed, a 40 px scroll under a
+ * phone's header flipped ORG-04's ring from the organisation band's first row to the whole band, cut
+ * by the header, with its number 61 px from the ring's corner.
+ */
+export function fillsView(subject: Box, clip: Box, share = 0.6): boolean {
+  const across = Math.max(0, Math.min(subject.right, clip.right) - Math.max(subject.left, clip.left));
+  return height(subject) > height(clip) + 2 || across * height(subject) > share * area(clip);
+}
+
+/** The sides of a ring its scroll area cuts (a sticky header over its top, a bottom bar over its foot). */
+export interface Cut {
+  top: boolean;
+  right: boolean;
+  bottom: boolean;
+  left: boolean;
+}
+
+/**
+ * The ring's element as drawn: the part of the ring in view, never a box running on under a bar with
+ * the bar's part clipped away. A cut side is drawn with no line and square corners, as the edge of
+ * the view cuts it; an uncut side keeps the light outline outside the line (the box one pixel inside
+ * the ring's). So the element is exactly the ring the learner sees, and the number placed on the
+ * corner of what shows (`markerAt`) is on the element's own corner, whatever a scroll or a tucking
+ * header cuts (the academy measures the two together, ring and number, through a scroll).
+ */
+export function ringElement(ring: Box, visible: Box): { box: Box; cut: Cut } {
+  const cut = { top: visible.top > ring.top + 0.5, right: visible.right < ring.right - 0.5, bottom: visible.bottom < ring.bottom - 0.5, left: visible.left > ring.left + 0.5 };
+  return {
+    box: {
+      left: cut.left ? visible.left : ring.left + 1,
+      top: cut.top ? visible.top : ring.top + 1,
+      right: cut.right ? visible.right : ring.right - 1,
+      bottom: cut.bottom ? visible.bottom : ring.bottom - 1,
+    },
+    cut,
+  };
+}
+
 /** How far the number is from the nearest corner of its ring: 0 when it touches it (the academy's check holds it to 12 px). */
 export function cornerDistance(marker: Box, ring: Box): number {
   const corners: [number, number][] = [[ring.left, ring.top], [ring.right, ring.top], [ring.left, ring.bottom], [ring.right, ring.bottom]];

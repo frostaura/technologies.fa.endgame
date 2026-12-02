@@ -1,4 +1,4 @@
-import { absorbNeighbours, chooseSubject, crossings, EDGE_MIN, EDGE_ROOM, RING_LINE, RING_MIN, holds, intersect, keepInside, MARKER, markerAt, overlap, ringBox, ringInsets, shownFraction, union, type Box, type Rung } from "./placement";
+import { absorbNeighbours, chooseSubject, crossings, EDGE_MIN, EDGE_ROOM, fillsView, RING_LINE, RING_MIN, holds, intersect, keepInside, MARKER, markerAt, overlap, ringBox, ringElement, ringInsets, shownFraction, union, type Box, type Rung } from "./placement";
 
 /**
  * The academy's marks on the page: a spotlight ring around what a step is about, with the step's
@@ -362,7 +362,7 @@ const boxArea = (b: Box) => Math.max(0, b.right - b.left) * Math.max(0, b.bottom
 export function wholeView(subject: Box, clip: Box, view = window.innerHeight): boolean {
   // Judged against a real view (the window less its bars, a pane): a card that clips its own overflow is not one.
   if (clip.bottom - clip.top < 0.4 * view) return false;
-  return subject.bottom - subject.top > clip.bottom - clip.top + 2 || boxArea(intersect(subject, clip)) > 0.6 * boxArea(clip);
+  return fillsView(subject, clip);
 }
 
 /**
@@ -721,14 +721,26 @@ function place() {
     keep(undefined, partShown ?? tracked ?? undefined);
   }
   setShown(ring, true);
-  // The light outline is drawn outside the element's own box: the box is set one pixel inside the ring's.
+  // Cut where its scroll area ends: never drawn over a sticky header, a bar, or the next pane. The
+  // element is the part that shows (`ringElement`), so the ring and its number, placed on that part's
+  // corner, are measured and moved together on every frame a scroll or a tucking header changes it.
+  const drawnEl = ringElement(box, visible);
+  const sq = (a: boolean, b: boolean) => (a || b ? "0px" : "");
   Object.assign(ring.style, {
-    left: `${box.left + 1}px`,
-    top: `${box.top + 1}px`,
-    width: `${box.right - box.left - 2}px`,
-    height: `${box.bottom - box.top - 2}px`,
-    // Cut where its scroll area ends: never drawn over a sticky header, a bar, or the next pane.
-    clipPath: `inset(${Math.max(0, visible.top - box.top - 1)}px ${Math.max(0, box.right - visible.right - 1)}px ${Math.max(0, box.bottom - visible.bottom - 1)}px ${Math.max(0, visible.left - box.left - 1)}px)`,
+    left: `${drawnEl.box.left}px`,
+    top: `${drawnEl.box.top}px`,
+    width: `${drawnEl.box.right - drawnEl.box.left}px`,
+    height: `${drawnEl.box.bottom - drawnEl.box.top}px`,
+    borderTopWidth: drawnEl.cut.top ? "0px" : "",
+    borderRightWidth: drawnEl.cut.right ? "0px" : "",
+    borderBottomWidth: drawnEl.cut.bottom ? "0px" : "",
+    borderLeftWidth: drawnEl.cut.left ? "0px" : "",
+    borderTopLeftRadius: sq(drawnEl.cut.top, drawnEl.cut.left),
+    borderTopRightRadius: sq(drawnEl.cut.top, drawnEl.cut.right),
+    borderBottomRightRadius: sq(drawnEl.cut.bottom, drawnEl.cut.right),
+    borderBottomLeftRadius: sq(drawnEl.cut.bottom, drawnEl.cut.left),
+    // The light outline outside the line shows on no side, as before: the box is its own clip.
+    clipPath: "inset(0px)",
   });
   const at = placed.marker;
   if (marker) {

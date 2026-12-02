@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absorbNeighbours, chooseSubject, cornerDistance, crossings, EDGE_MIN, keepInside, markerAt, markerPlaces, MARKER, MARKER_GAP, overlap, ringBox, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, shownFraction, snapScroll, type Box } from "./placement";
+import { absorbNeighbours, chooseSubject, cornerDistance, crossings, EDGE_MIN, fillsView, keepInside, markerAt, markerPlaces, MARKER, MARKER_GAP, overlap, ringBox, ringElement, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, shownFraction, snapScroll, type Box } from "./placement";
 
 const view = { width: 1280, height: 800 };
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
@@ -316,5 +316,35 @@ describe("a ring against the frame's edge", () => {
     const at = markerAt(ring, box(0, 0, 1280, 800), [logo]);
     if (!at) throw new Error("no place");
     expect(at.top).toBeGreaterThanOrEqual(ring.bottom);
+  });
+});
+
+describe("a ring cut by a bar, and what is ringed, through a scroll", () => {
+  const phone = box(0, 57, 390, 575); // a phone's console under its header, over its bottom bar
+  const badge = (at: { left: number; top: number }) => box(at.left, at.top, at.left + MARKER, at.top + MARKER);
+
+  it("draws the ring's element as the part in view, so its number at that part's corner is at the element's corner", () => {
+    // ORG-04 step 2 on the phone: the band scrolled 40 px under the header, its ring cut at the header's foot.
+    const ring = box(1, 1, 387, 400);
+    const visible = box(1, 57, 387, 400);
+    const { box: el, cut } = ringElement(ring, visible);
+    expect(cut).toEqual({ top: true, right: false, bottom: false, left: false });
+    expect(el.top).toBe(visible.top);
+    const at = markerAt(visible, phone, [], MARKER);
+    if (!at) throw new Error("no place");
+    expect(cornerDistance(badge(at), el)).toBeLessThanOrEqual(12);
+  });
+
+  it("keeps the element one pixel inside an uncut ring, as before", () => {
+    const ring = box(20, 80, 350, 180);
+    expect(ringElement(ring, ring)).toEqual({ box: box(21, 81, 349, 179), cut: { top: false, right: false, bottom: false, left: false } });
+  });
+
+  it("judges whether a subject fills the view on its own size, never on the part a scroll left in view", () => {
+    // The organisation band: 358 × 351 on a 390 × 518 view — most of it, at rest and 40 px scrolled under the header alike.
+    const band = box(16, 77, 374, 428);
+    expect(fillsView(band, phone)).toBe(true);
+    expect(fillsView({ ...band, top: band.top - 40, bottom: band.bottom - 40 }, phone)).toBe(true);
+    expect(fillsView(box(16, 77, 374, 177), phone)).toBe(false);
   });
 });
