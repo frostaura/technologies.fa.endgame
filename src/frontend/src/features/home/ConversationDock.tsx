@@ -23,7 +23,7 @@ import { sentenceCase } from "../conversation/workModel";
 import { useRunStream } from "../runs/useRunStream";
 import { distinctReplies, noticesToShow, withoutClosingRepeats } from "./conversationModel";
 import { activeWork, activityLine } from "./treeModel";
-import { useInSheet } from "../shell/talkContext";
+import { ShellTalkContext, useInSheet } from "../shell/talkContext";
 import { SentAttachments } from "../conversation/AttachmentChips";
 import { Composer } from "../conversation/Composer";
 import { useDockLayout } from "../conversation/dockLayout";
@@ -196,6 +196,13 @@ export function ConversationDock({ tree, selection, onRetarget }: { tree: Tree; 
   const rail = variant === "docked" && !!dock?.collapsed;
   // The runs of this conversation, turns and the work they started: the rail says when one waits for an answer (conversation 5).
   const ownRuns = [...(turns ?? []).flatMap((t) => [t.runId, ...t.started.map((x) => x.runId)]), ...messages.flatMap((m) => (m.runId ? [m.runId] : []))];
+  // The shell's Talk icon on a tablet or a phone says so too: an amber dot, as the rail does on a desktop (conversation 12).
+  const waitingHere = useAppSelector((s) => answerWaiting(s.runs, ownRuns));
+  const reportWaiting = useContext(ShellTalkContext)?.setWaiting;
+  useEffect(() => {
+    reportWaiting?.(waitingHere);
+    return () => reportWaiting?.(false);
+  }, [reportWaiting, waitingHere]);
   // Under DRAWER_UNTIL the rail stays, and the pane opens over the page's edge as a drawer (console-small 1).
   const inDrawer = rail && !!dock?.drawerOpen;
   if (rail && !inDrawer) return <CollapsedRail selection={selection} name={name} live={live} busy={busy.length} runIds={ownRuns} onOpen={() => dock.setCollapsed(false)} />;

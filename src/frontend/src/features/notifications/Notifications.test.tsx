@@ -354,6 +354,11 @@ describe("one order in the bell and on the page (desktop 8, small 3, real-stack 
     );
     fireEvent.click(await screen.findByRole("button", { name: /^Notifications, \d+ unread$/ }));
     const panel = screen.getByRole("dialog", { name: "Notifications" });
+    // One header (desktop 7 #9): the count and "Mark all read" sit in it, never in a second row under it.
+    const head = panel.querySelector("[data-bell-head]") as HTMLElement;
+    await waitFor(() => expect(head.textContent).toMatch(/\d+ unread/));
+    expect(within(head).getByRole("button", { name: "Mark all read" })).toBeTruthy();
+    expect(within(panel).getAllByRole("button", { name: "Mark all read" })).toHaveLength(1);
     const bell = [...panel.querySelectorAll("li[data-notification]")].map((li) => li.getAttribute("data-notification"));
     expect(bell.length).toBeGreaterThan(1);
     expect(page.slice(0, bell.length)).toEqual(bell);

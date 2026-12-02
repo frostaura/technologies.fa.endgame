@@ -15,7 +15,23 @@ import { byDay, isRecovered, isRefusal, needsYouNow, notificationHref, notificat
 import { NOTIFICATIONS_POLL_MS } from "./useUnread";
 
 /** The feed of what needs the person, newest first: each links to what it is about, and can be marked read. */
-export function NotificationFeed({ organisation, limit, onNavigate, compact = false }: { organisation: string; limit?: number; onNavigate?: () => void; compact?: boolean }) {
+export function NotificationFeed({
+  organisation,
+  limit,
+  onNavigate,
+  compact = false,
+  head,
+}: {
+  organisation: string;
+  limit?: number;
+  onNavigate?: () => void;
+  compact?: boolean;
+  /**
+   * The bell's popover draws ONE header (desktop 7 #9): given, the feed hands it its count and "Mark all read" to place there,
+   * and draws its list in a body that scrolls under it, rather than a second header row inside.
+   */
+  head?: (status: ReactNode) => ReactNode;
+}) {
   const query = useGetNotificationsQuery(organisation, { pollingInterval: NOTIFICATIONS_POLL_MS, skipPollingIfUnfocused: true });
   const view = viewOf(query);
   const [markAll, all] = useMarkAllReadMutation();
@@ -33,8 +49,22 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
     }
   };
 
+  const status =
+    view.kind === "loaded" ? (
+      <span className="flex min-w-0 items-center gap-x-2 whitespace-nowrap text-sm text-ink-body">
+        {view.data.unread === 0 ? "Nothing unread." : `${view.data.unread} unread`}
+        {view.data.unread > 0 && (
+          <Button size="sm" variant="quiet" onClick={() => void readAll()} disabled={all.isLoading}>
+            Mark all read
+          </Button>
+        )}
+      </span>
+    ) : null;
+
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <>
+    {head?.(status)}
+    <div className={cn("flex min-w-0 flex-col gap-3", head && "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4")}>
       {view.kind === "loading" && (
         <Loading label="Loading your notifications" className="flex flex-col gap-2">
           <Skeleton className="h-16 rounded-sm" />
@@ -45,14 +75,16 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
       {view.kind === "loaded" && (
         <>
           {view.stale && <Stale reason={view.stale.reason} />}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-ink-body">{view.data.unread === 0 ? "Nothing unread." : `${view.data.unread} unread`}</span>
-            {view.data.unread > 0 && (
-              <Button size="sm" variant="quiet" onClick={() => void readAll()} disabled={all.isLoading}>
-                Mark all read
-              </Button>
-            )}
-          </div>
+          {!head && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-ink-body">{view.data.unread === 0 ? "Nothing unread." : `${view.data.unread} unread`}</span>
+              {view.data.unread > 0 && (
+                <Button size="sm" variant="quiet" onClick={() => void readAll()} disabled={all.isLoading}>
+                  Mark all read
+                </Button>
+              )}
+            </div>
+          )}
           {problem && (
             <p role="alert" className="text-sm text-attention-text">
               {problem}
@@ -78,6 +110,7 @@ export function NotificationFeed({ organisation, limit, onNavigate, compact = fa
         </>
       )}
     </div>
+    </>
   );
 }
 

@@ -492,6 +492,17 @@ test.describe("round six", () => {
     await expect(page.locator("[data-failure]")).toHaveCount(1);
   });
 
+  for (const [w, h] of [
+    [768, 1024],
+    [375, 812],
+  ] as const)
+    test(`on a ${w < 640 ? "phone" : "tablet"}, Talk carries an amber dot while an answer waits (conversation 12)`, async ({ page }) => {
+      await open(page, "talk-plan-approval", w, h);
+      const talk = page.getByRole("button", { name: /an answer is waiting for you$/ });
+      await expect(talk).toBeVisible();
+      await expect(talk.locator("[data-talk-waiting]")).toBeVisible();
+    });
+
   test("collapsed, the rail says an answer is waiting, read up it (conversation 5)", async ({ page }) => {
     await open(page, "talk-plan-approval", 1512, 900);
     await page.getByRole("button", { name: "Collapse the pane" }).click();
