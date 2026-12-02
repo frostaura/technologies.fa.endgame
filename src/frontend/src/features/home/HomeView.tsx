@@ -85,7 +85,7 @@ export function HomeView() {
     dispatch(selected(s));
   };
   // A tree that cannot be read still says whose home this is: the organisation the person is in, so a phone's header keeps
-  // "Northwind" over the failure rather than an empty bar.
+  // the organisation's name over the failure rather than an empty bar.
   const crumbs: Crumb[] = view.kind === "failed" && me.data?.organisation ? [{ label: me.data.organisation.name }] : crumbsFor(tree, selection, select);
   const hasOrg = !!tree?.organisation;
   const activeSelection = tree && hasOrg ? (selection ?? home) : null;
