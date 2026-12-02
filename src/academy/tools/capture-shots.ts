@@ -51,7 +51,7 @@ const NOW = new Date("2026-11-25T10:00:00Z");
  * The print copies' shape: the crop rules, how the screen is read, the print scale and the encoding. When any of them
  * changes, every print copy is captured again rather than reused.
  */
-const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), readFileSync(path.join(import.meta.dirname, "palette.ts"), "utf8"), JSON.stringify(PRINT_SHOT), String(pixelsOf), PAPER_HIDES, String(readScene), String(textLines), String(isolate), String(paintedBounds), String(paperShot)].join("\n"))).slice(0, 12);
+const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), readFileSync(path.join(import.meta.dirname, "palette.ts"), "utf8"), JSON.stringify(PRINT_SHOT), String(pixelsOf), PAPER_HIDES, String(readScene), String(textLines), String(isolate), String(unisolate), String(paintedBounds), String(paperShot)].join("\n"))).slice(0, 12);
 /**
  * What a print copy never shows: the caption bubble, the soft cursor and the ring's number — on
  * paper the step's own words sit beside it; whatever `isolate` set aside; and the ground of what
@@ -71,17 +71,57 @@ const PAPER_HIDES = [
  * loses its ground — the rest of the page, a dialog's dimmed backdrop and any bar that sticks over the
  * page are not in the picture, so nothing outside the element can be cut by the picture's edge.
  */
-function isolate(alone: "dialog" | number) {
-  const subject = alone === "dialog" ? document.querySelector("[data-paper-dialog]") : document.querySelector(`[data-paper-a="${alone}"]`);
-  if (!subject) return;
+function isolate([alone, hides]: ["dialog" | number, string]) {
+  // The element may be inside a frame (a hosted app's page): it is set aside in its own document, and the frame in the page.
+  const docs = [document, ...[...document.querySelectorAll("iframe")].flatMap((f) => {
+    try {
+      return f.contentDocument ? [f.contentDocument] : [];
+    } catch {
+      return [];
+    }
+  })];
+  const selector = alone === "dialog" ? "[data-paper-dialog]" : `[data-paper-a="${alone}"]`;
+  const subjectDoc = docs.find((d) => d.querySelector(selector));
+  const subject = subjectDoc?.querySelector(selector);
+  if (!subjectDoc || !subject) return;
+  const mark = (doc: Document, keep: Element[]) => {
+    for (const el of doc.body.querySelectorAll("*")) {
+      // The icon sprite's symbols are drawn wherever an icon uses them: a symbol hidden here hides every icon.
+      if (el.closest("symbol, defs")) continue;
+      if (keep.some((k) => k === el || k.contains(el))) continue;
+      el.setAttribute(keep.some((k) => el.contains(k)) ? "data-paper-ancestor" : "data-paper-out", "");
+    }
+  };
   const ring = document.querySelector("[data-demo-spotlight]");
   const over = [...document.querySelectorAll("[role=menu], [role=listbox], [role=tooltip]")].filter((el) => !subject.contains(el));
-  const keep = [subject, ring, ...over].filter((k): k is Element => !!k);
-  for (const el of document.body.querySelectorAll("*")) {
-    // The icon sprite's symbols are drawn wherever an icon uses them: a symbol hidden here hides every icon.
-    if (el.closest("symbol, defs")) continue;
-    if (keep.some((k) => k === el || k.contains(el))) continue;
-    el.setAttribute(keep.some((k) => el.contains(k)) ? "data-paper-ancestor" : "data-paper-out", "");
+  if (subjectDoc === document) {
+    mark(document, [subject, ring, ...over].filter((k): k is Element => !!k));
+    return;
+  }
+  const style = subjectDoc.createElement("style");
+  style.setAttribute("data-paper-style", "");
+  style.textContent = hides;
+  subjectDoc.head.appendChild(style);
+  mark(subjectDoc, [subject]);
+  const frame = subjectDoc.defaultView?.frameElement;
+  mark(document, [frame, ring, ...over].filter((k): k is Element => !!k));
+}
+
+/** Puts the screen back after a print copy: every mark `isolate` made, in the page and its frames. */
+function unisolate() {
+  const docs = [document, ...[...document.querySelectorAll("iframe")].flatMap((f) => {
+    try {
+      return f.contentDocument ? [f.contentDocument] : [];
+    } catch {
+      return [];
+    }
+  })];
+  for (const doc of docs) {
+    for (const el of doc.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
+      el.removeAttribute("data-paper-out");
+      el.removeAttribute("data-paper-ancestor");
+    }
+    for (const el of doc.querySelectorAll("[data-paper-style]")) el.remove();
   }
 }
 
@@ -97,7 +137,8 @@ function textLines(): { x: number; y: number; width: number; height: number; fon
   for (const f of document.querySelectorAll("iframe")) {
     try {
       const r = f.getBoundingClientRect();
-      if (f.contentDocument && r.width > 0) docs.push({ doc: f.contentDocument, dx: r.left + f.clientLeft, dy: r.top + f.clientTop });
+      // A frame set aside for paper shows nothing of its page.
+      if (f.contentDocument && r.width > 0 && f.checkVisibility({ visibilityProperty: true })) docs.push({ doc: f.contentDocument, dx: r.left + f.clientLeft, dy: r.top + f.clientTop });
     } catch {
       // Another origin's frame: its text is not read.
     }
@@ -451,10 +492,23 @@ function paintedBounds(): { x: number; y: number; width: number; height: number 
   let r = -Infinity;
   let b = -Infinity;
   const clear = (c: string) => c === "transparent" || /^rgba\(\d+, \d+, \d+, 0\)$/.test(c);
-  for (const el of document.body.querySelectorAll("*")) {
-    if (el.hasAttribute("data-paper-ancestor") || el.closest("symbol, defs, [data-demo-note], [data-demo-cursor], [data-demo-marker]")) continue;
+  // The page and its frames (a hosted app's page), each frame's contents offset by the frame.
+  const docs: { doc: Document; dx: number; dy: number }[] = [{ doc: document, dx: 0, dy: 0 }];
+  for (const f of document.querySelectorAll("iframe")) {
+    try {
+      const fr = f.getBoundingClientRect();
+      if (f.contentDocument && fr.width > 0) docs.push({ doc: f.contentDocument, dx: fr.left + f.clientLeft, dy: fr.top + f.clientTop });
+    } catch {
+      // Another origin's frame: not read.
+    }
+  }
+  const all = docs.flatMap(({ doc, dx, dy }) => [...doc.body.querySelectorAll("*")].map((el) => ({ el, dx, dy })));
+  for (const { el, dx, dy } of all) {
+    // A frame is a window onto its own page, read with it: its box is not what it paints.
+    if (el.hasAttribute("data-paper-ancestor") || el.matches("iframe") || el.closest("symbol, defs, [data-demo-note], [data-demo-cursor], [data-demo-marker]")) continue;
     if ((el as HTMLElement).checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
-    const rect = el.getBoundingClientRect();
+    const own = el.getBoundingClientRect();
+    const rect = new DOMRect(own.left + dx, own.top + dy, own.width, own.height);
     if (rect.width < 1 || rect.height < 1) continue;
     const cs = getComputedStyle(el);
     const words = [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue?.trim());
@@ -477,7 +531,7 @@ function paintedBounds(): { x: number; y: number; width: number; height: number 
  */
 async function paperShot(page: Page, alone: "dialog" | number, crop: Box, trim = true): Promise<{ paper: Buffer; cuts: number; box: Box }> {
   const hide = await page.addStyleTag({ content: PAPER_HIDES });
-  await page.evaluate(isolate, alone);
+  await page.evaluate(isolate, [alone, PAPER_HIDES] as ["dialog" | number, string]);
   let clip = crop;
   const painted = trim ? await page.evaluate(paintedBounds) : null;
   if (painted) {
@@ -490,12 +544,7 @@ async function paperShot(page: Page, alone: "dialog" | number, crop: Box, trim =
   }
   const paper = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip });
   const cuts = cutLines(clip, (await page.evaluate(textLines)) as Line[]);
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
-      el.removeAttribute("data-paper-out");
-      el.removeAttribute("data-paper-ancestor");
-    }
-  });
+  await page.evaluate(unisolate);
   await hide.evaluate((el) => (el as Element).remove());
   return { paper, cuts, box: clip };
 }
