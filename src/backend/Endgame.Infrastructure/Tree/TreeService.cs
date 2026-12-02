@@ -255,17 +255,82 @@ public sealed class TreeService(
         }
     }
 
-    /// <summary>The node and what is set on it (settings, budgets, grants, which go with it); how many nodes were removed.</summary>
-    private async Task<int> RemoveAsync(ResolvedScope scope, CancellationToken cancellationToken)
+    /// <summary>
+    /// Which of an organisation's divisions, projects and apps <see cref="DeleteAsync"/> would delete now — the same delete, each
+    /// tried under its own savepoint in one transaction that is always rolled back — so Manage and an app's page read one answer
+    /// (real-stack review 8, #34; console-small 8, #19: Delete was disabled on the app's page and enabled on Manage). A node with
+    /// anything beneath it is never tried: its children hold it.
+    /// </summary>
+    public async Task<HashSet<Guid>> DeletableAsync(Guid organisationId, IReadOnlyList<(NodeLevel Level, Guid? DivisionId, Guid? ProjectId, Guid? AppId)> nodes, CancellationToken cancellationToken)
     {
-        await db.CascadeEntries.Where(e => e.OrganisationId == scope.OrganisationId && e.DivisionId == scope.DivisionId && e.ProjectId == scope.ProjectId && e.AppId == scope.AppId).ExecuteDeleteAsync(cancellationToken);
-        await db.Memberships.Where(m => m.OrganisationId == scope.OrganisationId && m.DivisionId == scope.DivisionId && m.ProjectId == scope.ProjectId && m.AppId == scope.AppId).ExecuteDeleteAsync(cancellationToken);
-        return scope.Level switch
+        ArgumentNullException.ThrowIfNull(nodes);
+        var deletable = new HashSet<Guid>();
+        if (nodes.Count == 0)
         {
-            NodeLevel.Organisation => await db.Organisations.Where(o => o.Id == scope.OrganisationId).ExecuteDeleteAsync(cancellationToken),
-            NodeLevel.Division => await db.Divisions.Where(d => d.OrganisationId == scope.OrganisationId && d.Id == scope.DivisionId).ExecuteDeleteAsync(cancellationToken),
-            NodeLevel.Project => await db.Projects.Where(p => p.OrganisationId == scope.OrganisationId && p.Id == scope.ProjectId).ExecuteDeleteAsync(cancellationToken),
-            _ => await db.Apps.Where(a => a.OrganisationId == scope.OrganisationId && a.Id == scope.AppId).ExecuteDeleteAsync(cancellationToken),
+            return deletable;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await session.ApplyAsync(db, cancellationToken);
+        try
+        {
+            foreach (var (level, division, project, app) in nodes)
+            {
+                await db.Database.ExecuteSqlRawAsync("SAVEPOINT deletable", cancellationToken);
+                try
+                {
+                    if (await RemoveAsync(level, organisationId, division, project, app, cancellationToken) > 0)
+                    {
+                        deletable.Add(app ?? project ?? division ?? organisationId);
+                    }
+                }
+                catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+                {
+                    // Something hangs off it: it is kept.
+                }
+                finally
+                {
+                    await db.Database.ExecuteSqlRawAsync("ROLLBACK TO SAVEPOINT deletable", cancellationToken);
+                }
+            }
+        }
+        finally
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+        }
+
+        return deletable;
+    }
+
+    /// <summary>
+    /// Why a node cannot be deleted, as Manage and an app's page both say it: what it holds, or that it has a history.
+    /// </summary>
+    public static string KeptBecause(NodeLevel level, int children)
+    {
+        var what = level switch { NodeLevel.Division => "division", NodeLevel.Project => "project", NodeLevel.App => "app", _ => "organisation" };
+        if (children > 0)
+        {
+            var held = level == NodeLevel.Division ? (children == 1 ? "1 project" : $"{children} projects") : children == 1 ? "1 app" : $"{children} apps";
+            return $"Only an empty {what} can be deleted, and this one holds {held}. Archive it instead.";
+        }
+
+        return $"Only an empty {what} can be deleted, and this one has work, history or credits of its own. Archive it instead.";
+    }
+
+    /// <summary>The node and what is set on it (settings, budgets, grants, which go with it); how many nodes were removed.</summary>
+    private Task<int> RemoveAsync(ResolvedScope scope, CancellationToken cancellationToken) =>
+        RemoveAsync(scope.Level, scope.OrganisationId, scope.DivisionId, scope.ProjectId, scope.AppId, cancellationToken);
+
+    private async Task<int> RemoveAsync(NodeLevel level, Guid organisationId, Guid? divisionId, Guid? projectId, Guid? appId, CancellationToken cancellationToken)
+    {
+        await db.CascadeEntries.Where(e => e.OrganisationId == organisationId && e.DivisionId == divisionId && e.ProjectId == projectId && e.AppId == appId).ExecuteDeleteAsync(cancellationToken);
+        await db.Memberships.Where(m => m.OrganisationId == organisationId && m.DivisionId == divisionId && m.ProjectId == projectId && m.AppId == appId).ExecuteDeleteAsync(cancellationToken);
+        return level switch
+        {
+            NodeLevel.Organisation => await db.Organisations.Where(o => o.Id == organisationId).ExecuteDeleteAsync(cancellationToken),
+            NodeLevel.Division => await db.Divisions.Where(d => d.OrganisationId == organisationId && d.Id == divisionId).ExecuteDeleteAsync(cancellationToken),
+            NodeLevel.Project => await db.Projects.Where(p => p.OrganisationId == organisationId && p.Id == projectId).ExecuteDeleteAsync(cancellationToken),
+            _ => await db.Apps.Where(a => a.OrganisationId == organisationId && a.Id == appId).ExecuteDeleteAsync(cancellationToken),
         };
     }
 

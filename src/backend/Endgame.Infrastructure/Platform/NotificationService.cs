@@ -63,7 +63,8 @@ public sealed class NotificationService(
     ScopeResolver scopes,
     AccessService access,
     IEmailSender sender,
-    TimeProvider clock)
+    TimeProvider clock,
+    Work.RecurringRoleFigures figures)
 {
     /// <summary>How an approval's notice is titled: this, then the approval's own title.</summary>
     public const string ApprovalNeededPrefix = "Approval needed: ";
@@ -103,6 +104,25 @@ public sealed class NotificationService(
         session.UseOrganisation(organisationId);
         var places = Work.HireText.PlacesToName(open.Select(h => (h.Id, h.Role, at[h.Id])).ToList());
         return open.ToDictionary(h => h.Id, h => Work.HireText.Question(h.Name, h.Role, places.GetValueOrDefault(h.Id)));
+    }
+
+    /// <summary>
+    /// The reason each hire proposal still waiting is shown with, as Home and the Hiring panel show it
+    /// (<see cref="Work.RecurringRoleFigures.ReasonAsync"/>): a promotion's figures read as they stand now.
+    /// </summary>
+    public async Task<Dictionary<Guid, string>> HireReasonsAsync(Guid organisationId, CancellationToken cancellationToken)
+    {
+        session.UseOrganisation(organisationId);
+        var open = await db.HireProposals.AsNoTracking().Where(h => h.OrganisationId == organisationId && h.Status == Domain.Workforce.HireStatuses.Proposed)
+            .ToListAsync(cancellationToken);
+        var reasons = new Dictionary<Guid, string>();
+        foreach (var h in open)
+        {
+            reasons[h.Id] = await figures.ReasonAsync(h, cancellationToken);
+        }
+
+        session.UseOrganisation(organisationId);
+        return reasons;
     }
 
     /// <summary>Raises one notification unless its key was raised before. True when it is new.</summary>
@@ -194,6 +214,7 @@ public sealed class NotificationService(
         var answered = await AnsweredAsync(org.OrganisationId, userId, visible, cancellationToken);
         var recovered = await RecoveredAsync(org.OrganisationId, visible, answered, cancellationToken);
         var hireQuestions = visible.Any(n => n.Kind == NotificationKinds.Hire) ? await HireQuestionsAsync(org.OrganisationId, cancellationToken) : [];
+        var hireReasons = visible.Any(n => n.Kind == NotificationKinds.Hire) ? await HireReasonsAsync(org.OrganisationId, cancellationToken) : [];
         bool Unread(NotificationRecord n) => !read.Contains(n.Id) && !answered.ContainsKey(n.Id);
         var paths = new Dictionary<(Guid?, Guid?, Guid?), string>();
         var views = new List<NotificationView>();
@@ -216,8 +237,11 @@ public sealed class NotificationService(
             if (n.Kind == NotificationKinds.Hire && n.DedupeKey.StartsWith("hire:", StringComparison.Ordinal)
                 && Guid.TryParseExact(n.DedupeKey["hire:".Length..], "N", out var hireId) && hireQuestions.TryGetValue(hireId, out var question))
             {
-                // A proposal still waiting asks what Home asks, whenever its notice was raised (real-stack review 7, #3 and #19).
+                // A proposal still waiting asks what Home asks, whenever its notice was raised (real-stack review 7, #3 and #19),
+                // and gives the reason Home and Hiring give: a promotion's figures as they stand now, from the one source
+                // (real-stack review 8, #3 — "briefed 12 times" on Home, "8 … briefed" in the notice raised days before).
                 noticeTitle = question;
+                noticeDetail = hireReasons.GetValueOrDefault(hireId) ?? noticeDetail;
             }
 
             if (n.Kind == NotificationKinds.Approval && n.Title.StartsWith(ApprovalNeededPrefix, StringComparison.Ordinal))

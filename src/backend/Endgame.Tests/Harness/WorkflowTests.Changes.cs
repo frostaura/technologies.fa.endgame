@@ -103,6 +103,25 @@ public sealed partial class WorkflowTests
         Assert.True(Endgame.Harness.Events.OwnerText.IsPlain(plan.Requirements[^1].Text));
     }
 
+    /// <summary>
+    /// Real-stack review 8, #21 (run b42d7a1e): a factory line an older build wrote in the builder's words was put before the
+    /// owner as "What it already did": "Delete web/src/notes/ entirely. Update api.tests/AppShellTests.cs: …". It is the
+    /// evaluator's note; the owner reads the part named by its place.
+    /// </summary>
+    [Fact]
+    public void A_factory_line_in_the_builders_words_is_a_note_never_what_the_owner_reads()
+    {
+        const string progress = """
+            - [x] **books-api** — Members can add a book and see the list. Checked: GET api/books → 200
+            - [x] **cleanup** — Delete web/src/notes/ entirely. Update api.tests/AppShellTests.cs: change operation-id set to {listBooks, getBook}. Checked: make test passes
+            """;
+        var earlier = BuildWorkflow.EarlierWork(progress);
+        Assert.Equal(["Members can add a book and see the list", "Part 2 of what was built before still works, as its note describes"],
+            earlier["parts"]!.AsArray().Select(p => p!.GetValue<string>()));
+        Assert.StartsWith("k2 (cleanup): Delete web/src/notes/ entirely.", Assert.Single(earlier["notes"]!.AsArray())!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.All(earlier["parts"]!.AsArray(), p => Assert.True(Endgame.Harness.Events.OwnerText.IsPlain(p!.GetValue<string>())));
+    }
+
     [Fact]
     public async Task A_change_that_breaks_what_worked_before_is_repaired_unbilled_before_it_is_published()
     {

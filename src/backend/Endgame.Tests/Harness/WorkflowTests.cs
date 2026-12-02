@@ -699,10 +699,11 @@ public sealed partial class WorkflowTests
         Assert.Equal(["Families can keep their recipes in one place.", "Households can share their recipes with each other."], built.Select(t => t["title"]!.GetValue<string>()));
         Assert.All(built, t => Assert.Equal((cp.RunId.ToString(), RecipeProject, "done"), (t["runId"]!.GetValue<string>(), t["scope"]!.GetValue<string>(), t["status"]!.GetValue<string>())));
 
-        // The QA engineer's checks and the standing reviewer's review are their own work: tasks they claimed and finished.
+        // The QA engineer's checks and the standing reviewer's review are their own work: tasks they claimed and finished. The
+        // check that sent the first feature back is finished as failed, never "done" (real-stack review 8, #17); the others passed.
         var checks = cp.Tasks.Where(t => t["employeeId"]?.GetValue<string>() == qa).ToList();
         Assert.Equal(3, checks.Count);
-        Assert.All(checks, t => Assert.Equal("done", t["status"]!.GetValue<string>()));
+        Assert.Equal(["done", "done", "failed"], checks.Select(t => t["status"]!.GetValue<string>()).Order(StringComparer.Ordinal));
         Assert.Equal("done", Assert.Single(cp.Tasks, t => t["employeeId"]?.GetValue<string>() == cp.Reviewer.ToString())["status"]!.GetValue<string>());
         Assert.All(cp.Tasks, t => Assert.True(Endgame.Harness.Events.OwnerText.IsPlain(t["title"]!.GetValue<string>()), t["title"]!.GetValue<string>()));
         Assert.All(cp.Events.Where(e => e.Type is "task.claimed" or "task.done" or "task.failed"), e => Assert.NotNull(e.Payload["employeeId"]));
@@ -719,7 +720,9 @@ public sealed partial class WorkflowTests
         Assert.Null(judgements[1].Payload["repairCharged"]);
         var done = cp.Events.FindIndex(e => e.Type == "task.done" && e.Payload["taskId"]?.GetValue<string>() == apiTask);
         Assert.True(done > cp.Events.FindIndex(e => e.Type == "evaluation.passed"), "the task is done only once it is accepted");
-        Assert.DoesNotContain(cp.Events, e => e.Type == "task.failed");
+        // The part itself never failed; only the check that sent it back did.
+        Assert.DoesNotContain(cp.Events, e => e.Type == "task.failed" && e.Payload["taskId"]?.GetValue<string>() == apiTask);
+        Assert.Equal(judgements[0].Payload["checkTaskId"]!.GetValue<string>(), Assert.Single(cp.Events, e => e.Type == "task.failed").Payload["taskId"]!.GetValue<string>());
         AssertOwnerFieldsArePlain(cp);
     }
 

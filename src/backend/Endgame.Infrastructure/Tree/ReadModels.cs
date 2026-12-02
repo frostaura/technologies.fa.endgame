@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Endgame.Application.Common;
+using Endgame.Domain;
 using Endgame.Domain.Access;
 using Endgame.Domain.Cascade;
 using Endgame.Domain.Credits;
@@ -52,7 +53,14 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         var (first, plan) = await EstimatesAsync(run, cancellationToken);
         return Run(run, scope.Path.ToString(), estimates.GetValueOrDefault(runId), spent.GetValueOrDefault(runId), await CanTryAgainAsync(run, cancellationToken))
             with
-        { Detail = detail, Reason = reason, FirstEstimateCredits = first, PlanEstimateCredits = plan };
+        {
+            Detail = detail,
+            Reason = reason,
+            FirstEstimateCredits = first,
+            PlanEstimateCredits = plan,
+            // Declined before it began is not a stop: nothing was spent against an estimate.
+            Stopped = reason == DeclinedAtStart ? null : StoppedView.Of(run.Status, run.BudgetExhaustedAt is not null, spent.GetValueOrDefault(runId), estimates.TryGetValue(runId, out var e) ? e : (decimal?)null),
+        };
     }
 
     /// <summary>
@@ -110,7 +118,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
 
     private static PublicRunView Run(RunRecord r, string scope, decimal? estimate, decimal spent, bool canTryAgain = false) => new(
         r.Id, RunKind(r.Kind), r.Title, scope, RunStatus(r.Status), r.StartedAt ?? r.CreatedAt, r.FinishedAt, r.LastSeq, r.IdeaId,
-        estimate, spent, r.EmployeeId, r.ConversationId, r.BudgetExhaustedAt is not null, r.Outcome, r.Summary, r.CreatedAt, canTryAgain);
+        estimate, spent, r.EmployeeId, r.ConversationId, r.BudgetExhaustedAt is not null, r.Outcome, r.Summary is null ? null : PlainWords.WithoutFactory(r.Summary), r.CreatedAt, canTryAgain);
 
     /// <summary>Each run's latest estimate (from <c>estimate.made</c>) and its settled, billable spend.</summary>
     private async Task<(Dictionary<Guid, decimal> Estimates, Dictionary<Guid, decimal> Spent)> RunCostsAsync(Guid organisationId, Guid[] runIds, CancellationToken cancellationToken)
@@ -234,6 +242,16 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
 
         SpendView Spend(Func<(Guid? DivisionId, Guid? ProjectId, Guid? AppId, Guid? EmployeeId, decimal Credits), bool> where) => new(spend.Where(where).Sum(s => s.Credits));
 
+        // Whether each division, project and app could be deleted now — the one answer Manage and an app's page both read
+        // (real-stack review 8, #34). Only a node with nothing beneath it is tried; anything with children is held by them.
+        var leaves = divisions.Where(d => projects.All(p => p.DivisionId != d.Id)).Select(d => (NodeLevel.Division, (Guid?)d.Id, (Guid?)null, (Guid?)null))
+            .Concat(projects.Where(p => apps.All(a => a.ProjectId != p.Id)).Select(p => (NodeLevel.Project, (Guid?)p.DivisionId, (Guid?)p.Id, (Guid?)null)))
+            .Concat(apps.Select(a => (NodeLevel.App, (Guid?)projects.First(p => p.Id == a.ProjectId).DivisionId, (Guid?)a.ProjectId, (Guid?)a.Id)))
+            .ToList();
+        var deletable = await tree.DeletableAsync(organisationId, leaves, cancellationToken);
+        session.UseOrganisation(organisationId);
+        string? Kept(Guid id, NodeLevel level, int children) => deletable.Contains(id) ? null : TreeService.KeptBecause(level, children);
+
         var divisionViews = new List<DivisionNodeView>();
         foreach (var d in divisions)
         {
@@ -264,7 +282,8 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
                     var paused = Paused(route);
                     return new AppNodeView(a.Id, a.Slug, a.Name, paused is null ? AppHealth(a.Status, summary) : "paused", paused is null ? AppRunning(a.Status, alwaysOn) : "paused",
                         route?.Access ?? Domain.Platform.AppAccess.Private, shares.GetValueOrDefault(a.Id), summary is null ? null : (int)Math.Min(int.MaxValue, summary.VisitsToday), summary?.LastVisitAt,
-                        Spend(s => s.AppId == a.Id), Workers(d.Id, p.Id, a.Id), RoleAt(d.Id, p.Id, a.Id), a.Status == NodeStatuses.Archived, paused, notBuilt.GetValueOrDefault(a.Id), a.Status);
+                        Spend(s => s.AppId == a.Id), Workers(d.Id, p.Id, a.Id), RoleAt(d.Id, p.Id, a.Id), a.Status == NodeStatuses.Archived, paused, notBuilt.GetValueOrDefault(a.Id), a.Status,
+                        deletable.Contains(a.Id), Kept(a.Id, NodeLevel.App, 0), tree.Addresses(ScopePath.Of(organisation.Slug, d.Slug, p.Slug, a.Slug)).Subdomain);
                 }).ToList();
 
                 var active = liveRuns.FirstOrDefault(r => r.ProjectId == p.Id && r.Kind != RunKinds.Conversation);
@@ -278,17 +297,19 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
                 if (active is not null)
                 {
                     var runTasks = tasks.Where(t => t.RunId == active.Id).ToList();
-                    var (step, done) = ProgressView.Counting(runTasks.Count(t => t.Status == TaskStatuses.Done), runTasks.Count);
+                    // A check that did not pass is finished as failed, and is a step behind the work as much as one that passed.
+                    var (step, done) = ProgressView.Counting(runTasks.Count(t => t.Status is TaskStatuses.Done or TaskStatuses.Failed), runTasks.Count);
                     progress = new ProgressView(active.Id, active.Title, step, runTasks.Count,
                         runSpend.GetValueOrDefault(active.Id), estimates.TryGetValue(active.Id, out var estimate) ? estimate : null, done);
                 }
 
                 projectViews.Add(new ProjectNodeView(p.Id, p.Slug, p.Name, stage, (active ?? last)?.IdeaId ?? projectNotBuilt?.IdeaId, note, progress,
-                    Spend(s => s.ProjectId == p.Id), Workers(d.Id, p.Id, null), appViews, RoleAt(d.Id, p.Id, null), p.Status == NodeStatuses.Archived, projectNotBuilt));
+                    Spend(s => s.ProjectId == p.Id), Workers(d.Id, p.Id, null), appViews, RoleAt(d.Id, p.Id, null), p.Status == NodeStatuses.Archived, projectNotBuilt,
+                    deletable.Contains(p.Id), Kept(p.Id, NodeLevel.Project, pApps.Count)));
             }
 
             divisionViews.Add(new DivisionNodeView(d.Id, d.Slug, d.Name, Spend(s => s.DivisionId == d.Id), Workers(d.Id, null, null), projectViews,
-                RoleAt(d.Id, null, null), d.Status == NodeStatuses.Archived));
+                RoleAt(d.Id, null, null), d.Status == NodeStatuses.Archived, deletable.Contains(d.Id), Kept(d.Id, NodeLevel.Division, dProjects.Count)));
         }
 
         var shownApps = divisionViews.Sum(d => d.Projects.Sum(p => p.Apps.Count));
@@ -710,7 +731,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             new CostView(spent, cap is null ? null : CascadeService.NumberOf(JsonNode.Parse(cap.Entry.ValueJson))),
             new AppSettingsView(alwaysOn ? "always-on" : "sleep", access), runningCost, sharedWith, endUsers, app.Status, app.CurrentVersion, app.PublishedAt,
             idle is null ? TreeService.DefaultIdleMinutes : (int)(CascadeService.NumberOf(JsonNode.Parse(idle.Entry.ValueJson)) ?? TreeService.DefaultIdleMinutes),
-            paused, notBuilt, deletable, idle?.Entry.Path);
+            paused, notBuilt, deletable, idle?.Entry.Path, deletable ? null : TreeService.KeptBecause(NodeLevel.App, 0));
     }
 
     // ---------------------------------------------------------------- credits
@@ -775,7 +796,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         return new CreditsView(scope.Path.ToString(), position.Balance, new MonthView(spent, ai, spent - ai), pace.MonthsLeft, budgets, estimates,
             new NotChargedView(notCharged, repairs), new OverdraftView(frostaura, own < 0 ? null : own, limits), topUps,
             position.HeldOrganisation, position.Balance + position.OverdraftLimit, topUps.Count == 0,
-            month, pace.Days, pace.DailyCredits);
+            month, pace.Days, pace.DailyCredits, CreditText.SumShown(position.Balance, position.OverdraftLimit));
     }
 
     /// <summary>The narrower overdraft limits (division, project, app) on the scope's chain above it and beneath it, in tree order.</summary>
@@ -815,23 +836,55 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         var divisions = await db.Divisions.AsNoTracking().Where(d => d.OrganisationId == org && (scope.DivisionId == null || d.Id == scope.DivisionId)).OrderBy(d => d.Name).ToListAsync(cancellationToken);
         var projects = await db.Projects.AsNoTracking().Where(p => p.OrganisationId == org && (scope.ProjectId == null || p.Id == scope.ProjectId)).OrderBy(p => p.Name).ToListAsync(cancellationToken);
         var apps = await db.Apps.AsNoTracking().Where(a => a.OrganisationId == org && (scope.AppId == null || a.Id == scope.AppId)).OrderBy(a => a.Name).ToListAsync(cancellationToken);
+        // The levels above the scope too: a cap set there holds everything beneath it.
+        var divisionsAll = await db.Divisions.AsNoTracking().Where(d => d.OrganisationId == org).ToListAsync(cancellationToken);
+        var projectsAll = await db.Projects.AsNoTracking().Where(p => p.OrganisationId == org).ToListAsync(cancellationToken);
         _ = month;
         var lines = new List<BudgetLineView>();
         var top = (int)scope.Level;
 
         decimal? Cap(Guid? d, Guid? p, Guid? a) => caps.FirstOrDefault(c => c.DivisionId == d && c.ProjectId == p && c.AppId == a) is { } c ? CascadeService.NumberOf(JsonNode.Parse(c.ValueJson)) : null;
 
+        var orgNode = scope.Nodes[0];
+        // Each level's cap with its path, from the organisation down, so every row can say which cap holds it (real-stack review 8, #28).
+        List<(decimal? Cap, string Path)> Chain(Guid? d, Guid? p, Guid? a)
+        {
+            var chain = new List<(decimal? Cap, string Path)> { (Cap(null, null, null), orgNode.Path) };
+            var division = d is null ? null : divisionsAll.FirstOrDefault(x => x.Id == d);
+            var project = p is null ? null : projectsAll.FirstOrDefault(x => x.Id == p);
+            var app = a is null ? null : apps.FirstOrDefault(x => x.Id == a);
+            if (division is not null)
+            {
+                chain.Add((Cap(d, null, null), $"{orgNode.Slug}/{division.Slug}"));
+            }
+
+            if (division is not null && project is not null)
+            {
+                chain.Add((Cap(d, p, null), $"{orgNode.Slug}/{division.Slug}/{project.Slug}"));
+            }
+
+            if (division is not null && project is not null && app is not null)
+            {
+                chain.Add((Cap(d, p, a), $"{orgNode.Slug}/{division.Slug}/{project.Slug}/{app.Slug}"));
+            }
+
+            return chain;
+        }
+
         void Add(string path, string name, NodeLevel level, decimal spent, decimal? cap, Guid? appId, Guid? d, Guid? p, Guid? a)
         {
-            lines.Add(new BudgetLineView(path, name, level.ToWire(), (int)level - top, spent, cap, appId));
+            var chain = Chain(d, p, a);
+            var (effective, from, unreachable) = BudgetLineView.Effective(cap, chain.Take(chain.Count - 1).ToList());
+            lines.Add(new BudgetLineView(path, name, level.ToWire(), (int)level - top, spent, cap, appId, null, effective, from, unreachable));
             foreach (var e in employees.Where(e => e.DivisionId == d && e.ProjectId == p && e.AppId == a).OrderBy(e => e.Name))
             {
                 var counted = contractorsOf[e.Id].Append(e.Id).ToHashSet();
-                lines.Add(new BudgetLineView(path, e.Name, "employee", (int)level - top + 1, spend.Where(s => s.EmployeeId is { } x && counted.Contains(x)).Sum(s => s.Credits), e.MonthlyCreditLimit, null, e.Id));
+                var (held, heldFrom, never) = BudgetLineView.Effective(e.MonthlyCreditLimit, chain);
+                lines.Add(new BudgetLineView(path, e.Name, "employee", (int)level - top + 1, spend.Where(s => s.EmployeeId is { } x && counted.Contains(x)).Sum(s => s.Credits), e.MonthlyCreditLimit, null, e.Id,
+                    held, heldFrom, never));
             }
         }
 
-        var orgNode = scope.Nodes[0];
         if (scope.Level == NodeLevel.Organisation)
         {
             Add(orgNode.Path, orgNode.Name, NodeLevel.Organisation, spend.Sum(s => s.Credits), Cap(null, null, null), null, null, null, null);

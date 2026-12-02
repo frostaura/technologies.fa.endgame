@@ -621,7 +621,7 @@ public sealed partial class ChangeAppTool(ControlPlaneClient controlPlane, strin
         var text = (request ?? "").ToLowerInvariant();
         if (WhoMayOpen().IsMatch(text))
         {
-            return "Who may open an app — public, private, or shared with chosen people — is a person's decision, never a change the factory makes. The owner sets it on the app's page, under “Who can open it”.";
+            return "Who may open an app — public, private, or shared with chosen people — is a person's decision, never a change Endgame’s builders make. The owner sets it on the app's page, under “Who can open it”.";
         }
 
         if (Money().IsMatch(text))
@@ -631,7 +631,7 @@ public sealed partial class ChangeAppTool(ControlPlaneClient controlPlane, strin
 
         if (TakeAway().IsMatch(text))
         {
-            return "Downloading or exporting an app is a person's act, never a change the factory makes. The owner does it on the app's page.";
+            return "Downloading or exporting an app is a person's act, never a change Endgame’s builders make. The owner does it on the app's page.";
         }
 
         return null;
@@ -648,7 +648,7 @@ public sealed partial class ChangeAppTool(ControlPlaneClient controlPlane, strin
 
     public string Name => "change_app";
 
-    public string Description => "Ask the factory to change what an app that is already built does: a plan for the change, the change built and checked in the running app, everything it did before checked again, then the new version published. The owner is asked to confirm first. Never for who may open the app (public, private, shared), credits, the overdraft or exporting it: those are a person's acts on their own screens.";
+    public string Description => "Ask Endgame’s builders to change what an app that is already built does: a plan for the change, the change built and checked in the running app, everything it did before checked again, then the new version published. The owner is asked to confirm first. Never for who may open the app (public, private, shared), credits, the overdraft or exporting it: those are a person's acts on their own screens.";
 
     public JsonObject Parameters => Schema.Object(new JsonObject
     {

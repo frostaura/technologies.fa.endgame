@@ -220,7 +220,8 @@ public sealed partial class EmployeeService(
                         OR EXISTS (SELECT 1 FROM tasks t WHERE t.organisation_id = r.organisation_id AND t.run_id = r.id AND t.employee_id = @employee)
                         OR EXISTS (SELECT 1 FROM credit_entries c WHERE c.organisation_id = r.organisation_id AND c.run_id = r.id AND c.employee_id = @employee))),
                  evaluations AS (
-                     SELECT e.run_id, e.type, e.payload ->> 'employeeId' AS worker, e.payload ->> 'judgedBy' AS judge, e.payload ->> 'taskId' AS task
+                     SELECT e.run_id, e.type, e.payload ->> 'employeeId' AS worker, e.payload ->> 'judgedBy' AS judge, e.payload ->> 'taskId' AS task,
+                            e.payload ->> 'checkTaskId' AS check_task
                      FROM run_events e
                      WHERE e.organisation_id = @org AND e.type IN ('evaluation.passed', 'evaluation.failed')),
                  judged AS (
@@ -232,7 +233,8 @@ public sealed partial class EmployeeService(
                         OR EXISTS (SELECT 1 FROM tasks t WHERE t.organisation_id = r.organisation_id AND t.run_id = r.id AND t.employee_id = @employee)
                         OR EXISTS (SELECT 1 FROM credit_entries c WHERE c.organisation_id = r.organisation_id AND c.run_id = r.id AND c.employee_id = @employee)
                         OR EXISTS (SELECT 1 FROM employees b WHERE b.organisation_id = r.organisation_id AND b.brief_run_id = r.id AND b.briefed_by = @employee))),
-                 done AS (SELECT t.id, t.run_id FROM tasks t WHERE t.organisation_id = @org AND t.employee_id = @employee AND t.status = 'done'),
+                 done AS (SELECT t.id, t.run_id FROM tasks t WHERE t.organisation_id = @org AND t.employee_id = @employee
+                     AND (t.status = 'done' OR (t.status = 'failed' AND EXISTS (SELECT 1 FROM evaluations v WHERE v.check_task = t.id::text)))),
                  briefed AS (SELECT id, status FROM employees WHERE organisation_id = @org AND briefed_by = @employee)
             SELECT
                 (SELECT COUNT(*) FROM worked WHERE status IN ('succeeded', 'failed', 'cancelled')),

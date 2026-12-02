@@ -330,7 +330,15 @@ public sealed class WalkTwoServerTests(PostgresServer postgres) : IAsyncLifetime
     public async Task Setting_or_removing_a_budget_has_Edge_read_the_new_table_before_the_request_returns()
     {
         await owner.TopUpAsync("frostaura", 100m);
+        var charged = edge.Refreshes;
         await ControlPlaneApp.Ok(service.PostAsJsonAsync("/internal/usage/hosting", new { samples = new[] { Sample("dock-1", appId, 10) } }));
+        // A recorded charge tells Edge in the background; under load that call landed after `before` was read and was
+        // counted as the budget's (a race in the test, not in what it proves). Wait for it first.
+        for (var i = 0; i < 100 && edge.Refreshes == charged; i++)
+        {
+            await Task.Delay(50);
+        }
+
         var before = edge.Refreshes;
         await owner.SetAsync(AppPath, "budget", "monthly_credits", 1);
         Assert.Equal(before + 1, edge.Refreshes);

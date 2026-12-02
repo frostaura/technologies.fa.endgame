@@ -21,12 +21,17 @@ public sealed record WorkerView(Guid Id, string Name, string Role, string Kind, 
 // never works it out itself. Archived marks a division, project or app that is archived: kept, not served.
 
 /// <param name="Role">The viewer's effective role at the organisation itself; null when their grants all sit lower.</param>
+/// <param name="AvailableShown">What can be spent, as the sum of its parts as the console shows them — the balance and the
+/// overdraft each rounded first (<see cref="Domain.Credits.CreditText.SumShown"/>) — so a total beside "4,976" and "200" reads
+/// 5,176, never 5,175 (real-stack review 8, #45).</param>
 /// <param name="NeverToppedUp">True while the organisation has never been topped up: it has no credits, so its first piece of work waits for budget (D63).</param>
 public sealed record OrganisationNodeView(Guid Id, string Slug, string Name, string? Summary, SpendView Spend, IReadOnlyList<WorkerView> Workers, string? Role = null,
     bool NeverToppedUp = false);
 
+/// <param name="Deletable">Whether deleting it would succeed now; the same answer for every level, from the one trial delete (real-stack review 8, #34).</param>
+/// <param name="KeptBecause">Why it cannot be deleted, in words; null when it can.</param>
 public sealed record DivisionNodeView(Guid Id, string Slug, string Name, SpendView Spend, IReadOnlyList<WorkerView> Workers, IReadOnlyList<ProjectNodeView> Projects,
-    string? Role = null, bool Archived = false);
+    string? Role = null, bool Archived = false, bool Deletable = false, string? KeptBecause = null);
 
 /// <param name="Step">The step under way, counted from 1 (R2-9: never "step 0"); <paramref name="Of"/> when every step is done; 0 only when the run has no steps.</param>
 /// <param name="Done">The steps finished, for a progress bar.</param>
@@ -59,7 +64,9 @@ public sealed record ProjectNodeView(
     IReadOnlyList<AppNodeView> Apps,
     string? Role = null,
     bool Archived = false,
-    NotBuiltView? NotBuilt = null);
+    NotBuiltView? NotBuilt = null,
+    bool Deletable = false,
+    string? KeptBecause = null);
 
 /// <param name="Access">private, shared or public, resolved down the cascade.</param>
 /// <param name="SharedWith">How many addresses the app is shared with.</param>
@@ -68,6 +75,9 @@ public sealed record ProjectNodeView(
 /// <param name="Paused">Why Edge is serving the holding page instead of the app, exactly as Edge serves it (D66); null when it is not paused.</param>
 /// <param name="NotBuilt">Its build stopped before anything was published (D81); null otherwise.</param>
 /// <param name="Status">The app's own status: draft, building, running, sleeping, stopped, failed or archived — a draft has never been built.</param>
+/// <param name="Deletable">Whether deleting it would succeed now: what its own page reads too (real-stack review 8, #34).</param>
+/// <param name="KeptBecause">Why it cannot be deleted, in words; null when it can.</param>
+/// <param name="Address">Where people open it — its own address, never the slug path it is filed under (real-stack review 8, #35).</param>
 public sealed record AppNodeView(
     Guid Id,
     string Slug,
@@ -84,7 +94,10 @@ public sealed record AppNodeView(
     bool Archived = false,
     PausedView? Paused = null,
     NotBuiltView? NotBuilt = null,
-    string? Status = null);
+    string? Status = null,
+    bool Deletable = false,
+    string? KeptBecause = null,
+    string? Address = null);
 
 /// <summary>Why an app is paused behind Edge's holding page (D66): the routing table's own reason, in words.</summary>
 /// <param name="Reason"><c>budget_exhausted</c> (a monthly budget on its chain is spent) or <c>overdraft_limit</c> (the organisation reached its overdraft limit).</param>
@@ -116,6 +129,7 @@ public sealed record TreeView(DateTimeOffset GeneratedAt, string ViewerRole, Org
 /// <param name="EstimateCredits">The latest estimate: the re-estimate from the plan once there is one.</param>
 /// <param name="FirstEstimateCredits">The estimate shown before the work began (the run's first <c>estimate.made</c>); null when none was made (R2-8).</param>
 /// <param name="PlanEstimateCredits">The re-estimate from the plan (<c>estimate.made</c> with stage <c>plan</c>), null until the plan is priced (R2-8).</param>
+/// <param name="Stopped">How far a run that stopped before finishing got, against its estimate; null for any other run (real-stack review 8, #15).</param>
 public sealed record PublicRunView(
     Guid Id,
     string Kind,
@@ -138,7 +152,42 @@ public sealed record PublicRunView(
     string? Detail = null,
     string? Reason = null,
     decimal? FirstEstimateCredits = null,
-    decimal? PlanEstimateCredits = null);
+    decimal? PlanEstimateCredits = null,
+    StoppedView? Stopped = null);
+
+/// <summary>
+/// A run that stopped before it finished — failed, ran out of budget, or cancelled — said as what it spent against what was
+/// estimated, never as a fraction: "Stopped after 19 credits (estimate 15)", never "Stopped at 19 of 15" (real-stack review 8,
+/// #15). The figures are the console's (<see cref="Domain.Credits.CreditText.Figure"/>), so the words and the numbers beside
+/// them agree.
+/// </summary>
+/// <param name="How"><c>failed</c>, <c>budget</c> (its budget ran out) or <c>cancelled</c>.</param>
+/// <param name="SpentCredits">What it spent, as the page shows it.</param>
+/// <param name="EstimateCredits">The latest estimate, as the page shows it; null when none was made.</param>
+/// <param name="OverEstimate">Whether it spent more than the estimate.</param>
+/// <param name="Words">"Stopped after 19 credits (estimate 15)", "Cancelled after 0.36 credits (estimate 20)".</param>
+public sealed record StoppedView(string How, decimal SpentCredits, decimal? EstimateCredits, bool OverEstimate, string Words)
+{
+    public static StoppedView? Of(string status, bool budgetExhausted, decimal spent, decimal? estimate)
+    {
+        if (status is not (Domain.Runs.RunStatuses.Failed or Domain.Runs.RunStatuses.Cancelled))
+        {
+            return null;
+        }
+
+        var how = status == Domain.Runs.RunStatuses.Cancelled ? "cancelled" : budgetExhausted ? "budget" : "failed";
+        var figure = Domain.Credits.CreditText.Figure(spent);
+        var credits = figure == "1" ? "credit" : "credits";
+        var opening = how switch
+        {
+            "cancelled" => "Cancelled after",
+            "budget" => "Stopped when the budget ran out, after",
+            _ => "Stopped after",
+        };
+        var against = estimate is { } e ? $" (estimate {Domain.Credits.CreditText.Figure(e)})" : "";
+        return new StoppedView(how, spent, estimate, estimate is { } over && spent > over, $"{opening} {figure} {credits}{against}");
+    }
+}
 
 public sealed record ResearchView(decimal EstimatedCredits, decimal SpentCredits, string? By);
 
@@ -202,6 +251,7 @@ public sealed record AppSettingsView(string Running, string Access);
 /// <param name="Paused">Why Edge serves the holding page instead of the app (D66), exactly as Edge serves it; null when it is not paused.</param>
 /// <param name="NotBuilt">Its build stopped before anything was published (D81); null otherwise.</param>
 /// <param name="Deletable">Whether deleting it would succeed now (nothing hangs off it), so Delete is offered only then (console-small 15).</param>
+/// <param name="KeptBecause">Why it cannot be deleted, in the words Manage uses for it (real-stack review 8, #34); null when it can.</param>
 /// <param name="IdleMinutesSetAt">The path of the level that set <paramref name="IdleMinutes"/>; null when no level did and it is the default (real-stack 11).</param>
 public sealed record PublicAppView(
     Guid Id,
@@ -223,11 +273,42 @@ public sealed record PublicAppView(
     PausedView? Paused = null,
     NotBuiltView? NotBuilt = null,
     bool Deletable = false,
-    string? IdleMinutesSetAt = null);
+    string? IdleMinutesSetAt = null,
+    string? KeptBecause = null);
 
 /// <param name="EmployeeId">On an employee's row: the employee, whose cap is set on its own record.</param>
 /// <param name="SpentCredits">On an employee's row: its own spend and that of the contractors it briefs, which its cap also covers.</param>
-public sealed record BudgetLineView(string Scope, string Name, string Level, int Depth, decimal SpentCredits, decimal? CapCredits, Guid? AppId, Guid? EmployeeId = null);
+/// <param name="CapCredits">The cap set on this row itself; null when none is.</param>
+/// <param name="EffectiveCapCredits">
+/// The cap that actually holds this row: the smallest of its own and every cap on the levels above it (an employee's row also
+/// its node's), so a child's 1,500 under a 300 above it reads 300 (real-stack review 8, #28); null when no cap applies.
+/// </param>
+/// <param name="EffectiveCapFrom">The path of the level whose cap that is; null when it is the row's own.</param>
+/// <param name="CapUnreachable">True when the row's own cap can never be reached: a cap above it is smaller.</param>
+public sealed record BudgetLineView(string Scope, string Name, string Level, int Depth, decimal SpentCredits, decimal? CapCredits, Guid? AppId, Guid? EmployeeId = null,
+    decimal? EffectiveCapCredits = null, string? EffectiveCapFrom = null, bool CapUnreachable = false)
+{
+    /// <summary>
+    /// The cap that holds a row whose own cap is <paramref name="own"/>, under <paramref name="above"/> (each level above it, nearest
+    /// last, with its cap and path): the smallest; on a tie, the row's own, then the nearest level.
+    /// </summary>
+    public static (decimal? Cap, string? From, bool Unreachable) Effective(decimal? own, IReadOnlyList<(decimal? Cap, string Path)> above)
+    {
+        ArgumentNullException.ThrowIfNull(above);
+        decimal? cap = own;
+        string? from = null;
+        for (var i = above.Count - 1; i >= 0; i--)
+        {
+            if (above[i].Cap is { } c && (cap is null || c < cap))
+            {
+                cap = c;
+                from = above[i].Path;
+            }
+        }
+
+        return (cap, from, own is { } mine && cap < mine);
+    }
+}
 
 public sealed record MonthView(decimal Spent, decimal Ai, decimal Hosting);
 
@@ -285,7 +366,8 @@ public sealed record CreditsView(
     bool NeverToppedUp = false,
     DateTimeOffset? MonthFrom = null,
     int PaceDays = Endgame.Domain.Credits.CreditWindows.PaceDays,
-    decimal? DailyAtPace = null);
+    decimal? DailyAtPace = null,
+    decimal? AvailableShown = null);
 
 /// <param name="By">Who said it, by name: the person who sent it, or the employee who answered; null for Endgame's own assistant.</param>
 /// <param name="Code">A machine-readable reason on Endgame's own notices, such as <c>budget_exhausted</c>.</param>
