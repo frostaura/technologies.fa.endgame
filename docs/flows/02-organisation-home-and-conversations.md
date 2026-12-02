@@ -215,6 +215,8 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
   - a wire down to its projects: each project (and the row of the division's own people) hangs off it with the same node, and the wire ends at the last project. A lone division takes the full width, with its projects side by side.
 
   Admins and the Owner see **"Add a division"** at the end of the chart's header row, beside the view tabs, while "The organisation" is the view shown (TREE-02).
+
+  Choosing a division, a project or an employee (ORG-05) scopes the page to it: the chart shows only that division — or that project inside its division — its tab reads "The division" (or "The project"), "Add a division" is not offered, and the waiting cards, which are the whole organisation's, are headed "Needs you across {organisation}" (on a phone, "{n} things need you across {organisation}"). An employee chosen shows their own figures in the summary card: spent this month, pieces of work led and memory notes. The summary card's **"New idea"** sits at the right of its header row, beside the name, at every width, with the figures under the name.
 - **You know it worked when:** the column shows its name and spend.
 - **Variations and refusals:**
   - With no projects: "No projects in {division} yet."
@@ -1232,7 +1234,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
 - **Steps:**
   1. The breadcrumb reads "{organisation} / Notifications".
   2. Heading "Notifications", with: "What needs you, newest first. The urgent ones — a cap reached, credits at zero, the overdraft, an app that stopped, a security finding — are e-mailed too, when e-mail is set up."
-  3. The feed shows "Nothing unread." or "{n} unread", plus "Mark all read". At every size it shows every unread notice and the newest ten, newest first and grouped under the day they came ("Today", "Yesterday", then the date), then **"Show {k} older of {n}"** (or **"Show {n} older notice(s)"** when ten or fewer are left), under the list's left edge, which adds ten more each time.
+  3. The feed shows "Nothing unread." or "{n} unread", plus "Mark all read". At every size it shows every unread notice and the newest ten, what still needs you first — urgent, unread and unanswered, under "Needs you" — then the rest newest first, grouped under the day they came ("Today", "Yesterday", then the date); the bell's popover lists the same order. A notice that an app stopped reads "Working again" rather than "Needs you" once the app is healthy, and a verdict research refused over a red line reads "Refused over a red line: {idea}", tagged "Refused", then **"Show {k} older of {n}"** (or **"Show {n} older notice(s)"** when ten or fewer are left), under the list's left edge, which adds ten more each time.
   4. Each row shows:
      - a blue dot when unread (read aloud as "Unread"), with the title in bold — the only way unread is marked; a read row has neither;
      - the title as a link, cut at a word and never inside a quotation — where the server cut it inside one, the quotation is closed after the "…"; its quotation marks are always curly, a quotation inside one single ("‘Done by’"), and a run's raw label inside a quoted title ("Change Web: ", "Build: ") is dropped;
