@@ -23,8 +23,8 @@ import { paths } from "@/lib/router";
 import { plainOrNull } from "@/lib/plain";
 import { breakpoints } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/store";
-import { useControlRunMutation, useGetAppQuery, useGetIdeaQuery, useGetRunQuery } from "@/store/api";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { api, useControlRunMutation, useGetAppQuery, useGetIdeaQuery, useGetRunQuery } from "@/store/api";
 import { decidedSentence } from "@/features/verdict/verdictModel";
 import type { Run, RunEvent, RunStatus } from "@/store/types";
 import type { StreamStatus } from "@/store/runsSlice";
@@ -181,13 +181,15 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // Once the work is placed its scope moves to the project it now lives in: read the run again, so the trail and the
   // conversation beside it follow it there rather than staying on the organisation (desktop 4).
   const placed = log.events.some((e) => e.payload?.milestone === "placed" || (e.payload?.kind === "workflow.step" && e.payload?.step === "placement"));
-  // Once: `refetch` is a new function on every render, so keyed on it alone this would read the run again forever.
+  // Once, and through the cache (the run's tag), never `refetch`: that is a new function on every render, so keyed on it the
+  // run was read over and over, and called before its query had started it threw (RTK 38) and blanked the page.
+  const dispatch = useAppDispatch();
   const readAfterPlacing = useRef(false);
   useEffect(() => {
     if (!placed || readAfterPlacing.current) return;
     readAfterPlacing.current = true;
-    refetch();
-  }, [placed, refetch]);
+    dispatch(api.util.invalidateTags([{ type: "Run", id: run.id }]));
+  }, [placed, dispatch, run.id]);
   // A declined start finishes cancelled with reason declined_at_start (older runs: failed, known by the summary).
   const declined = (status === "failed" || status === "cancelled") && (isStartDeclined(derived.finishedSummary, derived.finishedReason) || isStartDeclined(run.summary, run.reason));
   const planDeclined = status === "failed" && !declined && [run.summary, derived.finishedSummary].some((s) => s?.startsWith("The owner rejected the plan"));
