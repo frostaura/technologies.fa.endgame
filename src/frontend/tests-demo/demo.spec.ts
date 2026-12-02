@@ -177,7 +177,7 @@ test("managing the tree, your account, choosing where an idea goes, and switchin
   await page.getByRole("button", { name: /^Events/ }).first().click();
   // A part that still holds something is not offered for deletion: Delete is off and says why (console-desktop 6 #11).
   await expect(page.getByRole("button", { name: /^Delete Events/ })).toBeDisabled();
-  await expect(page.getByText(/^Only an empty division can be deleted, and Events holds/).first()).toBeVisible();
+  await expect(page.getByText(/^Only an empty division can be deleted, and this one holds/).first()).toBeVisible();
   await page.getByRole("button", { name: /^Operations/ }).first().click();
   await page.getByRole("button", { name: "Add a project" }).click();
   await page.getByLabel(/^Name/).last().fill("Lost Property");

@@ -103,7 +103,9 @@ function ServiceCard({ service }: { service: ServiceHealth }) {
       <CardHeader className="flex-row items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <CardTitle>{service.name}</CardTitle>
-          <p className="font-mono text-xs text-ink-muted">{formatLatency(service.latencyMs)}</p>
+          {/* A part not asked over the network — it answered this very request ("It answered this request.") — has no time of its
+              own to show: its line says why, never "0 ms". */}
+          {!(service.latencyMs === 0 && service.detail) && <p className="font-mono text-xs text-ink-muted">{formatLatency(service.latencyMs)}</p>}
         </div>
         {/* The one tag, as the verdict above draws it (real-stack 40): no dot of its own. */}
         <Badge tone={healthy ? "good" : "bad"}>{healthy ? "Healthy" : "Unhealthy"}</Badge>

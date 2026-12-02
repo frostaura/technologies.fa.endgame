@@ -1,5 +1,5 @@
 import type { AppDetail, AppHealth, AppPaused, BudgetLine, Credits, Idea, Me, Membership, NeedsYou, NotBuilt, NotificationItem, OperatorOrganisation, Pricing, RunningCost, Tree, TreeApp, TreeDivision, TreeProject, Worker } from "@/store/types";
-import { formatCredits } from "@/lib/format";
+import { formatCredits, roundShown } from "@/lib/format";
 import { highestIn, homeOrganisation, roleAt } from "./access";
 import { ideaState } from "./tryAgain";
 import { DEFAULT_PRICING, appAt, attachedTo, chain, levelOf, node, orgOf, organisation, spentBelow, within, type DemoApp, type DemoNotification, type DemoUser, type World } from "./world";
@@ -110,7 +110,29 @@ function treeApp(world: World, a: DemoApp, userId: string): TreeApp {
     paused: pausedOf(a),
     notBuilt: notBuiltOf(world, a),
     status: a.status,
+    ...deletion(world, a.path, "app"),
+    address: appAddresses(a).subdomain,
   };
+}
+
+/**
+ * `TreeService.KeptBecause` over a trial delete: whether `DELETE` would succeed now, and why not, in the words Manage and an
+ * app's page both say (real-stack 8 #34). A node holding others is held by them.
+ */
+export function deletion(world: World, path: string, level: "division" | "project" | "app"): { deletable: boolean; keptBecause: string | null } {
+  if (!attachedTo(world, path)) return { deletable: true, keptBecause: null };
+  const children = world.nodes.filter((n) => n.path !== path && within(n.path, path) && n.path.split("/").length === path.split("/").length + 1).length;
+  if (children > 0 && level !== "app") {
+    const held = level === "division" ? (children === 1 ? "1 project" : `${children} projects`) : children === 1 ? "1 app" : `${children} apps`;
+    return { deletable: false, keptBecause: `Only an empty ${level} can be deleted, and this one holds ${held}. Archive it instead.` };
+  }
+  return { deletable: false, keptBecause: `Only an empty ${level} can be deleted, and this one has work, history or credits of its own. Archive it instead.` };
+}
+
+/** An app's two addresses (`TreeService.Addresses`): on the platform's host, and on its organisation's own. */
+function appAddresses(a: DemoApp): { path: string; subdomain: string } {
+  const [org, ...rest] = a.path.split("/");
+  return { path: `https://endgame.example/${a.path}/`, subdomain: `https://${org}.endgame.example/${rest.join("/")}/` };
 }
 
 /** A project whose apps were never published and whose latest build stopped: its stage is "not-built" (D81). */
@@ -167,6 +189,7 @@ export function treeView(world: World, userId: string, org: string): Tree {
       workers: workersAt(world, d.path),
       role: roleOf(world, userId, d.path),
       archived: d.status === "archived",
+      ...deletion(world, d.path, "division"),
       projects: world.nodes
         .filter((p) => p.level === "project" && p.path.startsWith(`${d.path}/`) && visible(p.path))
         .map((p) => ({
@@ -184,6 +207,7 @@ export function treeView(world: World, userId: string, org: string): Tree {
           apps: world.apps.filter((a) => a.path.startsWith(`${p.path}/`)).map((a) => treeApp(world, a, userId)),
           role: roleOf(world, userId, p.path),
           archived: p.status === "archived",
+          ...deletion(world, p.path, "project"),
         })),
     }));
   const projects = divisions.reduce((n, d) => n + d.projects.length, 0);
@@ -261,15 +285,13 @@ function appBuiltFrom(world: World, ideaId: string): boolean {
 }
 
 export function appView(world: World, a: DemoApp): AppDetail {
-  const org = orgOf(a.path);
-  const [, ...rest] = a.path.split("/");
   return {
     id: a.id,
     name: a.name,
     scope: a.path,
     health: { state: healthOf(a), summary: notBuiltOf(world, a)?.note ?? a.healthSummary },
     running: a.running,
-    addresses: { path: `https://endgame.example/${a.path}/`, subdomain: `https://${org}.endgame.example/${rest.join("/")}/` },
+    addresses: appAddresses(a),
     telemetry: a.telemetry,
     cost: { monthCredits: total(world, a.path), capCredits: world.budgets.find((b) => b.path === a.path)?.cap ?? null },
     settings: { running: a.runningSetting, access: a.access },
@@ -284,7 +306,7 @@ export function appView(world: World, a: DemoApp): AppDetail {
     paused: pausedOf(a),
     notBuilt: notBuiltOf(world, a),
     // `TreeService.DeletableAsync`: the delete the page would ask for, as the database would answer it.
-    deletable: !attachedTo(world, a.path),
+    ...deletion(world, a.path, "app"),
   };
 }
 
@@ -352,6 +374,17 @@ export function creditsView(world: World, scope: string): Credits {
   };
   const top = nodes.find((x) => x.path === scope);
   if (top) walk(top);
+  // `BudgetLineView.Effective`: the cap that really holds each row — the smallest of its own and every cap above it (an
+  // employee's row also its node's), on a tie its own, then the nearest — where it is set, and whether its own can be reached.
+  for (const line of lines) {
+    const above = chain(line.scope)
+      .filter((p) => line.level === "employee" || p !== line.scope)
+      .map((p) => ({ cap: world.budgets.find((b) => b.path === p)?.cap ?? null, path: p }));
+    let cap = line.capCredits;
+    let from: string | null = null;
+    for (const a of [...above].reverse()) if (a.cap !== null && (cap === null || a.cap < cap)) [cap, from] = [a.cap, a.path];
+    Object.assign(line, { effectiveCapCredits: cap, effectiveCapFrom: from, capUnreachable: line.capCredits !== null && cap !== null && cap < line.capCredits });
+  }
   const balance = o?.balance ?? 0;
   const limit = o ? (o.ownLimit !== null ? Math.min(o.ownLimit, o.frostauraLimit) : o.frostauraLimit) : 0;
   const held = world.runs.filter((r) => orgOf(r.run.scope) === org && (r.run.status === "running" || r.run.status === "waiting")).reduce((n, r) => n + Math.max(0, (r.run.estimateCredits ?? 0) - r.run.spentCredits) * 0.1, 0);
@@ -385,6 +418,8 @@ export function creditsView(world: World, scope: string): Credits {
     topUps: world.topUps.filter((t) => t.organisation === org).map((t) => ({ at: t.at, credits: t.credits, note: t.note })),
     heldCredits: round(held),
     available: round(balance + limit),
+    // `CreditText.SumShown`: the balance and the overdraft each as the console shows them, then summed (real-stack 8 #45).
+    availableShown: roundShown(balance) + roundShown(limit),
     neverToppedUp: neverToppedUp(world, org),
   };
 }

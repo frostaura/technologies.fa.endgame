@@ -61,6 +61,15 @@ export function roomFor(credits: Pick<Credits, "available" | "budgets">, scope: 
   return Math.max(0, Math.min(credits.available, ...caps));
 }
 
+export /**
+ * The room as shown: where the organisation's own figure is what binds, the control plane's `availableShown` — the balance
+ * and the overdraft each as the console shows them, summed — so it is the very figure the Credits page adds up to; where a
+ * cap above the place binds first, the room under it, never rounded up.
+ */
+function shownRoom(c: Pick<Credits, "available" | "availableShown">, room: number): number {
+  return room >= c.available && c.availableShown !== undefined ? c.availableShown : Math.floor(room);
+}
+
 /**
  * Said beside the estimate before research is asked for (D63): when there is less to spend than it needs, research
  * still starts, and waits for a top-up (IDEA-04). Null when there is room.

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { autonomyFixture, ideaFixture } from "@/test/fixtures";
-import { exampleIdeas, nextSteps, researchPromise, roomFor, shortfall } from "./startModel";
+import { exampleIdeas, nextSteps, researchPromise, roomFor, shortfall, shownRoom } from "./startModel";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { StartView } from "./StartView";
 
@@ -229,6 +229,12 @@ describe("roomFor and shortfall (D63)", () => {
     expect(roomFor({ available: 45, budgets }, "acme")).toBe(45);
     expect(roomFor({ available: 45, budgets }, "acme/tools")).toBe(2);
     expect(roomFor({ available: -3, budgets: [] }, "acme")).toBe(0);
+    // Where the organisation's own figure binds, the Credits page's sum as shown (availableShown, real-stack 8 #45): 4,976.4
+    // and 200 read 5,176 there, so here too — never the floor of the raw 5,176.4 against a page that adds to 5,176.
+    expect(shownRoom({ available: 5176.4, availableShown: 5176 }, 5176.4)).toBe(5176);
+    expect(shownRoom({ available: 5175.6, availableShown: 5176 }, 5175.6)).toBe(5176);
+    // A cap above binds first: the room under it, never rounded up.
+    expect(shownRoom({ available: 45, availableShown: 45 }, 2.7)).toBe(2);
     expect(shortfall(45, 12)).toBeNull();
     expect(shortfall(2, 12)).toMatch(/You have 2 credits to spend here, and this needs about 12 credits\./);
   });

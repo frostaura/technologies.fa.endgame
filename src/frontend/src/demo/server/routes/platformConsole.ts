@@ -2,6 +2,9 @@ import { requireRole, scopeOf } from "../access";
 import { area, created, invalid, isEmail, noContent, notFound, ok, omit, str } from "../http";
 import { chain, levelOf, newId, within, type World } from "../world";
 
+/** `GetSystemStatus.AnsweredThis`. */
+const ANSWERED_THIS = "It answered this request.";
+
 /** `PlatformConsoleEndpoints.cs`: secrets (names only), sharing an app, the operator log. And `GET system/status` from Program.cs. */
 
 export function secretList(world: World, scope: string) {
@@ -115,6 +118,10 @@ area("PlatformConsoleEndpoints", {
       ? []
       : services.map(([key, name, latencyMs]) => {
           const down = set.unhealthy?.[key];
+          // `GetSystemStatus`: what answered this very request — the control plane, and the console whose page asked — is never
+          // reported down from it, and the control plane is not asked over the network at all (real-stack 8 #39).
+          if (key === "control-plane") return { key, name, state: "healthy", latencyMs: 0, detail: ANSWERED_THIS };
+          if (key === "console" && down) return { key, name, state: "healthy", latencyMs, detail: `${ANSWERED_THIS} Its own health check did not answer: ${down}` };
           return { key, name, state: down ? "unhealthy" : "healthy", latencyMs: down ? 2000 : latencyMs, detail: down ?? null };
         });
     // GetSystemStatus: the whole is healthy only if there is at least one part and every part is.

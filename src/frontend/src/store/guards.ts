@@ -126,7 +126,7 @@ const outcome = oneOf(["build", "change", "do-not-build"] as const);
 // A node's role: absent from an older control plane (unknown, so the console works it out), null where the viewer holds none.
 const nodeRole = withDefault<MemberRole | null | undefined>(nullable(role), undefined);
 const archived = withDefault(bool, false);
-const treeApp = obj<TreeApp>({ id: s, slug: s, name: s, health, running, access, sharedWith: withDefault(num, 0), visitsToday: nn, lastVisitAt: ns, spend, workers, role: nodeRole, archived, paused, notBuilt, status: withDefault(ns, null) });
+const treeApp = obj<TreeApp>({ id: s, slug: s, name: s, health, running, access, sharedWith: withDefault(num, 0), visitsToday: nn, lastVisitAt: ns, spend, workers, role: nodeRole, archived, paused, notBuilt, status: withDefault(ns, null), deletable: optional(nullable(bool)), keptBecause: optional(ns), address: optional(ns) });
 const treeProject = obj<TreeProject>({
   id: s,
   slug: s,
@@ -141,8 +141,10 @@ const treeProject = obj<TreeProject>({
   role: nodeRole,
   archived,
   notBuilt,
+  deletable: optional(nullable(bool)),
+  keptBecause: optional(ns),
 });
-const treeDivision = obj<TreeDivision>({ id: s, slug: s, name: s, spend, workers, projects: arr(treeProject), role: nodeRole, archived });
+const treeDivision = obj<TreeDivision>({ id: s, slug: s, name: s, spend, workers, projects: arr(treeProject), role: nodeRole, archived, deletable: optional(nullable(bool)), keptBecause: optional(ns) });
 
 const needsYou: Guard<NeedsYou | null> = (v, path) => {
   const kind = (record(v, path) as { kind?: unknown }).kind;
@@ -203,6 +205,9 @@ export const creditsGuard: Guard<Credits> = obj<Credits>({
       capCredits: nn,
       appId: ns,
       employeeId: withDefault(ns, null) as Guard<string | null | undefined>,
+      effectiveCapCredits: optional(nn),
+      effectiveCapFrom: optional(ns),
+      capUnreachable: optional(bool),
     }),
   ),
   estimates: nullable(estimates),
@@ -217,6 +222,7 @@ export const creditsGuard: Guard<Credits> = obj<Credits>({
   topUps: arr(obj<Credits["topUps"][number]>({ at: s, credits: num, note: s })),
   heldCredits: withDefault(num, 0),
   available: withDefault(num, 0),
+  availableShown: optional(num),
   neverToppedUp: withDefault(bool, false),
 });
 
@@ -430,6 +436,7 @@ export const appGuard: Guard<AppDetail> = obj<AppDetail>({
   paused,
   notBuilt,
   deletable: withDefault(nullable(bool), null),
+  keptBecause: optional(ns),
 });
 
 export const sharesGuard: Guard<AppShare[]> = arr(obj<AppShare>({ email: s, invitedAt: s, registered: bool }));

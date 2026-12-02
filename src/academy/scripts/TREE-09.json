@@ -54,7 +54,7 @@
           "act": [
             {
               "wait": {
-                "text": "Its address: northwind/operations/shift-rota"
+                "selector": "section[aria-label='Project: Shift Rota']"
               }
             }
           ],

@@ -18,6 +18,11 @@ export interface ManagedNode {
   status: string | null;
   parent: string | null;
   children: number;
+  /** The control plane's answer to whether `DELETE` would succeed now, and why not; undefined from an older one. */
+  deletable?: boolean | null;
+  keptBecause?: string | null;
+  /** An app's address, where people open it (never its slug path); null for every other level. */
+  address?: string | null;
 }
 
 /** A node's status as the tree answers it, whichever of the two shapes it uses. */
@@ -42,11 +47,11 @@ export function flatten(tree: Tree | undefined): ManagedNode[] {
   ];
   for (const d of tree.divisions) {
     const ds = `${org.slug}/${d.slug}`;
-    out.push({ id: d.id, scope: ds, level: "division", name: d.name, slug: d.slug, depth: 1, archived: isArchived(d), status: statusOf(d), parent: org.slug, children: d.projects.length });
+    out.push({ id: d.id, scope: ds, level: "division", name: d.name, slug: d.slug, depth: 1, archived: isArchived(d), status: statusOf(d), parent: org.slug, children: d.projects.length, deletable: d.deletable, keptBecause: d.keptBecause, address: null });
     for (const p of d.projects) {
       const ps = `${ds}/${p.slug}`;
-      out.push({ id: p.id, scope: ps, level: "project", name: p.name, slug: p.slug, depth: 2, archived: isArchived(p), status: statusOf(p), parent: ds, children: p.apps.length });
-      for (const a of p.apps) out.push({ id: a.id, scope: `${ps}/${a.slug}`, level: "app", name: a.name, slug: a.slug, depth: 3, archived: isArchived(a), status: statusOf(a), parent: ps, children: 0 });
+      out.push({ id: p.id, scope: ps, level: "project", name: p.name, slug: p.slug, depth: 2, archived: isArchived(p), status: statusOf(p), parent: ds, children: p.apps.length, deletable: p.deletable, keptBecause: p.keptBecause, address: null });
+      for (const a of p.apps) out.push({ id: a.id, scope: `${ps}/${a.slug}`, level: "app", name: a.name, slug: a.slug, depth: 3, archived: isArchived(a), status: statusOf(a), parent: ps, children: 0, deletable: a.deletable, keptBecause: a.keptBecause, address: a.address ?? null });
     }
   }
   return out;
