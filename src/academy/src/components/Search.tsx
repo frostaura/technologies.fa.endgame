@@ -10,7 +10,9 @@ import { ui } from "./ui.ts";
 
 /**
  * Instant search over titles, steps, on-screen labels, refusal messages and flow ids. `/` focuses
- * it from anywhere; arrows move through the results; Enter opens one; Escape closes. `inline` sets the
+ * it from anywhere; arrows move through the results; Enter opens the row the learner moved to, or the
+ * flow a query names by its exact id, and otherwise the results page for what was typed (round eight,
+ * academy 11: Enter after a few words jumped into the first lesson); Escape closes. `inline` sets the
  * results in the page's flow rather than over it (the phone's menu sheet, where there is no room to
  * drop a list over anything); `initial` is the query already shown (the results page); `onChoose` is
  * told when a result is opened.
@@ -21,6 +23,8 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
   const [q, setQ] = useState(initial);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // Whether the learner has picked a row (arrows, the pointer) since typing: only then does Enter open it.
+  const [picked, setPicked] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const shown = inline ? 8 : 6;
@@ -59,6 +63,15 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
     return () => window.removeEventListener("hashchange", clear);
   }, [inline, initial]);
 
+  /** Enter: the row picked, else the flow whose id (or an alias of it) the query is, else the results page. */
+  const enter = () => {
+    const typed = q.trim().toUpperCase();
+    const named = hits.findIndex((h) => h.flow.id === typed || h.flow.aliases.includes(typed));
+    if (picked) choose(active);
+    else if (named >= 0) choose(named);
+    else choose(-1);
+  };
+
   const choose = (i: number) => {
     const h = hits[i];
     setOpen(false);
@@ -91,6 +104,7 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
           onChange={(e) => {
             setQ(e.target.value);
             setActive(0);
+            setPicked(false);
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
@@ -101,12 +115,14 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setActive((a) => Math.min(a + 1, Math.max(hits.length - 1, 0)));
+              setPicked(true);
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               setActive((a) => Math.max(a - 1, 0));
+              setPicked(true);
             } else if (e.key === "Enter") {
               e.preventDefault();
-              choose(active);
+              enter();
             } else if (e.key === "Escape") {
               setOpen(false);
               input.current?.blur();
@@ -156,7 +172,10 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
                       setOpen(false);
                       onChoose?.();
                     }}
-                    onMouseEnter={() => setActive(i)}
+                    onMouseEnter={() => {
+                      setActive(i);
+                      setPicked(true);
+                    }}
                     className={`flex min-h-touch items-start gap-3 px-4 py-3 ${i === active ? "bg-ground" : ""}`}
                   >
                     {/* The id in a fixed column; the title on up to two lines with the words searched for marked; the line it matched; then its path and, once begun, how far. */}

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { channels, roles } from "../../frontend/src/lib/tokens.ts";
 
 /**
  * The site's own pages (not the player): the cover, the lists, search, progress, About, Finish and
@@ -222,6 +223,37 @@ test("on a phone, Enter in the search sheet opens the first result (round five: 
   await box.press("Enter");
   await expect(page).toHaveURL(/#\/flow\/ID-02/);
   await context.close();
+});
+
+test("Enter in the header's search opens a flow only for its exact id or a row picked with the arrows, else the results (round eight, academy 11)", async ({ page }) => {
+  await page.goto("./#/learn");
+  const box = page.locator("header").getByRole("combobox", { name: "Search the academy" });
+  await box.fill("passkey invitation");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await box.press("Enter");
+  await expect(page).toHaveURL(/#\/search\?q=passkey%20invitation/);
+  await page.goto("./#/learn");
+  await box.fill("kit-12");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await box.press("Enter");
+  await expect(page).toHaveURL(/#\/flow\/KIT-12/);
+  await page.goto("./#/learn");
+  await box.fill("passkey");
+  await expect(page.getByRole("option").nth(1)).toBeVisible();
+  const second = (await page.getByRole("option").nth(1).locator("a > span").first().textContent())?.trim();
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`#/flow/${second}`));
+});
+
+test("an id searched for is matched as that id: every result names it, and nothing marks its word alone (round eight, academy 10)", async ({ page }) => {
+  await page.goto("./#/search?q=KIT-12");
+  const ids = await page.locator("[data-testid=search-results] > li a > span:first-child").allTextContents();
+  expect(ids[0]).toBe("KIT-12");
+  // The flows after it are the ones that name KIT-12, and their lines show where.
+  for (const row of (await page.locator("[data-testid=search-results] > li").all()).slice(1)) await expect(row).toContainText("KIT-12");
+  const marks = await page.locator("[data-testid=search-results] mark").allTextContents();
+  for (const m of marks) expect(m.toUpperCase()).toBe("KIT-12");
 });
 
 test("sibling cards line up: Learn's footers, Browse's columns, the 404's counts, About's figures (round five: 23, 24, 25, 30)", async ({ browser }) => {
@@ -450,6 +482,36 @@ test("a script that fails to load leaves the header and a way to try again, neve
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("did not finish loading", { timeout: 15_000 });
   await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+  errors = [];
+});
+
+test("a code script that fails leaves a styled page: a 32–40 px mark, a sans face and the accent button, centred (round eight, academy 1, 2)", async ({ browser }) => {
+  for (const [w, h] of [[375, 812], [1512, 900]] as const) {
+    const { page, close } = await at(browser, w, h);
+    await page.route("**/assets/index-*.js", (route) => route.abort());
+    // The script's failure is the point of this test: its console errors are expected.
+    page.removeAllListeners("console");
+    page.removeAllListeners("pageerror");
+    await page.goto("./#/flow/ID-01");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("did not finish loading");
+    const mark = await page.locator("header svg").boundingBox();
+    expect(mark?.width, `the mark at ${w}`).toBeGreaterThanOrEqual(32);
+    expect(mark?.width, `the mark at ${w}`).toBeLessThanOrEqual(40);
+    const look = await alert.evaluate((card) => {
+      const button = card.querySelector("button");
+      const r = card.getBoundingClientRect();
+      return { font: getComputedStyle(card).fontFamily, button: button ? getComputedStyle(button).backgroundColor : "", radius: button ? getComputedStyle(button).borderRadius : "", left: r.left, right: window.innerWidth - r.right, top: r.top, bottom: window.innerHeight - r.bottom };
+    });
+    expect(look.font).toMatch(/system-ui/);
+    expect(look.font).not.toMatch(/Times/);
+    expect(look.button).toBe(`rgb(${channels(roles.primary.DEFAULT).split(" ").join(", ")})`);
+    expect(parseFloat(look.radius)).toBeGreaterThan(20);
+    // Centred in what the header leaves, never floating at the top left of a wide window.
+    expect(Math.abs(look.left - look.right), `left and right at ${w}`).toBeLessThanOrEqual(2);
+    expect(look.top, `top at ${w}`).toBeGreaterThan(100);
+    await close();
+  }
   errors = [];
 });
 

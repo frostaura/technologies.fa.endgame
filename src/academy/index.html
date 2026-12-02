@@ -8,9 +8,13 @@
     <title>The Endgame Academy</title>
     <!--
       The page's shell is painted before any script runs (below, inside #root), and the app replaces it
-      once it starts. Should a script fail to load or throw before the app mounts, the shell stays and
-      says so, with a way to try again: never a blank white page.
+      once it starts. Its styles are inline (written from the token layer at build, vite.config.ts
+      `bootStyle`), because the site's stylesheet arrives inside its script: a slow or failed script
+      must still leave a styled page. Should a script fail to load or throw before the app mounts, the
+      shell says so, with a way to try again; a script that is only slow is given ten seconds after the
+      page has loaded first: never a blank white page, never an error shown to a page that was coming.
     -->
+    <!-- boot-style -->
     <script>
       (function () {
         var failed = false;
@@ -29,25 +33,25 @@
           if ((t && t.tagName === "SCRIPT") || !t || t === window) fail();
         }, true);
         window.addEventListener("load", function () {
-          setTimeout(fail, 4000);
+          setTimeout(fail, 10000);
         });
       })();
     </script>
   </head>
   <body>
-    <div id="root"><div data-boot class="flex min-h-screen flex-col bg-surface">
-      <header class="h-header-sm border-b bg-surface md:h-header">
-        <div class="mx-auto flex h-full w-full max-w-site items-center gap-2.5 px-4 sm:px-6 lg:px-10">
-          <svg viewBox="0 0 64 64" aria-hidden="true" class="h-8 w-8"><rect width="64" height="64" rx="16" class="fill-primary" /><path d="M21 17v30M21 17h24M21 32h18M21 47h12" fill="none" class="stroke-surface" stroke-width="5.5" stroke-linecap="round" /><circle cx="45" cy="17" r="5" class="fill-surface" /><circle cx="39" cy="32" r="5" class="fill-surface" /><circle cx="33" cy="47" r="5" class="fill-live" /></svg>
-          <span class="font-display text-base font-semibold tracking-tight text-ink">Endgame <span class="text-primary">Academy</span></span>
+    <div id="root"><div data-boot class="boot">
+      <header class="boot-head">
+        <div class="boot-bar">
+          <svg viewBox="0 0 64 64" aria-hidden="true" class="boot-mark" width="32" height="32"><rect width="64" height="64" rx="16" class="m-tile" /><path d="M21 17v30M21 17h24M21 32h18M21 47h12" fill="none" class="m-line" stroke-width="5.5" stroke-linecap="round" /><circle cx="45" cy="17" r="5" class="m-dot" /><circle cx="39" cy="32" r="5" class="m-dot" /><circle cx="33" cy="47" r="5" class="m-live" /></svg>
+          <span class="boot-name">Endgame <span>Academy</span></span>
         </div>
       </header>
-      <main class="mx-auto w-full max-w-site flex-1 px-4 py-12 sm:px-6 lg:px-10">
-        <p id="boot-wait" class="text-sm text-ink-muted">Opening the academy…</p>
-        <div id="boot-failed" hidden role="alert" class="max-w-read rounded-lg border bg-surface p-6 shadow-card">
-          <p class="font-display text-xl font-semibold text-ink">This page did not finish loading</p>
-          <p class="mt-2 text-sm text-ink-body">Part of the academy did not arrive. Nothing you have done is lost: your progress is kept on this device.</p>
-          <p class="mt-5"><button type="button" onclick="location.reload()" class="inline-flex min-h-touch items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-ink shadow-press hover:bg-primary-hover">Try again</button></p>
+      <main class="boot-main">
+        <p id="boot-wait" class="boot-wait">Opening the academy…</p>
+        <div id="boot-failed" hidden role="alert" class="boot-card">
+          <p class="boot-title">This page did not finish loading</p>
+          <p class="boot-text">Part of the academy did not arrive. Nothing you have done is lost: your progress is kept on this device.</p>
+          <button type="button" onclick="location.reload()" class="boot-button">Try again</button>
         </div>
       </main>
     </div></div>
