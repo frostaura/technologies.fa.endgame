@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown, Ellipsis, Search } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Avatar } from "@/components/Avatar";
@@ -169,9 +169,21 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
               <Badge tone={status.tone}>{status.label}</Badge>
               {employee.idle.flagged && !released && <Badge tone="warn">Nothing to do for {plural(employee.idle.afterDays, "day")}</Badge>}
             </div>
+            {/* Each fact whole on a line: "Hired 45 / days ago" broke mid-phrase on a phone (console-small 7 #25). */}
             <span className="text-ink-body">
-              {employee.role} · {kindWord} · {released && employee.releasedAt ? `${contractor ? "Finished" : "Let go"} ${timeAgo(employee.releasedAt)}` : `${contractor ? "Briefed" : "Hired"} ${timeAgo(employee.createdAt)}`}
-              {employee.reportsTo && ` · Reports to ${employee.reportsTo.name}`}
+              {[
+                employee.role,
+                kindWord,
+                released && employee.releasedAt ? `${contractor ? "Finished" : "Let go"} ${timeAgo(employee.releasedAt)}` : `${contractor ? "Briefed" : "Hired"} ${timeAgo(employee.createdAt)}`,
+                employee.reportsTo ? `Reports to ${employee.reportsTo.name}` : null,
+              ]
+                .filter((f): f is string => !!f)
+                .map((f, i) => (
+                  <Fragment key={f}>
+                    {i > 0 && " · "}
+                    <span className="whitespace-nowrap">{f}</span>
+                  </Fragment>
+                ))}
             </span>
             {/* Where it works, always: two people with one name and role are told apart by their place, never by colour alone. */}
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -207,9 +219,13 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
       {/* The chosen action's panel, under the header (on a phone too, before the conversation's launcher). */}
       <div className="flex flex-col gap-4 empty:hidden max-sm:-order-2">{actions.panel}</div>
 
-      <StatRow cols={4} label="Track record" className={cn(RISE, stagger(1))}>
+      {/* Four across only where the page column has the room for four whole captions (`page-wide`); beside the docked pane at
+          1280 a window tier put them four across and cut "188 of 1,500 this mo…" (console-desktop 7 #11). */}
+      <StatRow cols={4} label="Track record" className={cn("xl:grid-cols-2 page-wide:grid-cols-4", RISE, stagger(1))}>
+        {/* Its label names what is counted — the pieces another employee checked — so "2 of 2" beside a list of six
+            finished tasks does not read as a contradiction (real-stack 7 #5). */}
         <Stat
-          label="Work accepted"
+          label="Checked work accepted"
           value={judged ? acceptedLine(trackRecord.work) : NO_VALUE}
           tone={judged ? "ink" : "muted"}
           caption={!judged ? acceptedLine(trackRecord.work) : trackRecord.work.sentBack > 0 ? `${plural(trackRecord.work.sentBack, "piece")} sent back` : "Nothing sent back"}
@@ -394,7 +410,9 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
       buttons: (
         <form
           aria-label={`Rehire ${employee.name}`}
-          className="flex min-w-0 flex-col gap-1.5 max-sm:w-full sm:max-lg:items-start lg:items-end"
+          // One card, every part on one left edge (console-desktop 7 #17: the label floated right-aligned at 2560 and centred
+          // over a left-aligned select at 1280, its note indented under nothing).
+          className="flex min-w-0 flex-col items-start gap-2 rounded-md border bg-surface p-4 shadow-card max-sm:w-full"
           onSubmit={(e) => {
             e.preventDefault();
             void run(

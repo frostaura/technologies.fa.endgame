@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { formatTime, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +89,9 @@ export function Welcome({ label, mark, title, action, state, className, children
         </span>
       )}
       <h1 className={cn(TITLE, "text-balance")}>{title}</h1>
-      {children && <div className="flex max-w-prose flex-col gap-3 text-pretty text-base text-ink-body">{children}</div>}
+      {/* One line of words is centred under the title; more than one paragraph reads from one left edge, never as a
+          centred block (console-small 7 #34, the page for a person with no role). */}
+      {children && <div className={cn("flex max-w-prose flex-col gap-3 text-pretty text-base text-ink-body", Children.toArray(children).length > 1 && "self-stretch text-left")}>{children}</div>}
       {action && <div className="flex flex-wrap justify-center gap-3 pt-1">{action}</div>}
     </section>
   );

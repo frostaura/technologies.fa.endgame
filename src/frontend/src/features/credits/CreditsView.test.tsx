@@ -98,22 +98,29 @@ describe("CreditsView", () => {
 
   it("says how far off the estimates usually are, and which way, rather than the share that landed close", async () => {
     // Every build was estimated far too high (90 against 14.56): none came within 10%, but that is not "within 0%".
-    const estimates = { pieces: 4, withinPercent: 0, under: 4, over: 0, largestMissPercent: 85, typicalGapPercent: -83.8, typically: "under" };
+    const estimates = { pieces: 5, withinPercent: 0, under: 5, over: 0, largestMissPercent: 85, typicalGapPercent: -83.8, typically: "under" };
     stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates }) });
     renderWithStore(<CreditsView />);
     expect(await screen.findByText(/Usually 84% under the estimate/)).toBeTruthy();
     expect(screen.queryByText(/Within 0%/)).toBeNull();
     // The caption is one short line; the sentence that explains it sits under the figures, whole.
-    expect(screen.getByText("Across 4 pieces of work")).toBeTruthy();
-    expect(screen.getByText(/Usually 84% under the estimate this month\. None came within 10% of its estimate; 4 cost less, 0 more\. The largest miss was 85%\./)).toBeTruthy();
+    expect(screen.getByText("Across 5 pieces of work")).toBeTruthy();
+    expect(screen.getByText(/Usually 84% under the estimate this month\. None came within 10% of its estimate; 5 cost less, 0 more\. The largest miss was 85%\./)).toBeTruthy();
+  });
+
+  it("never calls one piece of work what usually happens (real-stack 7 #10)", async () => {
+    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates: { pieces: 1, withinPercent: 0, under: 0, over: 1, largestMissPercent: 60, typicalGapPercent: 60, typically: "over" } }) });
+    renderWithStore(<CreditsView />);
+    expect(await screen.findByText(/Only 1 piece scored: 60% over its estimate this month\./)).toBeTruthy();
+    expect(screen.queryByText(/Usually/)).toBeNull();
   });
 
   it("says when the estimates usually land close, or usually run over", async () => {
-    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates: { pieces: 3, withinPercent: 67, under: 1, over: 0, largestMissPercent: 14, typicalGapPercent: 3.2, typically: "within" } }) });
+    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates: { pieces: 5, withinPercent: 80, under: 1, over: 0, largestMissPercent: 14, typicalGapPercent: 3.2, typically: "within" } }) });
     renderWithStore(<CreditsView />);
     expect(await screen.findByText(/Usually within 3%/)).toBeTruthy();
     cleanup();
-    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates: { pieces: 2, withinPercent: 0, under: 0, over: 2, largestMissPercent: 40, typicalGapPercent: 21, typically: "over" } }) });
+    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, estimates: { pieces: 5, withinPercent: 0, under: 0, over: 5, largestMissPercent: 40, typicalGapPercent: 21, typically: "over" } }) });
     renderWithStore(<CreditsView />);
     expect(await screen.findByText(/Usually 21% over the estimate/)).toBeTruthy();
   });

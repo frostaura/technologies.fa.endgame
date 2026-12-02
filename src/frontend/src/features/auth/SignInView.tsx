@@ -111,7 +111,9 @@ export function SignInView() {
     // outer box and the 16 px gutter inside each pane, so neither overrides the other (real-stack 59).
     <div className="flex min-h-screen bg-ground pl-safe-l pr-safe-r">
       <div className="grid w-full grid-cols-1 md:grid-cols-2">
-      <div className="flex items-center justify-center px-4 py-10 sm:px-8 lg:order-2 lg:px-12">
+      {/* From 1600 each half holds its content against the seam between them, so a wide window reads as one composition
+          rather than two small islands a screen apart (real-stack 7 #40). */}
+      <div className="flex items-center justify-center px-4 py-10 sm:px-8 lg:order-2 lg:px-12 3xl:justify-start 3xl:px-20">
       <div className="flex w-full max-w-lg flex-col gap-8 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10 sm:py-10 3xl:max-w-xl">
         <div className="flex items-center gap-2.5">
           <img src="/brand/endgame-mark.svg" alt="" width={40} height={40} className="size-10" />
@@ -217,7 +219,7 @@ export function SignInView() {
       </div>
       </div>
 
-      <aside aria-label="What Endgame does" className="flex items-center justify-center px-8 py-10 max-md:hidden lg:order-1 lg:border-r lg:bg-surface lg:px-16">
+      <aside aria-label="What Endgame does" className="flex items-center justify-center px-8 py-10 max-md:hidden lg:order-1 lg:border-r lg:bg-surface lg:px-16 3xl:justify-end 3xl:px-20">
         <div className="flex w-full max-w-lg flex-col gap-7 3xl:max-w-xl">
         <h2 className="font-display text-2xl font-bold leading-10 [text-wrap:balance] tracking-tight text-ink">One place to run every product you own</h2>
         <ul className="flex flex-col gap-6">

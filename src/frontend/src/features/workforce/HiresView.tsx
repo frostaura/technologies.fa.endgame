@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { TAP } from "@/lib/touch";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { LINK } from "@/components/ui/layout";
+import { ACTION_LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { Field, filled, Input, Textarea } from "@/components/ui/field";
 import { capitalise, formatCredits, formatDate, formatNumber } from "@/lib/format";
@@ -272,7 +271,8 @@ function RecurringRow({ role, tree, isAdmin, waiting }: { role: RecurringRole; t
       </span>
       {role.lastBrief && <span className="text-sm text-ink-muted">Last brief: {role.lastBrief}</span>}
       {waiting ? (
-        <Link href={paths.hire(waiting.id)} className={cn(LINK, "self-start", TAP)}>
+        // A link standing on its own: the house's one standalone link look, never underlined like a word in a sentence (real-stack 7 #35).
+        <Link href={paths.hire(waiting.id)} className={cn(ACTION_LINK, "self-start")}>
           Already proposed — open it
         </Link>
       ) : open ? (

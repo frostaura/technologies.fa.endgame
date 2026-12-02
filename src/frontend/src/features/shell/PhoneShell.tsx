@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { nowhereStore } from "@/lib/nowhere";
-import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, House, MessageCircle } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, House, MessageCircle } from "lucide-react";
 import { BottomNav, type NavItem } from "@/components/BottomNav";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -120,7 +120,7 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
         )}
       </div>
       <Sheet open={trail} onClose={() => setTrail(false)} title="Where you are">
-        <nav aria-label="Where you are">
+        <nav aria-label="Where you are" className="pb-2">
           <ol className="flex flex-col">
             {crumbs.map((crumb, i) => {
               const last = i === crumbs.length - 1;
@@ -135,6 +135,8 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
                   ) : (
                     <span aria-current={last ? "page" : undefined} className={cn(row, last ? "font-semibold text-ink" : "text-ink")}>
                       <span className="min-w-0 flex-1 break-words">{crumb.label}</span>
+                      {/* Where you are is marked by more than weight (console-small 7 #8). */}
+                      {last && <Check aria-hidden data-here="" className="size-4 shrink-0 text-primary" />}
                     </span>
                   )}
                 </li>

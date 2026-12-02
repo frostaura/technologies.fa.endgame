@@ -9,8 +9,16 @@ import { formatNumber, plural } from "./format";
 export function estimateHeadline(e: Estimates): string {
   if (e.typicalGapPercent === null || e.typically === null) return `${formatNumber(e.withinPercent)}% came within 10%`;
   const gap = Math.round(Math.abs(e.typicalGapPercent));
+  // "Usually" needs a few pieces behind it: one piece 60% over is that piece, not a habit (real-stack 7 #10).
+  if (e.pieces < ESTIMATE_SAMPLE) {
+    const only = `Only ${plural(e.pieces, "piece")} scored`;
+    return e.typically === "within" ? `${only}: within ${formatNumber(Math.max(1, gap))}% of ${e.pieces === 1 ? "its" : "their"} estimate` : `${only}: ${formatNumber(gap)}% ${e.typically} ${e.pieces === 1 ? "its" : "their"} estimate`;
+  }
   return e.typically === "within" ? `Usually within ${formatNumber(Math.max(1, gap))}%` : `Usually ${formatNumber(gap)}% ${e.typically} the estimate`;
 }
+
+/** Fewer scored pieces than this say what they were, never what is usual. */
+export const ESTIMATE_SAMPLE = 5;
 
 /** The same, as a figure short enough for a figure tile ("53% under"); the sentence goes in its caption. */
 export function estimateFigure(e: Estimates): string {

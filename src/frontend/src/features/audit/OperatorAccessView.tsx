@@ -19,10 +19,13 @@ import { adminLine, mergeTopUps } from "./operatorLogModel";
  * value (console-small 5 #38). "When" holds a date and a time of day on one line, wider than a date column alone.
  */
 const LOG_COLUMNS: Column[] = [
-  { key: "what", header: "What was done", kind: "grow" },
-  { key: "when", header: "When", kind: "date", track: "minmax(11.5rem, auto)" },
+  // Held to a reading measure, so "When" stands right after what was done and never 1,000 px from it at 2560
+  // (console-desktop 7 #40); the room left over goes to the last column.
+  { key: "what", header: "What was done", kind: "grow", track: "minmax(0, 46rem)" },
+  // On a phone's card the time is a quiet line under what was done, never "When" repeated on every entry (console-small 7 #31).
+  { key: "when", header: "When", kind: "date", track: "minmax(11.5rem, auto)", bare: true },
   // As wide as a name needs (real-stack 33): the e-mail is the name's tooltip, not a second line on every row.
-  { key: "who", header: "By", kind: "text", track: "minmax(9rem, auto)" },
+  { key: "who", header: "By", kind: "text", track: "minmax(9rem, 1fr)" },
 ];
 
 /** Who did it, by name. */
@@ -125,7 +128,8 @@ export function OperatorAccessView() {
 function OperatorLog({ entries, technical }: { entries: OperatorAction[]; technical: boolean }) {
   const names = new Set(entries.map(byName));
   const one = names.size === 1 ? [...names][0] : null;
-  const columns = one ? LOG_COLUMNS.filter((c) => c.key !== "who") : LOG_COLUMNS;
+  // With no "By" column, "When" takes the room left over, so the table's columns still end at its edge.
+  const columns = one ? LOG_COLUMNS.filter((c) => c.key !== "who").map((c) => (c.key === "when" ? { ...c, track: "minmax(11.5rem, 1fr)" } : c)) : LOG_COLUMNS;
   return (
     <div className="flex flex-col gap-2.5">
       {one && (

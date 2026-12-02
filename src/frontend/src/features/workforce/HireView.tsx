@@ -166,7 +166,8 @@ function Decide({ hire, onEdit, onError }: { hire: Hire; onEdit: () => void; onE
         is to change the proposal, and hiring it anyway is the outlined choice (real-stack 5 #8) — never a blue "Hire"
         straight under the red warning.
       */}
-      <div className="flex flex-wrap gap-2 max-sm:flex-col">
+      {/* In the side card: one full-width button a row, in one column, never 1 + 1 + a third row of one (console-desktop 7 #18). */}
+      <div className="flex flex-col gap-2 [&>*]:w-full">
         {hire.withinBudget ? (
           <>
             <Button onClick={() => setConfirming("accept")} disabled={state.isLoading} aria-expanded={confirming === "accept"}>

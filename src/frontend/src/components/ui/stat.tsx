@@ -117,6 +117,9 @@ function useFitValue(harmonise?: () => void) {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
+      // Not laid out yet (a sheet still opening, a fold closed): there is nothing to fit, and stepping down against a
+      // width of 0 left "1" and "6" at half size in the phone's header (real-stack 7 #44). It fits when it has a width.
+      if (el.clientWidth === 0) return;
       el.style.fontSize = "";
       let size = parseFloat(getComputedStyle(el).fontSize) || 24;
       while (el.scrollWidth > el.clientWidth + 0.5 && size > 12) {
@@ -145,6 +148,7 @@ function useFitWords() {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
+      if (el.clientWidth === 0) return;
       el.style.fontSize = "";
       let size = parseFloat(getComputedStyle(el).fontSize) || 14;
       while (el.scrollWidth > el.clientWidth + 0.5 && size > 11) {

@@ -127,6 +127,8 @@ const config: Config = {
           // One right edge per figure column: a bar or a note under the number ends where the number ends.
           [`.tbl-frame[data-at="${at}"] [data-kind="figure"] > .tbl-value`]: { display: "flex", flexDirection: "column", alignItems: "flex-end" },
           [`.tbl-frame[data-at="${at}"] [data-kind="action"]`]: { display: "flex", justifyContent: "flex-end" },
+          // Words standing where a field's words start (a role not changed here, beside rows whose role is a select).
+          [`.tbl-frame[data-at="${at}"] [data-field-text]`]: { paddingInline: theme("spacing.3") },
         },
       });
       addComponents({
@@ -135,7 +137,9 @@ const config: Config = {
         ".tbl-row": { display: "flex", flexDirection: "column", rowGap: theme("spacing.1.5") },
         // A word in a cell wraps whole, hyphenated at a syllable if it must — never cut at a letter ("Operationa / l").
         ".tbl-cell": { display: "grid", gridTemplateColumns: `${tableTracks.cardLabel} minmax(0, 1fr)`, columnGap: theme("spacing.3"), alignItems: "baseline", hyphens: "auto", fontVariantNumeric: "tabular-nums" },
-        ".tbl-cell[data-primary], .tbl-cell[data-kind='action']": { display: "block" },
+        ".tbl-cell[data-primary], .tbl-cell[data-bare]": { display: "block" },
+        // In a card, what ends the row ends the card at its right, never in the column of labels (real-stack 7 #31).
+        ".tbl-cell[data-kind='action']": { display: "flex", justifyContent: "flex-end" },
         // A select in a cell keeps a field's width in the card form rather than stretching across the card.
         ".tbl-cell [data-select]": { maxWidth: theme("maxWidth.xs") },
         ...wide("narrow"),

@@ -130,7 +130,8 @@ function AccountBody({ me }: { me: Me }) {
                       </span>
                       <ul className="flex flex-col divide-y">
                         {grants.map((g) => (
-                          <li key={g.id} className="grid grid-cols-1 gap-x-6 gap-y-0.5 px-5 py-3 max-sm:px-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                          // What the role may do under the role, never 1,000 px across from it at 2560 (console-desktop 7 #45).
+                          <li key={g.id} className="flex flex-col gap-0.5 px-5 py-3 max-sm:px-4">
                             <span>
                               <span className="font-medium">{ROLE_NAME[g.role]}</span> of {g.level === "organisation" ? LEVEL_WORD.organisation : `${LEVEL_WORD[g.level]}, ${g.scope.split("/").slice(1).join(" / ")}`}
                             </span>
@@ -208,11 +209,12 @@ function Passkeys({ me }: { me: Me }) {
         </h2>
         <p className="max-w-prose text-ink-body">Endgame signs you in with a passkey only. Your device unlocks it with its screen lock, and its secret is never sent to Endgame — there is no password to steal.</p>
       </div>
-      <div className="flex min-w-0 flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4">
-        <p className="flex items-center gap-3 text-ink">
-          <Icon name="secrets" className="size-5 shrink-0 text-ink" />
-          {passkeyLine(me.passkeys)}
-        </p>
+      {/* The key beside the card's first line, and every part of the card on ONE left edge after it (console-small 7 #30:
+          the key floated mid-height beside the first paragraph and the second began at the card's edge). */}
+      <div className="flex min-w-0 items-start gap-3 rounded-md border bg-surface p-5 shadow-card max-sm:p-4">
+        <Icon name="secrets" className="mt-0.5 size-5 shrink-0 text-ink" />
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <p className="text-ink">{passkeyLine(me.passkeys)}</p>
         <p className="max-w-prose text-ink-body">Add one from each phone and computer you use, so losing one never locks you out. A passkey in your phone&rsquo;s or browser&rsquo;s password manager comes with you to your other devices too.</p>
         {!supported && (
           <p role="alert" className="rounded-xs bg-attention-tint px-4 py-3 text-sm text-attention-text">
@@ -232,6 +234,7 @@ function Passkeys({ me }: { me: Me }) {
             No passkey was added: {state.reason}
           </p>
         )}
+        </div>
       </div>
     </section>
   );

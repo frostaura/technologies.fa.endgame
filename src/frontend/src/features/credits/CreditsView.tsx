@@ -122,8 +122,9 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           <Stat plain valueAs="h1" size="xl" tone={{ limit: "bad", "runs-out": "warn", room: "ink", never: "ink" }[balanceState(credits)] as "bad" | "warn" | "ink"} label={negative ? "Below zero" : "Credits left"} value={formatNumber(credits.balance)} />
           <span className="max-w-prose text-ink-body">{paceLine(credits)}</span>
         </div>
-        <StatRow cols={3} label="This month" className="max-sm:grid-cols-3 max-sm:gap-x-3">
-          {/* Three across a phone, every label one line so the three figures share one (console-small 4, real-stack 24). */}
+        <StatRow cols={3} label="This month" className="max-sm:grid-cols-3 max-sm:gap-x-3 sm:max-w-prose">
+          {/* Three across a phone, every label one line so the three figures share one (console-small 4, real-stack 24); at
+              a reading width beside the balance, never three figures 700 px apart at 2560 (console-desktop 6 #32). */}
           <Stat plain label={<Short phone="This month">Spent this month</Short>} value={formatNumber(month.spent)} caption={monthSoFar(credits.monthFrom) ?? undefined} />
           <Stat plain label={<Short phone="AI work">On AI work</Short>} value={formatNumber(month.ai)} />
           <Stat plain label={<Short phone="Hosting">On hosting</Short>} value={formatNumber(month.hosting)} />

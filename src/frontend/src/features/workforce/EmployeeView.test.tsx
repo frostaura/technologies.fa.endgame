@@ -50,6 +50,7 @@ describe("EmployeeView", () => {
     expect(await screen.findByRole("heading", { name: "Ada" })).toBeTruthy();
     const record = screen.getByRole("region", { name: "Track record" });
     expect(record.textContent).toContain("19 of 22");
+    expect(record.textContent).toContain("Checked work accepted");
     expect(record.textContent).toContain("3 pieces sent back");
     expect(record.textContent).toContain("Usually 18% under the estimate");
     // The figure says how far; its caption stays short enough never to be cut.
@@ -83,7 +84,8 @@ describe("EmployeeView", () => {
     const record = await screen.findByRole("region", { name: "Track record" });
     expect(record.textContent).toContain("3 of 3");
     expect(record.textContent).toContain("4 judgements of others’ work");
-    expect(record.textContent).toContain("Usually 84% under the estimate");
+    // One scored piece is said as that piece, never as what usually happens (real-stack 7 #10).
+    expect(record.textContent).toContain("Only 1 piece scored: 84% under its estimate");
     expect(record.textContent).not.toContain("Within 0%");
     expect(await screen.findByRole("link", { name: "Check: Members book a court." })).toBeTruthy();
     expect(screen.queryByText(/has not taken on any tasks/)).toBeNull();
