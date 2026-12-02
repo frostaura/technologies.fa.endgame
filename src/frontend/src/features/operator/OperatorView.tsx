@@ -608,7 +608,9 @@ function PricingForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (changed && bad.length === 0) setConfirm(true);
+        // Enabled once every field holds a figure (ARCH-011's one rule): sent unchanged, it says so rather than doing nothing.
+        if (!changed) setResult({ ok: true, text: "These are the prices already: change a figure to set new ones." });
+        else if (bad.length === 0) setConfirm(true);
       }}
       className="flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card"
       noValidate
@@ -635,7 +637,7 @@ function PricingForm({
           onCancel={() => setConfirm(false)}
         />
       ) : (
-        <Button type="submit" className="self-start" disabled={!filled(...parsed.map(({ f }) => values[f.key])) || !changed || saving.isLoading}>
+        <Button type="submit" className="self-start" disabled={!filled(...parsed.map(({ f }) => values[f.key])) || saving.isLoading}>
           {saving.isLoading ? "Saving…" : "Save the prices"}
         </Button>
       )}

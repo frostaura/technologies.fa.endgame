@@ -115,6 +115,18 @@ describe("God mode", () => {
     expect(within(card).getByRole("button", { name: "Overdraft limit" }).getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("keeps Save the prices enabled with nothing changed, and says so when sent (the controls sweep)", async () => {
+    const api = stub();
+    renderWithStore(<OperatorView />);
+    await screen.findByLabelText("Margin");
+    const save = screen.getByRole("button", { name: "Save the prices" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(await screen.findByText("These are the prices already: change a figure to set new ones.")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog", { name: "Confirm the new prices" })).toBeNull();
+    expect(api.calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
   it("refuses a margin below one and asks before changing the prices", async () => {
     const api = stub({ "PUT /api/operator/pricing": json({ ...PRICING, pricing: { ...PRICING.pricing, margin: 1.2 }, source: "stored", updatedAt: "2026-11-25T03:00:00Z" }) });
     renderWithStore(<OperatorView />);
