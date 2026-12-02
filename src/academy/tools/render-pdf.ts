@@ -1,17 +1,19 @@
 import { inflateSync } from "node:zlib";
 import path from "node:path";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type Page } from "@playwright/test";
 import { serve } from "./serve.ts";
 import { pack } from "./pdf-pack.ts";
 import { CODE_HOLE, fill, type Filling, type Placed } from "./print-pack.ts";
-import { checkPrint, dpiOf, pageFill, type CheckedBlock, type PrintedPicture } from "./print-check.ts";
-import { roles } from "../../frontend/src/lib/tokens.ts";
+import { MIN_CODE_LINES, checkPrint, dpiOf, pageFill, type CheckedBlock, type PrintedCode, type PrintedPicture } from "./print-check.ts";
+import { atCss, cellOf, contentOf, decodeGray, isEmpty, shownIn, type Gray, type PictureMemo } from "./print-pictures.ts";
+import { printedPoints } from "./print-crop.ts";
 
 /**
  * Renders the print version to `academy.pdf` and `operator-handbook.pdf` inside the assembled
  * site, with headless Chromium, so both download from the cover. Every page past the cover carries
- * a running header (the document's name) and its page number; the contents give each flow's page.
+ * a running header (the document's name) and its page number, drawn in the page's own margin boxes
+ * (src/index.css), so the covers carry neither; the contents give each flow's page.
  * Those page numbers come from a first pass: Chromium writes each flow's anchor (`#flow-<ID>`) as a
  * named destination on the page it landed on, which `flowPages` reads back; the second pass prints
  * them. The numbers sit at the end of contents lines that already exist, so they move nothing.
@@ -120,17 +122,6 @@ export function flowPages(pdf: Buffer): Record<string, number> {
   return out;
 }
 
-/**
- * The running header and the page number, set in the console's muted ink (Chromium draws them
- * outside the page's own CSS) and in the static print face, carried in the template itself: the
- * system's own face is a variable one on a Mac, which would reach the PDF as Type 3 pictures.
- */
-const muted = roles.ink.muted;
-const face = `data:font/woff;base64,${readFileSync(path.resolve(import.meta.dirname, "../src/theme/print-fonts/inter-400.woff")).toString("base64")}`;
-const FACE = `<style>@font-face{font-family:"Inter Print";src:url(${face}) format("woff")}</style>`;
-const HEADER = (title: string) => `${FACE}<div style="width:100%;font:11px 'Inter Print','Helvetica Neue',Arial,sans-serif;color:${muted};padding:0 12mm">${title}</div>`;
-const FOOTER = `${FACE}<div style="width:100%;font:11px 'Inter Print','Helvetica Neue',Arial,sans-serif;color:${muted};padding:0 12mm;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`;
-
 /** A4's height and width in CSS pixels, and its content box: the `@page` margins of src/index.css (14 mm top and bottom), which Chromium honours over the PDF's own. */
 const PAGE = { width: Math.round((210 * 96) / 25.4), height: (297 * 96) / 25.4 };
 export const CONTENT = { top: (14 * 96) / 25.4, bottom: ((297 - 14) * 96) / 25.4 };
@@ -176,11 +167,20 @@ interface Measured {
   /** The flow it belongs to (its article's), and the step pictures in it, as `tools/print-check.ts` reads them. */
   flow?: string;
   pictures: PrintedPicture[];
+  /** A block of code: where each of its lines ends, from its top, and whether it says it runs on to the next page. */
+  lines?: number[];
+  cue?: boolean;
 }
 
-async function prepare(page: Page, filling: Filling, links: boolean): Promise<Measured[]> {
+/** How a render sets the blocks of code: which say they run on (`cues`) and which start a page (`pushed`), by block index. */
+interface CodeSetting {
+  cues: number[];
+  pushed: number[];
+}
+
+async function prepare(page: Page, filling: Filling, code: CodeSetting, links: boolean): Promise<Measured[]> {
   return page.evaluate(
-    ([shrinkBy, runOn, withLinks, pageContent, codeHole]) => {
+    ([shrinkBy, runOn, cues, pushed, withLinks, pageContent, codeHole]) => {
       const doc = document.querySelector(".print-doc");
       if (!doc) return [];
       const avoid = (el: Element) => getComputedStyle(el).breakInside === "avoid";
@@ -193,22 +193,35 @@ async function prepare(page: Page, filling: Filling, links: boolean): Promise<Me
         const img = els[Number(i)]?.querySelector("img");
         if (img) img.style.width = `${(img.getBoundingClientRect().width * scale).toFixed(2)}px`;
       }
-      // A block of code longer than a page, or one let run on rather than leave a hole, is cut by the printer between its lines: it says so first.
-      for (const i of runOn) {
-        const pre = els[i];
-        if (pre?.matches("pre[data-pack=code]")) pre.setAttribute("data-run-on", "");
-      }
-      for (const pre of doc.querySelectorAll<HTMLElement>("pre[data-pack=code]")) {
-        // A block of code taller than a quarter page may run on across a page (round seven, academy 37: moved whole, one left a page 38% full).
-        if (pre.hasAttribute("data-run-on") || pre.getBoundingClientRect().height > pageContent * codeHole) pre.style.breakInside = "auto";
-        if (pre.style.breakInside === "auto" && !pre.previousElementSibling?.matches("[data-cue]")) {
-          const cue = document.createElement("p");
-          cue.setAttribute("data-cue", "");
-          cue.className = "mt-2 text-xs italic text-ink-muted";
-          cue.textContent = "This block runs on to the next page.";
-          pre.before(cue);
+      // A block of code longer than a page, one taller than a quarter page (round seven, academy 37: moved whole, one left a page
+      // 38% full), or one let run on rather than leave a hole, may be cut by the printer between its lines. It says so first only
+      // where the printer did cut it (`cues`, read off the render before: round eight, academy 33), and one that would leave
+      // fewer than six of its lines at the foot of a page starts the next page instead (`pushed`, round eight, academy 32).
+      const pres = new Set(els.filter((el) => el.matches("pre[data-pack=code]")));
+      els.forEach((pre, i) => {
+        if (!pres.has(pre)) return;
+        if (runOn.includes(i) || pre.getBoundingClientRect().height > pageContent * codeHole) pre.style.breakInside = "auto";
+        if (pushed.includes(i)) pre.style.breakBefore = "page";
+        // Its line is set in the head of every block the printer may cut, inside its ground, and shown only in one it did: whether a
+        // block says so then moves nothing, so what each says settles in one more render rather than shifting the blocks after it
+        // back and forth; a block that does not run on keeps only a little more ground at its head, never a blank line over it.
+        if (pre.style.breakInside === "auto") {
+          let cue = pre.querySelector<HTMLElement>(":scope > [data-cue]");
+          if (!cue) {
+            cue = document.createElement("span");
+            cue.setAttribute("data-cue", "");
+            cue.setAttribute("aria-hidden", "true");
+            // The classes are the site's own (each drawn somewhere in src/, so the built CSS has them); its place is set here.
+            cue.className = "font-sans text-xs italic text-ink-muted";
+            Object.assign(cue.style, { position: "absolute", right: "0.75rem", top: "0.5rem" });
+            cue.textContent = "Runs on to the next page";
+            pre.style.position = "relative";
+            pre.style.paddingTop = "2rem";
+            pre.prepend(cue);
+          }
+          cue.style.visibility = cues.includes(i) ? "visible" : "hidden";
         }
-      }
+      });
       const list = withLinks ? document.createElement("div") : null;
       const out = els.map((el, i) => {
         el.setAttribute("data-pk", String(i));
@@ -226,8 +239,10 @@ async function prepare(page: Page, filling: Filling, links: boolean): Promise<Me
         const flow = el.closest<HTMLElement>("article[data-flow]")?.dataset.flow;
         const pictures = [...imgs]
           .filter((i) => i.dataset.printStep)
-          .map((i) => ({ src: i.getAttribute("src") ?? "", step: i.dataset.printStep ?? "", pixels: Number(i.dataset.pixels) || i.naturalWidth, width: i.getBoundingClientRect().width, cuts: Number(i.dataset.cuts ?? 0) }));
-        return { height: r.height, ...(imgs.length === 1 && img ? { picture: img.getBoundingClientRect().height } : {}), ...(el.matches("pre[data-pack=code]") ? { code: true } : {}), after: prev ? r.top - prev.bottom : 0, ...(flow ? { flow } : {}), pictures };
+          .map((i) => ({ src: i.getAttribute("src") ?? "", step: i.dataset.printStep ?? "", pixels: Number(i.dataset.pixels) || i.naturalWidth, width: i.getBoundingClientRect().width, cuts: Number(i.dataset.cuts ?? 0), font: Number(i.dataset.font ?? 0), cssWidth: Number(i.dataset.cssWidth ?? 0) }));
+        const isCode = el.matches("pre[data-pack=code]");
+        const lines = isCode ? [...el.children].filter((c) => !c.matches("[data-cue]")).map((c) => c.getBoundingClientRect().bottom - r.top) : undefined;
+        return { height: r.height, ...(imgs.length === 1 && img ? { picture: img.getBoundingClientRect().height } : {}), ...(isCode ? { code: true, lines, cue: el.querySelector<HTMLElement>(":scope > [data-cue]")?.style.visibility === "visible" } : {}), after: prev ? r.top - prev.bottom : 0, ...(flow ? { flow } : {}), pictures };
       });
       if (list) {
         // On the first page, under everything else and too faint to see: only the throwaway first render carries it.
@@ -236,11 +251,11 @@ async function prepare(page: Page, filling: Filling, links: boolean): Promise<Me
       }
       return out;
     },
-    [filling.shrink, filling.runOn, links, CONTENT.bottom - CONTENT.top, CODE_HOLE] as const,
+    [filling.shrink, filling.runOn, code.cues, code.pushed, links, CONTENT.bottom - CONTENT.top, CODE_HOLE] as const,
   );
 }
 
-async function render(page: Page, route: string, title: string, filling: Filling, links: boolean): Promise<{ pdf: Buffer; blocks: (Measured & { id: string })[] }> {
+async function render(page: Page, route: string, filling: Filling, code: CodeSetting, links: boolean): Promise<{ pdf: Buffer; blocks: (Measured & { id: string })[] }> {
   // The page's width and height, so the print layout is measured as it prints and a block sized to the screen (the cover) as the page it fills.
   await page.setViewportSize({ width: PAGE.width, height: Math.floor(CONTENT.bottom - CONTENT.top) });
   await page.goto(`http://127.0.0.1:${port}/academy/${route}`);
@@ -253,29 +268,73 @@ async function render(page: Page, route: string, title: string, filling: Filling
     await document.fonts.ready;
     await Promise.all([...document.images].map((i) => (i.complete ? undefined : i.decode().catch(() => undefined))));
   });
-  const measured = await prepare(page, filling, links);
+  const measured = await prepare(page, filling, code, links);
   const ids = await page.evaluate(() => [...document.querySelectorAll("[data-pk]")].map((el) => el.id));
   const pdf = await page.pdf({
     format: "A4",
     printBackground: true,
     margin: { top: "16mm", bottom: "16mm" },
-    displayHeaderFooter: true,
-    headerTemplate: HEADER(title),
-    footerTemplate: FOOTER,
     outline: true,
     tagged: true,
   });
   return { pdf, blocks: measured.map((m, i) => ({ id: ids[i] ?? "", ...m })) };
 }
 
+/**
+ * What each printed picture's pixels say (`tools/print-pictures.ts`), for the print check: whether it
+ * shows almost nothing, how large its smallest words print, and whether an earlier picture of its
+ * flow already shows all it does. What the content build found is reused by file name
+ * (`src/generated/print-pictures.json`), so only a copy it never met is read again.
+ */
+function lookAt(blocks: CheckedBlock[], site: string): void {
+  const memoFile = path.resolve(import.meta.dirname, "../src/generated/print-pictures.json");
+  const memo: PictureMemo = existsSync(memoFile) ? (JSON.parse(readFileSync(memoFile, "utf8")) as PictureMemo) : { empty: {}, repeats: {} };
+  const css = new Map<string, Gray>();
+  const raw = new Map<string, Gray>();
+  const gray = (file: string) => {
+    const g = raw.get(file) ?? decodeGray(readFileSync(path.join(site, "shots", file)));
+    raw.set(file, g);
+    return g;
+  };
+  const shown = new Map<string, { file: string; step: string; width: number }[]>();
+  for (const b of blocks) {
+    for (const p of b.pictures) {
+      const file = p.src.replace(/^\.\/shots\//, "");
+      const width = p.cssWidth ?? 0;
+      if (!/^print\//.test(file) || !width) continue;
+      if (p.font) p.points = printedPoints(p.font, width);
+      p.empty = memo.empty[file] ??= isEmpty(contentOf(gray(file), cellOf(gray(file).width, width)));
+      const flow = p.step.split("/")[0] ?? "";
+      const earlier = shown.get(flow) ?? [];
+      const at = (f: string, w: number) => {
+        const g = css.get(f) ?? atCss(gray(f), w);
+        css.set(f, g);
+        return g;
+      };
+      const of = earlier.find((e) => e.file !== file && (memo.repeats[`${e.file}|${file}`] ??= shownIn(at(e.file, e.width), at(file, width))));
+      if (of) p.repeats = of.step;
+      shown.set(flow, [...earlier, { file, step: p.step, width }]);
+    }
+  }
+}
+
+/** Where the printer cut each block of code: across a page or not, with how many of its lines before the cut. */
+function codeAsPrinted(m: Measured, top: number, page: number, box: { top: number; bottom: number }): PrintedCode | undefined {
+  if (!m.code || page < 1) return undefined;
+  const lines = m.lines ?? [];
+  const crosses = top + m.height > box.bottom + 2;
+  return { crosses, linesBefore: lines.filter((l) => top + l <= box.bottom + 1).length, cue: !!m.cue };
+}
+
 async function main() {
   const server = await serve(dir, port, "/academy/");
   const browser = await chromium.launch();
   try {
-    for (const [route, file, title] of [
-      ["#/print", "academy.pdf", "The Endgame Academy"],
-      ["#/print/operator", "operator-handbook.pdf", "The Endgame operator handbook · FrostAura only"],
+    for (const [route, file] of [
+      ["#/print", "academy.pdf"],
+      ["#/print/operator", "operator-handbook.pdf"],
     ] as const) {
+      if (process.env.PDF_ONLY && process.env.PDF_ONLY !== file) continue;
       const errors: string[] = [];
       const fresh = async (pages?: Record<string, number>) => {
         const p = await browser.newPage();
@@ -285,7 +344,7 @@ async function main() {
       };
       // 1. Where every block lands as it stands: each is a link target, so the PDF says its page and place.
       const one = await fresh();
-      const first = await render(one, route, title, { shrink: {}, runOn: [] }, true);
+      const first = await render(one, route, { shrink: {}, runOn: [] }, { cues: [], pushed: [] }, true);
       await one.close();
       const at = targets(first.pdf);
       const placed: Placed[] = first.blocks.map((b) => ({ ...b, page: at[b.id]?.page ?? 0, top: at[b.id]?.top ?? 0 }));
@@ -299,18 +358,53 @@ async function main() {
       if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${file}.placed.json`), JSON.stringify({ box, placed, filling }));
       // 2. The pictures that leave a hole drawn smaller; where each flow now starts. Each block a link
       // target again, so where the printer put it is read back and the layout checked (it is the final
-      // layout: the contents' page numbers, added next, move nothing).
-      const two = await fresh();
-      const second = await render(two, route, title, filling, true);
-      await two.close();
+      // layout: the contents' page numbers, added next, move nothing). A block of code says it runs on
+      // only where the printer cut it, and one cut with fewer than six of its lines before the cut
+      // starts the next page instead: rendered again until what each block says is what the printer did.
+      const code: CodeSetting = { cues: [], pushed: [] };
+      let second = first;
+      let landed = at;
+      for (let round = 0; ; round++) {
+        const two = await fresh();
+        second = await render(two, route, filling, code, true);
+        await two.close();
+        landed = targets(second.pdf);
+        const cues: number[] = [];
+        // A block moved to start a page stays moved only while the page before it still could not take six of its lines: the
+        // pictures drawn smaller and the blocks moved before it may have made the room since.
+        const pushed = code.pushed.filter((i) => {
+          const b = second.blocks[i];
+          const prev = second.blocks[i - 1];
+          if (!b || !prev) return false;
+          const before = landed[prev.id];
+          const line = (b.lines?.[1] ?? 0) - (b.lines?.[0] ?? 0) || 16;
+          return !before || box.bottom - (before.top + prev.height) < (b.lines?.[0] ?? 0) + MIN_CODE_LINES * line;
+        });
+        second.blocks.forEach((b, i) => {
+          const c = codeAsPrinted(b, landed[b.id]?.top ?? 0, landed[b.id]?.page ?? 0, box);
+          if (!c?.crosses) return;
+          if (c.linesBefore < MIN_CODE_LINES && !pushed.includes(i) && (landed[b.id]?.top ?? 0) > box.top + 12) pushed.push(i);
+          else cues.push(i);
+        });
+        if (process.env.PRINT_DEBUG) process.stdout.write(`${file} round ${round}: cues ${cues.join(",")} pushed ${pushed.join(",")}\n`);
+        const same = cues.length === code.cues.length && cues.every((c) => code.cues.includes(c)) && pushed.length === code.pushed.length && pushed.every((c) => code.pushed.includes(c));
+        if (same || round >= 8) break;
+        code.cues = cues;
+        code.pushed = pushed;
+      }
       const pages = flowPages(second.pdf);
-      const landed = targets(second.pdf);
-      const checked: CheckedBlock[] = second.blocks.map((b) => ({ page: landed[b.id]?.page ?? 0, top: landed[b.id]?.top ?? 0, height: b.height, ...(b.flow ? { flow: b.flow } : {}), pictures: b.pictures }));
+      const checked: CheckedBlock[] = second.blocks.map((b) => {
+        const top = landed[b.id]?.top ?? 0;
+        const page = landed[b.id]?.page ?? 0;
+        const c = codeAsPrinted(b, top, page, box);
+        return { page, top, height: b.height, ...(b.flow ? { flow: b.flow } : {}), pictures: b.pictures, ...(c ? { code: c } : {}) };
+      });
+      lookAt(checked, dir);
       const problems = checkPrint(checked, box);
       // 3. The same, with the contents' page numbers in place. Its small objects packed into compressed
       // object streams: the structure a screen reader reads costs a fraction of the bytes (tools/pdf-pack.ts).
       const three = await fresh(pages);
-      const final = await render(three, route, title, filling, false);
+      const final = await render(three, route, filling, code, false);
       await three.close();
       const pdf = pack(final.pdf);
       writeFileSync(path.join(dir, file), pdf);
@@ -323,7 +417,7 @@ async function main() {
       const { pages: count, bookmarks } = summary(pdf);
       const pictures = checked.flatMap((b) => b.pictures);
       const fills = [...pageFill(checked, box).values()];
-      process.stdout.write(`Rendered ${path.join(path.relative(process.cwd(), dir), file)}: ${(pdf.length / 1e6).toFixed(1)} MB, ${count} pages (${summary(first.pdf).pages} before filling), ${bookmarks} bookmarks, ${Object.keys(pages).length} flows with page numbers; ${Object.keys(filling.shrink).length} pictures drawn smaller to fill a page, ${filling.runOn.length} blocks of code run on rather than leave a hole; ${pictures.length} pictures, at least ${pictures.length ? Math.round(Math.min(...pictures.map(dpiOf))) : 0} dpi; ${fills.filter((f) => f < 0.6).length} pages under 60% full; fonts ${embedded.join(", ")}\n`);
+      process.stdout.write(`Rendered ${path.join(path.relative(process.cwd(), dir), file)}: ${(pdf.length / 1e6).toFixed(1)} MB, ${count} pages (${summary(first.pdf).pages} before filling), ${bookmarks} bookmarks, ${Object.keys(pages).length} flows with page numbers; ${Object.keys(filling.shrink).length} pictures drawn smaller to fill a page, ${filling.runOn.length} blocks of code run on rather than leave a hole, ${code.cues.length} cut across a page, ${code.pushed.length} moved to keep six lines; ${pictures.length} pictures, at least ${pictures.length ? Math.round(Math.min(...pictures.map(dpiOf))) : 0} dpi; ${fills.filter((f) => f < 0.6).length} pages under 60% full; fonts ${embedded.join(", ")}\n`);
       // What a reader sees, held as a rule (tools/print-check.ts): sharp pictures, none cut, none twice, no page left half empty mid-flow.
       if (problems.length) throw new Error(`${file}: ${problems.length} print problem${problems.length === 1 ? "" : "s"}:\n  ${problems.slice(0, 40).join("\n  ")}${problems.length > 40 ? `\n  … and ${problems.length - 40} more` : ""}`);
     }

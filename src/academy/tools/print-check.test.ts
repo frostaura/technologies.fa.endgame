@@ -42,3 +42,23 @@ describe("the print check (round seven, academy 34–37)", () => {
     expect(fill.get(2)).toBe(1);
   });
 });
+
+describe("the print check (round eight, academy 29–33)", () => {
+  it("fails a picture that shows almost nothing, one whose words print under 7 pt, and one an earlier picture already shows", () => {
+    const out = checkPrint([block(3, 0.9, "ORG-18", [pic({ step: "ORG-18/4", empty: true }), pic({ src: "./shots/print/b.png", step: "ORG-18/2", points: 5.7 }), pic({ src: "./shots/print/c.png", step: "ORG-18/3", repeats: "ORG-18/1" })])], box);
+    expect(out).toEqual([
+      "ORG-18/4 (page 3): its picture shows almost nothing",
+      "ORG-18/2 (page 3): its picture's words print at 5.7 pt, under 7",
+      "ORG-18/3 (page 3): its picture shows nothing the picture of ORG-18/1 did not",
+    ]);
+    expect(checkPrint([block(3, 0.9, "ORG-18", [pic({ empty: false, points: 7.5 })])], box)).toEqual([]);
+  });
+
+  it("holds a block of code to what it says: it runs on only when it says so, with six of its lines before the cut", () => {
+    const code = (c: { crosses: boolean; linesBefore: number; cue: boolean }): CheckedBlock => ({ ...block(7, 0.9, "ORG-18"), code: c });
+    expect(checkPrint([code({ crosses: false, linesBefore: 12, cue: true })], box).join()).toMatch(/says it runs on to the next page, and ends on this one/);
+    expect(checkPrint([code({ crosses: true, linesBefore: 12, cue: false })], box).join()).toMatch(/runs on to the next page without saying so/);
+    expect(checkPrint([code({ crosses: true, linesBefore: 3, cue: true })], box).join()).toMatch(/leaves 3 of its lines at the foot of the page, under 6/);
+    expect(checkPrint([code({ crosses: true, linesBefore: 6, cue: true }), code({ crosses: false, linesBefore: 9, cue: false })], box)).toEqual([]);
+  });
+});

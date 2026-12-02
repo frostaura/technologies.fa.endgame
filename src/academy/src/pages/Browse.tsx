@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { REACHES, ROLES, type Reach, type Role } from "../content/types.ts";
 import { area, clientFlows, content, flow, flowsForReach, flowsForRole, isOperator, operatorFlows } from "../lib/data.ts";
 import { REACH_BLURB, REACH_LABEL, ROLE_BLURB, ROLE_LABEL } from "../lib/labels.ts";
@@ -48,6 +48,20 @@ function ChoiceCard({ to, count, title, blurb, tag }: { to: string; count: numbe
  */
 const grid = (cols: 4 | 5) => `choice-grid mt-5 ${cols === 5 ? "choice-grid-5" : "choice-grid-4"}`;
 
+/**
+ * Where the first card of a short last row starts, per width (the tracks of `.choice-grid`, index.css): its row centred
+ * under the full rows above it. `cols` is the page's grid (4 or 5 on a wide screen); a card that leads no short row gets none.
+ */
+function choiceLead(index: number, count: number, cols: 4 | 5): CSSProperties | undefined {
+  const tiers: [string, number][] = [["sm", 2], ["lg", cols === 5 ? 3 : 4], ...(cols === 5 ? [["2xl", 5] as [string, number]] : [])];
+  const out: Record<string, number> = {};
+  for (const [tier, c] of tiers) {
+    const rest = count % c;
+    if (rest && index === count - rest) out[`--lead-${tier}`] = c - rest + 1;
+  }
+  return Object.keys(out).length ? (out as CSSProperties) : undefined;
+}
+
 export function Browse({ operator = false }: { operator?: boolean }) {
   const pool = operator ? operatorFlows : clientFlows;
   const roles = (operator ? ROLES : CLIENT_ROLES).filter((r) => flowsForRole(r, operator).length);
@@ -67,8 +81,8 @@ export function Browse({ operator = false }: { operator?: boolean }) {
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By area</h2>
       <ul className={grid(cols)} data-testid="choice-grid">
-        {areas.map((a) => (
-          <li key={a.id}>
+        {areas.map((a, i) => (
+          <li key={a.id} style={choiceLead(i, areas.length, cols)}>
             <ChoiceCard to={`${prefix}/area/${a.id}`} count={pool.filter((f) => f.area === a.id).length} title={a.title} blurb={a.summary} />
           </li>
         ))}
@@ -76,14 +90,14 @@ export function Browse({ operator = false }: { operator?: boolean }) {
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By who you are</h2>
       <ul className={grid(cols)} data-testid="choice-grid">
-        {roles.map((r) => (
-          <li key={r}>
+        {roles.map((r, i) => (
+          <li key={r} style={choiceLead(i, roles.length + (operator ? 0 : 1), cols)}>
             <ChoiceCard to={`${prefix}/who/${r}`} count={flowsForRole(r, operator).length} title={ROLE_LABEL[r]} blurb={ROLE_BLURB[r]} />
           </li>
         ))}
         {!operator && (
           // Operators and host administrators are FrostAura's own: one card, to the separate handbook.
-          <li>
+          <li style={choiceLead(roles.length, roles.length + 1, cols)}>
             <ChoiceCard to="/operator" count={frostaura} title={`${ROLE_LABEL.operator} and ${ROLE_LABEL["host-admin"].toLowerCase()}`} blurb="FrostAura's own: God mode and running the platform, taught in the separate operator handbook." tag="FrostAura only" />
           </li>
         )}
@@ -91,8 +105,8 @@ export function Browse({ operator = false }: { operator?: boolean }) {
 
       <h2 className="mt-12 font-display text-2xl font-semibold text-ink">By how it is reached</h2>
       <ul className={grid(cols)} data-testid="choice-grid">
-        {reaches.map((r) => (
-          <li key={r}>
+        {reaches.map((r, i) => (
+          <li key={r} style={choiceLead(i, reaches.length, cols)}>
             <ChoiceCard to={`${prefix}/reach/${r}`} count={flowsForReach(r, operator).length} title={REACH_LABEL[r]} blurb={REACH_BLURB[r]} />
           </li>
         ))}

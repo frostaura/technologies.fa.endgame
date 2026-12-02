@@ -29,8 +29,8 @@ export function ProgressRing({ done, total, size = "md", label }: { done: number
 
 /** Each milestone's own emblem (24-unit strokes), so no two badges look alike: a locked one is the same emblem in grey. */
 const EMBLEM: Record<string, string> = {
-  /** The first flow: a spark. */
-  "flows-1": "M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21M6.2 6.2l2.9 2.9M14.9 14.9l2.9 2.9M6.2 17.8l2.9-2.9M14.9 9.1l2.9-2.9",
+  /** The first flow: a figure one, never a burst of rays that reads as a loading spinner (round eight, academy 13). */
+  "flows-1": "M9.5 7.5 13 5v14M9.5 19h7",
   /** Ten: a star. */
   "flows-10": "M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.5l-5.1 2.7 1-5.6-4.1-4 5.7-.8z",
   /** Twenty-five: two rank chevrons. */

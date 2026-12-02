@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
 // Pictures exist only after `make academy-shots`, which a clean checkout (CI's unit tests) has not run:
@@ -15,11 +15,14 @@ vi.mock("../lib/data.ts", async (importOriginal) => {
 
 const { PrintPage } = await import("./PrintPage.tsx");
 
-afterEach(cleanup);
+// The whole client document, rendered once and read by every test (a render per test ran over the time limit on a busy machine).
+let once: HTMLElement | undefined;
+const client = () => (once ??= render(<PrintPage operator={false} />).container);
+afterAll(cleanup);
 
 describe("the print version's pictures (round five: 42, 43)", () => {
   it("keeps a picture's caption in the same unbreakable block as the picture, and a block of code whole where it fits a page (42, 43)", () => {
-    const { container } = render(<PrintPage operator={false} />);
+    const container = client();
     const shots = [...container.querySelectorAll("article img")];
     expect(shots.length).toBeGreaterThan(0);
     for (const img of shots) expect(img.closest(".break-inside-avoid")).not.toBeNull();
@@ -31,7 +34,7 @@ describe("the print version's pictures (round five: 42, 43)", () => {
 
   it("prints a picture once in the whole document, and each at 200 dpi or more (round seven, academy 34, 36)", async () => {
     const { printFor } = await import("../lib/data.ts");
-    const { container } = render(<PrintPage operator={false} />);
+    const container = client();
     const shots = [...container.querySelectorAll<HTMLImageElement>("article img[data-print-step]")];
     const srcs = shots.map((i) => i.getAttribute("src"));
     expect(new Set(srcs).size).toBe(srcs.length);

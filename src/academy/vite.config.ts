@@ -3,6 +3,8 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { cssVariables, radius, shadow } from "../frontend/src/lib/tokens.ts";
+import { academy } from "./src/theme/tokens.ts";
 
 /**
  * The academy is a static site with relative URLs throughout, so it works under
@@ -70,6 +72,46 @@ const academyData = (): Plugin => {
   };
 };
 
+/**
+ * The page shell's own styles, set inline in index.html (round eight, academy #1). The site's stylesheet arrives inside its
+ * script, so a script that is slow or fails left the shell unstyled: a screen-filling mark, a serif face and the browser's grey
+ * button. These few rules are written from the console's token layer at build (never a colour typed here) and need nothing
+ * else to load: a 32 px mark, the system's sans face, the accent button, and the card centred in what is left of the window.
+ */
+export function bootStyle(): string {
+  const vars = Object.entries(cssVariables()).map(([k, v]) => `${k}:${v}`).join(";");
+  const c = (role: string) => `rgb(var(--color-${role}))`;
+  const sans = `system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif`;
+  return [
+    `:root{${vars}}`,
+    `body{margin:0}`,
+    `.boot{min-height:100vh;display:flex;flex-direction:column;background:${c("surface")};color:${c("ink")};font-family:${sans};-webkit-font-smoothing:antialiased}`,
+    `.boot-head{height:${academy.height["header-sm"]};background:${c("surface")};border-bottom:1px solid ${c("border")};box-sizing:border-box}`,
+    `@media (min-width:768px){.boot-head{height:${academy.height.header}}}`,
+    `.boot-bar{box-sizing:border-box;max-width:${academy.width.site};height:100%;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:10px}`,
+    `@media (min-width:640px){.boot-bar{padding:0 24px}}@media (min-width:1024px){.boot-bar{padding:0 40px}}`,
+    `.boot-mark{width:32px;height:32px;flex:none;display:block}`,
+    `.boot-mark .m-tile{fill:${c("primary")}}.boot-mark .m-line{stroke:${c("surface")}}.boot-mark .m-dot{fill:${c("surface")}}.boot-mark .m-live{fill:${c("live")}}`,
+    `.boot-name{font-size:16px;font-weight:600;letter-spacing:-0.01em}.boot-name span{color:${c("primary")}}`,
+    `.boot-main{flex:1;display:flex;align-items:center;justify-content:center;padding:48px 16px;box-sizing:border-box}`,
+    `.boot-wait{margin:0;font-size:14px;color:${c("ink-muted")}}`,
+    `.boot-card{box-sizing:border-box;width:100%;max-width:28rem;background:${c("surface")};border:1px solid ${c("border")};border-radius:${radius.md};padding:28px;box-shadow:${shadow.card}}`,
+    `.boot-card[hidden]{display:none}`,
+    `.boot-title{margin:0;font-size:20px;font-weight:600;letter-spacing:-0.01em}`,
+    `.boot-text{margin:8px 0 0;font-size:14px;line-height:1.55;color:${c("ink-body")}}`,
+    `.boot-button{margin-top:20px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 22px;border:0;border-radius:${radius.full};background:${c("primary")};color:${c("primary-ink")};font:600 14px/1 ${sans};cursor:pointer;box-shadow:${shadow.press}}`,
+    `.boot-button:hover{background:${c("primary-hover")}}.boot-button:focus-visible{outline:2px solid ${c("primary")};outline-offset:3px}`,
+  ].join("\n");
+}
+
+const bootShell = (): Plugin => ({
+  name: "academy-boot-style",
+  transformIndexHtml: {
+    order: "pre",
+    handler: (html) => html.replace("<!-- boot-style -->", `<style data-boot-style>\n${bootStyle()}\n</style>`),
+  },
+});
+
 const standInDemo = (): Plugin => ({
   name: "academy-stand-in-demo",
   apply: "serve",
@@ -87,7 +129,7 @@ const standInDemo = (): Plugin => ({
 
 export default defineConfig({
   base: "./",
-  plugins: [academyData(), react(), classicScript(), standInDemo()],
+  plugins: [bootShell(), academyData(), react(), classicScript(), standInDemo()],
   server: { port: 5470, strictPort: true, host: "127.0.0.1" },
   build: {
     outDir: "dist",

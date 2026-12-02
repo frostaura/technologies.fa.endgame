@@ -2,6 +2,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFlows } from "../../tools/parse-flows.ts";
+import { snippet } from "../lib/snippet.ts";
 import { buildIndex, documentOf, forms, loadIndex, queryUnits, required, search, tokenize, wholeWord } from "./search.ts";
 
 const content = parseFlows(path.resolve(import.meta.dirname, "../../../../docs/flows"));
@@ -22,6 +23,22 @@ const words = (id: string) => new Set(tokenize(`${text(id)?.title} ${text(id)?.b
 describe("search", () => {
   it("keeps flow ids and hyphenated words whole as well as split", () => {
     expect(tokenize("ID-07 is invite-only.")).toEqual(["ID-07", "ID", "07", "is", "invite-only", "invite", "only"]);
+  });
+
+  it("matches an id-shaped query as that id, never as its words (round eight, academy 10)", () => {
+    expect(queryUnits("KIT-12")).toEqual([{ whole: "kit-12", parts: [] }]);
+    const hits = search(index, "KIT-12", all, 50, text);
+    expect(hits[0]?.id).toBe("KIT-12");
+    // Every other flow listed names KIT-12 itself; a flow that only says "kit" is not one of them.
+    for (const h of hits.slice(1)) expect(`${text(h.id)?.title} ${text(h.id)?.body}`).toMatch(/\bKIT-12\b/i);
+    expect(hits.flatMap((h) => h.terms).filter((t) => t === "kit" || t === "12")).toEqual([]);
+    // Each result's line shows where it names the id, never a sentence about a "kit".
+    for (const h of hits.slice(1)) {
+      const f = byId.get(h.id);
+      if (f) expect(snippet(f, h.terms)).toMatch(/KIT-12/);
+    }
+    // A hyphenated word that is not an id still finds its parts.
+    expect(queryUnits("invite-only")).toEqual([{ whole: "invite-only", parts: ["invite", "only"] }]);
   });
 
   it("finds a flow by its id first", () => {

@@ -49,27 +49,34 @@ function PathFoot({ level, done, total }: { level: (typeof CLIENT_LEVELS)[number
       <span className="block h-1.5 overflow-hidden rounded-full bg-quiet" aria-hidden="true">
         <span className="block h-full rounded-full bg-success" style={{ width: `${total && done ? Math.max(4, (100 * done) / total) : 0}%` }} />
       </span>
-      <span className="mt-3 flex items-baseline justify-between gap-3 text-sm">
-        <span className="min-w-0 whitespace-nowrap text-ink-muted">{start ? <NextIds start={start} /> : "Path complete"}</span>
+      <span className="mt-3 flex items-start justify-between gap-3 text-sm">
+        {start ? <NextFlow start={start} /> : <span className="min-h-14 text-ink-muted">Path complete</span>}
         <span className="shrink-0 whitespace-nowrap font-semibold text-primary-link" aria-hidden="true">{done ? "Continue" : "Begin"} →</span>
       </span>
-      {/* The title on its own lines, two kept for it on every card so their feet line up. */}
-      <span className="mt-0.5 line-clamp-2 min-h-10 text-sm text-ink-body">{start ? (start.then ?? start.flow).title : ""}</span>
     </span>
   );
 }
 
 /**
- * A path's next flow as a card names it: its own next flow, and — while a "Learn first" of it is not
- * done — that prerequisite after it ("ID-08, after ID-01"), so each path names its own flow and none
- * starts past what it needs (round seven, academy 18; the path page's button opens the prerequisite).
+ * A path's next flow, said one way on every page that names it — Learn, the closing page and your progress (round eight,
+ * academy 7: three ways, and progress naming ID-01 for every path): "Next:", the path's own next flow by its id and title,
+ * and — while a "Learn first" of it is not done — "after" that prerequisite on a line of its own, which is where the path's
+ * button starts (round seven, academy 18). The block keeps the height of a title on two lines and that line, so cards
+ * side by side end alike.
  */
-export function NextIds({ start }: { start: NonNullable<ReturnType<typeof pathStart>> }) {
+export function NextFlow({ start, className = "" }: { start: NonNullable<ReturnType<typeof pathStart>>; className?: string }) {
   const own = start.then ?? start.flow;
   return (
-    <>
-      Next: <span className={`${ui.id} text-xs`}>{own.id}</span>
-      {start.then && <>, after <span className={`${ui.id} text-xs`}>{start.flow.id}</span></>}
-    </>
+    <span className={`block min-h-14 min-w-0 ${className}`} data-testid="next-flow">
+      <span className="line-clamp-2 text-ink-body">
+        <span className="text-ink-muted">Next: </span>
+        <span className={`${ui.id} text-xs`} data-next-id="">{own.id}</span> {own.title}
+      </span>
+      {start.then && (
+        <span className="block text-xs text-ink-muted">
+          after <span className={`${ui.id} text-xs`} data-start-id="">{start.flow.id}</span>, which it builds on
+        </span>
+      )}
+    </span>
   );
 }

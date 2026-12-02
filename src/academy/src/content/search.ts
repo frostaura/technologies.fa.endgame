@@ -91,11 +91,17 @@ export const STOPWORDS = new Set(
   ).split(" "),
 );
 
-/** One word of the query: itself, and its parts when it is hyphenated ("invite-only" → invite, only). */
+/** One word of the query: itself, and its parts when it is hyphenated ("invite-only" → invite, only) — never an id's (`ID_SHAPE`). */
 export interface Unit {
   whole: string;
   parts: string[];
 }
+
+/**
+ * A word shaped like a flow id ("KIT-12", "ops-12"): letters, a hyphen, a number. It is the id, matched whole, and never
+ * its parts — "KIT-12" is not a search for "kit" and "12" (round eight, academy 10: it listed a flow for its word "kit").
+ */
+export const ID_SHAPE = /^[a-z]{2,5}-\d{1,3}$/i;
 
 export function queryUnits(query: string): Unit[] {
   const units: Unit[] = [];
@@ -104,7 +110,7 @@ export function queryUnits(query: string): Unit[] {
     const whole = raw.replace(/^-+|-+$/g, "").toLowerCase();
     if (!whole || seen.has(whole) || STOPWORDS.has(whole)) continue;
     seen.add(whole);
-    const parts = whole.includes("-") ? whole.split("-").filter((p) => p && !STOPWORDS.has(p)) : [];
+    const parts = whole.includes("-") && !ID_SHAPE.test(whole) ? whole.split("-").filter((p) => p && !STOPWORDS.has(p)) : [];
     units.push({ whole, parts });
   }
   return units;
