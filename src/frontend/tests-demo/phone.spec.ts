@@ -564,3 +564,54 @@ test.describe("round seven: every page in reach, nothing under a clipped edge (c
     await context.close();
   });
 });
+
+test.describe("round eight on a phone (console-small 7)", () => {
+  test("the operator log's cards say when under what was done, with no \"When\" on every entry (#31)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "s4-operator-log");
+    const log = page.getByRole("list", { name: "Operator log" });
+    await expect(log.locator("li").first()).toBeVisible();
+    const labels = await log.locator(".tbl-cell-label").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent && e.textContent === "When").length);
+    expect(labels).toBe(0);
+    await expect(log.locator("time").first()).toBeVisible();
+    await context.close();
+  });
+
+  test("Where you are marks the current place by more than weight, with room at its foot (#8)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "quiet");
+    await page.locator("[data-phone-title]").click();
+    const sheet = page.getByRole("dialog", { name: "Where you are" });
+    const here = sheet.locator("[aria-current=page]");
+    await expect(here.locator("[data-here]")).toBeVisible();
+    await context.close();
+  });
+
+  test("the passkey card's key sits at its first line, and its words share one left edge (#30)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "quiet", "/account");
+    const card = page.getByRole("button", { name: /passkey/ }).locator("xpath=ancestor::div[contains(@class,'rounded-md')][1]");
+    const shape = await card.evaluate((c) => {
+      const icon = c.querySelector("svg")!.getBoundingClientRect();
+      const words = [...c.querySelectorAll("p")].map((p) => p.getBoundingClientRect());
+      const first = words[0]!;
+      return { lefts: new Set(words.map((w) => Math.round(w.left))).size, iconTop: icon.top - first.top };
+    });
+    expect(shape.lefts).toBe(1);
+    expect(Math.abs(shape.iconTop)).toBeLessThanOrEqual(6);
+    await context.close();
+  });
+
+  test("an employee's facts never break inside one (\"Hired 45 / days ago\", #25)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "s4-employee-record");
+    const facts = page.locator("main header span.whitespace-nowrap");
+    expect(await facts.count()).toBeGreaterThanOrEqual(3);
+    for (const f of await facts.all()) expect(await f.evaluate((el) => el.getClientRects().length)).toBe(1);
+    await context.close();
+  });
+});

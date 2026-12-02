@@ -865,7 +865,8 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
                       <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-body">
                         <Badge tone={s.tone}>{s.label}</Badge>
                         <span className="whitespace-nowrap">{r.when}</span>
-                        {withCredits && r.credits && <span className="whitespace-nowrap text-ink-muted">{r.credits}</span>}
+                        {/* What it cost always at the line's right end, wrapped or not (console-small 7 #26). */}
+                        {withCredits && r.credits && <span className="ml-auto whitespace-nowrap text-ink-muted">{r.credits}</span>}
                       </span>
                     </li>
                   );
