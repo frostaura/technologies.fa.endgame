@@ -132,10 +132,8 @@ export const academy = {
     "cards-sm": "repeat(auto-fill, minmax(13rem, 1fr))",
     /** The two PDF downloads: side by side, one width, where both fit whole; else stacked. Never a label wider than its pill. */
     pdfs: "repeat(auto-fit, minmax(13.5rem, 1fr))",
-    /** The share card on a wide screen: the QR code, the address, and what the page adds beside them. */
-    share: "auto minmax(0, 1fr) minmax(0, 1fr)",
-    /** The share card across a very wide page: the code and its address take what the downloads, at their own width, leave. */
-    "share-wide": "auto minmax(0, 1fr) auto",
+    /** The share band on a wide screen: the share card as wide as what it holds, the downloads' card taking the rest. */
+    share: "auto minmax(0, 1fr)",
     /** A grid of flow ids: every cell one width, so the ids line up in columns. */
     ids: "repeat(auto-fill, minmax(5.5rem, 1fr))",
     /** A reading column beside a column that takes the rest (About). */

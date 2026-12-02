@@ -134,37 +134,32 @@
 }
 
 /*
- * Browse's choice cards: one count of columns per width for every section of a page (`--cols`), so a
- * full row's cards stand on the same columns all the way down. A short last row shares the row out
- * between its cards (flex-grow) rather than leaving one card alone beside empty columns.
+ * Browse's choice cards: one grid per width for every section of a page (`--cols`; round seven,
+ * academy 25), so a card is the same width wherever it sits; a short last row keeps its cards at that
+ * width rather than stretching them into wider, emptier ones.
  */
 @layer components {
   .choice-grid {
     --cols: 1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: theme("spacing.4");
-  }
-  .choice-grid > * {
-    min-width: 0;
-    flex: 1 1 calc((100% - (var(--cols) - 1) * theme("spacing.4")) / var(--cols));
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: theme("spacing.3");
   }
   @screen sm {
     .choice-grid {
       --cols: 2;
-    }
-  }
-  @screen md {
-    .choice-grid-5 {
-      --cols: 3;
+      gap: theme("spacing.4");
     }
   }
   @screen lg {
+    .choice-grid-5 {
+      --cols: 3;
+    }
     .choice-grid-4 {
       --cols: 4;
     }
   }
-  @screen xl {
+  @screen 2xl {
     .choice-grid-5 {
       --cols: 5;
     }
@@ -176,6 +171,11 @@
   @page {
     size: A4;
     margin: 14mm 0;
+  }
+  /* The cover carries no running header or page number (round seven, academy 39): with no margin on
+     the first page there is nowhere for Chromium to draw them, and the cover fills the sheet. */
+  @page :first {
+    margin: 0;
   }
   [data-print="hide"] {
     display: none !important;
