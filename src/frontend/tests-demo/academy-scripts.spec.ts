@@ -335,7 +335,8 @@ for (const { script, variation, name } of plays) {
         // (l) a caption about someone's row rings that person's row: PPL-03 step 9 said "Sam's row" over Tobi's (visual review 8, frame #1).
         if (!failed && note && ring.ring) {
           const who = /\b([A-Z][a-z]+)['’]s row\b/.exec(note)?.[1];
-          if (who && !(await ringHolds(page, ring.ring, who))) failed = `the caption is about ${who}'s row, and the ring holds no “${who}”`;
+          // A row the step says has gone ("Lena's row is gone") is about its absence: nothing of it is owed to the ring.
+          if (who && !/['’]s row (is gone|goes)\b/.test(note) && !(await ringHolds(page, ring.ring, who))) failed = `the caption is about ${who}'s row, and the ring holds no “${who}”`;
         }
         // (c) nothing over the console.
         if (!failed && (await page.locator("[data-demo-note]").count()) > 0) failed = "a caption bubble is drawn over the console";

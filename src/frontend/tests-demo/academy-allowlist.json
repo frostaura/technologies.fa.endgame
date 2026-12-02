@@ -135,12 +135,6 @@
       "reason": "Phone: no corner of the ring has clear ground (rows set tight round it, its own corners on its words or its neighbour's link), so the number takes the corner place it covers least. Before round nine it was set inside the ring on a halo, which the check exempted (visual review 8, frame #2: left for a layout with room)."
     },
     {
-      "flow": "NOTE-05",
-      "step": 1,
-      "size": "phone",
-      "reason": "Phone: no corner of the ring has clear ground (rows set tight round it, its own corners on its words or its neighbour's link), so the number takes the corner place it covers least. Before round nine it was set inside the ring on a halo, which the check exempted (visual review 8, frame #2: left for a layout with room)."
-    },
-    {
       "flow": "ORG-06",
       "step": 2,
       "size": "phone",
@@ -210,36 +204,6 @@
     {
       "flow": "TALK-15",
       "step": 1,
-      "size": "phone",
-      "reason": "Phone: no corner of the ring has clear ground (rows set tight round it, its own corners on its words or its neighbour's link), so the number takes the corner place it covers least. Before round nine it was set inside the ring on a halo, which the check exempted (visual review 8, frame #2: left for a layout with room)."
-    },
-    {
-      "flow": "VERD-03",
-      "step": 2,
-      "size": "phone",
-      "reason": "Phone: no corner of the ring has clear ground (rows set tight round it, its own corners on its words or its neighbour's link), so the number takes the corner place it covers least. Before round nine it was set inside the ring on a halo, which the check exempted (visual review 8, frame #2: left for a layout with room)."
-    },
-    {
-      "flow": "VERD-03",
-      "step": 3,
-      "size": "phone",
-      "reason": "Phone: no corner of the ring has clear ground (rows set tight round it, its own corners on its words or its neighbour's link), so the number takes the corner place it covers least. Before round nine it was set inside the ring on a halo, which the check exempted (visual review 8, frame #2: left for a layout with room)."
-    },
-    {
-      "flow": "VERD-03",
-      "step": 4,
-      "size": "phone",
-      "reason": "Phone: no corner of the ring has clear ground (rows set tight round it, its own corners on its words or its neighbour's link), so the number takes the corner place it covers least. Before round nine it was set inside the ring on a halo, which the check exempted (visual review 8, frame #2: left for a layout with room)."
-    },
-    {
-      "flow": "VERD-03",
-      "step": 6,
-      "size": "phone",
-      "reason": "Phone: no corner of the ring has clear ground (rows set tight round it, its own corners on its words or its neighbour's link), so the number takes the corner place it covers least. Before round nine it was set inside the ring on a halo, which the check exempted (visual review 8, frame #2: left for a layout with room)."
-    },
-    {
-      "flow": "VERD-03",
-      "step": 7,
       "size": "phone",
       "reason": "Phone: no corner of the ring has clear ground (rows set tight round it, its own corners on its words or its neighbour's link), so the number takes the corner place it covers least. Before round nine it was set inside the ring on a halo, which the check exempted (visual review 8, frame #2: left for a layout with room)."
     }

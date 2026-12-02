@@ -287,7 +287,7 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER,
   const corners = innerCorners(ring, size);
   // Inside, what the ring itself holds whole (the row it rings, drawn as one button) is its own ground: only words and small controls count.
   const mid = { x: (ring.left + ring.right) / 2, y: (ring.top + ring.bottom) / 2 };
-  const small = avoid.filter((a) => !(a.left <= mid.x && a.right >= mid.x && a.top <= mid.y && a.bottom >= mid.y));
+  const small = avoid.filter((a) => (a as { text?: boolean }).text === true || !(a.left <= mid.x && a.right >= mid.x && a.top <= mid.y && a.bottom >= mid.y));
   const clearIn = (c: { left: number; top: number }) => {
     const b = boxAt(c);
     return small.every((a) => overlap(a, { left: b.left - 2, top: b.top - 2, right: b.right + 2, bottom: b.bottom + 2 }) === 0);
