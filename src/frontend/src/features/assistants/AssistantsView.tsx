@@ -314,7 +314,9 @@ function Addresses({ tree, technical }: { tree: Tree | undefined; technical: boo
  * Normal mode, one line cut at its end, the whole of it in its tooltip and the copy (real-stack 18).
  */
 function Address({ label, value, whole = true }: { label: string; value: string; whole?: boolean }) {
-  const [copied, setCopied] = useState(false);
+  // A refused copy (an embedded page, a denied permission) says so and shows the address to select: a press that did
+  // nothing at all read as a broken button (the controls sweep).
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   // An app's address is its name and Copy; the address itself — the same up to an id nobody reads — is shown on demand,
   // never six lines cut to the same "http://…/mcp…" (real-stack 12).
   const [shown, setShown] = useState(whole);
@@ -339,17 +341,27 @@ function Address({ label, value, whole = true }: { label: string; value: string;
           className="shrink-0"
           aria-label={`Copy the address for ${label}`}
           onClick={() =>
-            void navigator.clipboard.writeText(value).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            )
+            void Promise.resolve()
+              .then(() => navigator.clipboard.writeText(value))
+              .then(
+                () => setCopied("yes"),
+                () => {
+                  setCopied("failed");
+                  setShown(true);
+                },
+              )
           }
         >
-          {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
-          {copied ? "Copied" : "Copy"}
+          {copied === "yes" ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+          {copied === "yes" ? "Copied" : "Copy"}
         </Button>
         </span>
       </div>
+      {copied === "failed" && (
+        <p role="status" className="text-sm text-attention-text">
+          It could not be copied; select the address below and copy it by hand.
+        </p>
+      )}
       {/* Each segment is kept whole — an app's id never splits at its hyphens (real-stack 55) — and the address breaks only after a "/". */}
       {!shown ? null : (
       <code className="overflow-x-auto rounded-xs bg-ground px-2 py-2 font-mono text-xs leading-relaxed break-normal">
