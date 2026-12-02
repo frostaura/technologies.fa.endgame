@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Endgame.Domain.Credits;
@@ -61,6 +62,9 @@ public sealed class RecurringRoleFiguresTests(PostgresServer postgres) : IAsyncL
             await BriefAsync(finish: true);
         }
 
+        // The notice is raised now, with the figures as they stand when it is (real-stack review 8, #3).
+        await app.Services.GetRequiredService<Endgame.Infrastructure.Platform.NotificationSweep>().RunOnceAsync(CancellationToken.None);
+
         // Briefed again after the proposal was raised, one still working: the proposal's figures follow.
         await BriefAsync(finish: true);
         await BriefAsync(finish: false);
@@ -78,7 +82,7 @@ public sealed class RecurringRoleFiguresTests(PostgresServer postgres) : IAsyncL
         Assert.Equal($"Hire a {Role}?", need["title"]!.GetValue<string>());
 
         // Real-stack review 8, #3: the notice raised with the proposal said "8 … briefed" while Home said "briefed 12 times".
-        // Raised when the proposal was (after PromotionThreshold briefings), it reads the same figures as Home now.
+        // Raised after PromotionThreshold briefings, it reads the same figures as Home now.
         var notice = (await ControlPlaneApp.Ok(owner.GetAsync("/api/notifications")))["notifications"]!.AsArray()
             .Single(n => n!["kind"]!.GetValue<string>() == "hire" && n["subject"]?["id"]?.GetValue<string>() == hire["id"]!.GetValue<string>())!;
         Assert.Equal((times, credits), Figures(notice["detail"]!.GetValue<string>()));
