@@ -331,7 +331,7 @@ test("a build that failed part-way scores no saving against its estimate (consol
   await open(page, "build-failed", 1512);
   const cost = page.getByRole("region", { name: "Cost" });
   await expect(cost.getByText("Stopped early")).toBeVisible();
-  await expect(cost.getByText(/At .* of 90/)).toBeVisible();
+  await expect(cost.getByText(/After .* \(estimate 90\)/)).toBeVisible();
   await expect(cost.getByText(/% under/)).toHaveCount(0);
 });
 
@@ -418,3 +418,19 @@ for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
     expect(r.sw, "the trail's name is cut").toBeLessThanOrEqual(r.cw + 1);
   });
 }
+
+// Round nine: on a wide card a plan's tags stand by their words, in one column (desktop 6).
+test("at 2560 a plan's tags stand by their words, one column for every row", async ({ page }) => {
+  await open(page, "build-waiting-on-plan", 2560, 1300);
+  const rows = await page.locator("li[data-item]").evaluateAll((els) =>
+    els.map((li) => {
+      const grid = li.firstElementChild as HTMLElement;
+      const words = grid.children[1]?.getBoundingClientRect();
+      const tag = grid.children[2]?.getBoundingClientRect();
+      return { gap: tag && words ? tag.left - words.right : 0, left: Math.round(tag?.left ?? 0) };
+    }),
+  );
+  expect(rows.length).toBeGreaterThan(1);
+  for (const r of rows) expect(r.gap, "a tag stands far from its words").toBeLessThan(260);
+  expect(new Set(rows.map((r) => r.left)).size, "the tags are not in one column").toBe(1);
+});

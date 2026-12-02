@@ -775,7 +775,10 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
             const evidence = technical ? item.evidence : null;
             const state = itemState(item, terminal);
             return (
-              <li key={item.id} data-item={item.id} className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 py-3 sm:grid-cols-numbered-tagged">
+              // Held to a width a little past the words' reading measure, so on a wide card each tag stands by its words, one
+              // column for every row, never 650 px away at the card's edge (desktop 6).
+              <li key={item.id} data-item={item.id} className="py-3">
+                <div className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 sm:max-w-4xl sm:grid-cols-numbered-tagged">
                 <span aria-hidden className="pt-0.5 text-sm tabular-nums text-ink-muted">
                   {formatNumber(index + 1)}
                 </span>
@@ -791,11 +794,13 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
                 {check && <span className="col-start-2 break-words text-sm text-ink-muted">{technical ? `Check: ${check}` : `How it is checked: ${check}`}</span>}
                 {evidence && <span className="col-start-2 break-words text-sm text-ink-body">{evidence}</span>}
                 <PartTasks tasks={partTasks(item, tasks)} />
+                </div>
               </li>
             );
           })}
           {stoppedAfter && (
-            <li data-item="stopped-after" className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 py-3 sm:grid-cols-numbered-tagged">
+            <li data-item="stopped-after" className="py-3">
+              <div className="grid grid-cols-numbered items-start gap-x-3 gap-y-1.5 sm:max-w-4xl sm:grid-cols-numbered-tagged">
               <span aria-hidden className="pt-0.5 text-sm text-ink-muted">
                 <CircleAlert className="size-4 text-attention-text" />
               </span>
@@ -804,6 +809,7 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
                 <Badge tone="bad">Did not pass</Badge>
               </span>
               <span className="col-start-2 break-words text-sm text-ink-body">Every part passed its check; the work stopped after them. How it ended says why.</span>
+              </div>
             </li>
           )}
         </ol>
