@@ -118,6 +118,17 @@ describe("the app page by role", () => {
     expect(await screen.findByText(/It was not changed: This needs the builder role\. It still sleeps after 15 idle minutes\./)).toBeTruthy();
   });
 
+  it("keeps Save enabled with the idle minutes unchanged, and says so when sent (the controls sweep)", async () => {
+    const api = stub();
+    renderWithStore(<AppView appId="a1" />);
+    await screen.findByLabelText("Sleeps after this many idle minutes");
+    const save = within(screen.getByRole("form", { name: "Idle minutes before it sleeps" })).getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(await screen.findByText("It sleeps after 15 idle minutes already: type another number to change it.")).toBeTruthy();
+    expect(api.calls.some((c) => c.path.endsWith("/settings"))).toBe(false);
+  });
+
   it("refuses idle minutes outside 1 to 1,440 before asking", async () => {
     stub();
     renderWithStore(<AppView appId="a1" />);

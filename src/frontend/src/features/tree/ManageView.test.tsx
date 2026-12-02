@@ -175,6 +175,19 @@ describe("ManageView", () => {
     expect(button.disabled).toBe(true);
   });
 
+  it("keeps Save the name enabled once the name is there, and says so when it is sent unchanged (the controls sweep)", async () => {
+    window.history.replaceState(null, "", "/tree?scope=acme/tools");
+    const api = stub({});
+    renderWithStore(<ManageView />);
+    await screen.findByRole("textbox", { name: "Name" });
+    const save = screen.getByRole("button", { name: "Save the name" }) as HTMLButtonElement;
+    // Disabled only for a reason it shows: an unchanged name is no reason, so it is enabled and answers.
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(await screen.findByText("It is called Tools already: type a new name to change it.")).toBeTruthy();
+    expect(api.calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+
   it("renames at once and puts the old name back with the reason when refused", async () => {
     window.history.replaceState(null, "", "/tree?scope=acme/tools");
     stub({ "PATCH /api/divisions/d1": problem(403, "This needs the admin role") });

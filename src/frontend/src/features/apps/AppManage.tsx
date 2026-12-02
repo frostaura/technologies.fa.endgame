@@ -239,7 +239,12 @@ export function IdleMinutes({ app, canChange }: { app: AppDetail; canChange: boo
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!valid || n === app.idleMinutes) return;
+    if (!valid) return;
+    // Enabled once the field holds a number (ARCH-011's one rule): the same number says so rather than doing nothing.
+    if (n === app.idleMinutes) {
+      setResult({ ok: true, text: `It sleeps after ${plural(n, "idle minute")} already: type another number to change it.` });
+      return;
+    }
     setResult(null);
     const before = app.idleMinutes;
     const undo = dispatch(api.util.updateQueryData("getApp", app.id, (a) => void (a.idleMinutes = n)));
@@ -271,7 +276,7 @@ export function IdleMinutes({ app, canChange }: { app: AppDetail; canChange: boo
       {/* "Save" sits on the field's own row, centred on it; the hint and any problem go under both. */}
       <div className="flex items-center gap-2">
         <Input id={id} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby={`${id}-hint${value.trim() && !valid ? ` ${id}-problem` : ""}`} aria-invalid={!valid} className="w-36 min-w-0" />
-        <Button type="submit" size="sm" variant="secondary" disabled={!filled(value) || n === app.idleMinutes || state.isLoading}>
+        <Button type="submit" size="sm" variant="secondary" disabled={!filled(value) || state.isLoading}>
           Save
         </Button>
       </div>
