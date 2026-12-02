@@ -65,7 +65,7 @@
           ],
           "highlight": {
             "text": "Sign in to Tutor Match",
-            "note": "On the platform's host this ends the console session too …"
+            "note": "On the platform's host this ends the console session too."
           }
         },
         {
@@ -83,7 +83,7 @@
           ],
           "highlight": {
             "selector": "h1",
-            "note": "… so the console asks Lena to sign in again."
+            "note": "The console’s session ended with it, so the console asks Lena to sign in again."
           }
         }
       ]

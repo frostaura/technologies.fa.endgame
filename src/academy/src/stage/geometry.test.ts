@@ -50,9 +50,10 @@ describe("a laptop window always gets the laptop's console, and one page around 
   });
 
   it("gives the console the window's height, and the column beside it the width that leaves", () => {
-    // The most a 1280 × 800 console can have under a 72 px header with its bar under it (visual review 6, frame #19).
-    expect(deskPlan({ width: 1280, height: 800 }).fit.scale).toBeGreaterThan(0.75);
-    expect(deskPlan({ width: 1512, height: 900 }).fit.scale).toBeGreaterThan(0.87);
+    // At 1280 × 800 the console gives up width for a column a step reads in (visual review 7, academy #1): 0.67, the column 320.
+    expect(deskPlan({ width: 1280, height: 800 }).fit.scale).toBeGreaterThan(0.66);
+    expect(deskPlan({ width: 1280, height: 800 }).column).toBeGreaterThanOrEqual(320);
+    expect(deskPlan({ width: 1512, height: 900 }).fit.scale).toBeGreaterThan(0.84);
     expect(deskPlan({ width: 1920, height: 1080 }).fit.scale).toBeGreaterThan(1.1);
     expect(deskPlan({ width: 2560, height: 1300 }).fit.scale).toBe(DESK_MOST);
     expect(deskPlan({ width: 1366, height: 768 }).fit.scale).toBeGreaterThanOrEqual(FLOOR_SCALE);

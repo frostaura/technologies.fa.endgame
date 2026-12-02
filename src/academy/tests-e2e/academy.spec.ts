@@ -1015,9 +1015,20 @@ test("at 768 the frame has one place and size, chosen by the window alone: the s
   const frame = async () => {
     await expect(page.getByTestId("demo-frame")).toBeVisible();
     await page.waitForTimeout(400);
-    // Where it sits on the page (the learner may have scrolled to choose a branch), and its size.
-    const [b, y] = [await page.getByTestId("frame").boundingBox(), await page.evaluate(() => window.scrollY)];
-    return b && [Math.round(b.x), Math.round(b.y + y), Math.round(b.width), Math.round(b.height)];
+    // Where it sits on the page (the learner may have scrolled to choose a branch), and its size —
+    // read in one frame once the page is at rest: choosing a branch scrolls the page back up to the
+    // frame smoothly, and a box and a scroll offset read apart during that scroll disagreed by 2 px
+    // (the CI failure: 208 against 210), which is the reading, not the frame, moving.
+    await expect.poll(async () => {
+      const a = await page.evaluate(() => window.scrollY);
+      await page.waitForTimeout(120);
+      return a === (await page.evaluate(() => window.scrollY));
+    }).toBe(true);
+    const b = await page.getByTestId("frame").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y + window.scrollY, width: r.width, height: r.height };
+    });
+    return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
   };
   const seen: (number[] | null)[] = [];
   for (const address of ["./#/flow/ID-02/step/1", "./#/flow/IDEA-02/step/1", "./#/flow/TALK-01/step/2", "./#/flow/ID-02/step/3"]) {

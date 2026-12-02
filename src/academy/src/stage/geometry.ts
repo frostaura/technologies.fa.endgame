@@ -39,11 +39,11 @@ export function fitFrame(space: { width: number; height: number }, device: Conso
 export const MIN_SCALE = 0.8;
 /**
  * The least the laptop's console is drawn at anywhere: with the site's header kept in view (the
- * player never scrolls the page), a 1366 × 768 laptop gives 0.71 and a 1280 × 800 one 0.75 — the
- * most a 1280 × 800 console can have in a window of that height under a 72 px header with the
- * caption-and-controls bar under it (ARCH-010).
+ * player never scrolls the page) and the column beside it at its least readable width (`PLAYER.column`),
+ * a 1280 × 800 laptop gives 0.67 and a 1366 × 768 one 0.71 (ARCH-010). The console at 0.75 left the
+ * column 215 px, its steps four words a line and a milestone one word a line (visual review 7, academy #1).
  */
-export const FLOOR_SCALE = 0.7;
+export const FLOOR_SCALE = 0.66;
 /** The most the laptop's console is enlarged: past it, on a 4K screen, it stops being a laptop's screen. */
 export const DESK_MOST = 1.25;
 /** The most the phone's console is enlarged: past it, a phone on a big screen is a poster, not a phone. */
@@ -70,9 +70,9 @@ export const PLAYER = {
   foot: 8,
   /** The caption-and-controls bar under a laptop's console (`h-bar`). */
   bar: 64,
-  /** The gap between the frame and the column beside it (`gap-5`), and that column's least width. */
+  /** The gap between the frame and the column beside it (`gap-5`), and that column's least width: a step reads as sentences, a milestone card whole. */
   gap: 20,
-  column: 200,
+  column: 320,
   /** Over the frame when no column fits beside it: the one-line title row (`h-title-row`). */
   titleRow: 40,
 } as const;

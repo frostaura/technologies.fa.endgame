@@ -25,7 +25,7 @@
       ],
       "highlight": {
         "selector": "ul[aria-label='Suggested ideas']",
-        "note": "Gone from the open list at once…"
+        "note": "Set aside: gone from the open list at once."
       }
     },
     {
@@ -40,7 +40,7 @@
       ],
       "highlight": {
         "text": "Taken or set aside (3)",
-        "note": "…and kept on record under “Taken or set aside”, its count one higher."
+        "note": "Kept on record under “Taken or set aside”, its count one higher."
       }
     }
   ]
