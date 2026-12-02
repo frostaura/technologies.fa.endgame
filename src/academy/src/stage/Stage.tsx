@@ -233,13 +233,25 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   // Whether this step's subject is missing from the phone's console (a laptop's control).
   const [laptopOnly, setLaptopOnly] = useState<string | null>(null);
   const requestKey = useRef("");
+  /** The lesson, branch and step the request now playing is for. */
+  const requestStep = useRef("");
+  const stepId = `${flow.id}/${branch?.title ?? ""}/${active}`;
+  /**
+   * A step whose actions could not be done on the laptop's console (a branch that stalled on
+   * "Adding…", frame #4) is played again from the lesson's start, once: the console recovers to the
+   * step's state rather than stand still under its caption.
+   */
+  const [retry, setRetry] = useState(0);
+  const lastRetry = useRef(0);
+  const retried = useRef(new Set<string>());
 
   useEffect(() => {
     if (!usesFrame || media !== "demo" || !drawn) return;
     const redrawn = lastDrawn.current !== undefined && lastDrawn.current !== drawn;
     if (redrawn) played.current = 0;
     lastDrawn.current = drawn;
-    const replay = lastRun.current !== run || lastScript.current !== script || redrawn;
+    const replay = lastRun.current !== run || lastScript.current !== script || redrawn || lastRetry.current !== retry;
+    lastRetry.current = retry;
     lastRun.current = run;
     lastScript.current = script;
     const ops = script ? plan(script, played.current, active, replay) : played.current ? [] : planExplore(flow.startRoute ?? "/");
@@ -247,18 +259,27 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     // A spotlight carries the step's number for its ring, and never its words: those are set in the
     // strip under the frame, so nothing is written over the console.
     const spot = (args: Record<string, unknown>) => Object.fromEntries(Object.entries({ ...args, marker }).filter(([k]) => k !== "note"));
-    const key = `${flow.id}:${active}:${run}:${attempt}:${drawn}`;
+    const key = `${stepId}:${run}:${attempt}:${drawn}:${retry}`;
     requestKey.current = key;
+    requestStep.current = stepId;
     // The step's own actions carry its number too: the demo rings where they play at once, so the
     // number is on screen from the moment Next is pressed, not only once the motion is over.
     if (ops.length) setRequest({ key, ops: ops.map((o) => (o.op === "highlight" && !o.catchUp ? { ...o, args: spot(o.args) } : o.op === "act" && !o.catchUp ? { ...o, args: { ...o.args, marker } } : o)) });
     // The step's words are read again from their start.
     setExpanded(false);
-  }, [active, run, media, usesFrame, script, flow, marker, attempt, drawn]);
+  }, [active, run, media, usesFrame, script, flow, marker, attempt, drawn, retry, stepId]);
 
   const onPlayed = useCallback((key: string, r: { found: boolean; failed: boolean }) => {
-    if (key === requestKey.current) setLaptopOnly(!r.found || r.failed ? key : null);
-  }, []);
+    if (key !== requestKey.current) return;
+    // The step itself, whatever the retries: a step is recovered once, never in a loop.
+    const step = requestStep.current;
+    if (r.failed && drawn === "desk" && !retried.current.has(step)) {
+      retried.current.add(step);
+      setRetry((n) => n + 1);
+      return;
+    }
+    setLaptopOnly(!r.found || r.failed ? key : null);
+  }, [drawn]);
 
   const unavailable = frameState === "unavailable";
   useEffect(() => {

@@ -10,7 +10,7 @@
 export const ACADEMY = "endgame-academy";
 export const DEMO = "endgame-demo";
 
-export type Op = "goto" | "highlight" | "act" | "clock" | "reset";
+export type Op = "goto" | "highlight" | "act" | "clock" | "reset" | "interrupt";
 export type DemoEvent = "ready" | "route" | "step-done" | "error";
 
 export interface Envelope {
