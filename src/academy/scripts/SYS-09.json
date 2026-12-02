@@ -40,7 +40,7 @@
         }
       ],
       "highlight": {
-        "selector": "section[aria-label='Organisation']",
+        "selector": "section[aria-label='Organisation'] [data-org-head]",
         "note": "Try again checks, and the console opens on home."
       }
     }

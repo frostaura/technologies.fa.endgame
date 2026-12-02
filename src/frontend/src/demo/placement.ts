@@ -302,7 +302,9 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER,
   // the composer's tools): over or under a corner, slid out toward the frame's edge, still touching the corner.
   for (const c of pulledPlaces(ring, view, size)) if (inView(c, 2) && clearIn(c)) return c;
   for (const c of candidates) if (inView(c, 2) && clear(c, 1)) return c;
-  const shown = [...candidates, ...corners].filter((c) => inView(c, 2));
+  // The last resort weighs the ring's own corners at their usual inset: kept to the subject's edge, they are only ever taken
+  // where that is clear ground (above), never as the place that covers least.
+  const shown = [...candidates, ...innerCorners(ring, size)].filter((c) => inView(c, 2));
   if (!shown.length) {
     const home = candidates[0] as { left: number; top: number };
     return { left: Math.min(Math.max(home.left, view.left + 2), view.right - size - 2), top: Math.min(Math.max(home.top, view.top + 2), view.bottom - size - 2) };
