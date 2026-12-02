@@ -3,11 +3,12 @@ import { figures, flow, track } from "../lib/data.ts";
 import { LEVEL_BLURB } from "../lib/labels.ts";
 import { href } from "../lib/router.ts";
 import { PDFS } from "../lib/site.ts";
-import { catalogue, useProgress, useResumeShown } from "../lib/progress.ts";
-import { nextOwn, overallNext, trackStats } from "../progress/derive.ts";
+import { catalogue, pathStart, useProgress, useResumeShown } from "../lib/progress.ts";
+import { overallNext, trackStats } from "../progress/derive.ts";
 import { plain, sentence } from "../content/text.ts";
-import { ShareCard } from "../components/ShareCard.tsx";
+import { ShareBand } from "../components/ShareCard.tsx";
 import { ResumeCard } from "../components/ResumeCard.tsx";
+import { NextIds } from "../components/PathLinks.tsx";
 import { Medal, ProgressRing } from "../components/ProgressMarks.tsx";
 import { ui } from "../components/ui.ts";
 import { useMedia } from "../lib/media.ts";
@@ -32,10 +33,13 @@ export function PdfLinks({ className = "" }: { className?: string }) {
 /** The downloads as a block of a card: what they are, then the two links. */
 export function Downloads() {
   return (
-    <div data-testid="downloads">
-      <p className="text-sm font-medium text-ink">Read it offline</p>
-      <p className="mt-1 max-w-read text-sm text-ink-muted">Every flow, step by step, as a document to keep. The operator handbook is for FrostAura alone.</p>
-      <PdfLinks className="mt-3" />
+    // Once the card is wide, its words and its two links side by side: never a card with a band of nothing at its end.
+    <div className="2xl:flex 2xl:items-center 2xl:justify-between 2xl:gap-8" data-testid="downloads">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-ink">Read it offline</p>
+        <p className="mt-1 max-w-read text-sm text-ink-muted">Every flow, step by step, as a document to keep. The operator handbook is for FrostAura alone.</p>
+      </div>
+      <PdfLinks className="mt-3 2xl:mt-0 2xl:shrink-0" />
     </div>
   );
 }
@@ -74,7 +78,7 @@ export function Cover() {
     <section className={`${ui.container} grid gap-10 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-16`}>
       {/* From a laptop up the two columns share the width evenly, and the introduction sits centred against the paths: neither column stops short with a band of nothing under it. */}
       <div className="min-w-0 animate-rise lg:col-span-7 lg:self-center xl:col-span-6">
-        <h1 className="wrap-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 2xl:text-cover">The Endgame Academy</h1>
+        <h1 className="wrap-balance font-display text-cover-sm font-bold text-ink short:text-title-sm 4xl:text-cover">The Endgame Academy</h1>
         <p className="mt-4 max-w-read text-pretty text-lead-sm text-ink-body sm:mt-5 sm:text-lead">
           Every flow in Endgame, taught step by step beside a live copy of the console, so you watch the product change and then try it yourself.
         </p>
@@ -93,7 +97,7 @@ export function Cover() {
       </div>
     </section>
     <div className={`${ui.container} pb-10 pt-10`}>
-      <ShareCard band>{PDFS ? <Downloads /> : null}</ShareCard>
+      <ShareBand>{PDFS ? <Downloads /> : null}</ShareBand>
     </div>
     <StartHere />
     </>
@@ -159,7 +163,8 @@ function PathRows({ className = "" }: { className?: string }) {
                 </span>
                 <span className="mt-0.5 block text-pretty text-sm text-ink-muted">{LEVEL_BLURB[level]}</span>
               </span>
-              <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} />
+              {/* Nothing done yet reads as words beside the row, never an empty ring that looks like a spinner (round seven, academy 21). */}
+              {s.done ? <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} /> : <span className="shrink-0 whitespace-nowrap text-xs font-medium text-ink-muted" data-testid="not-started">Not started</span>}
             </a>
           </li>
         );
@@ -181,8 +186,8 @@ export function PathCards() {
         const t = track(level);
         if (!t) return null;
         const s = trackStats(progress, t);
-        const next = nextOwn(progress, t, catalogue);
-        const shown = t.flows.slice(0, 13).flatMap((id) => flow(id) ?? []);
+        const start = pathStart(progress, t);
+        const shown = t.flows.slice(0, 10).flatMap((id) => flow(id) ?? []);
         const steps = t.flows.reduce((n, id) => n + (flow(id)?.steps.length ?? 0), 0);
         const more = (n: number) => t.flows.length - Math.min(n, shown.length);
         return (
@@ -197,20 +202,21 @@ export function PathCards() {
               <span className="mt-4 text-xs font-medium tabular-nums text-ink-muted">{t.flows.length} flows · {steps} steps</span>
               <ul className="mt-3 space-y-1.5 border-t pt-3 text-sm text-ink-body">
                 {/* A taller window lists more of each path, so the page fills it rather than leaving a band above the footer. */}
+                {/* Each title whole, never cut to "…" (round seven, academy 24): fewer of them rather than parts of more. */}
                 {shown.map((f, n) => (
-                  <li key={f.id} className={`gap-2 ${n < 4 ? "flex" : n < 8 ? "hidden tall:flex" : "hidden taller:flex"}`}><span className={`${ui.id} w-14 shrink-0 text-xs leading-5`}>{f.id}</span><span className="line-clamp-2 min-w-0">{f.title}</span></li>
+                  <li key={f.id} className={`gap-2 ${n < 3 ? "flex" : n < 6 ? "hidden tall:flex" : "hidden taller:flex"}`}><span className={`${ui.id} w-14 shrink-0 text-xs leading-5`}>{f.id}</span><span className="min-w-0">{f.title}</span></li>
                 ))}
-                {more(4) > 0 && <li className={`pl-16 text-xs text-ink-muted ${more(8) !== more(4) ? "tall:hidden" : ""}`}>and {more(4)} more</li>}
-                {more(8) > 0 && more(8) !== more(4) && <li className={`hidden pl-16 text-xs text-ink-muted tall:block ${more(13) !== more(8) ? "taller:hidden" : ""}`}>and {more(8)} more</li>}
-                {more(13) > 0 && more(13) !== more(8) && <li className="hidden pl-16 text-xs text-ink-muted taller:block">and {more(13)} more</li>}
+                {more(3) > 0 && <li className={`pl-16 text-xs text-ink-muted ${more(6) !== more(3) ? "tall:hidden" : ""}`}>and {more(3)} more</li>}
+                {more(6) > 0 && more(6) !== more(3) && <li className={`hidden pl-16 text-xs text-ink-muted tall:block ${more(10) !== more(6) ? "taller:hidden" : ""}`}>and {more(6)} more</li>}
+                {more(10) > 0 && more(10) !== more(6) && <li className="hidden pl-16 text-xs text-ink-muted taller:block">and {more(10)} more</li>}
               </ul>
               {/* The foot starts on one line across the row (its rule level with its siblings'), and "Next" never runs past two lines. */}
               {/* "Next" keeps room for its two lines on every card, so the ring and the words sit at one height across the row however the titles wrap. */}
-              <span className="mt-5 flex items-center gap-3 self-start border-t pt-4">
+              <span className="mt-5 flex items-start gap-3 self-start border-t pt-4">
                 <ProgressRing done={s.done} total={s.total} label={`${level}: ${s.done} of ${s.total} flows done`} />
                 <span className="min-w-0 text-sm">
                   <span className="block font-semibold tabular-nums text-ink">{s.done} of {s.total} done</span>
-                  <span className="line-clamp-2 block min-h-8 text-xs text-ink-muted">{s.complete ? "Path complete" : next ? <>Next: <span className={ui.id}>{next.id}</span> {next.title}</> : ""}</span>
+                  <span className="line-clamp-2 min-h-8 text-xs text-ink-muted">{s.complete ? "Path complete" : start ? <><NextIds start={start} />{start.then ? "" : ` ${start.flow.title}`}</> : ""}</span>
                 </span>
               </span>
             </a>

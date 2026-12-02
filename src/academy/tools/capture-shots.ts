@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import path from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { serve } from "./serve.ts";
-import { cropFor, printedPoints, repeatOf, ringBands, type Box, type Scene } from "./print-crop.ts";
-import { PRINT_SHOT, printMmPerPx } from "../src/theme/tokens.ts";
-import { roles } from "../../frontend/src/lib/tokens.ts";
+import { CROP, cropFor, cutLines, printedPoints, repeatOf, ringBands, type Box, type Line, type Scene } from "./print-crop.ts";
+import { PRINT_DPI, encodePng, quantize, shrink } from "./palette.ts";
+import { PRINT_SHOT, printMmPerPx, printedWidthMm } from "../src/theme/tokens.ts";
 import type { DemoStep, ScriptStep, StepScript } from "../src/content/scripts.ts";
 
 /**
@@ -22,13 +22,15 @@ import type { DemoStep, ScriptStep, StepScript } from "../src/content/scripts.ts
  * names that image rather than saving another, and a file whose bytes have not changed is not
  * written again.
  *
- * The print copy is the whole component the step rings, with padding (`tools/print-crop.ts`), as a
- * JPEG: Chromium embeds a JPEG as it is, where a WebP is stored uncompressed. Print copies are named
- * by their bytes, so the same picture in two steps or two flows is one file, which Chromium embeds
- * in a PDF once. A print copy all but identical to the step before's is that picture.
+ * The print copy is the one element the step rings, pictured alone with even padding
+ * (`tools/print-crop.ts`), captured at 2× and kept at `PRINT_DPI` (202) at the size it prints — over
+ * the 200 the print check asks for — as a palette PNG (`tools/palette.ts`) that `tools/pdf-pack.ts` keeps a palette inside the PDF. Print
+ * copies are named by their bytes, so the same picture in two steps or two flows is one file, which
+ * the print version prints once (`src/pages/PrintPage.tsx`). A print copy all but identical to an
+ * earlier step's is that picture.
  *
  *   node tools/capture-shots.ts [demoDir]     ACADEMY_FLOWS=APP,ASK limits it to those flows;
- *   SHOTS_OUT=<dir> writes elsewhere; PRINT_TEXT_PX / PRINT_QUALITY try other print copies;
+ *   SHOTS_OUT=<dir> writes elsewhere;
  *   PRINT_DEBUG=<dir> writes each print crop's screen reading there, and the picture before it is encoded, to see why a crop fell where it did.
  */
 
@@ -46,28 +48,10 @@ const QUALITY = Number(process.env.SHOTS_QUALITY ?? 0.72);
 /** The demo's clock for anything it dates: one fixed moment, so "3 days ago" never drifts between runs. */
 const NOW = new Date("2026-11-25T10:00:00Z");
 /**
- * Print copies: JPEG quality, and how many pixels the smallest text in each gets. The screen is
- * captured at twice its pixels and drawn down so its smallest text is `PRINT_TEXT_PX` pixels high
- * (never more than 1.5 pixels per CSS pixel, never under 1.05): 12 px console text keeps 14 px, so
- * a picture prints at about 170 ppi and its words stay sharp on paper. The quality is the
- * lowest at which text edges carry no visible blocks (0.12 printed soft, blocky words); what pays
- * for it is the PDF's own structure packed into object streams (`tools/pdf-pack.ts`) and crops cut
- * to what they show, which keep academy.pdf a download (at most 15 MB) rather than a payload.
- */
-const PRINT_QUALITY = Number(process.env.PRINT_QUALITY ?? 0.2);
-/**
- * Where a branch of "What else can happen" ends is printed smaller than a step's own picture — it
- * sits under one line naming the branch, and the lesson's steps carry the detail — at about the
- * screen's own density, so the steps' sharper pictures fit in the download.
- */
-const VARIATION_PRINT = 0.64;
-const PRINT_TEXT_PX = Number(process.env.PRINT_TEXT_PX ?? 14);
-export const printScale = (font: number) => (font > 0 ? Math.min(1.5, Math.max(1.05, PRINT_TEXT_PX / font)) : 1.2);
-/**
  * The print copies' shape: the crop rules, how the screen is read, the print scale and the encoding. When any of them
  * changes, every print copy is captured again rather than reused.
  */
-const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), JSON.stringify(PRINT_SHOT), PRINT_QUALITY, FADE, String(encode), PRINT_TEXT_PX, VARIATION_PRINT, PAPER_HIDES, String(readScene)].join("\n"))).slice(0, 12);
+const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), readFileSync(path.join(import.meta.dirname, "palette.ts"), "utf8"), JSON.stringify(PRINT_SHOT), String(pixelsOf), String(PRINT_DPI), String(printedWidthMm), PAPER_HIDES, String(readScene), String(textLines), String(isolate), String(unisolate), String(paintedBounds), String(paperShot)].join("\n"))).slice(0, 12);
 /**
  * What a print copy never shows: the caption bubble, the soft cursor and the ring's number — on
  * paper the step's own words sit beside it; whatever `isolate` set aside; and the ground of what
@@ -82,31 +66,114 @@ const PAPER_HIDES = [
 ].join("\n");
 
 /**
- * Sets the screen aside for a print copy (run in the page). Alone (`tools/print-crop.ts`): every
- * element but the card or dialog the crop pictures, the ring, and a menu or list open over it is
- * hidden, and what holds them loses its ground — the page behind a dialog, its dimmed backdrop and a
- * header that sticks over the page are not in the picture. Otherwise: any bar fixed or stuck over
- * the page that does not hold the ringed control is hidden, so no line is sliced under it.
+ * Sets the screen aside for a print copy (run in the page, `tools/print-crop.ts`): every element but
+ * the one the crop pictures, the ring, and a menu or list open over it is hidden, and what holds them
+ * loses its ground — the rest of the page, a dialog's dimmed backdrop and any bar that sticks over the
+ * page are not in the picture, so nothing outside the element can be cut by the picture's edge.
  */
-function isolate(alone: "dialog" | number | null) {
-  const subject = alone === "dialog" ? document.querySelector("[data-paper-dialog]") : alone !== null ? document.querySelector(`[data-paper-a="${alone}"]`) : null;
-  const ringed = document.querySelector("[data-demo-ringed]");
-  const ring = document.querySelector("[data-demo-spotlight]");
-  const all = [...document.body.querySelectorAll("*")];
-  if (subject) {
-    const over = [...document.querySelectorAll("[role=menu], [role=listbox], [role=tooltip]")].filter((el) => !subject.contains(el));
-    const keep = [subject, ring, ...over].filter((k): k is Element => !!k);
-    for (const el of all) {
+function isolate([alone, hides]: ["dialog" | number, string]) {
+  // The element may be inside a frame (a hosted app's page): it is set aside in its own document, and the frame in the page.
+  const docs = [document, ...[...document.querySelectorAll("iframe")].flatMap((f) => {
+    try {
+      return f.contentDocument ? [f.contentDocument] : [];
+    } catch {
+      return [];
+    }
+  })];
+  const selector = alone === "dialog" ? "[data-paper-dialog]" : `[data-paper-a="${alone}"]`;
+  const subjectDoc = docs.find((d) => d.querySelector(selector));
+  const subject = subjectDoc?.querySelector(selector);
+  if (!subjectDoc || !subject) return;
+  const mark = (doc: Document, keep: Element[]) => {
+    for (const el of doc.body.querySelectorAll("*")) {
+      // The icon sprite's symbols are drawn wherever an icon uses them: a symbol hidden here hides every icon.
+      if (el.closest("symbol, defs")) continue;
       if (keep.some((k) => k === el || k.contains(el))) continue;
       el.setAttribute(keep.some((k) => el.contains(k)) ? "data-paper-ancestor" : "data-paper-out", "");
     }
+  };
+  const ring = document.querySelector("[data-demo-spotlight]");
+  const over = [...document.querySelectorAll("[role=menu], [role=listbox], [role=tooltip]")].filter((el) => !subject.contains(el));
+  if (subjectDoc === document) {
+    mark(document, [subject, ring, ...over].filter((k): k is Element => !!k));
     return;
   }
-  for (const el of all) {
-    const position = getComputedStyle(el).position;
-    if ((position === "sticky" || position === "fixed") && !(ringed && el.contains(ringed)) && !(ring && (el === ring || el.contains(ring) || ring.contains(el))) && !el.closest("[role=dialog], [role=alertdialog], dialog")) el.setAttribute("data-paper-out", "");
+  const style = subjectDoc.createElement("style");
+  style.setAttribute("data-paper-style", "");
+  style.textContent = hides;
+  subjectDoc.head.appendChild(style);
+  mark(subjectDoc, [subject]);
+  const frame = subjectDoc.defaultView?.frameElement;
+  mark(document, [frame, ring, ...over].filter((k): k is Element => !!k));
+}
+
+/** Puts the screen back after a print copy: every mark `isolate` made, in the page and its frames. */
+function unisolate() {
+  const docs = [document, ...[...document.querySelectorAll("iframe")].flatMap((f) => {
+    try {
+      return f.contentDocument ? [f.contentDocument] : [];
+    } catch {
+      return [];
+    }
+  })];
+  for (const doc of docs) {
+    for (const el of doc.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
+      el.removeAttribute("data-paper-out");
+      el.removeAttribute("data-paper-ancestor");
+    }
+    for (const el of doc.querySelectorAll("[data-paper-style]")) el.remove();
   }
 }
+
+/**
+ * Every line of words the screen shows (run in the page), in the page's coordinates — a frame's
+ * contents offset by the frame — each cut to the box that clips it (an ellipsis, a scroller). With
+ * the screen set aside for paper it is what a print copy shows; `cutLines` holds its edges off them.
+ */
+function textLines(): { x: number; y: number; width: number; height: number; font: number }[] {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const docs: { doc: Document; dx: number; dy: number }[] = [{ doc: document, dx: 0, dy: 0 }];
+  for (const f of document.querySelectorAll("iframe")) {
+    try {
+      const r = f.getBoundingClientRect();
+      // A frame set aside for paper shows nothing of its page.
+      if (f.contentDocument && r.width > 0 && f.checkVisibility({ visibilityProperty: true })) docs.push({ doc: f.contentDocument, dx: r.left + f.clientLeft, dy: r.top + f.clientTop });
+    } catch {
+      // Another origin's frame: its text is not read.
+    }
+  }
+  const MARKS = "[data-demo-spotlight], [data-demo-note], [data-demo-cursor], [data-demo-marker]";
+  const shown = (el: Element) => !el.closest(MARKS) && (el as HTMLElement).checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false;
+  const lines: { x: number; y: number; width: number; height: number; font: number }[] = [];
+  for (const { doc, dx, dy } of docs) {
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue?.trim() && n.parentElement && !n.parentElement.closest("script, style, title") && shown(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+    const range = doc.createRange();
+    const clips = new Map<Element, DOMRect | null>();
+    const clipOf = (el: Element): DOMRect | null => {
+      if (clips.has(el)) return clips.get(el) ?? null;
+      const cs = getComputedStyle(el);
+      const own = cs.overflowX !== "visible" || cs.overflowY !== "visible" ? el.getBoundingClientRect() : null;
+      const up = el.parentElement ? clipOf(el.parentElement) : null;
+      const clip = own && up ? new DOMRect(Math.max(own.left, up.left), Math.max(own.top, up.top), Math.max(0, Math.min(own.right, up.right) - Math.max(own.left, up.left)), Math.max(0, Math.min(own.bottom, up.bottom) - Math.max(own.top, up.top))) : (own ?? up);
+      clips.set(el, clip);
+      return clip;
+    };
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const font = parseFloat(getComputedStyle(n.parentElement as Element).fontSize) || 0;
+      const clip = clipOf(n.parentElement as Element);
+      range.selectNodeContents(n);
+      for (const raw of range.getClientRects()) {
+        const r = clip ? new DOMRect(Math.max(raw.left, clip.left), Math.max(raw.top, clip.top), Math.min(raw.right, clip.right) - Math.max(raw.left, clip.left), Math.min(raw.bottom, clip.bottom) - Math.max(raw.top, clip.top)) : raw;
+        const box = { x: r.left + dx, y: r.top + dy, width: r.width, height: r.height };
+        if (box.width < 1 || box.height < 1 || box.x >= vw || box.y >= vh || box.x + box.width <= 0 || box.y + box.height <= 0) continue;
+        lines.push({ ...box, font });
+      }
+    }
+  }
+  return lines;
+}
+
 const SCALE = 2;
 const WORKERS = Number(process.env.SHOTS_WORKERS ?? 4);
 
@@ -128,7 +195,7 @@ export interface ShotIndex {
   printFormat?: number | string;
   viewport: { width: number; height: number };
   shots: Record<string, string>;
-  /** Each picture's print copy: its JPEG under print/, whether it goes under the step's words (wider than sits beside them), its size in CSS pixels and its smallest text. */
+  /** Each picture's print copy: its palette PNG under print/, whether it goes under the step's words (wider than sits beside them), its size in CSS pixels and its smallest text. A step with nothing to picture has none. */
   print?: Record<string, PrintCopy>;
   hashes: Record<string, string>;
 }
@@ -139,8 +206,10 @@ export interface PrintCopy {
   width: number;
   height: number;
   font: number;
-  /** The edges the crop cuts something on (`tools/print-crop.ts` `cutEdges`): the print fades the picture there. */
-  cut?: string;
+  /** Its pixels (2 to the CSS pixel). */
+  pixels: number;
+  /** Lines of words its edge runs through, read off the screen as pictured (`cutLines`): always 0, held by `tools/print-check.ts`. */
+  cuts?: number;
 }
 
 function plays(): Play[] {
@@ -159,45 +228,38 @@ function plays(): Play[] {
 
 const sha = (b: Buffer) => createHash("sha1").update(b).digest("hex");
 
-/** Encodes in the browser itself, so no image library is needed: WebP for the site, JPEG for print. */
-/**
- * How a print copy fades out on an edge its crop cuts (`tools/print-crop.ts` `cutEdges`): over this
- * share of its width or height, into the paper's own colour. Drawn into the picture itself, so the
- * PDF carries no transparency over it (a fade drawn over the picture in the page made Chromium
- * re-encode each one, and cost 2 MB).
- */
-const FADE = 0.08;
-const PAPER = roles.surface;
-
-async function encode(encoder: Page, png: Buffer, type: "image/webp" | "image/jpeg", quality: number, width?: number, fade = ""): Promise<Buffer> {
-  const b64 = await encoder.evaluate(async ([data, t, q, w, edges, share, paper]) => {
+/** Encodes a WebP for the site in the browser itself, so no image library is needed. */
+async function encode(encoder: Page, png: Buffer, quality: number): Promise<Buffer> {
+  const b64 = await encoder.evaluate(async ([data, q]) => {
     const img = new Image();
     img.src = `data:image/png;base64,${data}`;
     await img.decode();
     const c = document.createElement("canvas");
-    const scale = w ? Math.min(1, w / img.naturalWidth) : 1;
-    c.width = Math.round(img.naturalWidth * scale);
-    c.height = Math.round(img.naturalHeight * scale);
-    const g = c.getContext("2d");
-    if (g) {
-      g.imageSmoothingQuality = "high";
-      g.drawImage(img, 0, 0, c.width, c.height);
-      const band = Math.max(16, Math.round(Math.min(c.width, c.height) * share * 1.2), Math.round(Math.max(c.width, c.height) * share * 0.5));
-      for (const e of edges) {
-        const [x0, y0, x1, y1] = e === "t" ? [0, band, 0, 0] : e === "b" ? [0, c.height - band, 0, c.height] : e === "l" ? [band, 0, 0, 0] : [c.width - band, 0, c.width, 0];
-        const grad = g.createLinearGradient(x0, y0, x1, y1);
-        grad.addColorStop(0, `${paper}00`);
-        grad.addColorStop(1, paper);
-        g.fillStyle = grad;
-        if (e === "t") g.fillRect(0, 0, c.width, band);
-        else if (e === "b") g.fillRect(0, c.height - band, c.width, band);
-        else if (e === "l") g.fillRect(0, 0, band, c.height);
-        else g.fillRect(c.width - band, 0, band, c.height);
-      }
-    }
-    return c.toDataURL(t, q).split(",")[1] ?? "";
-  }, [png.toString("base64"), type, quality, width ?? 0, fade, FADE, PAPER] as const);
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    c.getContext("2d")?.drawImage(img, 0, 0);
+    return c.toDataURL("image/webp", q).split(",")[1] ?? "";
+  }, [png.toString("base64"), quality] as const);
   return Buffer.from(b64, "base64");
+}
+
+/** A screenshot's pixels, as captured (2 to the CSS pixel, never resampled), decoded in the browser. */
+async function pixelsOf(encoder: Page, png: Buffer): Promise<{ width: number; height: number; rgba: Uint8Array }> {
+  const { width, height, b64 } = await encoder.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const g = c.getContext("2d");
+    g?.drawImage(img, 0, 0);
+    const d = g?.getImageData(0, 0, c.width, c.height).data ?? new Uint8ClampedArray();
+    let s = "";
+    for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode(...d.subarray(i, i + 0x8000));
+    return { width: c.width, height: c.height, b64: btoa(s) };
+  }, png.toString("base64"));
+  return { width, height, rgba: new Uint8Array(Buffer.from(b64, "base64")) };
 }
 
 /** True when two print copies of one size differ in no more than a few stray pixels: the same picture, captured twice. */
@@ -311,11 +373,11 @@ async function settle(page: Page) {
 /**
  * Reads the screen for `cropFor`: the ringed control and the ring, the control's ancestors (and
  * whether each reads as a card: a border, a shadow, its own ground, or a list item, section, form,
- * group, region or dialog), the open dialog, the main region, and every line of text, in the page's
- * coordinates (a frame's contents offset by the frame).
+ * group, region or dialog, and whether a scroller or its frame clips it), the open dialog, the main
+ * region, and every line of text, in the page's coordinates (a frame's contents offset by the frame).
  */
 async function readScene(page: Page): Promise<Scene> {
-  return page.evaluate(() => {
+  const scene: Scene = await page.evaluate(() => {
     type B = { x: number; y: number; width: number; height: number };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -346,7 +408,20 @@ async function readScene(page: Page): Promise<Scene> {
       return sides >= 3 || shadow || ground || SEMANTIC.has(el.tagName.toLowerCase()) || ROLES.has(el.getAttribute("role") ?? "");
     };
     let target: B | null = null;
-    const ancestors: { box: B; card: boolean }[] = [];
+    const ancestors: { box: B; card: boolean; clipped: boolean }[] = [];
+    // Shown only in part: a scroller round it, or its own frame's window, cuts it.
+    const clipped = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const win = el.ownerDocument.defaultView;
+      if (win && (r.left < -1 || r.top < -1 || r.right > win.innerWidth + 1 || r.bottom > win.innerHeight + 1)) return true;
+      for (let up = el.parentElement; up && up !== el.ownerDocument.body && up !== el.ownerDocument.documentElement; up = up.parentElement) {
+        const cs = getComputedStyle(up);
+        if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+        const u = up.getBoundingClientRect();
+        if (r.left < u.left - 1 || r.top < u.top - 1 || r.right > u.right + 1 || r.bottom > u.bottom + 1) return true;
+      }
+      return false;
+    };
     // Each ancestor and the open dialog are named, so the crop that pictures one alone can find it again.
     for (const { doc } of docs) for (const el of doc.querySelectorAll("[data-paper-a], [data-paper-dialog]")) el.removeAttribute(el.hasAttribute("data-paper-a") ? "data-paper-a" : "data-paper-dialog");
     for (const { doc, dx, dy } of docs) {
@@ -360,7 +435,7 @@ async function readScene(page: Page): Promise<Scene> {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) {
           el.setAttribute("data-paper-a", String(ancestors.length));
-          ancestors.push({ box: rectOf(r, offset.dx, offset.dy), card: card(el) });
+          ancestors.push({ box: rectOf(r, offset.dx, offset.dy), card: card(el), clipped: clipped(el) });
         }
         const up: Element | null = el.parentElement ?? (el.ownerDocument.defaultView?.frameElement ?? null);
         if (!el.parentElement && up) offset = { dx: 0, dy: 0 };
@@ -400,35 +475,80 @@ async function readScene(page: Page): Promise<Scene> {
         }
       }
     }
-    const lines: (B & { font: number })[] = [];
-    for (const { doc, dx, dy } of docs) {
-      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue?.trim() && n.parentElement && !n.parentElement.closest("script, style, title") && shown(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
-      const range = doc.createRange();
-      // Text a box clips (an ellipsis, a scroller) shows only inside that box: its rects are cut to it.
-      const clips = new Map<Element, DOMRect | null>();
-      const clipOf = (el: Element): DOMRect | null => {
-        if (clips.has(el)) return clips.get(el) ?? null;
-        const cs = getComputedStyle(el);
-        const own = cs.overflowX !== "visible" || cs.overflowY !== "visible" ? el.getBoundingClientRect() : null;
-        const up = el.parentElement ? clipOf(el.parentElement) : null;
-        const clip = own && up ? new DOMRect(Math.max(own.left, up.left), Math.max(own.top, up.top), Math.max(0, Math.min(own.right, up.right) - Math.max(own.left, up.left)), Math.max(0, Math.min(own.bottom, up.bottom) - Math.max(own.top, up.top))) : (own ?? up);
-        clips.set(el, clip);
-        return clip;
-      };
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        const font = parseFloat(getComputedStyle(n.parentElement as Element).fontSize) || 0;
-        const clip = clipOf(n.parentElement as Element);
-        range.selectNodeContents(n);
-        for (const raw of range.getClientRects()) {
-          const r = clip ? new DOMRect(Math.max(raw.left, clip.left), Math.max(raw.top, clip.top), Math.min(raw.right, clip.right) - Math.max(raw.left, clip.left), Math.min(raw.bottom, clip.bottom) - Math.max(raw.top, clip.top)) : raw;
-          const box = rectOf(r, dx, dy);
-          if (box.width < 1 || box.height < 1 || box.x >= vw || box.y >= vh || box.x + box.width <= 0 || box.y + box.height <= 0) continue;
-          lines.push({ ...box, font });
-        }
-      }
-    }
-    return { viewport: { width: vw, height: vh }, target, ring, ancestors, dialog, main, lines, boxes };
+    return { viewport: { width: vw, height: vh }, target, ring, ancestors, dialog, main, lines: [], boxes };
   });
+  return { ...scene, lines: await page.evaluate(textLines) };
+}
+
+/**
+ * What the screen, set aside for paper, actually paints (run in the page): every element still shown
+ * that draws something — words, a border, a ground, a shadow, a picture, a field — and the ring, as
+ * one rectangle. An element pictured alone whose box is larger than what it draws (a heading's
+ * padding, a row's empty end) is pictured to this, so a picture never carries a blank band.
+ */
+function paintedBounds(): { x: number; y: number; width: number; height: number } | null {
+  let l = Infinity;
+  let t = Infinity;
+  let r = -Infinity;
+  let b = -Infinity;
+  const clear = (c: string) => c === "transparent" || /^rgba\(\d+, \d+, \d+, 0\)$/.test(c);
+  // The page and its frames (a hosted app's page), each frame's contents offset by the frame.
+  const docs: { doc: Document; dx: number; dy: number }[] = [{ doc: document, dx: 0, dy: 0 }];
+  for (const f of document.querySelectorAll("iframe")) {
+    try {
+      const fr = f.getBoundingClientRect();
+      if (f.contentDocument && fr.width > 0) docs.push({ doc: f.contentDocument, dx: fr.left + f.clientLeft, dy: fr.top + f.clientTop });
+    } catch {
+      // Another origin's frame: not read.
+    }
+  }
+  const all = docs.flatMap(({ doc, dx, dy }) => [...doc.body.querySelectorAll("*")].map((el) => ({ el, dx, dy })));
+  for (const { el, dx, dy } of all) {
+    // A frame is a window onto its own page, read with it: its box is not what it paints.
+    if (el.hasAttribute("data-paper-ancestor") || el.matches("iframe") || el.closest("symbol, defs, [data-demo-note], [data-demo-cursor], [data-demo-marker]")) continue;
+    if ((el as HTMLElement).checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
+    const own = el.getBoundingClientRect();
+    const rect = new DOMRect(own.left + dx, own.top + dy, own.width, own.height);
+    if (rect.width < 1 || rect.height < 1) continue;
+    const cs = getComputedStyle(el);
+    const words = [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue?.trim());
+    const border = (["Top", "Right", "Bottom", "Left"] as const).some((side) => parseFloat(cs[`border${side}Width`]) > 0 && cs[`border${side}Style`] !== "none" && !clear(cs[`border${side}Color`]));
+    const paints = words || border || !clear(cs.backgroundColor) || cs.boxShadow !== "none" || el.matches("img, svg, canvas, video, input, textarea, select, [data-demo-spotlight]");
+    if (!paints) continue;
+    l = Math.min(l, rect.left);
+    t = Math.min(t, rect.top);
+    r = Math.max(r, rect.right);
+    b = Math.max(b, rect.bottom);
+  }
+  return Number.isFinite(l) ? { x: l, y: t, width: r - l, height: b - t } : null;
+}
+
+/**
+ * A print copy's pixels: the screen set aside for paper (`isolate`), the crop brought in to what it
+ * paints (with the same padding), then pictured at the capture's full 2×, and how many lines of words
+ * its edge runs through as pictured (always 0 by the rules of `tools/print-crop.ts`;
+ * `tools/print-check.ts` holds every copy to it).
+ */
+async function paperShot(page: Page, alone: "dialog" | number, crop: Box, trim = true): Promise<{ paper: Buffer; cuts: number; box: Box }> {
+  const hide = await page.addStyleTag({ content: PAPER_HIDES });
+  await page.evaluate(isolate, [alone, PAPER_HIDES] as ["dialog" | number, string]);
+  let clip = crop;
+  const painted = trim ? await page.evaluate(paintedBounds) : null;
+  if (painted) {
+    const pad = CROP.pad;
+    const x = Math.max(crop.x, Math.floor(painted.x - pad));
+    const y = Math.max(crop.y, Math.floor(painted.y - pad));
+    const r = Math.min(crop.x + crop.width, Math.ceil(painted.x + painted.width + pad));
+    const b = Math.min(crop.y + crop.height, Math.ceil(painted.y + painted.height + pad));
+    if (r - x > 8 && b - y > 8) clip = { x, y, width: r - x, height: b - y };
+  }
+  const paper = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip });
+  const shown = (await page.evaluate(textLines)) as Line[];
+  const cuts = cutLines(clip, shown);
+  if (cuts && process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `cut-${Date.now()}.json`), JSON.stringify({ clip, lines: shown }));
+  await page.evaluate(unisolate);
+  await hide.evaluate((el) => (el as Element).remove());
+  return { paper, cuts, box: clip };
 }
 
 async function capture(browser: Browser, play: Play, base: string, index: ShotIndex, encoder: Page, earlier: Record<string, PrintCopy>): Promise<string[]> {
@@ -444,11 +564,11 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
     await call("goto", { route: play.start, persona: play.persona, scenario: play.scenario });
     await settle(page);
     const demo = play.steps.filter((s): s is DemoStep => s.kind === "demo");
-    let previous: { hash: string; file: string; print: PrintCopy; paper?: Buffer } | null = null;
+    let previous: { hash: string; file: string; print: PrintCopy | undefined; paper?: Buffer } | null = null;
     // Every print copy this play has printed, as captured: its rectangle, what it pictured alone, its ring and its pixels.
     // Round six (academy 36): a step is held against every one of them, not the step before's alone, so
     // a screen the lesson comes back to (step 2, then step 5) prints once.
-    const copies: { box: Box; alone?: "dialog" | number; ring: Box | null; paper: Buffer; print: PrintCopy }[] = [];
+    const copies: { box: Box; alone: "dialog" | number; ring: Box | null; paper: Buffer; print: PrintCopy }[] = [];
     // Every print copy this play has made: a later step that pictures the same thing again names it, rather than another file.
     const papers: { paper: Buffer; print: PrintCopy }[] = [];
     for (const [i, step] of demo.entries()) {
@@ -473,7 +593,7 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
       const hash = sha(png);
       if (previous && previous.hash === hash) {
         index.shots[key] = previous.file;
-        (index.print ??= {})[key] = previous.print;
+        if (previous.print) (index.print ??= {})[key] = previous.print;
         continue;
       }
       const file = `${key}.webp`;
@@ -481,73 +601,72 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
       const known: boolean = index.hashes[file] === hash && existsSync(target);
       if (!known) {
         mkdirSync(path.dirname(target), { recursive: true });
-        writeFileSync(target, await encode(encoder, png, "image/webp", QUALITY));
+        writeFileSync(target, await encode(encoder, png, QUALITY));
         index.hashes[file] = hash;
       }
       const before = earlier[key];
       let print: PrintCopy | undefined = known && before && existsSync(path.join(out, before.file)) ? before : undefined;
       let paper: Buffer | undefined;
-      if (!print) {
+      // Where a branch of "What else can happen" ends is printed as its words alone: it plays live in the
+      // online academy, and the 15 MB the PDF may weigh goes to the steps' own pictures, every one sharp
+      // (round seven, academy 34: 200 pictures fewer is what lets 674 print at 200 dpi or more).
+      const branch = /\/v\d+$/.test(key);
+      if (!print && !branch) {
         const scene = await readScene(page);
         const crop = cropFor(scene);
         if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.json`), JSON.stringify({ scene, crop }));
-        const hide = await page.addStyleTag({ content: PAPER_HIDES });
-        await page.evaluate(isolate, crop.alone ?? null);
-        paper = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip: crop.box as Box });
-        await page.evaluate(() => {
-          for (const el of document.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
-            el.removeAttribute("data-paper-out");
-            el.removeAttribute("data-paper-ancestor");
+        // With no ring and no dialog the step pictures nothing on paper: its words stand alone.
+        if (crop) {
+          let shot = await paperShot(page, crop.alone, crop.box);
+          // A line cut while the screen was still settling (a list drawing in under load) is taken again once settled.
+          if (shot.cuts) {
+            await settle(page);
+            shot = await paperShot(page, crop.alone, crop.box);
           }
-        });
-        await hide.evaluate((el) => (el as Element).remove());
-        if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.png`), paper);
-        for (const earlier of papers) {
-          if (await nearlySame(encoder, earlier.paper, paper)) {
-            print = earlier.print;
-            break;
-          }
-        }
-        // Round five (40): a step that only moves the ring within an earlier step's picture shows nothing new:
-        // its words point at that picture rather than print it again. The most recent such picture is named.
-        if (!print && !/\/v\d+$/.test(key)) {
-          const scale = (await page.evaluate(() => window.devicePixelRatio)) || 1;
-          for (const copy of [...copies].reverse()) {
-            if (copy.alone !== crop.alone) continue;
-            const repeat = repeatOf(copy.box, crop.box as Box);
-            if (!repeat) continue;
-            let mine = paper;
-            if (repeat === "inside") {
-              // That step's rectangle on this screen, set aside for paper the same way.
-              const again = await page.addStyleTag({ content: PAPER_HIDES });
-              await page.evaluate(isolate, crop.alone ?? null);
-              mine = await page.screenshot({ type: "png", animations: "disabled", caret: "hide", scale: "device", clip: copy.box });
-              await page.evaluate(() => {
-                for (const el of document.querySelectorAll("[data-paper-out], [data-paper-ancestor]")) {
-                  el.removeAttribute("data-paper-out");
-                  el.removeAttribute("data-paper-ancestor");
-                }
-              });
-              await again.evaluate((el) => (el as Element).remove());
-            }
-            if (await sameBesideRings(encoder, copy.paper, mine, ringBands([copy.ring, scene.ring], copy.box), scale)) {
-              print = copy.print;
+          paper = shot.paper;
+          crop.box = shot.box;
+          if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.png`), paper);
+          for (const earlier of papers) {
+            if (await nearlySame(encoder, earlier.paper, paper)) {
+              print = earlier.print;
               break;
             }
           }
-        }
-        if (!print) {
-          const jpeg = await encode(encoder, paper, "image/jpeg", PRINT_QUALITY, Math.round(crop.box.width * printScale(crop.font) * (/\/v\d+$/.test(key) ? VARIATION_PRINT : 1)), crop.cut ?? "");
-          const name = `print/${sha(jpeg).slice(0, 16)}.jpg`;
-          mkdirSync(path.join(out, "print"), { recursive: true });
-          if (!existsSync(path.join(out, name))) writeFileSync(path.join(out, name), jpeg);
-          print = { file: name, whole: crop.box.width * printMmPerPx(crop.box.width, crop.font) > PRINT_SHOT.besideMm, width: crop.box.width, height: crop.box.height, font: crop.font, ...(crop.cut ? { cut: crop.cut } : {}) };
-          papers.push({ paper, print });
-          copies.push({ box: crop.box as Box, ...(crop.alone !== undefined ? { alone: crop.alone } : {}), ring: scene.ring, paper, print });
+          // Round five (40): a step that only moves the ring within an earlier step's picture shows nothing new:
+          // its words point at that picture rather than print it again. The most recent such picture is named.
+          if (!print && !/\/v\d+$/.test(key)) {
+            const scale = (await page.evaluate(() => window.devicePixelRatio)) || 1;
+            for (const copy of [...copies].reverse()) {
+              if (copy.alone !== crop.alone) continue;
+              const repeat = repeatOf(copy.box, crop.box);
+              if (!repeat) continue;
+              // That step's rectangle on this screen, set aside for paper the same way.
+              const mine = repeat === "inside" ? (await paperShot(page, crop.alone, copy.box, false)).paper : paper;
+              if (await sameBesideRings(encoder, copy.paper, mine, ringBands([copy.ring, scene.ring], copy.box), scale)) {
+                print = copy.print;
+                break;
+              }
+            }
+          }
+          if (!print) {
+            const cap = await pixelsOf(encoder, paper);
+            // As sharp as it prints at PRINT_DPI, never sharper (the capture's 2× is about 250 dpi at the most a picture prints).
+            const want = Math.ceil((printedWidthMm(crop.box.width, crop.box.height, crop.font) / 25.4) * PRINT_DPI);
+            const width = Math.min(cap.width, want);
+            const height = width === cap.width ? cap.height : Math.max(1, Math.round((cap.height * width) / cap.width));
+            const rgba = width === cap.width ? cap.rgba : shrink(cap.rgba, cap.width, cap.height, width, height);
+            const png = encodePng(quantize(rgba, width, height));
+            const name = `print/${sha(png).slice(0, 16)}.png`;
+            mkdirSync(path.join(out, "print"), { recursive: true });
+            if (!existsSync(path.join(out, name))) writeFileSync(path.join(out, name), png);
+            print = { file: name, whole: crop.box.width * printMmPerPx(crop.box.width, crop.font) > PRINT_SHOT.besideMm, width: crop.box.width, height: crop.box.height, font: crop.font, pixels: width, ...(shot.cuts ? { cuts: shot.cuts } : {}) };
+            papers.push({ paper, print });
+            copies.push({ box: crop.box, alone: crop.alone, ring: scene.ring, paper, print });
+          }
         }
       }
       index.shots[key] = file;
-      (index.print ??= {})[key] = print;
+      if (print) (index.print ??= {})[key] = print;
       previous = { hash, file, print, ...(paper ? { paper } : {}) };
     }
   } finally {
@@ -626,14 +745,17 @@ async function main() {
   const sortedPrint = Object.fromEntries(Object.entries(index.print ?? {}).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })));
   writeFileSync(indexFile, `${JSON.stringify({ ...index, shots: sorted(index.shots), print: sortedPrint, hashes: sorted(index.hashes) }, null, 2)}\n`);
   const { files, bytes } = sizeOf(out, ".webp");
-  const paper = sizeOf(out, ".jpg");
+  const paper = sizeOf(out, ".png");
   const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
   // The smallest console text any print copy carries, at the size it prints in the PDFs.
   const sizes = Object.values(index.print ?? {}).filter((p) => p.font > 0).map((p) => printedPoints(p.font, p.width));
   const smallest = sizes.length ? Math.min(...sizes) : 0;
   const under = sizes.filter((pt) => pt < 7).length;
+  // How sharp each prints, at its print size (src/pages/PrintPage.tsx), and how many cut a line of words.
+  const dpis = Object.values(index.print ?? {}).map((p) => p.pixels / (printedWidthMm(p.width, p.height, p.font) / 25.4));
+  const cut = Object.values(index.print ?? {}).filter((p) => p.cuts).length;
   process.stdout.write(
-    `Captured ${Object.keys(index.shots).length} steps from ${list.length} plays in ${Math.round((Date.now() - started) / 1000)} s: ${files} images, ${mb(bytes)} MB (${files ? Math.round(bytes / files / 1024) : 0} KB each on average), and ${paper.files} print copies, ${mb(paper.bytes)} MB (smallest text ${smallest.toFixed(1)} pt; ${under} under 7 pt), in ${path.relative(process.cwd(), out)}/\n`,
+    `Captured ${Object.keys(index.shots).length} steps from ${list.length} plays in ${Math.round((Date.now() - started) / 1000)} s: ${files} images, ${mb(bytes)} MB (${files ? Math.round(bytes / files / 1024) : 0} KB each on average), and ${paper.files} print copies, ${mb(paper.bytes)} MB (smallest text ${smallest.toFixed(1)} pt, ${under} under 7 pt; at least ${dpis.length ? Math.round(Math.min(...dpis)) : 0} dpi; ${cut} cutting a line), in ${path.relative(process.cwd(), out)}/\n`,
   );
   if (problems.length) {
     for (const p of problems) process.stdout.write(`  ${p}\n`);

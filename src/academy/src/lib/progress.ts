@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import { content, flow } from "./data.ts";
 import { createProgressStore, type Snapshot } from "../progress/store.ts";
 import { streak, type Progress } from "../progress/model.ts";
-import type { Catalogue } from "../progress/derive.ts";
+import { nextOwn, nextUp, type Catalogue } from "../progress/derive.ts";
+import type { Flow, Track } from "../content/types.ts";
 
 /**
  * The academy's one progress store, on this device's localStorage, read synchronously before the
@@ -51,4 +52,17 @@ export function streakNow(days: string[]): number {
 export function useResumeShown(): boolean {
   const { last } = useProgress();
   return !!(last && flow(last.flow));
+}
+
+/**
+ * Where a path starts the learner now (round seven, academy 18): the path's next flow — or, while a
+ * "Learn first" of it is not done, that prerequisite, so no way in starts past what it needs. Every
+ * place that names a path's next flow (the path page and its button, the Learn and progress cards)
+ * reads it here, so they always agree. `then` is the path's own flow the prerequisite opens.
+ */
+export function pathStart(p: Progress, track: Track | undefined): { flow: Flow; then?: Flow } | undefined {
+  const own = nextOwn(p, track, catalogue);
+  if (!own) return undefined;
+  const up = nextUp(p, track, catalogue);
+  return up?.before?.id === own.id && up.flow.id !== own.id ? { flow: up.flow, then: own } : { flow: own };
 }

@@ -3,9 +3,9 @@ import { CLIENT_LEVELS, type Level } from "../content/types.ts";
 import { figures, operatorFlows, pathFlows, track } from "../lib/data.ts";
 import { LEVEL_BLURB } from "../lib/labels.ts";
 import { href } from "../lib/router.ts";
-import { catalogue, progressStore, streakNow, useProgressSnapshot } from "../lib/progress.ts";
+import { catalogue, pathStart, progressStore, streakNow, useProgressSnapshot } from "../lib/progress.ts";
 import { encode, toFile } from "../progress/model.ts";
-import { milestones, nextOwn, nextUp, overallNext, trackStats } from "../progress/derive.ts";
+import { milestones, nextUp, overallNext, trackStats } from "../progress/derive.ts";
 import { count, shortDate } from "../lib/format.ts";
 import { Page } from "../components/Shell.tsx";
 import { PageHeader, Tag } from "../components/PageHeader.tsx";
@@ -141,7 +141,7 @@ function PathProgress({ level }: { level: Level }) {
   const t = track(level);
   if (!t) return null;
   const s = trackStats(progress, t);
-  const next = nextOwn(progress, t, catalogue);
+  const next = pathStart(progress, t)?.flow;
   return (
     <li className={`${ui.card} flex flex-col p-5`}>
       <div className="flex items-center gap-4">
@@ -163,10 +163,14 @@ function PathProgress({ level }: { level: Level }) {
           Next up: {next.id} <span aria-hidden="true" className="ml-1">→</span>
         </a>
       ) : (
-        <p className="mt-4 inline-flex min-h-touch items-center gap-2 text-sm font-semibold text-success-text">
-          <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          Path complete{s.completedAt ? <span className="font-normal text-ink-muted">· badge earned {shortDate(s.completedAt)}</span> : null}
-        </p>
+        // Two lines, never a row that wraps into two ragged columns (round seven, academy 30): what it is, then when.
+        <div className="mt-4 flex min-h-touch flex-col justify-center" data-testid="path-complete">
+          <p className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-success-text">
+            <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Path complete
+          </p>
+          {s.completedAt ? <p className="whitespace-nowrap pl-6 text-xs text-ink-muted">Badge earned {shortDate(s.completedAt)}</p> : null}
+        </div>
       )}
     </li>
   );

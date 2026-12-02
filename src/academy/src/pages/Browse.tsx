@@ -17,11 +17,13 @@ const CLIENT_ROLES = ROLES.filter((r) => r !== "operator");
 /**
  * One card for every "browse by" choice: how many flows as a figure, the name, what it covers, and —
  * the same in all three sections, so sibling cards read alike; a row's cards stretch to one height.
+ * On a phone a compact row (round seven, academy 26: eighteen full cards made a 4,200 px stack): the
+ * name with its count beside it, and what it covers on two lines under them.
  */
 function ChoiceCard({ to, count, title, blurb, tag }: { to: string; count: number; title: string; blurb: string; tag?: string }) {
   return (
-    <a href={href(to)} className="group flex h-full flex-col rounded-lg border bg-surface p-5 shadow-card transition-shadow hover:border-primary-line hover:shadow-raised sm:p-6">
-      <span className="flex items-start justify-between gap-3">
+    <a href={href(to)} className="group flex h-full flex-col rounded-lg border bg-surface px-4 py-3.5 shadow-card transition-shadow hover:border-primary-line hover:shadow-raised sm:p-6">
+      <span className="hidden items-start justify-between gap-3 sm:flex">
         <span className="flex items-baseline gap-1.5">
           <span className={`${ui.figure} text-3xl`}>{count}</span>
           <span className="text-sm text-ink-muted">{count === 1 ? "flow" : "flows"}</span>
@@ -29,17 +31,20 @@ function ChoiceCard({ to, count, title, blurb, tag }: { to: string; count: numbe
         {/* A tag sits on the count's line, so it never makes its card taller than its row's siblings. */}
         {tag && <Tag>{tag}</Tag>}
       </span>
-      <span className="mt-3 font-display text-xl font-semibold text-ink group-hover:text-primary-link xl:text-lg 2xl:text-xl">{title}</span>
-      <span className="mt-1.5 text-sm text-ink-muted">{blurb}</span>
+      <span className="flex items-baseline justify-between gap-3 sm:mt-3 sm:block">
+        <span className="min-w-0 font-display text-lg font-semibold text-ink group-hover:text-primary-link sm:text-xl">{title}</span>
+        <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-ink-muted sm:hidden">{count} {count === 1 ? "flow" : "flows"}</span>
+      </span>
+      {tag && <span className="mt-1.5 sm:hidden"><Tag>{tag}</Tag></span>}
+      <span className="mt-1 line-clamp-2 text-sm text-ink-muted sm:mt-1.5 sm:line-clamp-none">{blurb}</span>
     </a>
   );
 }
 
 /**
- * Every section's cards on one count of columns per width, chosen for the page (`cols`): the client
- * academy's five areas and five routes fill a row of five, the handbook's four areas and four routes
- * a row of four. A full row's cards stand on the same columns in every section; a short last row is
- * shared out across the row (`.choice-grid`, index.css), so no card is left alone beside empty columns.
+ * Every section's cards on one grid per width, chosen for the page (`cols`): the client academy's
+ * five areas and five routes fill a row of five on a wide screen, the handbook's four a row of four.
+ * Every section stands on the same columns (`.choice-grid`, index.css).
  */
 const grid = (cols: 4 | 5) => `choice-grid mt-5 ${cols === 5 ? "choice-grid-5" : "choice-grid-4"}`;
 

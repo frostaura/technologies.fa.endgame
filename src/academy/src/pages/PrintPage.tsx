@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { CLIENT_LEVELS, type Level } from "../content/types.ts";
-import { area, flow, printFor, scripts, shotFor, site, track } from "../lib/data.ts";
+import { area, flow, printFor, scripts, site, track, type PrintPicture } from "../lib/data.ts";
 import { Blocks } from "../components/Blocks.tsx";
 import { Inline } from "../components/Inline.tsx";
 import { Mark } from "../components/Mark.tsx";
@@ -9,45 +9,42 @@ import { Breakable } from "../components/Breakable.tsx";
 import { stepOf } from "../bridge/player.ts";
 import { sentence } from "../content/text.ts";
 import type { ScriptStep } from "../content/scripts.ts";
-import { printMmPerPx } from "../theme/tokens.ts";
+import { printedWidthMm } from "../theme/tokens.ts";
 import { ui } from "../components/ui.ts";
 
-/** A step's print picture: its file under ./shots/, and (from `make academy-shots`) its size in the console's CSS pixels. */
-interface Paper {
-  file: string;
-  whole: boolean;
-  width?: number;
-  font?: number;
-  /** The edges its crop cuts something on: the picture fades out there (in its pixels), so it reads as running on, never as sliced. */
-  cut?: string;
-}
-
-/** A cut edge has no border: the picture fades into the paper there (drawn into it by `make academy-shots`), and a line would close it again. */
-const OPEN: Record<string, string> = { t: "border-t-0", r: "border-r-0", b: "border-b-0", l: "border-l-0" };
 /** The page numbers each flow landed on, set by `tools/render-pdf.ts` on its second pass (`window.__pages`). */
 function pagesOf(): Record<string, number> {
   return (window as unknown as { __pages?: Record<string, number> }).__pages ?? {};
 }
 
-/** A picture for paper: the print copy `make academy-shots` captured (the whole component the step rings), or a script's own image. */
+/** A step's print picture (`make academy-shots`: the one element the step rings, alone), or a script's own image. */
+type Paper = Partial<PrintPicture> & { file: string };
 function paperImage(flowId: string, key: number | string, own?: string): Paper | undefined {
-  if (own && !own.includes("/")) return { file: own, whole: true };
-  const p = printFor(flowId, key) as Paper | undefined;
-  if (p) return p;
-  const shot = shotFor(flowId, key);
-  return shot ? { file: shot.replace(/\.webp$/, ".jpg"), whole: true } : undefined;
+  if (own && !own.includes("/")) return { file: own };
+  return printFor(flowId, key);
 }
 
 /**
- * A captured picture at its print size (`printMmPerPx`): its smallest text at the same size in
- * every picture, beside its words when narrow, under them — set in under the step's number where
- * the column has the room — when wide. A script's own image fills the column.
+ * A captured picture at its print size (`printedWidthMm`): its smallest text at the same size in
+ * every picture but the tallest, under the step's words, set in under the step's number. A script's own image fills
+ * the column. It carries what `tools/print-check.ts` holds it to: its pixels across (at least 200 to
+ * the inch as printed), the lines its edge cuts (none) and the step it pictures (it prints once).
  */
-const printedMm = (pic: Paper) => (pic.width ? pic.width * printMmPerPx(pic.width, pic.font ?? 0) : undefined);
-function Shot({ pic, alt }: { pic: Paper; alt: string }) {
+const printedMm = (pic: Paper) => (pic.width ? printedWidthMm(pic.width, pic.height ?? 0, pic.font ?? 0) : undefined);
+function Shot({ pic, alt, step }: { pic: Paper; alt: string; step: string }) {
   const mm = printedMm(pic);
-  const open = [...(pic.cut ?? "")].map((e) => OPEN[e] ?? "").join(" ");
-  return <img src={`./shots/${pic.file}`} alt={alt} className={`${mm ? "max-w-full" : "w-full"} rounded-xs border ${open}`} style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined} loading="eager" data-cut={pic.cut} />;
+  return (
+    <img
+      src={`./shots/${pic.file}`}
+      alt={alt}
+      className={`${mm ? "max-w-full" : "w-full"} rounded-xs border`}
+      style={mm ? { width: `${mm.toFixed(1)}mm` } : undefined}
+      loading="eager"
+      data-print-step={step}
+      data-pixels={pic.pixels}
+      data-cuts={pic.cuts ?? 0}
+    />
+  );
 }
 
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
@@ -106,7 +103,7 @@ function PrintMedia({ step }: { step: ScriptStep }) {
     return <Code text={`${step.method} ${step.path}${step.body !== undefined ? `\n${json(step.body)}` : ""}\n\n← ${step.response.status}${step.response.body !== undefined ? `\n${json(step.response.body)}` : ""}`} />;
   if (step.kind === "email")
     return (
-      <div className="mt-2 rounded-xs border p-3 text-xs">
+      <div className="mt-2 break-inside-avoid rounded-xs border p-3 text-xs">
         <p className="font-semibold text-ink">{step.subject}</p>
         <p className="text-ink-muted">From {step.from} · to {step.to}</p>
         {step.body.map((p, i) => <p key={i} className="mt-1 text-ink-body">{p}</p>)}
@@ -126,6 +123,9 @@ export function PrintPage({ operator }: { operator: boolean }) {
   const levels: readonly Level[] = operator ? ["Operator"] : CLIENT_LEVELS;
   const sections = levels.map((l) => ({ level: l, title: track(l)?.title ?? l, flows: (track(l)?.flows ?? []).flatMap((id) => flow(id) ?? []) }));
   const pages = pagesOf();
+  // A picture prints once in the whole document (round seven, academy 36): a later step that would
+  // show the same picture again — in its own flow or another — points at nothing and keeps its words.
+  const printed = new Set<string>();
   useEffect(() => {
     document.title = operator ? "Endgame operator handbook" : "The Endgame Academy";
     document.documentElement.dataset.print = "ready";
@@ -181,8 +181,6 @@ export function PrintPage({ operator }: { operator: boolean }) {
           {/* Each path starts a page, so its title is never at the foot of one. */}
           <h2 className="print-break whitespace-pre-wrap pt-4 font-display text-title font-bold">{s.title}</h2>
           {s.flows.map((f, n) => {
-            // A picture already printed for this flow is not printed again: the step's words point at it.
-            const printed = new Set<string>();
             const steps = f.steps.map((st) => {
               const sc = stepOf(scripts[f.id], st.n);
               const found = sc?.kind === "image" ? paperImage(f.id, st.n, sc.file) : sc?.kind === "demo" ? paperImage(f.id, st.n, sc.shot?.file) : undefined;
@@ -203,7 +201,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
               );
               // What the step shows, always under its words and set in from the step's number, so
               // every step reads the same way: its picture, or its terminal, request, code or e-mail.
-              const media = pic ? <Shot pic={pic} alt={alt} /> : sc && !found ? <PrintMedia step={sc} /> : null;
+              const media = pic ? <Shot pic={pic} alt={alt} step={`${f.id}/${st.n}`} /> : sc && !found ? <PrintMedia step={sc} /> : null;
               // A picture never splits, and its caption travels with it: the line that says what it shows sits
               // over it in the same block, so the two never part across a page. The step's own words may end a
               // page with the picture opening the next; `tools/print-pack.ts` draws a picture a little smaller
@@ -217,7 +215,12 @@ export function PrintPage({ operator }: { operator: boolean }) {
               return {
                 item: (
                   <li key={st.n} className="space-y-2">
-                    <div className="break-inside-avoid">{words}</div>
+                    {/* Words that run long (a list, a table) may continue on the next page rather than leave a hole. */}
+                    <div className={st.children.length ? "" : "break-inside-avoid"}>
+                      {words}
+                      {/* Where words that may break end: a mark the PDF's filling reads as the end of what came before (tools/print-pack.ts). */}
+                      {st.children.length > 0 && <span className="block h-0 break-inside-avoid" aria-hidden="true" data-words-end="" />}
+                    </div>
                     {under}
                   </li>
                 ),
@@ -227,7 +230,9 @@ export function PrintPage({ operator }: { operator: boolean }) {
               };
             });
             const variations = (scripts[f.id]?.variations ?? []).map((v, i) => {
-              const pic = paperImage(f.id, `v${i + 1}`);
+              const found = paperImage(f.id, `v${i + 1}`);
+              const pic = found && !printed.has(found.file) ? found : undefined;
+              if (found) printed.add(found.file);
               const last = v.steps[v.steps.length - 1];
               const words = last ? (last.note ?? (last.kind === "demo" ? last.highlight?.note : undefined)) : undefined;
               return (
@@ -236,7 +241,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
                     <p className="font-semibold text-ink">{v.title}</p>
                     {words && <p className="mt-1 text-xs text-ink-muted"><Inline text={words} plainIds /></p>}
                   </div>
-                  {pic && <Shot pic={pic} alt={words ?? v.title} />}
+                  {pic && <Shot pic={pic} alt={words ?? v.title} step={`${f.id}/v${i + 1}`} />}
                 </li>
               );
             });
@@ -245,7 +250,7 @@ export function PrintPage({ operator }: { operator: boolean }) {
             // page, which left pages half empty; this keeps the pair together and nothing more.
             const first = steps[0];
             return (
-              <article key={f.id} id={`flow-${f.id}`} className={`${n ? "mt-10 border-t pt-6" : "mt-6"}`}>
+              <article key={f.id} id={`flow-${f.id}`} data-flow={f.id} className={`${n ? "mt-10 border-t pt-6" : "mt-6"}`}>
                 <div className="break-inside-avoid">
                   <p className={`${ui.id} text-xs`}>{f.id}</p>
                   <h3 className="mt-1 whitespace-pre-wrap wrap-balance font-display text-2xl font-semibold">{f.title}</h3>

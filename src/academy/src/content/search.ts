@@ -159,8 +159,13 @@ function phrase(units: Unit[]): RegExp | null {
  * Searches for flows that match every meaningful word of the query (see `required`), ranked:
  *
  * 1. the flow the query names by its id — typed whole ("RUN-13") or as words ("run 13");
- * 2. flows whose title, then whose text, has the query's words as one phrase ("God mode");
- * 3. flows that match more of the words, then by relevance.
+ * 2. flows whose title has the query's words as one phrase ("God mode");
+ * 3. flows whose section is named by more of the words ("credits": the credits section's flows), then
+ *    flows whose title has more of them — in the academy's own reading order, so a section's
+ *    overview comes before its details (round seven, academy 29: "credits" put CRED-01 sixth, under
+ *    flows that only mention credits);
+ * 4. flows whose text has the words as one phrase;
+ * 5. flows that match more of the words, then by relevance.
  *
  * A word counts only where the flow's text has it as a whole word, or in one of its `forms`: "run"
  * is not found in "first-run", nor "13" in another flow's id "AST-13", nor "mode" in "model". Only
@@ -168,7 +173,16 @@ function phrase(units: Unit[]): RegExp | null {
  * typed ("passke"). `text` is each flow's title and full text; without it (a bare index) the words
  * the index matched stand in for it.
  */
-export function search(index: MiniSearch<SearchDoc>, query: string, allow: (id: string) => boolean, limit = 12, text?: (id: string) => { title: string; body: string } | undefined): Hit[] {
+export interface SearchText {
+  title: string;
+  body: string;
+  /** The title of the section the flow sits in ("Credits, budgets and the overdraft (CRED)"). */
+  section?: string;
+  /** Its place in the academy's reading order. */
+  order?: number;
+}
+
+export function search(index: MiniSearch<SearchDoc>, query: string, allow: (id: string) => boolean, limit = 12, text?: (id: string) => SearchText | undefined): Hit[] {
   const q = query.trim();
   if (!q) return [];
   let units = queryUnits(q);
@@ -212,10 +226,23 @@ export function search(index: MiniSearch<SearchDoc>, query: string, allow: (id: 
     const t = text(id);
     return t ? (re.test(t.title) ? 2 : re.test(t.body) ? 1 : 0) : 0;
   };
-  const ranked = kept.map((x) => ({ ...x, phrase: rank(x.id) }));
+  // How many of the query's words a heading has: its title's or its section's words, hyphenated ones split.
+  const hits = (heading: string | undefined) => {
+    if (!heading) return 0;
+    const said = new Set(tokenize(heading).map((w) => w.toLowerCase()));
+    return whole.filter((f) => [...f].some((w) => said.has(w))).length;
+  };
+  const ranked = kept.map((x) => {
+    const t = text?.(x.id);
+    return { ...x, phrase: rank(x.id), section: hits(t?.section), title: hits(t?.title), order: t?.order ?? 0 };
+  });
   ranked.sort(
     (a, b) =>
       Number(named.has(b.id)) - Number(named.has(a.id)) ||
+      Number(b.phrase === 2) - Number(a.phrase === 2) ||
+      b.section - a.section ||
+      b.title - a.title ||
+      (a.section + a.title > 0 ? a.order - b.order : 0) ||
       b.phrase - a.phrase ||
       b.strict - a.strict ||
       b.typing - a.typing ||

@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { inflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { pack, readObjects } from "./pdf-pack.ts";
+import { pack, paletteImage, readObjects } from "./pdf-pack.ts";
+import { encodePng, quantize } from "./palette.ts";
 import { flowPages, fonts, summary } from "./render-pdf.ts";
 
 /** A small PDF as Chromium writes one: plain objects, a stream whose bytes hold "endobj", a classic table and trailer. */
@@ -60,5 +61,69 @@ describe("packing a PDF's small objects into object streams", () => {
     const packed = pack(pdf());
     expect(packed.toString("latin1")).toMatch(/\/Type \/XRef \/Size \d+ \/W \[1 4 2\] \/Root 1 0 R \/ID \[<ab> <ab>\]/);
     expect(pack(packed)).toBe(packed);
+  });
+});
+
+describe("a picture of few colours (round seven, academy 34)", () => {
+  const image = (rgb: Buffer, w: number, h: number) => {
+    const data = deflateSync(rgb);
+    return Buffer.concat([Buffer.from(`\n<</Type /XObject\n/Subtype /Image\n/Width ${w}\n/Height ${h}\n/ColorSpace [/ICCBased 5 0 R]\n/BitsPerComponent 8\n/Filter /FlateDecode\n/Length ${data.length}>> stream\n`, "latin1"), data, Buffer.from("\nendstream\n", "latin1")]);
+  };
+
+  it("is stored as a palette, predicted row by row, every pixel the same colour as before", () => {
+    const w = 64;
+    const h = 48;
+    const rgb = Buffer.alloc(w * h * 3);
+    // Words on a page: runs of ground broken by strokes, irregular enough that the RGB does not pack better.
+    let seed = 7;
+    const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let y = 0; y < h; y++) {
+      // Most rows repeat the one above (a stroke runs down), as a screen's do.
+      const fresh = y === 0 || next() < 0.3;
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (!fresh) rgb.copyWithin(i * 3, (i - w) * 3, (i - w) * 3 + 3);
+        else if (x % 6 === 0) {
+          const r = next();
+          rgb.set(r < 0.15 ? [37, 99, 235] : r < 0.35 ? [15, 23, 42] : [255, 255, 255], i * 3);
+        } else rgb.copyWithin(i * 3, (i - 1) * 3, i * 3);
+      }
+    }
+    const out = paletteImage(image(rgb, w, h)).toString("latin1");
+    expect(out).toMatch(/\/ColorSpace \[\/Indexed \[\/ICCBased 5 0 R\] 2 <[0-9a-f]{18}>\]/);
+    expect(out).toContain("/Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns 64");
+    const length = Number(/\/Length (\d+)/.exec(out)?.[1]);
+    const from = out.indexOf("stream\n") + 7;
+    const rows = inflateSync(Buffer.from(out.slice(from, from + length), "latin1"));
+    const palette = (/<([0-9a-f]+)>/.exec(out)?.[1] ?? "").match(/.{6}/g) ?? [];
+    // Undo the "up" filter and read each pixel's colour back.
+    const prev = Buffer.alloc(w);
+    for (let y = 0; y < h; y++) {
+      expect(rows[y * (w + 1)]).toBe(2);
+      for (let x = 0; x < w; x++) {
+        const v = ((rows[y * (w + 1) + 1 + x] ?? 0) + (prev[x] ?? 0)) & 255;
+        prev[x] = v;
+        const i = y * w + x;
+        expect(palette[v]).toBe([...rgb.subarray(i * 3, i * 3 + 3)].map((c) => c.toString(16).padStart(2, "0")).join(""));
+      }
+    }
+  });
+
+  it("leaves a photograph of more than 256 colours as it was", () => {
+    const w = 32;
+    const rgb = Buffer.alloc(w * w * 3);
+    for (let i = 0; i < w * w; i++) rgb.set([i & 255, (i >> 2) & 255, (i * 7) & 255], i * 3);
+    const before = image(rgb, w, w);
+    expect(paletteImage(before)).toBe(before);
+  });
+
+  it("quantizes a capture to at most 32 colours and writes it as a palette PNG", () => {
+    const rgba = new Uint8Array(40 * 10 * 4);
+    for (let i = 0; i < 400; i++) rgba.set([(i * 3) & 255, (i * 5) & 255, (i * 11) & 255, 255], i * 4);
+    const q = quantize(rgba, 40, 10);
+    expect(q.palette.length / 3).toBeLessThanOrEqual(32);
+    const png = encodePng(q);
+    expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
+    expect(png.readUInt8(25)).toBe(3);
   });
 });

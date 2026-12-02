@@ -2,8 +2,8 @@ import type { Level } from "../content/types.ts";
 import { flow, track } from "../lib/data.ts";
 import { LEVEL_BLURB } from "../lib/labels.ts";
 import { href } from "../lib/router.ts";
-import { catalogue, useProgress } from "../lib/progress.ts";
-import { nextOwn, nextUp, trackStats } from "../progress/derive.ts";
+import { pathStart, useProgress } from "../lib/progress.ts";
+import { trackStats } from "../progress/derive.ts";
 import { FlowList } from "../components/FlowList.tsx";
 import { ListLayout } from "../components/ListLayout.tsx";
 import { PageHeader } from "../components/PageHeader.tsx";
@@ -34,11 +34,9 @@ export function PathPage({ level, operator = false }: { level: Level; operator?:
   const progress = useProgress();
   const flows = (t?.flows ?? []).flatMap((id) => flow(id) ?? []);
   const s = t ? trackStats(progress, t) : undefined;
-  // The path's own next flow — the same one the Learn page, the cover and your progress name — and,
-  // quieter beside it, any "learn first" it still lacks: never a prerequisite in its place.
-  const own = nextOwn(progress, t, catalogue);
-  const up = nextUp(progress, t, catalogue);
-  const next = own ? { flow: own, missing: up?.before?.id === own.id && up.flow.id !== own.id ? up.flow : undefined } : undefined;
+  // Where the path starts the learner now — the same flow the Learn page and your progress name: its
+  // next flow, or the "Learn first" that flow still lacks, so the way in never starts past it (round seven, 18).
+  const next = pathStart(progress, t);
   return (
     <ListLayout
       crumbs={operator ? [{ label: "Operator handbook", to: "/operator" }, { label: t?.title ?? level }] : [{ label: "Learn", to: "/learn" }, { label: `${t?.title ?? level} path` }]}
@@ -59,13 +57,13 @@ export function PathPage({ level, operator = false }: { level: Level; operator?:
           )}
           {next ? (
             <div className="mt-6">
-              <a href={href(`/flow/${next.flow.id}`)} className={`${ui.primary} whitespace-nowrap px-6`}>
+              <a href={href(`/flow/${next.flow.id}`)} className={`${ui.primary} whitespace-nowrap px-6`} data-testid="path-start">
                 {s?.done ? "Continue" : "Begin"} with {next.flow.id}
               </a>
               <p className="mt-2 text-sm text-ink-muted">Next up: {next.flow.title}</p>
-              {next.missing && (
+              {next.then && (
                 <p className="mt-2 text-sm text-ink-muted" data-testid="learn-first">
-                  Learn first: <a className={ui.textLink} href={href(`/flow/${next.missing.id}`)}><span className={`${ui.id} text-xs`}>{next.missing.id}</span> {next.missing.title}</a>
+                  From the {next.flow.level} path, ahead of <a className={ui.textLink} href={href(`/flow/${next.then.id}`)}><span className={`${ui.id} text-xs`}>{next.then.id}</span> {next.then.title}</a>, which builds on it.
                 </p>
               )}
             </div>
@@ -79,7 +77,7 @@ export function PathPage({ level, operator = false }: { level: Level; operator?:
         </>
       }
     >
-      <FlowList flows={flows} numbered next={next?.flow.id} first={next?.missing && !flows.some((f) => f.id === next.missing?.id) ? next.missing : undefined} />
+      <FlowList flows={flows} numbered next={next?.flow.id} first={next?.then && !flows.some((f) => f.id === next.flow.id) ? next.flow : undefined} />
     </ListLayout>
   );
 }
