@@ -637,7 +637,9 @@ function PricingForm({
           onCancel={() => setConfirm(false)}
         />
       ) : (
-        <Button type="submit" className="self-start" disabled={!filled(...parsed.map(({ f }) => values[f.key])) || saving.isLoading}>
+        <Button type="submit" className="self-start" disabled={!filled(...parsed.map(({ f }) => values[f.key])) || bad.length > 0 || saving.isLoading}
+          // Off while a figure is wrong, and it names which: the problem said beside that field.
+          aria-describedby={bad.length > 0 ? bad.map((k) => `${base}-${k}-problem`).join(" ") : undefined}>
           {saving.isLoading ? "Saving…" : "Save the prices"}
         </Button>
       )}

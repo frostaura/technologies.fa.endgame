@@ -102,7 +102,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
      The bar never wraps (SHL-03). There is also a hidden "Skip to the content" link for keyboard users.
   2. The band shows:
      - the eyebrow "Organisation";
-     - the organisation's name as a large button (selects the whole organisation, ORG-07);
+     - the organisation's name as its large heading (it is where you are: the way back to it from a level below is "Back to {organisation}", ORG-07);
      - chips for any employee placed at organisation level (for example the standing Security reviewer), each "{Name} · {Role}" and "— {activity}" when it is working;
      - five figures grouped together, each said once (the server's summary line of the same counts is not shown again): "{n} division(s)", "{n} project(s)", "{n} app(s)", "{n} employee(s)", "{n} credits" captioned "This month" (the period is the caption, so every label is one short word) — spread in equal columns between the name and "New idea" beside the name where the page column is 60 rem or wider, under it otherwise, three then two on a phone;
      - a "New idea" button, which goes to `/start`.
@@ -331,7 +331,8 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **You know it worked when:** the organisation band shows the new name.
 - **Variations and refusals:**
   - Anyone but the Owner reads "The Owner renames the organisation." in place of the field.
-  - Empty: "A name cannot be empty."; over 200 characters: "A name is at most 200 characters." Either way "Save the name" stays disabled.
+  - Empty: "A name cannot be empty."; over 200 characters: "A name is at most 200 characters." Either way "Save the name" stays disabled, the problem under the field its stated reason.
+  - Pressed with the name unchanged: "It is called {name} already: type a new name to change it." (it is enabled once the field holds a name, ARCH-011).
   - MCP `node_update` refuses organisations with "An organisation is renamed by its Owner, through PATCH /api/organisations/{id} with a signed-in session; not with an assistant's key."
   - Suspending or reinstating is FrostAura's (ORG-15).
 - **Where:** `features/tree/ManageView.tsx`, `NodeControls.tsx` (`RenameNode`, level organisation); `TreeEndpoints.MapNodeChanges`, `TreeService.UpdateAsync`.
@@ -1237,7 +1238,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
   3. The feed shows "Nothing unread." or "{n} unread", plus "Mark all read". At every size it shows every unread notice and the newest ten, what still needs you first — urgent, unread and unanswered, under "Needs you" — then the rest newest first, grouped under the day they came ("Today", "Yesterday", then the date); the bell's popover lists the same order. A notice that an app stopped reads "Working again" rather than "Needs you" once the app is healthy, and a verdict research refused over a red line reads "Refused over a red line: {idea}", tagged "Refused", then **"Show {k} older of {n}"** (or **"Show {n} older notice(s)"** when ten or fewer are left), under the list's left edge, which adds ten more each time.
   4. Each row shows:
      - a blue dot when unread (read aloud as "Unread"), with the title in bold — the only way unread is marked; a read row has neither;
-     - the title as a link, cut at a word and never inside a quotation — where the server cut it inside one, the quotation is closed after the "…"; its quotation marks are always curly, a quotation inside one single ("‘Done by’"), and a run's raw label inside a quoted title ("Change Web: ", "Build: ") is dropped;
+     - the title as a link to what it is about (a notice with no subject the console has a page for is plain words here, never a link back to the feed it is in; in the bell's list such a notice opens the feed), cut at a word and never inside a quotation — where the server cut it inside one, the quotation is closed after the "…"; its quotation marks are always curly, a quotation inside one single ("‘Done by’"), and a run's raw label inside a quoted title ("Change Web: ", "Build: ") is dropped;
      - one line of detail, cut the same way, its quotation marks curly and every quotation it opens closed — a notice raised before details were written plainly, whose detail is a raw tool line ("adjust_setting: …", "try_again: …") with no technical line beside it, shows no detail in normal mode; technical mode shows that line;
      - a tag: "Verdict", "Approval", "Hire", "Budget", "Credits", "Overdraft", "App", "Security" or "Top-up request" (anything else "Update"), grey on every row; an urgent one not yet answered adds an amber "Needs you" beside it;
      - "Answered" (green) when what it asked is already answered — or "Closed" (grey) for an approval whose work ended before anyone answered it; such a row has no dot and no "Mark read", and its title is plain;

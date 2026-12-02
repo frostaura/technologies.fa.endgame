@@ -66,7 +66,8 @@ export function RenameNode({ level, id, name, slug, tree, onDone }: { level: Man
       <Field id={fieldId} label="Name" hint={level === "app" ? "Renaming it never changes its address." : `Its address stays ${slug}: an address never changes once it is made.`} problem={value.length > 0 ? problem : null}>
         <div data-rename-row="" className="flex flex-wrap items-center gap-2">
           <Input id={fieldId} value={value} maxLength={NAME_LIMIT + 1} onChange={(e) => setValue(e.target.value)} aria-describedby={`${fieldId}-hint`} aria-invalid={!!problem} className="max-w-md flex-1 basis-56" />
-          <Button type="submit" className="shrink-0" disabled={!filled(value) || state.isLoading}>
+          {/* Off while the name is empty or too long, naming the problem said under the field as its reason. */}
+          <Button type="submit" className="shrink-0" disabled={!filled(value) || !!problem || state.isLoading} aria-describedby={problem && value.length > 0 ? `${fieldId}-problem` : undefined}>
             {state.isLoading ? "Saving…" : "Save the name"}
           </Button>
         </div>

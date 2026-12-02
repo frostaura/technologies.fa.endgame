@@ -133,6 +133,10 @@ describe("God mode", () => {
     const margin = await screen.findByLabelText("Margin");
     fireEvent.change(margin, { target: { value: "0.9" } });
     expect(screen.getByText(/At least 1.0/)).toBeTruthy();
+    // Off while a figure is wrong, naming the problem beside it as its reason (the controls sweep).
+    const save = screen.getByRole("button", { name: "Save the prices" });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(/At least 1.0/);
     fireEvent.change(margin, { target: { value: "1.2" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the prices" }));
     fireEvent.click(within(screen.getByRole("alertdialog", { name: "Confirm the new prices" })).getByRole("button", { name: "Change the prices" }));

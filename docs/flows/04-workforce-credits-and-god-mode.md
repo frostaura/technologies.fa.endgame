@@ -934,7 +934,7 @@ Shared vocabulary used below:
 - **Steps:**
   1. The form shows "Last changed <date>." or "These are the defaults; they have never been changed."
   2. Edit any of: "Credits per US dollar", "Margin", "Dollars per awake hour", "Dollars per gigabyte-hour of memory", "Dollars per gigabyte-month stored", "Dollars per million requests", "Each app's AI allowance, credits a month".
-  3. Press "Save the prices" (enabled only when something changed). The confirmation asks "Change the prices for every organisation?" and says "Work already estimated keeps its estimate; new work is priced with these figures. The change is recorded with your name."
+  3. Press "Save the prices" (enabled once every figure is there and none is wrong; while one is wrong it stays off and names that field's problem. Pressed with nothing changed it says "These are the prices already: change a figure to set new ones."). The confirmation asks "Change the prices for every organisation?" and says "Work already estimated keeps its estimate; new work is priced with these figures. The change is recorded with your name."
   4. Press "Change the prices". The message reads "The new prices hold from now on, for every organisation." "Keep them as they are" cancels.
   5. "Changes" lists "<date> · <email>" with each figure "<label>: <before> → <after>".
   6. Every organisation's operator log gets "Changed the prices for every organisation".
