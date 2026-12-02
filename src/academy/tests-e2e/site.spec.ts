@@ -225,13 +225,29 @@ test("on a phone, Enter in the search sheet opens the first result (round five: 
   await context.close();
 });
 
-test("Enter in the header's search opens a flow only for its exact id or a row picked with the arrows, else the results (round eight, academy 11)", async ({ page }) => {
+test("Enter in the header's search opens a flow only when the query names it beyond doubt or a row is picked with the arrows, else the results (round eight, academy 11; ARCH-010, Search)", async ({ page }) => {
   await page.goto("./#/learn");
   const box = page.locator("header").getByRole("combobox", { name: "Search the academy" });
+  const marked = page.locator("[role=option][aria-selected=true]");
   await box.fill("passkey invitation");
   await expect(page.getByRole("option").first()).toBeVisible();
+  // A few words name no flow: no row is marked, so none looks like what Enter opens.
+  await expect(marked).toHaveCount(0);
   await box.press("Enter");
   await expect(page).toHaveURL(/#\/search\?q=passkey%20invitation/);
+  // A button several flows press is no one flow's name either.
+  await page.goto("./#/learn");
+  await box.fill("Sign in with a passkey");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(marked).toHaveCount(0);
+  await box.press("Enter");
+  await expect(page).toHaveURL(/#\/search\?q=Sign%20in%20with%20a%20passkey/);
+  // A flow's title, word for word, names it: its row is marked and Enter opens it.
+  await page.goto("./#/learn");
+  await box.fill("try to register without an invitation");
+  await expect(marked).toContainText("ID-07");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/#\/flow\/ID-07/);
   await page.goto("./#/learn");
   await box.fill("kit-12");
   await expect(page.getByRole("option").first()).toBeVisible();
@@ -241,7 +257,11 @@ test("Enter in the header's search opens a flow only for its exact id or a row p
   await box.fill("passkey");
   await expect(page.getByRole("option").nth(1)).toBeVisible();
   const second = (await page.getByRole("option").nth(1).locator("a > span").first().textContent())?.trim();
+  // The first arrow down picks the first row, the second the next: the row marked is always the one Enter opens.
   await box.press("ArrowDown");
+  await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await box.press("ArrowDown");
+  await expect(page.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
   await box.press("Enter");
   await expect(page).toHaveURL(new RegExp(`#/flow/${second}`));
 });

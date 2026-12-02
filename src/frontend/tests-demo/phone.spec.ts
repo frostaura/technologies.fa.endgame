@@ -648,3 +648,24 @@ test.describe("round nine: where you are, on a phone", () => {
     if (await figure.count()) expect(await figure.evaluate((el) => el.className)).toContain("text-ink-muted");
   });
 });
+
+// The founder on an iPad on its side: at the organisation the header read "Endgame" with no way into the tree, and before
+// that its sheet listed only "Northwind" and "Whole organisation". At the top of the tree the header names the organisation
+// and opens every division, project and app, and choosing one goes there.
+for (const [width, height] of [[375, 812], [1000, 480]] as const) {
+  test.describe(`round nine: the place sheet at the organisation (${width} × ${height})`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    test("the header names the organisation and its sheet goes anywhere in the tree", async ({ page }) => {
+      await open(page, "default");
+      const opener = page.getByRole("button", { name: /^Where you are/ });
+      await expect(opener).toBeVisible();
+      await expect(opener).toContainText("Northwind");
+      await opener.click();
+      const sheet = page.getByRole("dialog", { name: "Where you are" });
+      await expect(sheet.getByText("Whole organisation")).toHaveCount(0);
+      for (const place of ["Technologies", "Learning", "Club Reading List"]) await expect(sheet.getByText(place, { exact: true }).first()).toBeVisible();
+      await sheet.getByText("Learning", { exact: true }).first().click();
+      await expect(page.locator("h1").first()).toHaveText("Learning");
+    });
+  });
+}

@@ -51,7 +51,11 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
   const up = tab ? undefined : [...above].reverse().find((c) => c.href || c.onSelect);
   // One name, never the page's own title twice: the parent while the page's title is in view, then — once the
   // title has scrolled under the header — this place's short name.
-  const shown = titleAway ? (here ? crumbShort(here) : null) : parent ? crumbShort(parent) : null;
+  // At the top of the tree there is no level above: the header names where you are (the organisation), never "Endgame".
+  const shown = titleAway || !parent ? (here ? crumbShort(here) : null) : crumbShort(parent);
+  // The sheet takes you anywhere in the tree, so it opens wherever there is somewhere to go: a level above, or places below.
+  const tree = useActiveTree();
+  const placesBelow = (tree.data?.divisions?.length ?? 0) > 0;
   const titleBody = here && (
     <span data-phone-title={titleAway ? "here" : "parent"} className={cn("max-w-full truncate font-display text-base font-semibold leading-snug", titleAway ? "text-ink" : "text-ink-body")}>
       {shown ?? "Endgame"}
@@ -83,7 +87,7 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
         )}
         {!here ? (
           <span className="flex-1 px-1 font-display text-lg font-bold tracking-tight">Endgame</span>
-        ) : above.length > 0 ? (
+        ) : above.length > 0 || placesBelow ? (
           <button
             type="button"
             onClick={() => setTrail(true)}

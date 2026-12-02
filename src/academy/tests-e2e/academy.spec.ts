@@ -69,11 +69,12 @@ test("a refusal message someone saw on screen finds the flow that explains it", 
   const box = page.getByRole("combobox", { name: "Search the academy" });
   await expect(box).toBeFocused();
   await box.fill("Endgame is invite-only. Sign in, or register with the invitation code");
+  // A sentence only one flow's screen shows names that flow beyond doubt (ARCH-010, Search): its row is the one marked,
+  // and Enter opens it with no arrow pressed — the person pasted what they saw, not a few words to browse by.
   const option = page.getByRole("option").filter({ hasText: "ID-07" });
   await expect(option).toBeVisible();
-  const options = await page.getByRole("option").allTextContents();
-  const at = options.findIndex((t) => t.includes("ID-07"));
-  for (let i = 0; i < at; i++) await box.press("ArrowDown");
+  await expect(option).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[role=option][aria-selected=true]")).toHaveCount(1);
   await box.press("Enter");
   await expect(page).toHaveURL(/#\/flow\/ID-07/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Try to register without an invitation");
@@ -137,6 +138,15 @@ test("the academy works from the keyboard alone", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Skip to the content" })).toBeFocused();
   await page.keyboard.press("/");
   await page.keyboard.type("Sign in with a passkey");
+  // A button several flows press names none of them (ARCH-010, Search): no row is marked until the arrows pick one, and
+  // the first arrow down picks the first row — the one Enter then opens.
+  const options = page.getByRole("option");
+  await expect(options.first()).toBeVisible();
+  await expect(page.locator("[role=option][aria-selected=true]")).toHaveCount(0);
+  const at = (await options.allTextContents()).findIndex((t) => t.includes("ID-02"));
+  expect(at).toBeGreaterThanOrEqual(0);
+  for (let i = 0; i <= at; i++) await page.keyboard.press("ArrowDown");
+  await expect(options.nth(at)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/flow\/ID-02/);
   await expect(page.locator("#main")).toBeFocused();
@@ -222,9 +232,18 @@ test("the step being read has one outline; the keyboard's focus is a separate ri
   await page.keyboard.press("ArrowRight");
   const button = page.locator("[aria-current=step]");
   await expect(button).toBeFocused();
-  // Focus is its own dashed ring, set off the card: never the same look as the step being read (35).
-  expect(await button.evaluate((b) => getComputedStyle(b).outlineStyle)).toBe("dashed");
   const card = page.locator("[data-testid=step-card]", { has: button });
+  // Focus is the academy's one ring, set inset on the step's button (round nine, academy #22: a dashed black outline on
+  // step cards, clipped by the scroll area, where everything else had the blue ring); the step being read is the card's
+  // own 2 px border round the whole card — two marks on two boxes, never one look for both (35).
+  const ring = await button.evaluate((b) => ({ outline: getComputedStyle(b).outlineStyle, outlineColour: getComputedStyle(b).outlineColor, shadow: getComputedStyle(b).boxShadow }));
+  // No outline is drawn (Tailwind's outline-none is a transparent one, kept for forced-colours mode).
+  expect(ring.outline === "none" || ring.outlineColour === "rgba(0, 0, 0, 0)", `${ring.outline} ${ring.outlineColour}`).toBe(true);
+  expect(ring.shadow).toMatch(/inset/);
+  const edge = await card.evaluate((c) => ({ width: getComputedStyle(c).borderTopWidth, colour: getComputedStyle(c).borderTopColor }));
+  expect(edge.width).toBe("2px");
+  // The ring is drawn in the accent, the card's read border's colour: the same blue as every other focus ring.
+  expect(ring.shadow).toContain(edge.colour);
   const [c, chip] = [await card.boundingBox(), await card.getByText("Request", { exact: true }).boundingBox()];
   expect(c && chip && chip.y + chip.height <= c.y + c.height && chip.y >= c.y).toBe(true);
   // A flow that shows every step the same way names no kind under its steps (47).
@@ -675,6 +694,14 @@ test("the steps are set out once at every width, each whole: a step's list is in
     const at = `${viewport.width}×${viewport.height}`;
     // One heading "4 steps" in view, one list of them, and the step's own list ("Paused", "Nothing to do") inside it.
     const lists = page.locator("[aria-label='Steps']").filter({ visible: true });
+    if ((await page.getByTestId("player").getAttribute("data-column")) === "rail") {
+      // A short laptop window (ARCH-010, round nine): the rail sets out the step being read, whole, its list too, and no list
+      // of steps at all; "All n steps" opens the one list, every step in full.
+      await expect(lists, at).toHaveCount(0);
+      await expect(page.getByTestId("rail-step-words"), at).toContainText("Nothing to do");
+      await expect(page.getByTestId("rail-step-words"), at).toContainText("Hovering shows the activity");
+      await page.getByTestId("steps-button").click();
+    }
     await expect(lists, at).toHaveCount(1);
     await expect(lists.first(), at).toContainText("Nothing to do");
     await expect(lists.first(), at).toContainText("Hovering shows the activity");
@@ -915,9 +942,14 @@ test("finishing the first flow is a milestone: its badge rises in, and the progr
   await withDemo(page);
   await page.goto("./#/flow/ORG-05/step/1");
   await page.getByTestId("side-footer").getByTestId("done-toggle").click();
-  const toast = page.getByTestId("milestone-toast");
-  await expect(toast).toContainText("First flow");
-  await expect(page.getByTestId("milestone-earned")).toContainText("Milestone earned");
+  // One celebration (ARCH-010, Progress): "Mark as done" brings the finish card into view beside the console (round nine,
+  // academy #15), so the badge rises in there, in view — and the toast, which is for a card out of view, does not rise as well.
+  const earned = page.getByTestId("milestone-earned");
+  await expect(earned).toContainText("Milestone earned");
+  await expect(earned).toContainText("First flow");
+  await expect(earned).toBeInViewport();
+  await page.waitForTimeout(1200);
+  await expect(page.getByTestId("milestone-toast")).toHaveCount(0);
   await page.goto("./#/progress");
   await expect(page.getByRole("img", { name: "First flow: earned" })).toBeVisible();
   // A badge still to come is the same emblem in grey, saying what is left.
@@ -982,6 +1014,25 @@ test("while a branch plays, the steps list beside the console is the branch's, i
     await expect(controls.getByText("Step 1 of 2")).toBeVisible();
     // Every step outlined in view is the branch's first: no step of the flow (its third) stays outlined.
     const current = async () => page.locator('[aria-current="step"]').evaluateAll((els) => els.filter((e) => (e as HTMLElement).checkVisibility()).map((e) => (e.textContent ?? "").trim().slice(0, 1)));
+    if ((await page.getByTestId("player").getAttribute("data-column")) === "rail") {
+      // A short laptop window's rail (ARCH-010, round nine) lists no steps: it reads the branch's step, named as the branch's,
+      // and its "All n steps" sheet is the branch's list, its playing step outlined; back, the rail reads the flow's step again.
+      const rail = page.getByTestId("rail-step");
+      await expect(rail, `${viewport.width}`).toContainText("What else can happen");
+      await expect(rail).toContainText("Step 1 of 2");
+      await expect(page.getByTestId("steps-button")).toHaveText("All 2 steps");
+      await page.getByTestId("steps-button").click();
+      await expect(page.getByTestId("steps-sheet").getByRole("button")).toHaveCount(2);
+      await expect.poll(current).toEqual(["1"]);
+      await page.getByTestId("steps-sheet").getByRole("button").nth(1).click();
+      await expect(rail).toContainText("Step 2 of 2");
+      await expect(controls.getByText("Step 2 of 2")).toBeVisible();
+      await controls.getByRole("button", { name: "Done: back to the steps" }).click();
+      await expect(rail).toContainText(/^Step 3 of \d+/);
+      await expect(page).toHaveURL(/flow\/ID-02\/step\/3$/);
+      await context.close();
+      continue;
+    }
     await expect.poll(current, `${viewport.width}: the outlined step`).toEqual(expect.arrayContaining(["1"]));
     expect((await current()).every((n) => n === "1"), `${viewport.width}: ${await current()}`).toBe(true);
     await controls.getByRole("button", { name: "Next step" }).click();
