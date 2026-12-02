@@ -248,6 +248,13 @@ for (const [width, height] of [[1512, 900], [1920, 1080], [2560, 1300]] as const
     await expect(part).toBeInViewport();
     // And the index marks it as the part gone to, so a press on a part already in view still answers (the controls sweep).
     await expect(index.locator("button[data-index-part]").filter({ hasText: "Part 1 of 5" })).toHaveAttribute("aria-current", "step");
+    // "Getting ready" too, whose key no selector can name (it did nothing at all: the controls sweep at 1,920).
+    const ready = index.locator("button[data-index-part]").filter({ hasText: "Getting ready" });
+    if (await ready.count()) {
+      await ready.click();
+      await expect(ready).toHaveAttribute("aria-current", "step");
+      await expect(page.locator("li[data-part]").filter({ hasText: "Getting ready" }).first()).toBeInViewport();
+    }
   });
 }
 

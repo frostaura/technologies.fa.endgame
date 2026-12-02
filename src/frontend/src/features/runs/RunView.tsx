@@ -1099,7 +1099,9 @@ function PartsIndex({ sections }: { sections: Section[] }) {
   // already, the press scrolled nowhere and opened nothing, and seemed to do nothing (the controls sweep, 1,920 wide).
   const [at, setAt] = useState<string | null>(null);
   const go = (key: string) => {
-    const part = document.querySelector<HTMLElement>(`li[data-part="${CSS.escape(key)}"]`);
+    // Found by its attribute, not a selector: "Getting ready" and "Review and finish" have keys no selector names (CSS.escape
+    // turns their leading control character into another), so those two did nothing at all.
+    const part = [...document.querySelectorAll<HTMLElement>("li[data-part]")].find((li) => li.dataset.part === key);
     if (!part) return;
     setAt(key);
     part.querySelector("[data-fold-body]")?.dispatchEvent(new Event("endgame:reveal"));
