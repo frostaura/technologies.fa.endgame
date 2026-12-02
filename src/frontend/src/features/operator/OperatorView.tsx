@@ -614,7 +614,8 @@ function PricingForm({
       noValidate
     >
       <p className="text-sm text-ink-muted">{source === "stored" && updatedAt ? `Last changed ${formatDate(updatedAt)}.` : "These are the defaults; they have never been changed."}</p>
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {/* As many fields to a row as their 20rem fits, so a price box is never 650 px wide at 2560 (console-desktop 7 #38). */}
+      <div className="grid grid-cols-card-fill items-start gap-4">
         {FIELDS.map((f) => (
           <Field key={f.key} id={`${base}-${f.key}`} label={f.label} hint={f.hint} problem={bad.includes(f.key) ? (f.key === "margin" ? "At least 1.0: a margin below one would sell at a loss." : "A number, zero or more.") : null}>
             <Input id={`${base}-${f.key}`} inputMode="decimal" value={values[f.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} aria-describedby={`${base}-${f.key}-hint`} aria-invalid={bad.includes(f.key)} />

@@ -2,7 +2,7 @@ import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { LINK } from "@/components/ui/layout";
+import { ACTION_LINK } from "@/components/ui/layout";
 import { SECTION, TITLE } from "@/components/ui/page";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
@@ -31,10 +31,12 @@ export function OperatorHome() {
   const figure = (n: number | null | undefined) => (n === null || n === undefined ? NO_VALUE : formatNumber(n));
   return (
     <>
-      <section aria-label="God mode" className={cn("grid grid-cols-1 items-center gap-x-12 gap-y-8 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10 xl:grid-cols-2", RISE)}>
+      {/* Two halves once the page column has the room (`page-wide`), the heading running its half's width rather than
+          wrapping at a reading measure inside a 1,450 px card with the figures stranded at its far edge (console-desktop 7 #39). */}
+      <section aria-label="God mode" className={cn("grid grid-cols-1 items-center gap-x-12 gap-y-8 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10 page-wide:grid-cols-2", RISE)}>
         <div className="flex min-w-0 flex-col items-start gap-4">
           <span className="text-sm font-semibold text-ink-muted">God mode</span>
-          <h1 className={cn(TITLE, "max-w-prose")}>You run Endgame for FrostAura. Every organisation is one step away.</h1>
+          <h1 className={cn(TITLE, "text-balance")}>You run Endgame for FrostAura. Every organisation is one step away.</h1>
           <p className="max-w-prose text-ink-body">List them, set one up for an invited Owner, top one up or enter it. Each entry is written where that organisation&rsquo;s Owner can read it.</p>
           <Link href={paths.operator()} className={buttonVariants()}>
             Every organisation
@@ -82,7 +84,8 @@ export function OperatorHome() {
             </Empty>
           )}
           {waiting && waiting.length > 0 && (
-            <Link href={paths.operator()} className={cn(LINK, "self-start")}>
+            // A link standing on its own: a thumb's height on touch (console-small 7 #4, 177×20 at 375).
+            <Link href={paths.operator()} className={cn(ACTION_LINK, "self-start")}>
               Answer them in God mode
             </Link>
           )}

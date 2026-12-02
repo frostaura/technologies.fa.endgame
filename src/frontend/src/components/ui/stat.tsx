@@ -117,6 +117,9 @@ function useFitValue(harmonise?: () => void) {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
+      // Not laid out yet (a sheet still opening, a fold closed): there is nothing to fit, and stepping down against a
+      // width of 0 left "1" and "6" at half size in the phone's header (real-stack 7 #44). It fits when it has a width.
+      if (el.clientWidth === 0) return;
       el.style.fontSize = "";
       let size = parseFloat(getComputedStyle(el).fontSize) || 24;
       while (el.scrollWidth > el.clientWidth + 0.5 && size > 12) {
@@ -145,6 +148,7 @@ function useFitWords() {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
+      if (el.clientWidth === 0) return;
       el.style.fontSize = "";
       let size = parseFloat(getComputedStyle(el).fontSize) || 14;
       while (el.scrollWidth > el.clientWidth + 0.5 && size > 11) {
@@ -208,6 +212,7 @@ function balanced(cols: keyof typeof COLS, n: number): string | null {
  */
 export function StatRow({ cols, label, className, children }: { cols: keyof typeof COLS; label?: string; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
+  useRowsWhenCramped(ref);
   useLevelLabels(ref);
   const harmonise = useCallback(() => harmoniseValues(ref.current), []);
   // Only the tiles count: a note a page sets under them (`col-span-full`) is not a tile, and counting it laid four
@@ -221,6 +226,42 @@ export function StatRow({ cols, label, className, children }: { cols: keyof type
       </section>
     </RowContext.Provider>
   );
+}
+
+/**
+ * Tiles side by side never set one label smaller than its neighbours, and never cut one: when a label's word does not fit
+ * whole at the label's own size in a tile beside another, the row lays its tiles out as ROWS instead — one tile a line,
+ * the label at the left and the figure at the right, the caption and meter under them (`data-layout="rows"`, drawn by the
+ * token layer's plugin). God mode's three tiles at 320 cut "Organisations" and at 375 set it a size smaller
+ * (console-small 7 #29). Decided on the row's width alone, re-decided only when that width changes, so the switch never
+ * oscillates. A tile alone on its line keeps stepping its label down (there is no narrower layout for it).
+ */
+function useRowsWhenCramped(row: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    let width = -1;
+    const decide = () => {
+      const now = el.getBoundingClientRect().width;
+      if (Math.abs(now - width) < 0.5) return;
+      width = now;
+      el.removeAttribute("data-layout");
+      const labels = [...el.querySelectorAll<HTMLElement>("[data-stat-label]")].filter((l) => l.closest("[data-stat-row]") === el);
+      const tops = labels.map((l) => Math.round(l.getBoundingClientRect().top));
+      const shared = (i: number) => tops.some((t, j) => j !== i && Math.abs(t - (tops[i] ?? 0)) <= 2);
+      const cramped = labels.some((l, i) => {
+        if (!shared(i)) return false;
+        l.style.fontSize = "";
+        return l.scrollWidth > l.clientWidth + 0.5;
+      });
+      if (cramped) el.setAttribute("data-layout", "rows");
+    };
+    decide();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(decide);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 }
 
 /**

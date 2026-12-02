@@ -32,7 +32,7 @@ async function top(page: Page, selector: string) {
 test.describe("the people pages on a wide desktop", () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test("a long record stays a few screens: ten memories and ten pieces of work, the work and the memory side by side", async ({ page }) => {
+  test("a long record stays a few screens: ten memories and ten pieces of work, the memory under the work beside the docked pane", async ({ page }) => {
     const problems = await open(page, "s4-employee-long-record");
     await expect(page.getByRole("heading", { level: 1, name: "Kasper" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Memory entries" }).getByRole("listitem")).toHaveCount(10);
@@ -40,7 +40,10 @@ test.describe("the people pages on a wide desktop", () => {
     await expect(page.getByRole("button", { name: "Show all 40 pieces of work" })).toBeVisible();
     // Was 16,162 px on the real stack with ~60 memory cards (real-stack 50).
     expect(await height(page)).toBeLessThan(3200);
-    expect(Math.abs((await top(page, "section[aria-labelledby='work-title']")) - (await top(page, "section[aria-label='Memory']")))).toBeLessThanOrEqual(2);
+    // Beside the docked pane at 1920 the page column has no room for both as a table and a list: the memory goes under the
+    // work, never a table squeezed into cards beside it (console-desktop 7 #12, real-stack 7 #24). With the pane
+    // collapsed it has, and they stand side by side.
+    expect(await top(page, "section[aria-label='Memory']")).toBeGreaterThan(await top(page, "section[aria-labelledby='work-title']"));
     // The side panel's cards end with their content.
     const job = await page.locator("section[aria-labelledby='job-title']").boundingBox();
     expect(job?.height ?? 0).toBeLessThan(700);
@@ -101,6 +104,8 @@ test.describe("the people pages on a wide desktop", () => {
   });
 
   test("an employee: the work beside the memory, the memory's upkeep under the work, no column ending on empty space", async ({ page }) => {
+    // Two across where the page column has the room for both (page-split): 2560 with the pane docked.
+    await page.setViewportSize({ width: 2560, height: 1300 });
     await open(page, "s4-employee-record");
     const work = await page.locator("section[aria-labelledby='work-title']").boundingBox();
     const upkeep = await page.locator("section[aria-labelledby='upkeep-title']").boundingBox();
@@ -354,4 +359,75 @@ test.describe("round six: Talk sits in the employee's header on a phone and a ta
       await context.close();
     });
   }
+});
+
+test.describe("round eight: the people pages (console-desktop 7, real-stack 7)", () => {
+  test("People at 1280 beside the docked pane: every role select shows its whole name (desktop 7 #19)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, "default", "/people?scope=northwind");
+    const fits = await page.locator("li[data-member] select").evaluateAll((els) =>
+      els.map((el) => {
+        const s = el as HTMLSelectElement;
+        const style = getComputedStyle(s);
+        const ctx = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const words = ctx.measureText(s.selectedOptions[0]?.text ?? "").width;
+        // The room for words: the box less its padding (the chevron's room is in its right padding).
+        return { text: s.selectedOptions[0]?.text, fits: words <= s.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5 };
+      }),
+    );
+    expect(fits.length).toBeGreaterThan(2);
+    for (const f of fits) expect(f, `${f.text} is cut`).toEqual({ text: f.text, fits: true });
+  });
+
+  test("an employee's Recent work is a table at 1920 and 2560, and two across only with the room for both (desktop 7 #12, real 7 #24)", async ({ page }) => {
+    for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page, "s4-employee-long-record");
+      const head = page.locator("section[aria-labelledby='work-title'] .tbl-head");
+      expect(await head.evaluate((el) => getComputedStyle(el).display)).toBe("grid");
+      const work = (await page.locator("section[aria-labelledby='work-title']").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+      const memory = (await page.locator("section[aria-label='Memory']").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+      // Side by side, or the memory under the work; never the table squeezed into cards beside it.
+      if (Math.abs(memory.y - work.y) < 2) expect(work.width).toBeGreaterThanOrEqual(576);
+      else expect(memory.y).toBeGreaterThan(work.y + work.height - 1);
+    }
+  });
+
+  test("the memory: one quiet menu an entry, one segmented control of kinds on one line (desktop 7 #13, #15; real 7 #23)", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await open(page, "s4-employee-long-record");
+    const entries = page.getByRole("list", { name: "Memory entries" });
+    const rows = await entries.locator("li[data-memory]").count();
+    await expect(entries.getByRole("button", { name: "What to do with this memory" })).toHaveCount(rows);
+    await expect(entries.getByRole("button", { name: /^(Correct|Remove)$/ })).toHaveCount(0);
+    const kinds = page.getByRole("group", { name: "Show entries of one kind" });
+    const tops = await kinds.getByRole("button").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+    expect(tops).toBe(1);
+    // Its menu holds the two actions, Remove last and in red.
+    await entries.getByRole("button", { name: "What to do with this memory" }).first().click();
+    const menu = page.locator("[data-popover]:not([hidden])");
+    await expect(menu.getByRole("button")).toHaveText(["Correct", "Remove"]);
+    // "the task" is never broken across two lines (desktop 7 #14).
+    for (const link of await entries.getByRole("link", { name: "the task" }).all()) expect(await link.evaluate((el) => el.getClientRects().length)).toBe(1);
+  });
+
+  test("a released employee's rehire: the label, the select and its note on one left edge (desktop 7 #17)", async ({ page }) => {
+    for (const [width, height] of [[1280, 800], [2560, 1300]] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page, "employee-released");
+      const form = page.getByRole("form", { name: /^Rehire/ });
+      const lefts = await form.evaluate((f) => [...f.querySelectorAll("label, select, span.text-sm")].map((e) => Math.round(e.getBoundingClientRect().left)));
+      expect(new Set(lefts).size, `at ${width}`).toBe(1);
+    }
+  });
+
+  test("a hire's decision is one column of full-width buttons in its side card (desktop 7 #18)", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await open(page, "hire-pending");
+    const boxes = await page.getByRole("region", { name: "Your decision" }).getByRole("button").evaluateAll((els) => els.map((e) => ({ x: Math.round(e.getBoundingClientRect().left), w: Math.round(e.getBoundingClientRect().width) })));
+    expect(boxes.length).toBe(3);
+    expect(new Set(boxes.map((b) => b.x)).size).toBe(1);
+    expect(new Set(boxes.map((b) => b.w)).size).toBe(1);
+  });
 });

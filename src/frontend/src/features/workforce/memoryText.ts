@@ -186,8 +186,15 @@ export function foldRepeats<T extends { kind: string; scope: string; title: stri
   for (const entry of entries) {
     const text = `${memoryTitle(entry.title)} ${memoryBody(entry.body)}`;
     const same = out.find((o) => o.kind === entry.kind && o.scope === entry.scope && sameMemory(`${memoryTitle(o.title)} ${memoryBody(o.body)}`, text));
-    if (same) same.times += Math.max(1, entry.times ?? 1);
-    else out.push({ ...entry, times: Math.max(1, entry.times ?? 1) });
+    // A heading with no words under it repeats any entry of the same heading about the same place, whatever its kind: it is
+    // counted on that entry, and an entry with words stands for a bodyless one written before it (real-stack 7 #22: one
+    // title three times, half of them empty).
+    const heading = same ?? out.find((o) => o.scope === entry.scope && (!memoryBody(o.body) || !memoryBody(entry.body)) && sameMemory(memoryTitle(o.title), memoryTitle(entry.title)));
+    if (heading) {
+      const times = heading.times + Math.max(1, entry.times ?? 1);
+      if (!memoryBody(heading.body) && memoryBody(entry.body)) out[out.indexOf(heading)] = { ...entry, times };
+      else heading.times = times;
+    } else out.push({ ...entry, times: Math.max(1, entry.times ?? 1) });
   }
   return out;
 }

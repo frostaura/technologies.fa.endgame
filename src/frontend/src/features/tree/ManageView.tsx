@@ -5,7 +5,7 @@ import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { TITLE, useFitsScreen } from "@/components/ui/page";
+import { TITLE } from "@/components/ui/page";
 import { RISE } from "@/lib/motion";
 import { viewOf } from "@/lib/queryState";
 import { effectiveRole, roleRank } from "@/lib/roles";
@@ -131,12 +131,12 @@ export function ManageView() {
 }
 
 function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected: string; onSelect: (scope: string) => void }) {
-  // It stays in view beside a long part while it fits the screen, as a side panel does (console-desktop 6 #8); a tree
-  // taller than the screen scrolls with the page, so no part of it is ever out of reach.
-  const { ref, fits } = useFitsScreen<HTMLDivElement>();
+  // It stays in view beside a long part, as a side panel does (console-desktop 6 #8, still there in round seven): a tree
+  // taller than the screen under the header scrolls INSIDE its card rather than scrolling away with the page, so no part
+  // of it is ever out of reach and the outline never leaves the screen.
   return (
-    <div ref={ref} className={cn("md:w-72 md:shrink-0 lg:w-aside 3xl:w-aside-wide", fits && "md:sticky md:top-chrome md:-mt-6 md:pt-6")}>
-      <nav aria-label="Every part of the organisation" className="flex flex-col overflow-hidden rounded-md border bg-surface p-2 shadow-card">
+    <div className="md:sticky md:top-chrome md:-mt-6 md:flex md:max-h-dock md:w-72 md:shrink-0 md:flex-col md:pb-6 md:pt-6 lg:w-aside 3xl:w-aside-wide">
+      <nav aria-label="Every part of the organisation" className="flex flex-col overflow-hidden rounded-md border bg-surface p-2 shadow-card md:min-h-0 md:overflow-y-auto md:overscroll-contain">
       <ul className="flex flex-col">
         {nodes.map((n, i) => (
           <li key={n.scope}>

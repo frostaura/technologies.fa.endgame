@@ -460,7 +460,7 @@ test.describe("round four", () => {
     expect(Math.min(...heights)).toBeLessThan(Math.max(...heights));
   });
 
-  test("sign-in is two full-height panes from lg, the card centred in its own, at every desktop width (console-desktop 38, real-stack 5)", async ({ page }) => {
+  test("sign-in is two full-height panes from lg, the card centred in its own, and against the seam from 1600 (console-desktop 38, real-stack 5, real-stack 7 #40)", async ({ page }) => {
     for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 1300]] as const) {
       await page.setViewportSize({ width, height });
       await open(page, "fresh-install", undefined, "signed-out");
@@ -470,8 +470,10 @@ test.describe("round four", () => {
       expect(aside.x, `${width}: the aside starts at the left edge`).toBeLessThanOrEqual(1);
       expect(Math.abs(aside.width - width / 2), `${width}: the aside is half the screen`).toBeLessThanOrEqual(2);
       expect(aside.height, `${width}: the aside is the screen's height`).toBeGreaterThanOrEqual(height - 1);
-      const middle = width * 0.75;
-      expect(Math.abs(card.x + card.width / 2 - middle), `${width}: the card is centred in its pane`).toBeLessThanOrEqual(2);
+      // Centred in its pane up to 1600; from there it stands against the seam, so a wide window is one composition, not
+      // two islands a screen apart (real-stack 7 #40) — and the aside's words end against the seam from the other side.
+      if (width < 1600) expect(Math.abs(card.x + card.width / 2 - width * 0.75), `${width}: the card is centred in its pane`).toBeLessThanOrEqual(2);
+      else expect(card.x - width / 2, `${width}: the card stands against the seam`).toBeLessThanOrEqual(81);
       expect(Math.abs(card.y + card.height / 2 - height / 2), `${width}: the card is centred in the height`).toBeLessThanOrEqual(24);
     }
   });
@@ -482,5 +484,23 @@ test.describe("round four", () => {
     const empty = await page.getByText("If anyone does, it is written here first.").boundingBox();
     const note = await page.getByRole("heading", { name: "What is written here" }).boundingBox();
     expect((note?.y ?? 9999) - ((empty?.y ?? 0) + (empty?.height ?? 0))).toBeLessThan(80);
+  });
+});
+
+test.describe("round eight: credits (console-desktop 7)", () => {
+  test("a spent budget is said at the top of Credits, in the first screen (desktop 7 #35)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "budget-spent", "/credits");
+    const alert = page.getByTestId("budgets-spent");
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("Technologies");
+    expect(((await alert.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }).y).toBeLessThan(400);
+  });
+
+  test("the month's three figures stay together beside the balance at 2560 (desktop 6 #32)", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await open(page, "quiet", "/credits");
+    const row = (await page.getByRole("region", { name: "This month" }).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+    expect(row.width).toBeLessThanOrEqual(721);
   });
 });

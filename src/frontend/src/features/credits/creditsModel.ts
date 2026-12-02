@@ -1,4 +1,5 @@
 import { formatCredits, plural, roundShown, sumShown } from "@/lib/format";
+import { shownSpend } from "@/lib/spend";
 import type { BudgetLine, Credits } from "@/store/types";
 
 /**
@@ -95,17 +96,10 @@ export type BudgetRowLine = BudgetLine & { asApp?: boolean };
 export function reconcileSpent(lines: BudgetLine[]): BudgetLine[] {
   const levels = lines.filter((l) => l.level !== "employee");
   const parentOf = (scope: string) => scope.split("/").slice(0, -1).join("/");
-  const shown = new Map<BudgetLine, number>();
-  const show = (line: BudgetLine): number => {
-    const known = shown.get(line);
-    if (known !== undefined) return known;
-    const children = levels.filter((l) => l !== line && parentOf(l.scope) === line.scope);
-    const direct = line.spentCredits - children.reduce((n, c) => n + c.spentCredits, 0);
-    const total = children.length ? sumShown(Math.max(0, direct), ...children.map(show)) : roundShown(line.spentCredits);
-    shown.set(line, total);
-    return total;
-  };
-  return lines.map((l) => (l.level === "employee" ? l : { ...l, spentCredits: show(l) }));
+  const children = (line: BudgetLine) => levels.filter((l) => l !== line && parentOf(l.scope) === line.scope);
+  // The one rule home's figures use too (`lib/spend.ts`), so a level reads one figure on every screen.
+  const memo = new Map<BudgetLine, number>();
+  return lines.map((l) => (l.level === "employee" ? l : { ...l, spentCredits: shownSpend(l, children, (x) => x.spentCredits, memo) }));
 }
 
 export function foldLoneApps(lines: BudgetLine[]): BudgetRowLine[] {

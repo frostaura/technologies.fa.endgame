@@ -30,6 +30,11 @@ export interface Column {
   track?: string;
   /** Read out, but not drawn as a header (an action column). */
   hideHeader?: boolean;
+  /**
+   * In the card form, the cell stands under the row's title with no column name beside it — a time that needs no
+   * "When" repeated on every card (console-small 7 #31). The header row still names it.
+   */
+  bare?: boolean;
 }
 
 const TRACK: Record<ColumnKind, string> = tableTracks;
@@ -92,12 +97,12 @@ export function TableRow({ children, after, className, ...rest }: HTMLAttributes
 export function Cell({ col, primary = false, className, children }: { col: string; primary?: boolean; className?: string; children?: ReactNode }) {
   const column = useContext(Columns).find((c) => c.key === col);
   const kind = column?.kind ?? "text";
-  const labelled = !primary && kind !== "action" && !!column?.header;
+  const labelled = !primary && kind !== "action" && !!column?.header && !column.bare;
   const empty = children === null || children === undefined || children === false || children === "";
   return (
     // Tabular figures are for figures and dates: in words, Inter's tabular forms widen the hyphen ("top - up",
     // console-desktop 5 #28), so a cell of words sets its figures as words do.
-    <div data-kind={kind} data-primary={primary || undefined} className={cn("tbl-cell min-w-0 break-words hyphens-manual", (kind === "grow" || kind === "status") && "normal-nums", className)}>
+    <div data-kind={kind} data-primary={primary || undefined} data-bare={column?.bare || undefined} className={cn("tbl-cell min-w-0 break-words hyphens-manual", (kind === "grow" || kind === "status") && "normal-nums", className)}>
       {labelled && <span className="tbl-cell-label text-sm text-ink-muted">{column?.header}</span>}
       <div className="tbl-value min-w-0">
         {empty ? (

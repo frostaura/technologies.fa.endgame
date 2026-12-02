@@ -14,7 +14,15 @@
         },
         {
           "click": {
-            "selector": "[data-memory] span > button:nth-of-type(2)"
+            "selector": "[data-memory] [data-memory-actions]"
+          }
+        },
+        {
+          "wait": 300
+        },
+        {
+          "click": {
+            "selector": "[data-popover]:not([hidden]) [data-menu-danger]"
           }
         },
         {
@@ -66,7 +74,15 @@
             },
             {
               "click": {
-                "selector": "[data-memory] span > button:nth-of-type(2)"
+                "selector": "[data-memory] [data-memory-actions]"
+              }
+            },
+            {
+              "wait": 300
+            },
+            {
+              "click": {
+                "selector": "[data-popover]:not([hidden]) [data-menu-danger]"
               }
             },
             {

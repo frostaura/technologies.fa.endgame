@@ -76,6 +76,8 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
   // One set of figures for the month (real-stack review 6, #4): the tree's levels as shown add up, the top level is the
   // hero's total, and the hero's two parts add up to it.
   const budgets = reconcileSpent(credits.budgets);
+  // Every level at or past a cap of its own (employees' own caps too), in tree order.
+  const spent = budgets.filter((l) => l.capCredits !== null && l.capCredits > 0 && l.spentCredits >= l.capCredits);
   const month = monthShown(credits.month, budgets.find((l) => l.level !== "employee" && l.scope === credits.scope)?.spentCredits ?? null);
   return (
     <>
@@ -93,6 +95,21 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           }
         />
       )}
+      {spent.length > 0 && (
+        // A spent budget is said at the top, not only by a red bar on a row far down the tree (console-desktop 7 #35).
+        <Alert
+          state="paused-by-budget"
+          testId="budgets-spent"
+          title={spent.length === 1 ? `${spent[0]?.name} has spent its budget for the month` : `${plural(spent.length, "part")} of ${credits.budgets[0]?.name ?? "the organisation"} have spent their budgets for the month`}
+          action={
+            <Button size="sm" variant="quiet" onClick={() => document.querySelector(`[data-scope="${CSS.escape(spent[0]?.scope ?? "")}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+              {isAdmin ? (spent.length === 1 ? "Change its cap" : "See the caps") : "See the budgets"}
+            </Button>
+          }
+        >
+          {spent.map((l) => `${l.name}: ${formatNumber(l.spentCredits)} of ${formatNumber(l.capCredits ?? 0)}`).join(" · ")}. Work there does not start until the month turns{isAdmin ? " or its cap is raised" : ""}.
+        </Alert>
+      )}
       {branch && (
         <p role="note" className="max-w-prose text-ink-body">
           Your role is in {branch}, so this shows its spending and caps. The balance is the whole organisation&rsquo;s, which its work draws on.
@@ -105,8 +122,9 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           <Stat plain valueAs="h1" size="xl" tone={{ limit: "bad", "runs-out": "warn", room: "ink", never: "ink" }[balanceState(credits)] as "bad" | "warn" | "ink"} label={negative ? "Below zero" : "Credits left"} value={formatNumber(credits.balance)} />
           <span className="max-w-prose text-ink-body">{paceLine(credits)}</span>
         </div>
-        <StatRow cols={3} label="This month" className="max-sm:grid-cols-3 max-sm:gap-x-3">
-          {/* Three across a phone, every label one line so the three figures share one (console-small 4, real-stack 24). */}
+        <StatRow cols={3} label="This month" className="max-sm:grid-cols-3 max-sm:gap-x-3 sm:max-w-prose">
+          {/* Three across a phone, every label one line so the three figures share one (console-small 4, real-stack 24); at
+              a reading width beside the balance, never three figures 700 px apart at 2560 (console-desktop 6 #32). */}
           <Stat plain label={<Short phone="This month">Spent this month</Short>} value={formatNumber(month.spent)} caption={monthSoFar(credits.monthFrom) ?? undefined} />
           <Stat plain label={<Short phone="AI work">On AI work</Short>} value={formatNumber(month.ai)} />
           <Stat plain label={<Short phone="Hosting">On hosting</Short>} value={formatNumber(month.hosting)} />

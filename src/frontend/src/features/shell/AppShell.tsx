@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Ellipsis, MessageCircle } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
+import { Popover } from "@/components/ui/popover";
 import { useMinWidth, useViewport, useWideHeader } from "@/lib/useViewport";
 import { breakpoints, layout } from "@/lib/tokens";
 import { Link } from "@/components/Link";
@@ -16,7 +17,7 @@ import { useGetMeQuery } from "@/store/api";
 import { GodModeBand } from "./GodModeBand";
 import { NotificationsBell } from "./NotificationsBell";
 import { OrganisationSwitcher } from "@/features/account/OrganisationSwitcher";
-import { MoreSheet, PhoneHeader, PhoneNav } from "./PhoneShell";
+import { MorePages, PhoneHeader, PhoneNav } from "./PhoneShell";
 import { barless } from "./phoneModel";
 import { AccountMenu, CreditsPill, ModeToggle, SignOut, SystemLink } from "./shellControls";
 import { TalkInSheet } from "./talk";
@@ -120,6 +121,9 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
   const talkOpen = talkChosen ?? (arrivedForTalk && compact && talkLabel !== null);
   // A tablet's way to every page the bar does not name: the phone's More, opened from the header (console-small 6 #10).
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   const shell = useMemo(() => ({ compact, target: talkTarget, label: talkLabel, open: openTalk }), [compact, talkTarget, talkLabel, openTalk]);
 
   // A desktop docks the conversation at the window's right edge, full height under a header that stays put (ARCH-012).
@@ -227,12 +231,14 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
                 {org && <NotificationsBell organisation={org.slug} />}
                 {tablet && me && (
                   <button
+                    ref={menuTrigger}
                     type="button"
-                    onClick={() => setMenuOpen(true)}
+                    onClick={() => setMenuOpen((x) => !x)}
                     aria-label="Menu: every page"
                     title="Menu: every page"
-                    aria-haspopup="dialog"
+                    aria-haspopup="menu"
                     aria-expanded={menuOpen}
+                    aria-controls={menuId}
                     data-tablet-menu=""
                     className="flex size-11 shrink-0 items-center justify-center rounded-xs text-ink-muted hover:bg-ground hover:text-ink"
                   >
@@ -360,7 +366,11 @@ export function AppShell({ crumbs, scope, aside, talk, children }: { crumbs: Cru
             <div ref={setTalkTarget} data-talk-target="" className="flex h-full min-h-0 flex-col" />
           </Sheet>
         )}
-        {tablet && <MoreSheet open={menuOpen} onClose={() => setMenuOpen(false)} />}
+        {tablet && (
+          <Popover id={menuId} anchor={menuTrigger} open={menuOpen} onClose={closeMenu} aria-label="Menu: every page" className="w-80 p-3">
+            <MorePages onClose={closeMenu} />
+          </Popover>
+        )}
         {phone && <PhoneNav creditsScope={creditsScope ?? null} talkLabel={talkLabel} talkOpen={talkOpen} onTalk={openTalk} />}
       </div>
     </ShellTalkContext.Provider>
@@ -440,7 +450,9 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
   const firstShownOnPhone = Math.max(0, crumbs.length - 2);
   return (
     <nav aria-label="Where you are" className="min-w-0 flex-1">
-      <ol className="flex min-w-0 items-center gap-2 text-ink-muted">
+      {/* ONE height whatever the trail holds (console-desktop 7 #3, real-stack 7 #38: choosing a division put a 44 px button
+          in it and the sticky header grew 24 px). A step's thumb-sized target on touch overhangs the row, never grows it. */}
+      <ol data-trail="" className="flex h-5 min-w-0 items-center gap-2 text-ink-muted">
         {crumbs.map((crumb, i) => {
           const last = i === crumbs.length - 1;
           const middle = i > 0 && !last;
@@ -466,7 +478,7 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
             >
               {i > 0 && <span aria-hidden className={cn("shrink-0 text-ink-muted", i === firstShownOnPhone && "hidden sm:inline")}>/</span>}
               {crumb.onSelect && !last ? (
-                <button type="button" onClick={crumb.onSelect} className="min-h-touch min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover">
+                <button type="button" onClick={crumb.onSelect} className="min-w-0 truncate rounded-xs text-primary-link hover:text-primary-hover touch:min-h-touch touch:leading-touch">
                   {label}
                 </button>
               ) : crumb.href && !last ? (

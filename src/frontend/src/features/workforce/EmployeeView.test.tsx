@@ -50,6 +50,7 @@ describe("EmployeeView", () => {
     expect(await screen.findByRole("heading", { name: "Ada" })).toBeTruthy();
     const record = screen.getByRole("region", { name: "Track record" });
     expect(record.textContent).toContain("19 of 22");
+    expect(record.textContent).toContain("Checked work accepted");
     expect(record.textContent).toContain("3 pieces sent back");
     expect(record.textContent).toContain("Usually 18% under the estimate");
     // The figure says how far; its caption stays short enough never to be cut.
@@ -83,7 +84,8 @@ describe("EmployeeView", () => {
     const record = await screen.findByRole("region", { name: "Track record" });
     expect(record.textContent).toContain("3 of 3");
     expect(record.textContent).toContain("4 judgements of others’ work");
-    expect(record.textContent).toContain("Usually 84% under the estimate");
+    // One scored piece is said as that piece, never as what usually happens (real-stack 7 #10).
+    expect(record.textContent).toContain("Only 1 piece scored: 84% under its estimate");
     expect(record.textContent).not.toContain("Within 0%");
     expect(await screen.findByRole("link", { name: "Check: Members book a court." })).toBeTruthy();
     expect(screen.queryByText(/has not taken on any tasks/)).toBeNull();
@@ -238,11 +240,14 @@ describe("EmployeeView", () => {
     });
     renderWithStore(<EmployeeView employeeId="e1" />);
     const entries = await screen.findByRole("list", { name: "Memory entries" });
-    fireEvent.click(within(entries).getAllByRole("button", { name: "Correct" })[0] as HTMLElement);
+    // Each entry's actions sit behind its one quiet "…" (console-desktop 7 #15).
+    fireEvent.click(within(entries).getAllByRole("button", { name: "What to do with this memory" })[0] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Correct" }));
     fireEvent.change(screen.getByLabelText("What Ada should remember"), { target: { value: "Proof of payment first." } });
     fireEvent.click(screen.getByRole("button", { name: "Save the correction" }));
     expect(await screen.findByText("Proof of payment first.")).toBeTruthy();
-    fireEvent.click(within(screen.getByRole("list", { name: "Memory entries" })).getAllByRole("button", { name: "Remove" })[1] as HTMLElement);
+    fireEvent.click(within(screen.getByRole("list", { name: "Memory entries" })).getAllByRole("button", { name: "What to do with this memory" })[1] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     fireEvent.change(screen.getByLabelText(/Why should Ada forget this/), { target: { value: "Out of date" } });
     fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
     await waitFor(() => expect(screen.queryByText("Three contractors, not six")).toBeNull());

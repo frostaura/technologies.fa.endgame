@@ -89,6 +89,24 @@ describe("a memory that reads like a person wrote it (real-stack review 5, #1)",
   });
 });
 
+describe("a memory's bodyless repeats (real-stack 7 #22)", () => {
+  it("counts a heading with no words on the entry of the same heading, and keeps the one that has words", () => {
+    const at = "frostaura/community";
+    const e = (id: string, kind: string, title: string, body: string) => ({ id, kind, scope: at, title, body });
+    const folded = foldRepeats([e("1", "lesson", "Seed the books first", ""), e("2", "fact", "Seed the books first", "Seed three books before the check runs."), e("3", "lesson", "Seed the books first", ""), e("4", "lesson", "Something else entirely", "")]);
+    expect(folded.map((x) => [x.id, x.times])).toEqual([["2", 3], ["4", 1]]);
+  });
+
+  it("keeps two different entries that share a heading but both have words", () => {
+    const at = "frostaura/community";
+    const folded = foldRepeats([
+      { id: "a", kind: "fact", scope: at, title: "Opening hours", body: "The club opens at seven on weekdays." },
+      { id: "b", kind: "fact", scope: at, title: "Opening hours", body: "On Sundays the bar shuts at four and the courts at six." },
+    ]);
+    expect(folded.map((x) => x.id)).toEqual(["a", "b"]);
+  });
+});
+
 describe("a memory's one plain line (real-stack review 6, #10)", () => {
   // Theo's four entries as the real stack served them; the same inputs as MemoryDistilTests' gist theory.
   const cases: [string, string, string][] = [

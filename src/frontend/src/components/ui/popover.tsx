@@ -116,6 +116,32 @@ function ceilingFor(trigger: HTMLElement): number {
 }
 
 /**
+ * The right edge of the navigation rail of a phone on its side, when the trigger is not in it: a panel opened from the
+ * page never covers the rail (console-small 7 #1, the employee's "More" opened over Alerts and Credits at 844×390).
+ * 0 where there is no rail (a bottom bar, a desktop).
+ */
+function floorFor(trigger: HTMLElement): number {
+  const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+  if (!nav || nav.contains(trigger)) return 0;
+  const box = nav.getBoundingClientRect();
+  // A rail stands at the left edge, taller than it is wide; a bottom bar is neither.
+  return box.width > 0 && box.height > box.width && box.left <= 1 ? Math.max(0, box.right) : 0;
+}
+
+/**
+ * Where a panel's left edge goes: lined up with its trigger's edge (`align`), and when that edge would put it past the
+ * floor at the left (the window's margin, or the rail) it lines up with the trigger's other edge instead, so it still
+ * hangs from its trigger; only when neither fits is it held between the floor and the window's right margin.
+ */
+function horizontal(r: { left: number; right: number }, width: number, align: "start" | "end", floor: number, ceiling: number): number {
+  const fits = (x: number) => x >= floor && x + width <= ceiling;
+  const preferred = align === "end" ? r.right - width : r.left;
+  const other = align === "end" ? r.left : r.right - width;
+  const x = fits(preferred) ? preferred : fits(other) ? other : Math.min(Math.max(floor, preferred), Math.max(floor, ceiling - width));
+  return Math.round(x);
+}
+
+/**
  * Where the panel goes: below its trigger, or above it when there is not room for it below and there is more above; its
  * edge lined up with the trigger's, kept 8 px inside the window and under the sticky header; never taller than the room
  * it has.
@@ -133,13 +159,21 @@ function place(trigger: HTMLElement | null, el: HTMLElement | null, align: "star
   const below = vh - r.bottom - gap - margin;
   const above = r.top - gap - ceiling;
   const width = el.offsetWidth;
-  const left = Math.round(Math.min(Math.max(margin, align === "end" ? r.right - width : r.left), Math.max(margin, vw - width - margin)));
+  const left = horizontal(r, width, align, floorFor(trigger) + margin, vw - margin);
   // Room on neither side (a phone on its side: 390 px tall, the trigger mid-screen): the panel may run the window's whole
   // height under the header, lifted as far as it must to show all it holds, so no item — "Let go" least of all — is ever
   // left under a clipped edge (console-small 6 #9). Only a panel taller than the whole window scrolls.
   if (natural > below && natural > above) {
     const full = vh - ceiling - margin;
     const top = Math.max(ceiling, Math.min(r.bottom + gap, vh - margin - Math.min(natural, full)));
+    // Lifted, it would cover its own trigger: where there is room beside the trigger it hangs there instead, its top level
+    // with the trigger's as far as the window allows, so the control that opened it stays in sight (console-small 7 #1).
+    const floor = floorFor(trigger) + margin;
+    const beside = r.right + gap + width <= vw - margin ? r.right + gap : r.left - gap - width >= floor ? r.left - gap - width : null;
+    if (top < r.bottom && beside !== null) {
+      const level = Math.max(ceiling, Math.min(r.top, vh - margin - Math.min(natural, full)));
+      return { side: "below", style: { left: Math.round(beside), top: Math.round(level), maxHeight: Math.round(full) } };
+    }
     // Its cap set here, over the menu's own (half the screen's height), which is what cut it at 124 px.
     return { side: "below", style: { left, top: Math.round(top), maxHeight: Math.round(full) } };
   }

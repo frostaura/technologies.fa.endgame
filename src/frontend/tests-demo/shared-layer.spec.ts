@@ -330,3 +330,187 @@ test.describe("round six: every step of the trail keeps its words", () => {
     });
   }
 });
+
+/** The relative luminance of a CSS colour ("rgb(…)" / "rgba(…)"); a transparent colour counts as the white it sits on. */
+function luminance(css: string): number {
+  const [r, g, b, a] = (css.match(/[\d.]+/g) ?? []).map(Number);
+  if (a === 0) return 1;
+  const lin = (c = 0) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+const look = (l: Locator) =>
+  l.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { fill: s.backgroundColor, text: s.color, edge: s.borderTopColor, disabled: (el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true" };
+  });
+
+test.describe("round eight: the shared layer, measured (console-desktop 7, console-small 7, real-stack 7)", () => {
+  test("a disabled button is clearly lighter than an enabled secondary, and a primary turns solid accent at once (desktop 7 #34)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "quiet", "/start");
+    const main = page.getByRole("main");
+    const research = main.getByRole("button", { name: "Research this idea" });
+    const off = await look(research);
+    expect(off.disabled).toBe(true);
+    // A secondary on the same page, enabled: a constraint chip is a pressable toggle, so take a real secondary from Manage.
+    await open(page, "manage-tree", "/tree?scope=northwind");
+    const secondary = await look(page.getByRole("main").getByRole("button", { name: "Add a division" }));
+    expect(secondary.disabled).toBe(false);
+    // No fill; words and edge clearly lighter than the enabled secondary's.
+    expect(luminance(off.fill)).toBe(1);
+    expect(luminance(off.text) - luminance(secondary.text)).toBeGreaterThan(0.15);
+    expect(luminance(off.edge)).toBeGreaterThan(luminance(secondary.edge) + 0.2);
+    // Manage's disabled "Save the name" against its enabled neighbours: the same rule on another page.
+    const save = await look(page.getByRole("main").getByRole("button", { name: "Save the name" }));
+    expect(save.disabled).toBe(true);
+    expect(luminance(save.text)).toBeCloseTo(luminance(off.text), 2);
+    // Filled in, the primary is the solid accent within a frame or two — never a pale accent that reads as disabled.
+    await open(page, "quiet", "/start");
+    await page.getByLabel("The idea").fill("A board in the café that shows the day's tide times");
+    await expect.poll(async () => (await look(page.getByRole("main").getByRole("button", { name: "Research this idea" }))).disabled, { timeout: 5000 }).toBe(false);
+    await page.waitForTimeout(200);
+    const on = await look(page.getByRole("main").getByRole("button", { name: "Research this idea" }));
+    expect(on.fill).toBe("rgb(47, 91, 255)");
+  });
+
+  test("the sticky header is one height whether or not a level is chosen (desktop 7 #3, real 7 #38)", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await open(page, "quiet", "/");
+    const header = () => page.locator("header").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    const before = await header();
+    await page.locator("[data-division-header] button").first().click();
+    await expect(page.getByRole("navigation", { name: "Where you are" }).getByRole("button")).toHaveCount(1);
+    expect(await header()).toBe(before);
+    const trail = await page.locator("[data-trail]").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    expect(trail).toBe(20);
+  });
+
+  test("at 768 the header's Menu opens as a popover beside the account menu, not a phone's sheet (small 7 #2)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true });
+    const page = await context.newPage();
+    await open(page, "quiet", "/");
+    const trigger = page.getByRole("button", { name: "Menu: every page" });
+    await trigger.click();
+    const menu = page.locator("[data-popover]:not([hidden])");
+    await expect(menu.getByRole("navigation", { name: "Pages" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "More" })).toHaveCount(0);
+    const [t, m] = (await Promise.all([trigger.boundingBox(), menu.boundingBox()])).map((b) => b ?? { x: 0, y: 0, width: 0, height: 0 }) as [{ x: number; y: number; width: number; height: number }, { x: number; y: number; width: number; height: number }];
+    expect(m.width).toBeLessThan(400);
+    expect(m.y).toBeGreaterThanOrEqual(t.y + t.height);
+    expect(Math.abs(m.x + m.width - (t.x + t.width))).toBeLessThanOrEqual(40);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await context.close();
+  });
+
+  test("on a phone on its side a menu hangs from its trigger and never covers the rail (small 7 #1)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "s4-employee-record");
+    const trigger = page.getByRole("main").getByRole("button", { name: "More" });
+    await trigger.click();
+    const menu = page.locator("[data-popover]:not([hidden])");
+    await expect(menu).toBeVisible();
+    const rail = (await page.locator("[data-bottom-nav]").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+    const [t, m] = (await Promise.all([trigger.boundingBox(), menu.boundingBox()])).map((b) => b ?? { x: 0, y: 0, width: 0, height: 0 }) as [{ x: number; y: number; width: number; height: number }, { x: number; y: number; width: number; height: number }];
+    expect(m.x).toBeGreaterThanOrEqual(rail.x + rail.width);
+    // Beside or under its trigger, and never over it: the control that opened it stays in sight.
+    const overlaps = m.x < t.x + t.width && t.x < m.x + m.width && m.y < t.y + t.height && t.y < m.y + m.height;
+    expect(overlaps).toBe(false);
+    await context.close();
+  });
+
+  for (const width of [320, 375]) {
+    test(`at ${width} no figure tile's label is cut or set smaller than its neighbours' (small 7 #29)`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height: 760 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      for (const [scenario, persona, route] of [
+        ["operator-no-organisation", "operator", undefined],
+        ["quiet", "owner", "/account"],
+        ["quiet", "owner", "/credits"],
+        ["employee-memory", "owner", undefined],
+      ] as const) {
+        await open(page, scenario, route, persona);
+        const rows = await page.locator("main [data-stat-row]").evaluateAll((els) =>
+          els.map((row) => {
+            const labels = [...row.querySelectorAll<HTMLElement>("[data-stat-label]")].filter((l) => l.closest("[data-stat-row]") === row && l.offsetParent);
+            const lines = new Map<number, HTMLElement[]>();
+            for (const l of labels) {
+              const top = Math.round(l.getBoundingClientRect().top);
+              const key = [...lines.keys()].find((k) => Math.abs(k - top) <= 2) ?? top;
+              lines.set(key, [...(lines.get(key) ?? []), l]);
+            }
+            return {
+              cut: labels.filter((l) => l.scrollWidth > l.clientWidth + 0.5).map((l) => l.textContent),
+              uneven: [...lines.values()].filter((line) => new Set(line.map((l) => getComputedStyle(l).fontSize)).size > 1).map((line) => line.map((l) => `${l.textContent} ${getComputedStyle(l).fontSize}`)),
+            };
+          }),
+        );
+        for (const r of rows) {
+          expect(r.cut, `${scenario} ${route ?? ""}: a label is cut`).toEqual([]);
+          expect(r.uneven, `${scenario} ${route ?? ""}: labels side by side at two sizes`).toEqual([]);
+        }
+      }
+      await context.close();
+    });
+  }
+
+  test("God mode's figures at 320 stand as rows, label left and figure right (small 7 #29)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "operator-no-organisation", undefined, "operator");
+    const row = page.getByRole("region", { name: "Every organisation at a glance" });
+    await expect(row).toHaveAttribute("data-layout", "rows");
+    const tiles = await row.locator("> *").evaluateAll((els) =>
+      els.map((t) => {
+        const label = (t.querySelector("[data-stat-label]") as HTMLElement).getBoundingClientRect();
+        const value = (t.querySelector("[data-stat-value]") as HTMLElement).getBoundingClientRect();
+        return { valueRight: value.left > label.right, sameLine: Math.abs(value.top + value.height / 2 - (label.top + label.height / 2)) < 12 };
+      }),
+    );
+    for (const t of tiles) expect(t).toEqual({ valueRight: true, sameLine: true });
+    // Wide again, the same row is tiles side by side.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(row).not.toHaveAttribute("data-layout", "rows");
+    await context.close();
+  });
+
+  test("every control on my pages is a thumb's size on a phone (small 7 #4, real 7 #42)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    const pages: [string, string | undefined, string][] = [
+      ["quiet", "/secrets?scope=northwind", "owner"],
+      ["s4-hiring", undefined, "owner"],
+      ["s4-employee-record", undefined, "owner"],
+      ["s4-employee-long-record", undefined, "owner"],
+      ["quiet", "/people?scope=northwind", "owner"],
+      ["quiet", "/credits", "owner"],
+      ["operator-no-organisation", undefined, "operator"],
+      ["quiet", "/account", "owner"],
+      ["quiet", "/autonomy?scope=northwind", "owner"],
+      ["s4-operator-log", undefined, "owner"],
+    ];
+    for (const [scenario, route, persona] of pages) {
+      await open(page, scenario, route, persona);
+      const small = await page.locator("main").evaluate((main) => {
+        const out: string[] = [];
+        for (const el of main.querySelectorAll<HTMLElement>("a[href], button, select, input:not([type=hidden]), [role=button]")) {
+          if (el.hasAttribute("data-in-text") || el.closest("[hidden], [aria-hidden=true]")) continue;
+          let r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          // A stretched link (its ::after covers the row it titles) is as tall as that row.
+          const after = getComputedStyle(el, "::after");
+          if (after.position === "absolute" && after.content !== "none" && after.top === "0px" && el.offsetParent) r = (el.offsetParent as HTMLElement).getBoundingClientRect();
+          if (r.height < 43.5) out.push(`${el.tagName} ${Math.round(r.width)}×${Math.round(r.height)} ${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}`);
+        }
+        return out;
+      });
+      expect(small, `${scenario} ${route ?? ""}`).toEqual([]);
+    }
+    await context.close();
+  });
+});

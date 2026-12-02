@@ -207,7 +207,9 @@ describe("one button (ARCH-011)", () => {
     // no fill, a faint outline and muted words, for every variant alike — never a fill, never a faded colour.
     expect(button).toContain("disabled:bg-transparent");
     expect(button).toContain("disabled:border-border-strong");
-    expect(button).toContain("disabled:text-ink-muted");
+    expect(button).toContain("disabled:text-ink-disabled");
+    expect(button).toContain("aria-disabled:text-ink-disabled");
+    expect(button).not.toMatch(/disabled:text-ink(?:-muted|-body)?\b(?!-)/);
     expect(button).not.toMatch(/disabled:bg-(?!transparent)/);
     expect(button).not.toContain("disabled:border-transparent");
     expect(button).not.toMatch(/disabled:opacity/);
