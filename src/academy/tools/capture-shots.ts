@@ -4,8 +4,8 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { serve } from "./serve.ts";
 import { CROP, cropFor, cutLines, printedPoints, repeatOf, ringBands, type Box, type Line, type Scene } from "./print-crop.ts";
-import { encodePng, quantize } from "./palette.ts";
-import { PRINT_SHOT, printMmPerPx } from "../src/theme/tokens.ts";
+import { PRINT_DPI, encodePng, quantize, shrink } from "./palette.ts";
+import { PRINT_SHOT, printMmPerPx, printedWidthMm } from "../src/theme/tokens.ts";
 import type { DemoStep, ScriptStep, StepScript } from "../src/content/scripts.ts";
 
 /**
@@ -23,8 +23,8 @@ import type { DemoStep, ScriptStep, StepScript } from "../src/content/scripts.ts
  * written again.
  *
  * The print copy is the one element the step rings, pictured alone with even padding
- * (`tools/print-crop.ts`), at the capture's full 2× — about 250 dpi on paper, never under 200 — as a
- * palette PNG (`tools/palette.ts`) that `tools/pdf-pack.ts` keeps a palette inside the PDF. Print
+ * (`tools/print-crop.ts`), captured at 2× and kept at `PRINT_DPI` (202) at the size it prints — over
+ * the 200 the print check asks for — as a palette PNG (`tools/palette.ts`) that `tools/pdf-pack.ts` keeps a palette inside the PDF. Print
  * copies are named by their bytes, so the same picture in two steps or two flows is one file, which
  * the print version prints once (`src/pages/PrintPage.tsx`). A print copy all but identical to an
  * earlier step's is that picture.
@@ -51,7 +51,7 @@ const NOW = new Date("2026-11-25T10:00:00Z");
  * The print copies' shape: the crop rules, how the screen is read, the print scale and the encoding. When any of them
  * changes, every print copy is captured again rather than reused.
  */
-const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), readFileSync(path.join(import.meta.dirname, "palette.ts"), "utf8"), JSON.stringify(PRINT_SHOT), String(pixelsOf), PAPER_HIDES, String(readScene), String(textLines), String(isolate), String(unisolate), String(paintedBounds), String(paperShot)].join("\n"))).slice(0, 12);
+const printFormat = () => sha(Buffer.from([readFileSync(path.join(import.meta.dirname, "print-crop.ts"), "utf8"), readFileSync(path.join(import.meta.dirname, "palette.ts"), "utf8"), JSON.stringify(PRINT_SHOT), String(pixelsOf), String(PRINT_DPI), String(printedWidthMm), PAPER_HIDES, String(readScene), String(textLines), String(isolate), String(unisolate), String(paintedBounds), String(paperShot)].join("\n"))).slice(0, 12);
 /**
  * What a print copy never shows: the caption bubble, the soft cursor and the ring's number — on
  * paper the step's own words sit beside it; whatever `isolate` set aside; and the ground of what
@@ -605,7 +605,11 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
       const before = earlier[key];
       let print: PrintCopy | undefined = known && before && existsSync(path.join(out, before.file)) ? before : undefined;
       let paper: Buffer | undefined;
-      if (!print) {
+      // Where a branch of "What else can happen" ends is printed as its words alone: it plays live in the
+      // online academy, and the 15 MB the PDF may weigh goes to the steps' own pictures, every one sharp
+      // (round seven, academy 34: 200 pictures fewer is what lets 674 print at 200 dpi or more).
+      const branch = /\/v\d+$/.test(key);
+      if (!print && !branch) {
         const scene = await readScene(page);
         const crop = cropFor(scene);
         if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.json`), JSON.stringify({ scene, crop }));
@@ -638,7 +642,12 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
             }
           }
           if (!print) {
-            const { width, height, rgba } = await pixelsOf(encoder, paper);
+            const cap = await pixelsOf(encoder, paper);
+            // As sharp as it prints at PRINT_DPI, never sharper (the capture's 2× is about 250 dpi at the most a picture prints).
+            const want = Math.ceil((printedWidthMm(crop.box.width, crop.box.height, crop.font) / 25.4) * PRINT_DPI);
+            const width = Math.min(cap.width, want);
+            const height = width === cap.width ? cap.height : Math.max(1, Math.round((cap.height * width) / cap.width));
+            const rgba = width === cap.width ? cap.rgba : shrink(cap.rgba, cap.width, cap.height, width, height);
             const png = encodePng(quantize(rgba, width, height));
             const name = `print/${sha(png).slice(0, 16)}.png`;
             mkdirSync(path.join(out, "print"), { recursive: true });
@@ -736,7 +745,7 @@ async function main() {
   const smallest = sizes.length ? Math.min(...sizes) : 0;
   const under = sizes.filter((pt) => pt < 7).length;
   // How sharp each prints, at its print size (src/pages/PrintPage.tsx), and how many cut a line of words.
-  const dpis = Object.values(index.print ?? {}).map((p) => p.pixels / ((p.width * printMmPerPx(p.width, p.font)) / 25.4));
+  const dpis = Object.values(index.print ?? {}).map((p) => p.pixels / (printedWidthMm(p.width, p.height, p.font) / 25.4));
   const cut = Object.values(index.print ?? {}).filter((p) => p.cuts).length;
   process.stdout.write(
     `Captured ${Object.keys(index.shots).length} steps from ${list.length} plays in ${Math.round((Date.now() - started) / 1000)} s: ${files} images, ${mb(bytes)} MB (${files ? Math.round(bytes / files / 1024) : 0} KB each on average), and ${paper.files} print copies, ${mb(paper.bytes)} MB (smallest text ${smallest.toFixed(1)} pt, ${under} under 7 pt; at least ${dpis.length ? Math.round(Math.min(...dpis)) : 0} dpi; ${cut} cutting a line), in ${path.relative(process.cwd(), out)}/\n`,

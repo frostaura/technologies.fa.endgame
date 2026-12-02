@@ -20,8 +20,47 @@ export interface Indexed {
   palette: Uint8Array;
 }
 
-/** The most colours a print copy keeps. 32 holds a console's greys and its accent with no visible shift (16 turned muted grey text blue). */
-export const COLOURS = 32;
+/**
+ * The most colours a print copy keeps. 24 holds a console's greys and its accent with no visible
+ * shift (16 turned muted grey text blue); 32 cost the PDF a fifth more for no difference on paper.
+ */
+export const COLOURS = 24;
+
+/**
+ * Pixels to the inch a print copy keeps at the size it prints: over the 200 the print check asks for,
+ * so a picture never sits on the line. A capture sharper than this on paper (a wide crop set to the
+ * column, a tall one held under its height cap) is brought down to it — area-averaged, which keeps
+ * text edges clean where a sharper filter rings — and the bytes go to pictures that need them.
+ */
+export const PRINT_DPI = 202;
+
+/** Area-averaged resampling of RGBA pixels to `nw` × `nh` (smaller): each new pixel the mean of what it covers. */
+export function shrink(rgba: Uint8Array, w: number, h: number, nw: number, nh: number): Uint8Array {
+  const out = new Uint8Array(nw * nh * 4);
+  const sx = w / nw;
+  const sy = h / nh;
+  const acc = new Float64Array(nw * 4);
+  for (let y = 0; y < nh; y++) {
+    acc.fill(0);
+    const y0 = y * sy;
+    const y1 = y0 + sy;
+    for (let yy = Math.floor(y0); yy < Math.min(h, Math.ceil(y1)); yy++) {
+      const wy = Math.min(y1, yy + 1) - Math.max(y0, yy);
+      for (let x = 0; x < nw; x++) {
+        const x0 = x * sx;
+        const x1 = x0 + sx;
+        for (let xx = Math.floor(x0); xx < Math.min(w, Math.ceil(x1)); xx++) {
+          const wgt = wy * (Math.min(x1, xx + 1) - Math.max(x0, xx));
+          const i = (yy * w + xx) * 4;
+          for (let c = 0; c < 4; c++) acc[x * 4 + c] = (acc[x * 4 + c] ?? 0) + (rgba[i + c] ?? 0) * wgt;
+        }
+      }
+    }
+    const area = sx * sy;
+    for (let i = 0; i < nw * 4; i++) out[y * nw * 4 + i] = Math.round((acc[i] ?? 0) / area);
+  }
+  return out;
+}
 
 interface Bucket {
   colours: number[];
