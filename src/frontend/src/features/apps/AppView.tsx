@@ -825,7 +825,8 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
         </p>
       )}
       <div className={cn(CARD, RISE)}>
-      <fieldset className="flex flex-col gap-2.5">
+      {/* Locked for this role, the group names why (its note at the foot): a disabled choice says why (the controls sweep). */}
+      <fieldset className="flex flex-col gap-2.5" aria-describedby={canRun ? undefined : `${runName}-why`}>
         <legend className={cn(SECTION, "mb-2.5 flex items-center gap-2")}>
           <Icon name={shown.running === "always-on" ? "always-on" : "asleep"} tinted />
           Running
@@ -841,12 +842,16 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
           {measurementLine(cost)} {cost.prices}
         </p>
         {shown.running === "sleep" && <IdleMinutes app={app} canChange={canRun} />}
-        {!canRun && <p className="text-sm text-ink-muted">A Builder or above changes how it runs.</p>}
+        {!canRun && (
+          <p id={`${runName}-why`} className="text-sm text-ink-muted">
+            A Builder or above changes how it runs.
+          </p>
+        )}
       </fieldset>
       </div>
 
       <div className={cn(CARD, RISE, stagger(1))}>
-      <fieldset className="flex flex-col gap-2.5">
+      <fieldset className="flex flex-col gap-2.5" aria-describedby={canChooseWho ? undefined : `${whoName}-why`}>
         <legend className={cn(SECTION, "mb-2.5 flex items-center gap-2")}>
           <Icon name={shown.access === "public" ? "public" : "private"} tinted />
           Who can open it
@@ -868,7 +873,11 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
               : `${app.name} is private to your organisation. Set it to Shared to invite people by e-mail.`}
           </p>
         )}
-        {!canChooseWho && <p className="text-sm text-ink-muted">An Admin or the Owner chooses who can open it.</p>}
+        {!canChooseWho && (
+          <p id={`${whoName}-why`} className="text-sm text-ink-muted">
+            An Admin or the Owner chooses who can open it.
+          </p>
+        )}
         {confirmPublic && <ConfirmPublic appName={app.name} onConfirm={() => { setConfirmPublic(false); void save({ access: "public" }); }} onCancel={() => setConfirmPublic(false)} />}
       </fieldset>
       </div>

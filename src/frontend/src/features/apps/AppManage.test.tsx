@@ -103,6 +103,9 @@ describe("the app page by role", () => {
     expect(await screen.findByText("A Builder or above changes how it runs.")).toBeTruthy();
     expect(screen.getByText("An Admin or the Owner chooses who can open it.")).toBeTruthy();
     for (const radio of screen.getAllByRole("radio")) expect((radio as HTMLInputElement).disabled).toBe(true);
+    // Each locked group names why, from the note at its foot (the controls sweep).
+    expect(screen.getByRole("group", { name: /Running/ }).getAttribute("aria-describedby")).toBe(screen.getByText("A Builder or above changes how it runs.").id);
+    expect(screen.getByRole("group", { name: /Who can open it/ }).getAttribute("aria-describedby")).toBe(screen.getByText("An Admin or the Owner chooses who can open it.").id);
     expect(screen.getByText("An Admin or the Owner sees which secrets it is given, and adds or changes them.")).toBeTruthy();
     expect(screen.getByText("Ledger web is shared with 2 people.")).toBeTruthy();
     expect(screen.getByText("It sleeps after 15 idle minutes. A Builder or above changes it.")).toBeTruthy();
