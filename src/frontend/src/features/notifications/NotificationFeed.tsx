@@ -145,7 +145,9 @@ function Row({ organisation, item, onNavigate, recovered = false, compact = fals
   // Every row has one shape (real-stack 16), each part drawn once and placed by the row's grid: narrow, the title with
   // the time at the end of its first line, its line under it, then the tags with "Mark read" at the end of their line;
   // where the page is wide, the tags, the time and "Mark read" sit on the title's line right after its words, which are held
-  // at a reading measure (`measure-end`), so a wide row never strands its time a screen from its words, however wide the
+  // at a reading measure (`measure-end`); where the page column is wider still (`page-split`) they sit at the row's right edge
+  // and the title takes the width, so a 2,560 row never ends 780 px short of its card (desktop 7). The tag group spans the
+  // title's and the line's rows, so a one-line title gets the same gap before its line as a two-line one (desktop 10). Narrow, a wide row never strands its time a screen from its words, however wide the
   // page column runs, or puts "Mark read" on a line by itself (real-stack 21). The bell's
   // narrow popover puts the time on the tag line.
   const time = compact ? timeAgo(item.createdAt) : noticeTime(item.createdAt);
@@ -165,7 +167,7 @@ function Row({ organisation, item, onNavigate, recovered = false, compact = fals
       {/* One grid of two columns, every part placed: the title and its time on the first row; the line and the technical
           line under it; the tags and "Mark read" last. Where the page is wide, the tags, the time and "Mark read" are one
           group at the end of the title's row. */}
-      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3 page-wide:grid-cols-measure-end">
+      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3 page-wide:grid-cols-measure-end page-split:grid-cols-grow-end">
         <Link
           href={notificationHref(item)}
           onClick={() => {
@@ -184,7 +186,7 @@ function Row({ organisation, item, onNavigate, recovered = false, compact = fals
             {lines.technical && <code className="break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
           </span>
         )}
-        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3"}>
+        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-span-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3"}>
           <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:w-64 page-wide:shrink-0 page-wide:flex-nowrap page-wide:self-start")}>
             {/* What kind of notice it is, in one tone on every row (desktop 45); an urgent one still open says so in a tag of its own. */}
             <Badge tone={refused ? "bad" : "neutral"}>{lines.kind}</Badge>

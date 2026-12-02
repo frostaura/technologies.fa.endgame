@@ -392,7 +392,7 @@ for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 13
     await expect(band.getByText("Spent this month")).toBeVisible();
     // "New idea" is the card's header row's, at its right: above the figures, never a row of its own or adrift (desktop 1).
     const button = await page.locator("[data-new-idea]").boundingBox();
-    const card = await page.getByRole("region", { name: "Organisation" }).boundingBox();
+    const card = await page.getByRole("region", { name: "Organisation", exact: true }).boundingBox();
     const name = await page.getByRole("heading", { level: 1 }).boundingBox();
     expect(button && name && button.y < name.y + name.height, "New idea is not on the name's row").toBe(true);
     expect(button && card && card.x + card.width - (button.x + button.width), "New idea is not at the card's right").toBeLessThan(48);
@@ -460,6 +460,24 @@ test("at 1920 a notice's title runs its row's width, not a reading measure cut w
   await open(page, "default", "/notifications");
   const title = page.locator("li[data-notification]").filter({ hasText: "Allergen labels" }).getByRole("link").first();
   await expect(title).toHaveText(/use-by\.$/);
+});
+
+test("at 2560 a notice's time and action end at its card's edge, and every title has one gap before its line (desktop 7, 10)", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await open(page, "default", "/notifications");
+  const rows = page.locator("main li[data-notification]");
+  const r = await rows.evaluateAll((els) =>
+    els.map((li) => {
+      const card = li.getBoundingClientRect();
+      const times = [...li.querySelectorAll("time")].filter((t) => (t as HTMLElement).offsetParent);
+      const title = li.querySelector("a")?.getBoundingClientRect();
+      const line = li.querySelector("p")?.getBoundingClientRect();
+      return { gap: card.right - Math.max(...times.map((t) => t.getBoundingClientRect().right)), titleToLine: title && line ? Math.round(line.top - title.bottom) : null };
+    }),
+  );
+  for (const x of r) expect(x.gap, "the row's time stops short of its card").toBeLessThan(160);
+  const gaps = new Set(r.map((x) => x.titleToLine).filter((g): g is number => g !== null));
+  expect(Math.max(...gaps) - Math.min(...gaps), "titles sit at different distances from their lines").toBeLessThanOrEqual(2);
 });
 
 test("at 320 a notice's time is on its tags' line, so its title keeps the width (console-small 36)", async ({ page }) => {
