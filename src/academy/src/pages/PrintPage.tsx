@@ -50,6 +50,15 @@ function Shot({ pic, alt, step }: { pic: Paper; alt: string; step: string }) {
   );
 }
 
+/**
+ * A step's words that run long enough to leave a hole if moved whole: about fifteen lines, a third of a page. A
+ * list, a table, or a paragraph past this length may continue on the next page (three lines at least on each side),
+ * rather than move on whole and leave the page before it half empty — RUN-01's fourth step, one 3,000-character
+ * paragraph, left a page 45% full (round nine's gate run).
+ */
+export const LONG_WORDS = 1500;
+const runsLong = (st: { text: string; children: unknown[] }) => st.children.length > 0 || st.text.length > LONG_WORDS;
+
 const json = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
 
 /**
@@ -216,14 +225,15 @@ export function PrintPage({ operator }: { operator: boolean }) {
                   {media}
                 </div>
               ) : null;
+              const long = runsLong(st);
               return {
                 item: (
                   <li key={st.n} className="space-y-2">
-                    {/* Words that run long (a list, a table) may continue on the next page rather than leave a hole. */}
-                    <div className={st.children.length ? "" : "break-inside-avoid"}>
+                    {/* Words that run long (a list, a table, a long paragraph) may continue on the next page rather than leave a hole. */}
+                    <div className={long ? "" : "break-inside-avoid"} style={long ? { orphans: 3, widows: 3 } : undefined}>
                       {words}
                       {/* Where words that may break end: a mark the PDF's filling reads as the end of what came before (tools/print-pack.ts). */}
-                      {st.children.length > 0 && <span className="block h-0 break-inside-avoid" aria-hidden="true" data-words-end="" />}
+                      {long && <span className="block h-0 break-inside-avoid" aria-hidden="true" data-words-end="" />}
                     </div>
                     {under}
                   </li>
@@ -264,9 +274,10 @@ export function PrintPage({ operator }: { operator: boolean }) {
               </div>
             ) : null;
             const lastStep = steps.length > 1 ? steps[steps.length - 1] : undefined;
-            // A last step whose words run long (a list, a table), or that shows a block of code, may split across a page: the card
-            // then follows on its own.
-            const lastStepWhole = !!lastStep && !variations.length && !!worked && !(f.steps[f.steps.length - 1]?.children.length) && (!lastStep.under || lastStep.pictured);
+            // A last step whose words run long (a list, a table, a long paragraph), or that shows a block of code, may split across
+            // a page: the card then follows on its own.
+            const lastWords = f.steps[f.steps.length - 1];
+            const lastStepWhole = !!lastStep && !variations.length && !!worked && !(lastWords && runsLong(lastWords)) && (!lastStep.under || lastStep.pictured);
             const middle = lastStepWhole ? steps.slice(1, -1) : steps.slice(1);
             const eyebrow = <p className="text-eyebrow font-semibold uppercase text-ink-muted">What else can happen · each plays live in the online academy</p>;
             return (

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { cleanup, render, within } from "@testing-library/react";
-import { PrintPage } from "./PrintPage.tsx";
+import { LONG_WORDS, PrintPage } from "./PrintPage.tsx";
 import { site } from "../lib/data.ts";
 import { PRINT_SHOT, printMmPerPx } from "../theme/tokens.ts";
 
@@ -73,6 +73,21 @@ describe("the print version's pages (round eight, academy 32, 34)", () => {
     expect(container.querySelector(".print-doc")?.getAttribute("data-doc")).toBe("academy");
     expect(container.querySelectorAll(".print-cover")).toHaveLength(2);
     expect(getByTestId("print-closing").className).toContain("print-cover");
+  });
+});
+
+describe("the print version's long words (round nine gate run: RUN-01 left page 69 45% full)", () => {
+  it("lets a step whose one paragraph runs long continue on the next page, never move on whole and leave a hole", () => {
+    const { container } = doc(false);
+    const article = container.querySelector<HTMLElement>("article[data-flow=RUN-01]");
+    const step = [...(article?.querySelectorAll("li") ?? [])].find((li) => li.textContent?.includes("Every step is one row"));
+    expect((step?.textContent ?? "").length).toBeGreaterThan(LONG_WORDS);
+    // Not held whole by any block, and its end marked for the filling, as a list's or a table's is.
+    expect(step?.closest(".break-inside-avoid")).toBeNull();
+    expect(step?.querySelector("[data-words-end]")).not.toBeNull();
+    // A short step's words still never split.
+    const short = [...(article?.querySelectorAll("li") ?? [])].find((li) => li.textContent?.includes("Steps arrive under"));
+    expect(short?.querySelector(".break-inside-avoid")?.textContent).toContain("Steps arrive under");
   });
 });
 
