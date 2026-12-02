@@ -4,6 +4,7 @@ import type { Tree } from "@/store/types";
 import { api as consoleApi } from "@/store/api";
 import { modeSet } from "@/store/uiSlice";
 import { FakeEventSource, ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
+import { employeeDetailFixture } from "@/test/fixtures";
 import { HomeView } from "./HomeView";
 
 const CREDITS = { scope: "acme", balance: 1234, month: { spent: 10, ai: 6, hosting: 4 }, monthsLeftAtPace: 3, budgets: [], estimates: null, notCharged: { credits: 0, repairs: 0 }, overdraft: null, topUps: [] };
@@ -419,5 +420,37 @@ describe("HomeView", () => {
     stub(json(builder));
     renderWithStore(<HomeView />);
     expect(await screen.findByRole("link", { name: "New idea" })).toBeTruthy();
+  });
+});
+
+describe("choosing a place on home scopes the page to it (desktop 2, real-stack 13)", () => {
+  const TWO: Tree = {
+    ...TREE,
+    divisions: [
+      ...TREE.divisions,
+      { id: "d2", slug: "kitchen", name: "Kitchen", spend: { monthCredits: 7 }, workers: [], projects: [] },
+    ],
+  };
+  it("shows only the division chosen, renames the tab, hides Add a division and says the cards are the organisation's", async () => {
+    stub(json(TWO));
+    renderWithStore(<HomeView />);
+    const chart = await screen.findByRole("region", { name: "Organisation chart" });
+    expect(within(chart).getByText("Kitchen")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Add a division/ })).toBeTruthy();
+    fireEvent.click(within(chart).getByRole("button", { name: /Tools/ }));
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "Organisation chart" })).queryByText("Kitchen")).toBeNull());
+    expect(screen.getByRole("tab", { name: "The division" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Add a division/ })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Needs you" })).getByText("Needs you across Acme")).toBeTruthy();
+  });
+  it("gives a chosen employee their own figures", async () => {
+    const record = employeeDetailFixture();
+    stub(json(TREE), { "GET /api/employees/w1": json(employeeDetailFixture({ id: "w1" })) });
+    renderWithStore(<HomeView />);
+    fireEvent.click(await screen.findByRole("button", { name: /Kit · Engineer/ }));
+    const band = screen.getByRole("region", { name: "Organisation" });
+    expect(await within(band).findByText("Pieces of work led")).toBeTruthy();
+    expect(within(band).getByText(String(record.trackRecord.runs.finished))).toBeTruthy();
+    expect(within(band).getByText("Memory notes")).toBeTruthy();
   });
 });

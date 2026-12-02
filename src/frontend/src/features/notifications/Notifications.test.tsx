@@ -7,7 +7,7 @@ import { NOTIFICATIONS } from "@/test/breadth";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { AppShell } from "../shell/AppShell";
 import { NotificationsView } from "./NotificationsView";
-import { byDay, curlyQuotes, excerpt, noticeTime, noticeTitle, notificationHref, notificationLines, phoneShown, plainFigures } from "./notificationModel";
+import { byDay, curlyQuotes, excerpt, isRecovered, needsYouNow, noticeOrder, noticeTime, noticeTitle, notificationHref, notificationLines, phoneShown, plainFigures, refusalTitle } from "./notificationModel";
 
 const CREDITS = { scope: "acme", balance: 5, month: { spent: 0, ai: 0, hosting: 0 }, monthsLeftAtPace: null, budgets: [], estimates: null, notCharged: { credits: 0, repairs: 0 }, overdraft: null, topUps: [] };
 
@@ -303,5 +303,44 @@ describe("round four (real-stack 19–20)", () => {
   it("closes a quotation the detail line opens, and drops the run's kind inside it", () => {
     const line = notificationLines({ ...(NOTIFICATIONS.notifications[0] as NotificationItem), detail: 'In "Build: A packing checklist for our dive club trips.', technical: null }).line;
     expect(line).toBe("In “A packing checklist for our dive club trips.”");
+  });
+});
+
+describe("one order in the bell and on the page (desktop 8, small 3, real-stack 7)", () => {
+  const base = NOTIFICATIONS.notifications[0] as NotificationItem;
+  const at = (h: number) => new Date(Date.UTC(2026, 10, 25, h)).toISOString();
+  const feed: NotificationItem[] = [
+    { ...base, id: "new-info", kind: "hire", severity: "info", title: "Hire Lark?", subject: null, createdAt: at(12), read: false, resolved: false },
+    { ...base, id: "old-urgent", kind: "budget.cap", severity: "urgent", title: "A budget reached its cap", subject: null, createdAt: at(3), read: false, resolved: false },
+    { ...base, id: "crashed-recovered", kind: "app.crashed", severity: "urgent", title: "Pager stopped working", subject: { kind: "app", id: "a1" }, createdAt: at(5), read: false, resolved: false },
+    { ...base, id: "mid-info", kind: "verdict", severity: "info", title: "A verdict is waiting: Pager", subject: null, createdAt: at(8), read: true, resolved: false },
+  ];
+  it("puts what needs you first, then the newest; an app working again needs no one", () => {
+    expect(noticeOrder(feed, new Set(["a1"])).map((n) => n.id)).toEqual(["old-urgent", "new-info", "mid-info", "crashed-recovered"]);
+    expect(noticeOrder(feed).map((n) => n.id)).toEqual(["crashed-recovered", "old-urgent", "new-info", "mid-info"]);
+    expect(needsYouNow(feed[2] as NotificationItem, new Set(["a1"]))).toBe(false);
+    expect(isRecovered(feed[2] as NotificationItem, new Set(["a1"]))).toBe(true);
+  });
+  it("lists the bell's rows in the page's order", async () => {
+    stub(json({ organisation: "acme", unread: 3, notifications: feed }));
+    renderWithStore(<NotificationsView />);
+    const list = await within(await screen.findByRole("main")).findByRole("list", { name: "Notifications" });
+    const page = [...list.querySelectorAll("li[data-notification]")].map((li) => li.getAttribute("data-notification"));
+    cleanup();
+    stub(json({ organisation: "acme", unread: 3, notifications: feed }));
+    renderWithStore(
+      <AppShell crumbs={[{ label: "Home" }]}>
+        <p>Page</p>
+      </AppShell>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^Notifications, \d+ unread$/ }));
+    const panel = screen.getByRole("dialog", { name: "Notifications" });
+    const bell = [...panel.querySelectorAll("li[data-notification]")].map((li) => li.getAttribute("data-notification"));
+    expect(bell.length).toBeGreaterThan(1);
+    expect(page.slice(0, bell.length)).toEqual(bell);
+    expect(page[0]).toBe("crashed-recovered");
+  });
+  it("words a red-line refusal as a refusal", () => {
+    expect(refusalTitle("A verdict is waiting: Track where staff go")).toBe("Refused over a red line: Track where staff go");
   });
 });
