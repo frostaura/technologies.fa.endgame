@@ -34,7 +34,7 @@ import { deriveRun, onePageScored, scoredWords, EXPIRED, isStartDeclined, isTerm
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
 import { useRunStream } from "./useRunStream";
-import { conversationDeclined, planState, stoppedAfterParts } from "./runEnd";
+import { askDeclinedEnd, planState, stoppedAfterParts } from "./runEnd";
 import { ApprovalCard } from "./ApprovalCard";
 import { ANSWER_CUT_OFF } from "./retryModel";
 import { TryAgain } from "./TryAgain";
@@ -190,7 +190,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const budgetStopped = terminal && status !== "finished" && !!run.budgetExhausted;
   // A conversation whose every ask was declined did not do what it was asked: its reply says so, and a green "Finished"
   // beside "…was not done" contradicted it (real-stack 4). It reads as the owner's own decision, never as a failure.
-  const askDeclined = run.kind === "conversation" && status === "finished" && conversationDeclined(derived.approvals);
+  const askDeclined = status === "finished" && askDeclinedEnd(run.kind, derived.approvals);
   const badge = declined ? DECLINED : planDeclined || askDeclined ? PLAN_DECLINED : budgetStopped ? BUDGET_STOPPED : STATUS[status];
   const kind = kindWord(run);
   const live = log.stream === "open" && (status === "running" || status === "queued");
