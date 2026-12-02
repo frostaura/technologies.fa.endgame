@@ -216,7 +216,11 @@ export function PrintPage({ operator }: { operator: boolean }) {
                 item: (
                   <li key={st.n} className="space-y-2">
                     {/* Words that run long (a list, a table) may continue on the next page rather than leave a hole. */}
-                    <div className={st.children.length ? "" : "break-inside-avoid"}>{words}</div>
+                    <div className={st.children.length ? "" : "break-inside-avoid"}>
+                      {words}
+                      {/* Where words that may break end: a mark the PDF's filling reads as the end of what came before (tools/print-pack.ts). */}
+                      {st.children.length > 0 && <span className="block h-0 break-inside-avoid" aria-hidden="true" data-words-end="" />}
+                    </div>
                     {under}
                   </li>
                 ),

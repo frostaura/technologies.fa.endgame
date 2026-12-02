@@ -36,6 +36,13 @@ export const SHRINK_FLOOR = 0.85;
  */
 export const BIG_HOLE_FLOOR = 0.75;
 export const BIG_HOLE = 0.35;
+/**
+ * Where moving it would leave a page under 60% full — a defect the print check refuses — a picture
+ * may be drawn smaller still, to this: it is captured at over 200 dpi at its full size, so drawn
+ * smaller it only grows sharper, and its words stay legible at 4 pt and more (round seven, academy 37).
+ */
+export const HOLE_FLOOR = 0.55;
+export const HOLE = 0.4;
 /** What a filled page keeps spare, in CSS pixels: the measure and the printer differ by a line's rounding here and there. */
 export const SLACK = 12;
 /** Two blocks this close in the long column follow each other directly (only margins between them); further apart, other content sits between. */
@@ -75,7 +82,8 @@ export function fill(blocks: Placed[], box: PageBox, floor = SHRINK_FLOOR, slack
     if (!b.picture) continue;
     const need = b.height - hole + slack;
     const scale = (b.picture - need) / b.picture;
-    const least = hole > BIG_HOLE * (box.bottom - box.top) ? Math.min(floor, BIG_HOLE_FLOOR) : floor;
+    const page = box.bottom - box.top;
+    const least = hole > HOLE * page ? Math.min(floor, HOLE_FLOOR) : hole > BIG_HOLE * page ? Math.min(floor, BIG_HOLE_FLOOR) : floor;
     if (scale >= least && scale < 1) out[i] = Math.floor(scale * 1000) / 1000;
   }
   return { shrink: out, runOn };

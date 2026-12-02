@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { BIG_HOLE_FLOOR, fill, SHRINK_FLOOR, SLACK, type Placed } from "./print-pack.ts";
+import { BIG_HOLE_FLOOR, HOLE_FLOOR, fill, SHRINK_FLOOR, SLACK, type Placed } from "./print-pack.ts";
 
 const box = { top: 53, bottom: 1070 };
 
@@ -34,9 +34,18 @@ describe("filling the print version's pages (round five: 42)", () => {
   });
 
   it("draws a picture down to the big-hole floor rather than leave a third of a page empty, and no further", () => {
-    // The block before ends at 600: a hole of 454, over a third of the page. A 520-tall block with a 500 picture needs 0.84… fine; one that needs 0.70 is not.
-    const prev: Placed = { page: 3, top: 300, height: 300, after: 0 };
-    expect(fill([prev, { page: 4, top: 53, height: 540, picture: 500, after: 16 }], box).shrink[1]).toBeGreaterThanOrEqual(BIG_HOLE_FLOOR);
+    // The block before ends at 680: a hole of 374, over a third of the page and under 40%. A 460-tall block with a 500 picture needs 0.80: fine; one that needs 0.48 is not.
+    const prev: Placed = { page: 3, top: 380, height: 300, after: 0 };
+    expect(fill([prev, { page: 4, top: 53, height: 460, picture: 500, after: 16 }], box).shrink[1]).toBeGreaterThanOrEqual(BIG_HOLE_FLOOR);
     expect(fill([prev, { page: 4, top: 53, height: 620, picture: 500, after: 16 }], box).shrink).toEqual({});
+  });
+
+  it("draws a picture smaller still rather than leave a page under 60% full, never under the hole floor (round seven, academy 37)", () => {
+    // The block before ends at 600: a hole of 454, over 40% of the page.
+    const prev: Placed = { page: 3, top: 300, height: 300, after: 0 };
+    const scale = fill([prev, { page: 4, top: 53, height: 620, picture: 500, after: 16 }], box).shrink[1] ?? 0;
+    expect(scale).toBeGreaterThanOrEqual(HOLE_FLOOR);
+    expect(scale).toBeLessThan(BIG_HOLE_FLOOR);
+    expect(fill([prev, { page: 4, top: 53, height: 900, picture: 500, after: 16 }], box).shrink).toEqual({});
   });
 });

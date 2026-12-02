@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { chromium, type Page } from "@playwright/test";
 import { serve } from "./serve.ts";
 import { pack } from "./pdf-pack.ts";
-import { fill, type Filling, type Placed } from "./print-pack.ts";
+import { CODE_HOLE, fill, type Filling, type Placed } from "./print-pack.ts";
 import { checkPrint, dpiOf, pageFill, type CheckedBlock, type PrintedPicture } from "./print-check.ts";
 import { roles } from "../../frontend/src/lib/tokens.ts";
 
@@ -180,7 +180,7 @@ interface Measured {
 
 async function prepare(page: Page, filling: Filling, links: boolean): Promise<Measured[]> {
   return page.evaluate(
-    ([shrinkBy, runOn, withLinks, pageContent]) => {
+    ([shrinkBy, runOn, withLinks, pageContent, codeHole]) => {
       const doc = document.querySelector(".print-doc");
       if (!doc) return [];
       const avoid = (el: Element) => getComputedStyle(el).breakInside === "avoid";
@@ -199,7 +199,8 @@ async function prepare(page: Page, filling: Filling, links: boolean): Promise<Me
         if (pre?.matches("pre[data-pack=code]")) pre.setAttribute("data-run-on", "");
       }
       for (const pre of doc.querySelectorAll<HTMLElement>("pre[data-pack=code]")) {
-        if (pre.hasAttribute("data-run-on") || pre.getBoundingClientRect().height > pageContent) pre.style.breakInside = "auto";
+        // A block of code taller than a quarter page may run on across a page (round seven, academy 37: moved whole, one left a page 38% full).
+        if (pre.hasAttribute("data-run-on") || pre.getBoundingClientRect().height > pageContent * codeHole) pre.style.breakInside = "auto";
         if (pre.style.breakInside === "auto" && !pre.previousElementSibling?.matches("[data-cue]")) {
           const cue = document.createElement("p");
           cue.setAttribute("data-cue", "");
@@ -235,7 +236,7 @@ async function prepare(page: Page, filling: Filling, links: boolean): Promise<Me
       }
       return out;
     },
-    [filling.shrink, filling.runOn, links, CONTENT.bottom - CONTENT.top] as const,
+    [filling.shrink, filling.runOn, links, CONTENT.bottom - CONTENT.top, CODE_HOLE] as const,
   );
 }
 
@@ -291,8 +292,11 @@ async function main() {
       // The foot of a page's content as this printer sets it (its footer takes a little of the margin): the lowest
       // a block ended on any page, among the five lowest so one odd block cannot move it.
       const ends = placed.filter((p) => p.page > 0).map((p) => p.top + p.height).sort((x, y) => y - x);
-      const box = { top: CONTENT.top, bottom: Math.min(CONTENT.bottom, (ends[4] ?? CONTENT.bottom) + 2) };
+      // Its top likewise: the highest a block started on any page (the cover aside), among the five highest.
+      const starts = placed.filter((p) => p.page > 1).map((p) => p.top).sort((x, y) => x - y);
+      const box = { top: Math.max(0, Math.min(CONTENT.top, (starts[4] ?? CONTENT.top) - 2)), bottom: Math.min(CONTENT.bottom, (ends[4] ?? CONTENT.bottom) + 2) };
       const filling = fill(placed, box);
+      if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${file}.placed.json`), JSON.stringify({ box, placed, filling }));
       // 2. The pictures that leave a hole drawn smaller; where each flow now starts. Each block a link
       // target again, so where the printer put it is read back and the layout checked (it is the final
       // layout: the contents' page numbers, added next, move nothing).
