@@ -736,7 +736,7 @@ function LevelLine({ selection, onGo, className }: { selection: Selection; onGo:
       <span className="shrink-0 text-eyebrow font-semibold uppercase">{LEVEL[selection.kind]}</span>
       {way.length > 0 && <span aria-hidden className="shrink-0">·</span>}
       {way.map((c, i) => (
-        <span key={c.selection.scope} className={cn("flex min-w-0 items-center gap-1.5", i === way.length - 1 && way.length > 1 ? "min-w-24 shrink" : "shrink")}>
+        <span key={c.selection.scope} className={cn("flex min-w-0 items-center gap-1.5", i === way.length - 1 && way.length > 1 ? "min-w-24 shrink" : i === 0 ? "min-w-16 shrink" : "min-w-8 shrink")}>
           {i > 0 && (
             <span aria-hidden className="shrink-0">
               /

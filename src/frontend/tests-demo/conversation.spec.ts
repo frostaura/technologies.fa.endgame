@@ -770,13 +770,20 @@ test.describe("round eight", () => {
    */
   async function oneApproval(page: Page, where: string) {
     const log = page.locator("[data-thread]").filter({ visible: true }).last();
+    // Scrolled by hand, as a person does, so the thread stops holding its opening place.
+    await log.evaluate((t) => t.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 })));
     await log.evaluate((t) => (t.scrollTop = t.scrollHeight));
+    await page.waitForTimeout(300);
     const seen = new Set<string>();
-    for (let step = 0; step < 40; step++) {
-      await page.waitForTimeout(140);
+    // From the foot to the top in at most 25 steps, each scrolled to an exact place (never relative, so a thread still
+    // settling cannot skip one).
+    const max0 = await log.evaluate((t) => t.scrollHeight - t.clientHeight);
+    const stops = max0 <= 1 ? [0] : Array.from({ length: 26 }, (_, i) => Math.round(max0 - (max0 * i) / 25));
+    for (const stop of stops) {
+      await log.evaluate((t, y) => (t.scrollTop = y), stop);
+      await page.waitForTimeout(160);
       const at = await log.evaluate((t) => t.scrollTop);
       const max = await log.evaluate((t) => t.scrollHeight - t.clientHeight);
-      // A thread that fits its room has no middle: it is its top and its bottom at once.
       if (max <= 1) ["top", "middle", "bottom"].forEach((p) => seen.add(p));
       seen.add(at <= 0 ? "top" : at >= max - 1 ? "bottom" : "middle");
       expect(await visibleApproves(page), `${where}, scrolled to ${Math.round(at)}: Approve buttons in sight`).toBe(1);
@@ -788,8 +795,6 @@ test.describe("round eight", () => {
         const words = q.text.replace(/…$/, "").split(" ");
         expect(q.whole.startsWith(q.text.replace(/…$/, "")) && q.whole.split(" ").slice(0, words.length).join(" ") === words.join(" "), `${where}: "${q.text}" is not the card's question, or is cut mid-word`).toBe(true);
       }
-      if (at <= 0) break;
-      await log.evaluate((t) => (t.scrollTop -= Math.max(10, Math.ceil((t.scrollHeight - t.clientHeight) / 25))));
     }
     expect([...seen].sort(), `${where}: scrolled top, middle and bottom`).toEqual(["bottom", "middle", "top"]);
   }
