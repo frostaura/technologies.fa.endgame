@@ -750,7 +750,7 @@ async function perform(action: Action) {
     // also whatever the step started (a sign-in, a send) finishing, so played or caught up the step
     // ends at the same moment; a wait for something on screen ends when it shows, even a passing
     // state ("Working on it").
-    approveWhileWaiting(true, quick() || reduced() ? 0 : 300);
+    approveWhileWaiting(true, quick() || reduced() ? 0 : 150);
     try {
       if (typeof action.wait === "number") {
         // The time a step waits is the work moving on: the clock runs faster for a moment, so the work

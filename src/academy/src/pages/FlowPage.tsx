@@ -122,6 +122,13 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
   useEffect(() => {
     branchRef.current = branch ? { ...branch, total: script?.variations?.[branch.index]?.steps.length ?? 1 } : null;
   }, [branch, script]);
+  // Another step of a branch takes the console back, as another step of the flow does.
+  const branchStep = branch ? `${branch.index}:${branch.step}` : null;
+  const [triedIn, setTriedIn] = useState(branchStep);
+  if (triedIn !== branchStep) {
+    setTriedIn(branchStep);
+    if (branchStep) setInteractiveAt(null);
+  }
   useEffect(() => {
     const col = colRef.current;
     if (!col || typeof ResizeObserver === "undefined") return;
@@ -473,6 +480,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
         onPrev={() => setBranch({ index: branch.index, step: Math.max(1, branch.step - 1) })}
         onNext={() => setBranch({ index: branch.index, step: Math.min(branchTotal, branch.step + 1) })}
         end={<button type="button" onClick={() => setBranch(null)} className={endClass} aria-label="Done: back to the steps">Done</button>}
+        // The same row as the flow's own: Try and Show me again keep their places while a branch plays (frame #24).
+        actions={actions}
         labels={labels}
       />
     ) : total > 0 ? (
@@ -622,6 +631,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     return (
       <article className={`${ui.container} pb-12`} data-testid="player" data-mode="desk">
         <header className="py-3 xl:py-4">
+          {/* Where it sits, as every flow page says it: the id and the trail back (academy #10). */}
+          {desk && <div className="mb-1.5" data-print="hide"><Crumbs items={[...crumbs, { label: f.id }]} /></div>}
           {chips}
           <div className="mt-1.5">{title("max-w-5xl text-player-title")}</div>
           {lead && <p className="mt-1 max-w-5xl text-pretty text-base text-ink-body">{lead}</p>}
@@ -812,10 +823,12 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
           // One line above the title: the flow's id, then where it sits, cut short rather than broken over lines.
           <nav aria-label="Breadcrumb" className="-mt-1 flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-ink-muted" data-testid="phone-crumbs">
             <span className={`shrink-0 ${ID_WORDS}`}>{f.id}</span>
-            {crumbs.map((c, i) => (
+            {/* On a phone the path alone (a word or two), with the area too only where the row has room for
+                it whole on a tablet: an area name cut mid-word ("The organisation, home a…") read as broken (academy #13). */}
+            {crumbs.slice(0, mode === "tablet" ? crumbs.length : 1).map((c, i) => (
               <span key={c.to} className={`flex items-center gap-2 ${i ? "min-w-0" : "shrink-0"}`}>
                 {i > 0 && <span aria-hidden="true">›</span>}
-                <a href={href(c.to)} className={`inline-flex min-h-touch items-center font-medium hover:text-primary-link ${i ? "min-w-0" : ""}`}><span className="truncate">{c.label}</span></a>
+                <a href={href(c.to)} className={`inline-flex min-h-touch items-center whitespace-nowrap font-medium hover:text-primary-link ${i ? "min-w-0" : ""}`}><span className="truncate">{c.label}</span></a>
               </span>
             ))}
           </nav>
@@ -976,7 +989,8 @@ function Finish({ flow: f, entry, celebrate, fresh, next, sectionRef, controls }
   return (
     <section ref={sectionRef} tabIndex={-1} aria-labelledby="worked" className="relative mt-6 rounded-lg border bg-surface p-6 shadow-card focus:outline-none" data-testid="worked">
       <p className="text-eyebrow font-semibold uppercase text-primary-link">You know it worked when</p>
-      <p id="worked" className="mt-3 text-lead-sm text-ink">{f.workedWhen ? <Inline text={f.workedWhen} self={f.id} plainIds /> : "The last step above is what you see."}</p>
+      {/* At the steps' own size: the label and the card carry its weight, so it never reads louder than the steps (academy #8). */}
+      <p id="worked" className="mt-2 text-base leading-relaxed text-ink">{f.workedWhen ? <Inline text={f.workedWhen} self={f.id} plainIds /> : "The last step above is what you see."}</p>
       <p role="status" className="sr-only">{celebrate ? `Flow done. ${summary}.${earnedNow.map((m) => ` Milestone earned: ${m.title}.`).join("")}` : ""}</p>
       {celebrate && (
         <div className="mt-6 border-t pt-6" data-print="hide" data-testid="flow-done">
@@ -1100,17 +1114,18 @@ function Variations({ flow: f, branches, playing, onShow }: { flow: Flow; branch
           {branches.length > 0 && onShow && (
             <div className="mb-4 mt-3" data-print="hide">
               <p className="text-eyebrow font-semibold uppercase text-ink-muted">Watch it in the live console</p>
-              <ul aria-label="Branches you can watch" className="mt-2 flex flex-wrap gap-2">
+              {/* One full-width row per branch, its words on as many lines as they need: never a pill wrapped to three lines (academy #6). */}
+              <ul aria-label="Branches you can watch" className="mt-2 divide-y rounded-md border">
                 {branches.map((title, i) => (
                   <li key={title}>
                     <button
                       type="button"
                       onClick={() => onShow(i)}
                       aria-pressed={playing === i}
-                      className={`${ui.small} h-auto py-2 text-left ${playing === i ? "border-primary bg-primary-tint text-primary-link" : ""}`}
+                      className={`flex min-h-touch w-full items-start gap-2.5 px-3 py-2.5 text-left text-sm font-medium first:rounded-t-md last:rounded-b-md ${playing === i ? "bg-primary-tint text-primary-link" : "text-ink hover:bg-ground"}`}
                     >
-                      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg>
-                      {title}
+                      <svg viewBox="0 0 16 16" className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg>
+                      <span className="min-w-0 flex-1">{title}</span>
                     </button>
                   </li>
                 ))}

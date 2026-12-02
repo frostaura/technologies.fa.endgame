@@ -515,3 +515,29 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 
     expect(moved).toEqual([]);
   });
 }
+
+/**
+ * A step's field is found by its own label before one whose label merely starts with the same words:
+ * PPL-04 chose "Builder" in "Role for Lena Fischer" (a member's row, above the form) and left the
+ * invitation's own "Role" at Viewer, so its caption said Builder over a console that said Viewer
+ * (visual review 7, frame #3). Played as the script plays it, the invitation holds the role its
+ * caption names, and the member row above it is untouched.
+ */
+test("PPL-04: the invitation is sent with the role its caption names, not a member row's (frame #3)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/technologies.fa.endgame/demo/index.html?embed=1`);
+  await page.waitForFunction(() => "endgameDemo" in window);
+  const script = JSON.parse(readFileSync(path.join(dir, "PPL-04.json"), "utf8")) as StepScript;
+  const results = await page.evaluate(async (s) => {
+    const d = (window as unknown as { endgameDemo: { reset: () => void; goto: (a: object) => Promise<void>; act: (a: unknown[]) => Promise<void> } }).endgameDemo;
+    d.reset();
+    await d.goto({ route: s.start, persona: s.persona, scenario: s.scenario });
+    const lena = () => [...document.querySelectorAll("label")].find((l) => l.textContent?.trim() === "Role for Lena Fischer");
+    const lenaRole = () => (document.getElementById(lena()?.getAttribute("for") ?? "") as HTMLSelectElement | null)?.value;
+    const before = lenaRole();
+    for (const step of s.steps) if (step.act) await d.act(step.act);
+    return { before, after: lenaRole(), text: document.body.innerText };
+  }, script);
+  expect(results.text).toMatch(/now hold Builder at Learning/);
+  expect(results.after).toBe(results.before);
+});

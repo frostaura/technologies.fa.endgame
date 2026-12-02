@@ -48,6 +48,11 @@ export const FLOOR_SCALE = 0.66;
 export const DESK_MOST = 1.25;
 /** The most the phone's console is enlarged: past it, a phone on a big screen is a poster, not a phone. */
 export const PHONE_MOST = 1.25;
+/**
+ * On a tablet the phone's console is drawn at its own size, never larger: at 1.15 its words were
+ * bigger than the page's own and the bezel filled the column (visual review 7, frame #19).
+ */
+export const TABLET_MOST = 1;
 /** The least width of the caption's column beside a phone's console. */
 export const BESIDE_MIN = 220;
 /** The gap between the frame and the caption beside it. */
@@ -122,12 +127,12 @@ export interface ConsoleChoice {
  * where the box is wide enough for the phone to read there, else over it. The laptop's console is
  * always over its caption bar, at the scale its layout gives it.
  */
-export function chooseConsole(space: { width: number; height: number; caption: number; nav?: number }, device: ConsoleSize, least = 0.05): ConsoleChoice {
+export function chooseConsole(space: { width: number; height: number; caption: number; nav?: number }, device: ConsoleSize, least = 0.05, most = PHONE_MOST): ConsoleChoice {
   const nav = space.nav ?? 0;
   if (device === "desk") return { fit: fitFrame({ width: space.width, height: space.height - space.caption - nav }, "desk", DESK_MOST, least), arrangement: "stacked" };
-  const phone = fitFrame({ width: space.width, height: space.height - space.caption - nav }, "phone", PHONE_MOST);
+  const phone = fitFrame({ width: space.width, height: space.height - space.caption - nav }, "phone", most);
   const besideRoom = space.width - BESIDE_MIN - BESIDE_GAP;
-  const beside = besideRoom >= 200 ? fitFrame({ width: besideRoom, height: space.height - nav }, "phone", PHONE_MOST) : null;
+  const beside = besideRoom >= 200 ? fitFrame({ width: besideRoom, height: space.height - nav }, "phone", most) : null;
   return beside && (beside.scale >= MIN_SCALE || beside.scale > phone.scale) ? { fit: beside, arrangement: "beside" } : { fit: phone, arrangement: "stacked" };
 }
 

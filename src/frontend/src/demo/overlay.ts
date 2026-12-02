@@ -516,7 +516,10 @@ function place() {
   const named = boxOf(tracked);
   const clip = clipFor(tracked);
   const view = { width: window.innerWidth, height: window.innerHeight };
-  const key = [named.left, named.top, named.right, named.bottom, clip.top, clip.bottom, view.width, view.height].map(Math.round).join(",");
+  // What the ring goes round as well as what was named: a card that grows as its figure loads ("0.09
+  // credits this month") is re-fitted the moment it does, never cut for seconds (visual review 7, frame #10).
+  const around0 = subjectEl && subjectEl !== tracked && onPage(subjectEl) ? boxOf(subjectEl) : named;
+  const key = [named.left, named.top, named.right, named.bottom, around0.left, around0.top, around0.right, around0.bottom, clip.top, clip.bottom, view.width, view.height].map(Math.round).join(",");
   const now = performance.now();
   // Measured again when the control moves, and every so often while it stays (the page may still be filling in).
   if (!placed || placed.key !== key || now - placed.at > 400) {

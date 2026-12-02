@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BESIDE_GAP, BESIDE_MIN, chooseConsole, deskPlan, DESK_MOST, fitFrame, FLOOR_SCALE, MIN_SCALE, PHONE_MOST, PLAYER, shortAddress } from "./geometry.ts";
+import { BESIDE_GAP, BESIDE_MIN, chooseConsole, deskPlan, DESK_MOST, fitFrame, FLOOR_SCALE, MIN_SCALE, PHONE_MOST, PLAYER, shortAddress, TABLET_MOST } from "./geometry.ts";
 import { CONSOLE, LAPTOP_QUERY } from "../theme/tokens.ts";
 
 describe("the frame", () => {
@@ -98,5 +98,13 @@ describe("the phone's console", () => {
       expect(c.fit.scale).toBeGreaterThanOrEqual(MIN_SCALE);
       expect(space.width - c.fit.width - BESIDE_GAP).toBeGreaterThanOrEqual(BESIDE_MIN);
     }
+  });
+});
+
+describe("a tablet's phone console", () => {
+  it("is drawn at the phone's own size at most, never enlarged past the page's own words (frame #19)", () => {
+    const space = { width: 720, height: 900, caption: 70 };
+    expect(chooseConsole(space, "phone").fit.scale).toBeGreaterThan(1);
+    expect(chooseConsole(space, "phone", 0.05, TABLET_MOST).fit.scale).toBeLessThanOrEqual(1);
   });
 });
