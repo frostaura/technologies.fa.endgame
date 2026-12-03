@@ -158,9 +158,9 @@
       "step": 9,
       "kind": "demo",
       "highlight": {
-        "text": "Top-ups made",
-        "note": "Its operator log records how it was screened, by whom and when, and that it was set up."
-      }
+        "none": "The operator log is the new organisation's, and only its Owner reads it (OP-10): nothing on the operator's own screen shows it."
+      },
+      "note": "Its operator log, which only its Owner reads (OP-10), records how it was screened, by whom and when, and that it was set up."
     }
   ],
   "variations": [

@@ -18,7 +18,7 @@
           }
         }
       ],
-      "note": "An organisation never given credits gets a note here first, with “Ask for a top-up”.",
+      "note": "Northwind has been given credits before, so no note stands here; an organisation never given any gets one first, with a way to ask for a top-up.",
       "highlight": {
         "none": "Northwind has been topped up before, so the note for an organisation never given credits is not shown."
       }

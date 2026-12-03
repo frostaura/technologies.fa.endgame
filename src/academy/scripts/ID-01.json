@@ -90,8 +90,8 @@
         }
       ],
       "highlight": {
-        "text": "Sign out",
-        "note": "Your device approves; the first person is created, under a lock, and a 14-day session opens."
+        "selector": "header",
+        "note": "Your device approves; the first person is created, under a lock, and a 14-day session opens: the console’s header replaces the sign-in screen."
       }
     },
     {

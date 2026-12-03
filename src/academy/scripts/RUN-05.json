@@ -51,7 +51,7 @@
         }
       ],
       "highlight": {
-        "text": "Working",
+        "text": "Resumed",
         "note": "Resumed: it carries on from its log, not from the beginning."
       }
     }

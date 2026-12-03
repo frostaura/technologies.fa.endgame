@@ -70,14 +70,8 @@
     {
       "step": 4,
       "kind": "demo",
-      "act": [
-        {
-          "wait": 900
-        }
-      ],
       "highlight": {
-        "testId": "hosted-app-page",
-        "region": true,
+        "text": "Save the passkey",
         "note": "The code is checked without being used up; then the device makes a passkey for this app alone."
       }
     },
@@ -85,6 +79,11 @@
       "step": 5,
       "kind": "demo",
       "act": [
+        {
+          "click": {
+            "text": "Save the passkey"
+          }
+        },
         {
           "wait": 1200
         }

@@ -10,9 +10,9 @@
       "kind": "demo",
       "goto": "/",
       "highlight": {
-        "none": "The skeletons show only while the tree loads, which is over before a ring could be drawn; step 3 rings what replaces them."
+        "none": "The tree is read before a ring could be drawn, so its placeholders are already gone; step 3 rings what replaces them."
       },
-      "note": "Kit Marlow is signed in on a fresh Endgame. Home asks for the tree; while it loads, grey placeholders stand in."
+      "note": "Kit Marlow is signed in on a fresh Endgame. Home asks for the tree as it opens — for the moment that takes, grey placeholders stand in — and step 3 shows what it answers."
     },
     {
       "step": 2,

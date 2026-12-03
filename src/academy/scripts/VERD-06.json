@@ -8,6 +8,14 @@
     {
       "step": 1,
       "kind": "demo",
+      "highlight": {
+        "text": "builds your own words",
+        "note": "Accept research’s change and have it built in — or build your own words as described."
+      }
+    },
+    {
+      "step": 2,
+      "kind": "demo",
       "act": [
         {
           "click": {
@@ -18,20 +26,12 @@
           "wait": {
             "text": "Build:"
           }
-        }
-      ],
-      "highlight": {
-        "text": "Step by step",
-        "note": "Accept research’s change and have it built in — or build your own words as described."
-      }
-    },
-    {
-      "step": 2,
-      "kind": "demo",
-      "clock": {
-        "seek": "build:plan"
-      },
-      "act": [
+        },
+        {
+          "clock": {
+            "seek": "build:plan"
+          }
+        },
         {
           "wait": {
             "text": "What you asked for"
@@ -40,7 +40,7 @@
       ],
       "highlight": {
         "text": "What you asked for",
-        "note": "The plan holds the build to the idea plus research’s change."
+        "note": "Pressed — no confirmation — a build starts and you are taken to it; its plan holds the build to the idea plus research’s change."
       }
     }
   ]
