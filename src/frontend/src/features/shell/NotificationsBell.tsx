@@ -2,7 +2,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import { SIDE_TITLE } from "@/components/ui/page";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
-import { paths } from "@/lib/router";
+import { paths, useIsHere } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { ACTION_LINK } from "@/components/ui/layout";
 import { Popover } from "@/components/ui/popover";
@@ -21,6 +21,8 @@ export function NotificationsBell({ organisation }: { organisation: string }) {
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  // On the notifications page itself "See all" would go nowhere: it is left out there (final review T4's rule).
+  const onFeed = useIsHere(paths.notifications());
   const label = unread === null ? "Notifications" : unread === 0 ? "Notifications, none unread" : `Notifications, ${unread} unread`;
 
   return (
@@ -47,9 +49,11 @@ export function NotificationsBell({ organisation }: { organisation: string }) {
                   <h2 className={SIDE_TITLE}>Notifications</h2>
                   <span className="flex min-w-0 items-center gap-x-3">
                     {status}
-                    <Link href={paths.notifications()} onClick={close} className={cn(ACTION_LINK, "whitespace-nowrap")}>
-                      See all
-                    </Link>
+                    {!onFeed && (
+                      <Link href={paths.notifications()} onClick={close} className={cn(ACTION_LINK, "whitespace-nowrap")}>
+                        See all
+                      </Link>
+                    )}
                   </span>
                 </div>
               )}

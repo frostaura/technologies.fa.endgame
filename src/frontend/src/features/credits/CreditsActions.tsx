@@ -4,7 +4,7 @@ import { ConfirmCard } from "@/components/ui/confirm";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Select, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
@@ -19,7 +19,7 @@ import {
   useUpdateEmployeeMutation,
 } from "@/store/api";
 import type { BudgetLine, Credits, TopUpRequest } from "@/store/types";
-import { placements } from "../workforce/workforceModel";
+import { placeOptions } from "@/lib/places";
 import { capAbove, parseCredits } from "./creditsModel";
 
 /**
@@ -190,7 +190,7 @@ export function NarrowerLimits({ credits, organisation }: { credits: Credits; or
 /** A narrower overdraft for one division, project or app (Admin): it may stop sooner, never go deeper. */
 export function NarrowerLimit({ organisation, credits }: { organisation: string; credits: Credits }) {
   const tree = useActiveTree();
-  const nodes = placements(tree.data).filter((p) => p.depth > 0);
+  const nodes = placeOptions(tree.data, { below: true });
   const [setOverdraft, saving] = useSetOverdraftMutation();
   const ids = { node: useId(), value: useId() };
   const [scope, setScope] = useState("");
@@ -200,12 +200,13 @@ export function NarrowerLimit({ organisation, credits }: { organisation: string;
   const n = parseCredits(value);
   const deepest = Math.min(credits.overdraft?.frostauraLimit ?? 0, credits.overdraft?.ownLimit ?? Number.POSITIVE_INFINITY);
   const tooDeep = n !== null && n > deepest;
+  const needs = stillNeeded(["how far below zero it may go", value]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (n === null || tooDeep || !chosen) return;
     setResult(null);
-    const name = nodes.find((x) => x.scope === chosen)?.label ?? chosen;
+    const name = nodes.find((x) => x.scope === chosen)?.name ?? chosen;
     try {
       await setOverdraft({ organisation, scope: chosen, credits: n }).unwrap();
       setResult({ ok: true, text: `${name} now stops at ${formatNumber(n)} below zero.` });
@@ -239,9 +240,13 @@ export function NarrowerLimit({ organisation, credits }: { organisation: string;
           <Input id={ids.value} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={tooDeep} />
         </Field>
       </div>
-      <Button type="submit" size="sm" variant="secondary" className="self-start" disabled={!filled(value) || saving.isLoading}>
-        {saving.isLoading ? "Saving…" : "Set this limit"}
-      </Button>
+      <div className="flex flex-col items-start gap-1.5">
+        <Button type="submit" size="sm" variant="secondary" disabled={!!needs || saving.isLoading} aria-describedby={needs ? `${ids.value}-needs` : undefined}>
+          {saving.isLoading ? "Saving…" : "Set this limit"}
+        </Button>
+        {/* What is missing, while it is (final review T6). */}
+        <StillNeeded id={`${ids.value}-needs`} why={needs} />
+      </div>
       {result && (
         <p role={result.ok ? "status" : "alert"} className={result.ok ? "text-success-text" : "rounded-xs bg-attention-tint px-3 py-2 text-sm text-attention-text"}>
           {result.text}

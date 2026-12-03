@@ -522,7 +522,12 @@ test.describe("round six: the phone header (console-small 5 #1, #2, #3)", () => 
     const title = page.locator("header button[aria-haspopup='dialog']").first();
     await expect(title.locator("svg")).toHaveCount(1);
     await title.click();
-    await expect(page.getByRole("dialog").getByRole("combobox", { name: "Working in" })).toBeVisible();
+    // The other organisation is a row of the sheet, one tap away (final review T2: it sat in a select below the fold).
+    const others = page.getByRole("dialog").getByRole("navigation", { name: "Your other organisations" });
+    await expect(others.getByRole("button", { name: "Quayside Bakery" })).toBeVisible();
+    await expect(others.getByRole("button", { name: "Northwind" })).toHaveCount(0);
+    await others.getByRole("button", { name: "Quayside Bakery" }).click();
+    await expect(page.locator("header button[aria-haspopup='dialog']").first()).toContainText("Quayside Bakery");
   });
 
   test("the org chart keeps one title as it scrolls", async ({ page }) => {
@@ -633,11 +638,12 @@ test.describe("round nine: where you are, on a phone", () => {
     await expect(page.getByRole("banner").getByRole("button", { name: /^Where you are: .*Court booking$/ })).toBeVisible();
   });
 
-  test("the bar marks Home for a page about a place in the tree, More for the organisation-wide page", async ({ page }) => {
-    await open(page, "quiet", "/people?scope=northwind%2Ftechnologies");
-    expect(await page.locator("[data-nav=home]").getAttribute("aria-current")).toBe("page");
-    await open(page, "quiet", "/people?scope=northwind");
-    expect(await page.locator("[data-nav=more]").getAttribute("aria-current")).toBe("page");
+  test("the bar marks More for a page with its own entry under More, at every level of the tree (final review T5)", async ({ page }) => {
+    for (const scope of ["northwind", "northwind%2Ftechnologies", "northwind%2Ftechnologies%2Fcourt-booking"]) {
+      await open(page, "quiet", `/people?scope=${scope}`);
+      expect(await page.locator("[data-nav=more]").getAttribute("aria-current"), scope).toBe("page");
+      expect(await page.locator("[data-nav=home]").getAttribute("aria-current"), scope).toBeNull();
+    }
   });
 
   test("while the organisation cannot be read, the bar shows no unread count and greys the balance", async ({ page }) => {
@@ -669,3 +675,72 @@ for (const [width, height] of [[375, 812], [1000, 480]] as const) {
     });
   });
 }
+
+/**
+ * The final review (T1, T3, T4): every place once in "Where you are", where you are marked and never a live link, the page
+ * you are on marked in More and in a tablet's Menu, and every place picker's choices reading differently.
+ */
+for (const [width, height] of [[375, 812], [1000, 480]] as const) {
+  test.describe(`final review: places and menus (${width} × ${height})`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    test("the sheet names each place once, across the page at its top and the places under it", async ({ page }) => {
+      await open(page, "default", "/hires?scope=northwind%2Ftechnologies");
+      await page.locator("header").getByRole("button", { name: /^Where you are/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Where you are" });
+      await expect(sheet.getByRole("navigation", { name: /^Everywhere in / })).toBeVisible();
+      for (const place of ["Technologies", "Court booking"]) await expect(sheet.getByText(place, { exact: true })).toHaveCount(1);
+      // The page itself leads, marked, with the place it is in, and is not a link or a button.
+      const here = sheet.locator("[aria-current=page]");
+      await expect(here).toHaveCount(1);
+      await expect(here).toContainText("Hiring");
+      await expect(here).toContainText("In Northwind / Technologies");
+      expect(await here.evaluate((el) => !!el.closest("a, button"))).toBe(false);
+    });
+
+    test("on an app, the sheet marks the app's own row and it is not a link", async ({ page }) => {
+      await open(page, "app-busy");
+      await page.locator("header").getByRole("button", { name: /^Where you are/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Where you are" });
+      const here = sheet.locator("[aria-current=page]");
+      await expect(here).toHaveCount(1);
+      await expect(here).toHaveText("Court booking");
+      expect(await here.evaluate((el) => !!el.closest("a, button"))).toBe(false);
+      await expect(sheet.getByText("Court booking", { exact: true })).toHaveCount(1);
+    });
+
+    test("More marks the page you are on, and it is not a dead tap", async ({ page }) => {
+      await open(page, "default", "/hires?scope=northwind");
+      await page.locator("[data-nav=more]").click();
+      const more = page.getByRole("dialog", { name: "More" });
+      const hiring = more.locator("[aria-current=page]");
+      await expect(hiring).toContainText("Hiring");
+      expect(await hiring.evaluate((el) => !!el.closest("a, button"))).toBe(false);
+      await expect(more.getByRole("link", { name: /^People/ })).toBeVisible();
+    });
+
+    test("no place picker offers two choices that read the same", async ({ page }) => {
+      for (const route of ["/people?scope=northwind", "/autonomy?scope=northwind", "/credits"]) {
+        await open(page, "default", route);
+        const twice = await page.evaluate(() =>
+          [...document.querySelectorAll("main select, aside select")].flatMap((sel) => {
+            const words = [...(sel as HTMLSelectElement).options].map((o) => (o.textContent ?? "").replace(/\s+/g, " ").trim());
+            return words.filter((w, i) => words.indexOf(w) !== i);
+          }),
+        );
+        expect(twice, route).toEqual([]);
+      }
+    });
+  });
+}
+
+test.describe("final review: a tablet's Menu (768 × 1024)", () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: false, deviceScaleFactor: 2 });
+  test("marks the page you are on, and it is not a link", async ({ page }) => {
+    await open(page, "default", "/hires?scope=northwind");
+    await page.locator("[data-tablet-menu]").click();
+    const hiring = page.locator("[aria-current=page]", { hasText: "Hiring" }).last();
+    await expect(hiring).toBeVisible();
+    expect(await hiring.evaluate((el) => !!el.closest("a, button"))).toBe(false);
+  });
+});

@@ -6,10 +6,12 @@ import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Sheet } from "@/components/Sheet";
 import type { IconName } from "@/components/iconNames";
+import { MenuLink } from "@/components/MenuLink";
 import { formatNumber } from "@/lib/format";
 import { effectiveRole, highestGrant, roleRank } from "@/lib/roles";
-import { navigate, paths, useLocation } from "@/lib/router";
-import { useActiveOrganisation, useActiveTree, useOrganisationUnknown } from "@/lib/useActiveOrganisation";
+import { matchRoute, navigate, paths, useLocation } from "@/lib/router";
+import { chooseOrganisation, organisationsOf, useActiveOrganisation, useActiveTree, useOrganisationUnknown } from "@/lib/useActiveOrganisation";
+import { placeLabel, placeOptions, type PlaceOption } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -19,7 +21,8 @@ import { OrganisationSwitcher } from "@/features/account/OrganisationSwitcher";
 import { BellIcon } from "../notifications/NotificationFeed";
 import { useUnread } from "../notifications/useUnread";
 import type { Crumb } from "./AppShell";
-import { crumbShort } from "./crumbs";
+import { crumbShort, placeLine, trailPlaces } from "./crumbs";
+import type { Tree } from "@/store/types";
 import { isTypingField, phoneTab } from "./phoneModel";
 import { ModeToggle, SignOut } from "./shellControls";
 import { askToOpenTalkOnArrival } from "./talkContext";
@@ -53,9 +56,12 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
   // title has scrolled under the header — this place's short name.
   // At the top of the tree there is no level above: the header names where you are (the organisation), never "Endgame".
   const shown = titleAway || !parent ? (here ? crumbShort(here) : null) : crumbShort(parent);
-  // The sheet takes you anywhere in the tree, so it opens wherever there is somewhere to go: a level above, or places below.
+  // The sheet takes you anywhere in the tree, so it opens wherever there is somewhere to go: a level above, places below, or
+  // another organisation of yours (final review T2: with two, the sheet offered only the one you were in).
   const tree = useActiveTree();
   const placesBelow = (tree.data?.divisions?.length ?? 0) > 0;
+  const otherOrganisations = active.entered ? [] : organisationsOf(me.data).filter((o) => o.slug !== active.organisation?.slug);
+  const herePlace = useHerePlace(tree.data);
   const titleBody = here && (
     <span data-phone-title={titleAway ? "here" : "parent"} className={cn("max-w-full truncate font-display text-base font-semibold leading-snug", titleAway ? "text-ink" : "text-ink-body")}>
       {shown ?? "Endgame"}
@@ -87,7 +93,7 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
         )}
         {!here ? (
           <span className="flex-1 px-1 font-display text-lg font-bold tracking-tight">Endgame</span>
-        ) : above.length > 0 || placesBelow ? (
+        ) : above.length > 0 || placesBelow || otherOrganisations.length > 0 ? (
           <button
             type="button"
             onClick={() => setTrail(true)}
@@ -126,36 +132,7 @@ export function PhoneHeader({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: b
         )}
       </div>
       <Sheet open={trail} onClose={() => setTrail(false)} title="Where you are">
-        <nav aria-label="Where you are" className="pb-2">
-          <ol className="flex flex-col">
-            {crumbs.map((crumb, i) => {
-              const last = i === crumbs.length - 1;
-              const row = "flex min-h-touch w-full items-center gap-3 rounded-xs py-2 text-left";
-              return (
-                <li key={`${i}-${crumb.label}`} className="border-b last:border-b-0">
-                  {!last && (crumb.href || crumb.onSelect) ? (
-                    // One row style on every page (console-small 8 #6): dark words, a chevron to go there, a check on where you are.
-                    <Step crumb={crumb} className={cn(row, "font-medium text-ink hover:bg-ground")} onDone={() => setTrail(false)}>
-                      <span className="min-w-0 flex-1 break-words">{crumb.label}</span>
-                      <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
-                    </Step>
-                  ) : (
-                    <span aria-current={last ? "page" : undefined} className={cn(row, last ? "font-semibold text-ink" : "text-ink")}>
-                      <span className="min-w-0 flex-1 break-words">{crumb.label}</span>
-                      {/* Where you are is marked by more than weight (console-small 7 #8). */}
-                      {last && <Check aria-hidden data-here="" className="size-4 shrink-0 text-primary" />}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-        {/* The rest of the tree, so this sheet can take you anywhere in it, not only up (real-stack 8 #13: on the org chart it
-            listed the organisation twice and nothing else). */}
-        <TreePlaces here={here?.label} onDone={() => setTrail(false)} />
-        {/* With more than one organisation, this is where you change which one too (nothing is drawn with one). */}
-        <OrganisationSwitcher stacked className="mt-4" />
+        <WhereYouAre crumbs={crumbs} tree={tree.data} here={herePlace} others={otherOrganisations} onDone={() => setTrail(false)} />
       </Sheet>
     </header>
   );
@@ -294,39 +271,143 @@ function useTitleScrolledAway(): { away: boolean; title: string | null } {
   return { away, title };
 }
 
-/** A level of where you are: a link to it, or — on the org chart — selecting it in place. */
 /**
- * Every division, project and app of the organisation, as rows in the "Where you are" sheet: a division or a project opens
- * the org chart with it chosen, an app its page. The place you are on carries the check, as in the trail above it.
+ * The place the page on screen IS, when it is one: an app's page is that app; the org chart is the level chosen on it (the
+ * organisation until one is). Any other page — Hiring, a run, a person — is a page, not a place: null.
  */
-function TreePlaces({ here, onDone }: { here?: string; onDone: () => void }) {
-  const tree = useActiveTree();
+function useHerePlace(tree: Tree | undefined): string | null {
+  const { pathname } = useLocation();
+  const selection = useAppSelector((s) => s.ui.selection);
+  const org = tree?.organisation;
+  if (!org) return null;
+  const route = matchRoute(pathname);
+  if (route.name === "app") {
+    for (const d of tree.divisions) for (const p of d.projects) for (const a of p.apps) if (a.id === route.id) return `${org.slug}/${d.slug}/${p.slug}/${a.slug}`;
+    return null;
+  }
+  if (route.name !== "home") return null;
+  if (!selection) return org.slug;
+  return selection.kind === "employee" ? null : selection.scope;
+}
+
+const SHEET_ROW = "flex min-h-touch w-full items-center gap-3 rounded-xs py-2 text-left";
+
+/**
+ * "Where you are", the phone's one sheet for going anywhere (final review T1, T2): every place once — never the trail at
+ * the top AND the same places again in the list below it. The page you are on, when it is a page rather than a place
+ * (Hiring, a run), leads, with the pages above it in the trail and the place it is in under its name. Then every place of
+ * the organisation, the one you are in marked and not a link. Then your other organisations, one press to change to.
+ */
+function WhereYouAre({ crumbs, tree, here, others, onDone }: { crumbs: Crumb[]; tree: Tree | undefined; here: string | null; others: { slug: string; name: string }[]; onDone: () => void }) {
+  const places = tree?.organisation ? trailPlaces(tree, crumbs, here) : crumbs.map(() => null);
+  const pages = crumbs.map((crumb, i) => ({ crumb, last: i === crumbs.length - 1 })).filter((_, i) => places[i] === null);
+  const within = [...places].reverse().find((p) => p !== null) ?? null;
+  const inside = within ? placeLine(tree, within) || tree?.organisation?.name || "" : "";
+  return (
+    <>
+      {pages.length > 0 && (
+        <nav aria-label="This page" className="pb-2">
+          <ol className="flex flex-col">
+            {pages.map(({ crumb, last }, i) => (
+              <li key={`${i}-${crumb.label}`} className="border-b last:border-b-0">
+                {!last && (crumb.href || crumb.onSelect) ? (
+                  // One row style on every page (console-small 8 #6): dark words, a chevron to go there, a check on where you are.
+                  <Step crumb={crumb} className={cn(SHEET_ROW, "font-medium text-ink hover:bg-ground")} onDone={onDone}>
+                    <span className="min-w-0 flex-1 break-words">{crumb.label}</span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
+                  </Step>
+                ) : (
+                  <span aria-current={last ? "page" : undefined} className={cn(SHEET_ROW, last ? "font-semibold text-ink" : "text-ink")}>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="break-words">{crumb.label}</span>
+                      {last && inside && <span className="text-sm font-normal text-ink-muted">In {inside}</span>}
+                    </span>
+                    {/* Where you are is marked by more than weight (console-small 7 #8). */}
+                    {last && <Check aria-hidden data-here="" className="size-4 shrink-0 text-primary" />}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
+      {/* Short, so it is in sight on a phone on its side before the tree's long list (final review T2: it sat under it). */}
+      {others.length > 0 && (
+        <nav aria-label="Your other organisations" className={cn("pb-3", pages.length > 0 && "mt-2 border-t pt-3")}>
+          <h3 className="pb-1 text-sm font-semibold text-ink-muted">Your other organisations</h3>
+          <ul className="flex flex-col">
+            {others.map((o) => (
+              <li key={o.slug}>
+                <button
+                  type="button"
+                  data-place={o.slug}
+                  onClick={() => {
+                    chooseOrganisation(o.slug);
+                    navigate(paths.home());
+                    onDone();
+                  }}
+                  className={cn(SHEET_ROW, "font-medium text-ink hover:bg-ground")}
+                >
+                  <span className="min-w-0 flex-1 break-words">{o.name}</span>
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <TreePlaces tree={tree} here={here} onDone={onDone} first={pages.length === 0 && others.length === 0} />
+    </>
+  );
+}
+
+/**
+ * Every place of the organisation, as rows: the organisation itself, then each division, project and app (`placeOptions`,
+ * the one builder of lists of places). A division or a project opens the org chart with it chosen, an app its page. An app
+ * named for its project is that project's row, as the trail says it once; an app named otherwise is a row of its own, and
+ * a name two places share says which is which. The place you are in is marked and is not a link (final review T1).
+ */
+function TreePlaces({ tree, here, onDone, first }: { tree: Tree | undefined; here: string | null; onDone: () => void; first: boolean }) {
   const active = useActiveOrganisation();
   const dispatch = useAppDispatch();
-  const org = tree.data?.organisation;
-  if (!org || !tree.data || tree.data.divisions.length === 0) return null;
+  const org = tree?.organisation;
+  if (!org || !tree) return null;
   const home = active.entered ? paths.homeOf(org.slug) : paths.home();
-  const choose = (scope: string, kind: "division" | "project", trail: string[]) => () => void dispatch(selected({ scope, kind, trail }));
-  const rows: { key: string; label: string; depth: number; crumb: Crumb }[] = [];
-  for (const d of tree.data.divisions) {
-    const dScope = `${org.slug}/${d.slug}`;
-    rows.push({ key: dScope, label: d.name, depth: 0, crumb: { label: d.name, href: home, onSelect: choose(dScope, "division", [org.name, d.name]) } });
-    for (const p of d.projects) {
-      const pScope = `${dScope}/${p.slug}`;
-      rows.push({ key: pScope, label: p.name, depth: 1, crumb: { label: p.name, href: home, onSelect: choose(pScope, "project", [org.name, d.name, p.name]) } });
-      for (const a of p.apps) if (a.name !== p.name) rows.push({ key: `${pScope}/${a.slug}`, label: a.name, depth: 2, crumb: { label: a.name, href: paths.app(a.id) } });
-    }
-  }
+  const all = placeOptions(tree);
+  const names = (scope: string) => all.filter((p) => scope === p.scope || scope.startsWith(`${p.scope}/`)).map((p) => p.name);
+  // An app named for its project is that project's row (the trail names the two once, as one).
+  const twinOf = (p: PlaceOption) => (p.kind === "project" ? all.find((x) => x.kind === "app" && x.scope.startsWith(`${p.scope}/`) && x.name === p.name) : undefined);
+  const twins = new Set(all.map(twinOf).filter((x): x is PlaceOption => !!x));
+  const shown = all.filter((p) => !twins.has(p));
+  const rows = shown.map((p) => {
+    // A name two rows share says which is which ("Court booking (app)").
+    const shared = shown.some((x) => x !== p && x.name === p.name);
+    const label = p.kind === "organisation" ? `The whole of ${p.name}` : shared ? placeLabel(p.name, p.kind) : p.name;
+    const twin = twinOf(p);
+    const current = here !== null && (here === p.scope || here === twin?.scope);
+    const crumb: Crumb =
+      p.kind === "app" && p.appId
+        ? { label, href: paths.app(p.appId) }
+        : { label, href: home, onSelect: () => void dispatch(selected({ scope: p.scope, kind: p.kind === "app" ? "project" : p.kind, trail: names(p.scope) })) };
+    return { ...p, label, current, crumb };
+  });
   return (
-    <nav aria-label={`Everywhere in ${org.name}`} className="mt-4 border-t pt-3">
+    <nav aria-label={`Everywhere in ${org.name}`} className={cn(!first && "mt-4 border-t pt-3")}>
       <h3 className="pb-1 text-sm font-semibold text-ink-muted">Everywhere in {org.name}</h3>
       <ul className="flex flex-col">
         {rows.map((r) => (
-          <li key={r.key} className={cn(r.depth === 1 && "pl-4", r.depth === 2 && "pl-8")}>
-            <Step crumb={r.crumb} className={cn("flex min-h-touch w-full items-center gap-3 rounded-xs py-2 text-left hover:bg-ground", r.depth === 0 ? "font-medium text-ink" : "text-ink")} onDone={onDone}>
-              <span className="min-w-0 flex-1 break-words">{r.label}</span>
-              {r.label === here ? <Check aria-hidden className="size-4 shrink-0 text-primary" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />}
-            </Step>
+          <li key={r.scope} className={cn(r.depth === 2 && "pl-4", r.depth === 3 && "pl-8")}>
+            {r.current ? (
+              <span aria-current="page" data-place={r.scope} className={cn(SHEET_ROW, "font-semibold text-ink")}>
+                <span className="min-w-0 flex-1 break-words">{r.label}</span>
+                <Check aria-hidden data-here="" className="size-4 shrink-0 text-primary" />
+              </span>
+            ) : (
+              <Step crumb={r.crumb} place={r.scope} className={cn(SHEET_ROW, "hover:bg-ground", r.depth <= 1 ? "font-medium text-ink" : "text-ink")} onDone={onDone}>
+                <span className="min-w-0 flex-1 break-words">{r.label}</span>
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
+              </Step>
+            )}
           </li>
         ))}
       </ul>
@@ -334,11 +415,12 @@ function TreePlaces({ here, onDone }: { here?: string; onDone: () => void }) {
   );
 }
 
-function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; className: string; label?: string; onDone?: () => void; children: ReactNode }) {
+function Step({ crumb, className, label, place, onDone, children }: { crumb: Crumb; className: string; label?: string; place?: string; onDone?: () => void; children: ReactNode }) {
   if (crumb.onSelect && !crumb.href)
     return (
       <button
         type="button"
+        data-place={place}
         aria-label={label}
         className={className}
         onClick={() => {
@@ -352,6 +434,7 @@ function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; cla
   return (
     <Link
       href={crumb.href ?? paths.home()}
+      data-place={place}
       aria-label={label}
       className={className}
       onClick={() => {
@@ -369,7 +452,7 @@ function Step({ crumb, className, label, onDone, children }: { crumb: Crumb; cla
  * else. "Talk" opens this page's conversation; a page without one goes to the org chart and opens its.
  */
 export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk, waiting = false }: { creditsScope: string | null; talkLabel: string | null; talkOpen: boolean; onTalk: () => void; waiting?: boolean }) {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const active = useActiveOrganisation();
   const org = active.organisation;
   const [more, setMore] = useState(false);
@@ -383,7 +466,7 @@ export function PhoneNav({ creditsScope, talkLabel, talkOpen, onTalk, waiting = 
   const balance = credits.data?.balance;
   // While a sheet is open (the conversation, More) that sheet is where you are; otherwise the page's own tab.
   const nowhere = useSyncExternalStore(nowhereStore.subscribe, nowhereStore.get, () => false);
-  const tab = talkOpen || more || nowhere ? null : phoneTab(pathname, search);
+  const tab = talkOpen || more || nowhere ? null : phoneTab(pathname);
   const items: NavItem[] = [
     { key: "home", label: "Home", icon: <House className="size-5" />, href: home, current: tab === "home" },
     // With no organisation (a fresh install, no role anywhere, an operator with none of their own) there is no
@@ -512,15 +595,15 @@ export function MorePages({ onClose }: { onClose: () => void }) {
             <ul className="flex flex-col">
               {pages.map((p) => (
                 <li key={p.key} className="border-b last:border-b-0">
-                  {/* Every row one height, with a line under its name or without (console-small 7). */}
-                  <Link href={p.href} onClick={onClose} className="flex min-h-14 items-center gap-3 rounded-xs py-2 text-ink">
+                  {/* Every row one height, with a line under its name or without (console-small 7). The page you are on is
+                      marked, not a link (final review T4). */}
+                  <MenuLink href={p.href} defaultScope={scope} onClick={onClose} className="flex min-h-14 items-center gap-3 rounded-xs py-2 text-ink">
                     <Icon name={p.icon} tinted className="size-5" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-medium">{p.label}</span>
                       <span className="text-sm text-ink-muted">{p.note}</span>
                     </span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
-                  </Link>
+                  </MenuLink>
                 </li>
               ))}
             </ul>
@@ -528,14 +611,13 @@ export function MorePages({ onClose }: { onClose: () => void }) {
         )}
         <section aria-label="You" className="flex flex-col gap-3 rounded-md bg-ground p-4">
           {me.data && (
-            <Link href={paths.account()} onClick={onClose} className="flex min-h-touch items-center gap-3 rounded-xs">
+            <MenuLink href={paths.account()} onClick={onClose} className="flex min-h-touch items-center gap-3 rounded-xs">
               <Icon name="employee" tinted className="size-5" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="font-medium">Your account</span>
                 <span className="truncate text-sm text-ink-muted">{me.data.user.email}</span>
               </span>
-              <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
-            </Link>
+            </MenuLink>
           )}
           <OrganisationSwitcher stacked />
           <div className="flex flex-col gap-1.5">

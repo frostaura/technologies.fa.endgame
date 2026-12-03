@@ -71,7 +71,7 @@ export function StartView() {
   const [estimateIdea] = useEstimateIdeaMutation();
   const [createOrganisation, orgState] = useCreateOrganisationMutation();
   const [createIdea, ideaState] = useCreateIdeaMutation();
-  const ids = { org: useId(), idea: useId(), other: useId(), orgHint: useId(), place: useId(), placeHint: useId() };
+  const ids = { org: useId(), idea: useId(), other: useId(), orgHint: useId(), place: useId(), placeHint: useId(), why: useId() };
   const ideaBox = useRef<HTMLTextAreaElement>(null);
 
   const constraints = [...chosen, ...(other.trim() ? [other.trim()] : [])];
@@ -300,15 +300,18 @@ export function StartView() {
           {/* It is drawn as a bar (an edge and the surface) only while it is pinned above the bottom bar: where it rests under the
               form it is the form's own last row, never a grey band across the page (console-small 35, r4 15). */}
           <StartBar>
-            <Button type="submit" disabled={!ready || submitting} className="phone:shrink-0">
+            {/* A disabled button names its reason (final review T6): the bar's own words beside it. */}
+            <Button type="submit" disabled={!ready || submitting} aria-describedby={!ready && !submitting ? ids.why : undefined} className="phone:shrink-0">
               {submitting ? "Starting research…" : "Research this idea"}
             </Button>
             <span className="text-ink-muted phone:text-sm">
               {estimate.kind === "loaded" && <span className="phone:hidden">Takes a few minutes. You can leave and come back.</span>}
               {/* Beside the button at every width while it waits, the bar says why (small 23, 40): "Working out the cost…" with a
                   spinner, never a pale button with no reason. Once it can start, a phone says what it will cost. */}
-              <span data-testid="start-bar-state" className={cn("items-center gap-2", estimate.kind === "loaded" ? "hidden phone:inline-flex" : "inline-flex")}>
-                {estimate.kind === "loaded" ? (
+              <span id={ids.why} data-testid="start-bar-state" className={cn("items-center gap-2", estimate.kind === "loaded" && ready ? "hidden phone:inline-flex" : "inline-flex")}>
+                {estimate.kind === "loaded" && !ready && firstRun ? (
+                  "Name the organisation first"
+                ) : estimate.kind === "loaded" ? (
                   `${formatCredits(estimate.estimate.credits)} for research`
                 ) : estimate.kind === "loading" ? (
                   <>
@@ -317,6 +320,8 @@ export function StartView() {
                   </>
                 ) : estimate.kind === "failed" ? (
                   "No estimate, so it cannot start"
+                ) : text.trim().length > 0 ? (
+                  "Describe the idea in a few more words"
                 ) : (
                   "Describe the idea first"
                 )}

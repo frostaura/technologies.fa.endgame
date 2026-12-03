@@ -40,6 +40,34 @@ export function filled(...values: (string | number | boolean | null | undefined 
   return values.every((v) => (typeof v === "string" ? v.trim() !== "" : Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== false));
 }
 
+type Value = string | number | boolean | null | undefined | readonly unknown[];
+
+/**
+ * What a form still needs before its main button can be pressed, as one sentence — "Add a name first.", "Add an e-mail
+ * address and a value first." — or null once every field it needs holds something (the same test as {@link filled}). Each
+ * need pairs the words for a field with its value. Said beside the disabled button by {@link StillNeeded}: a disabled
+ * control always says why (final review T6: five empty forms showed a greyed button and no reason).
+ */
+export function stillNeeded(...needs: [words: string, value: Value][]): string | null {
+  const gaps = needs.filter(([, v]) => !filled(v)).map(([w]) => w);
+  if (gaps.length === 0) return null;
+  const list = gaps.length === 1 ? gaps[0] : `${gaps.slice(0, -1).join(", ")} and ${gaps[gaps.length - 1]}`;
+  return `Add ${list} first.`;
+}
+
+/**
+ * The quiet line beside a form's disabled main button that says what is missing ({@link stillNeeded}); the button names it
+ * with `aria-describedby={why ? id : undefined}`. Nothing is drawn once the form is ready.
+ */
+export function StillNeeded({ id, why, className }: { id: string; why: string | null; className?: string }) {
+  if (!why) return null;
+  return (
+    <p id={id} data-still-needed="" className={cn("text-sm text-ink-muted", className)}>
+      {why}
+    </p>
+  );
+}
+
 /** A labelled control with an optional hint and problem, wired for screen readers. */
 export function Field({ id, label, hint, problem, children, className }: { id: string; label: React.ReactNode; hint?: React.ReactNode; problem?: string | null; children: React.ReactNode; className?: string }) {
   return (

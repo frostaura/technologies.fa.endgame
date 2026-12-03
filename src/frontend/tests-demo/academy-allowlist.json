@@ -63,12 +63,6 @@
       "reason": "The header's mark and breadcrumb are a laptop's: a phone's header is one row (Up to, where you are, your account), which step 5 and SHL-07 teach."
     },
     {
-      "flow": "TALK-01",
-      "step": 7,
-      "size": "phone",
-      "reason": "On a phone the conversation is a sheet whose header carries only whom it talks to; the hint under it and the “Also happening here” line are the docked pane's on a laptop (TALK-01 step 1, TALK-04 step 1)."
-    },
-    {
       "flow": "TALK-04",
       "step": 1,
       "size": "phone",

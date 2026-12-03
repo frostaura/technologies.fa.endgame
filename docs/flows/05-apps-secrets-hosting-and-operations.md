@@ -634,7 +634,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
   1. The person reads "It applies to <where> and everything beneath it. Saving a name that already applies here replaces it."
   2. They type a Name (placeholder "e.g. STRIPE_API_KEY", in the body face so it never reads as a name typed in). The field upper-cases as they type and turns spaces and hyphens into underscores.
   3. They type a Value in a password field.
-  4. They press "Save the secret" (greyed out until both the Name and the Value hold something; replacing a set secret, until the Value does). The button reads "Replace the secret" if that name is already set here, and "Saving…" while it waits.
+  4. They press "Save the secret" (greyed out until both the Name and the Value hold something; replacing a set secret, until the Value does — what is still missing said under it: "Add its name and the value first."). The button reads "Replace the secret" if that name is already set here, and "Saving…" while it waits.
   5. The value field is cleared at once. The name joins the list (optimistic). The value is sealed with envelope encryption.
   6. The confirmation appears and the Name field is cleared.
 - **Variations and refusals:**

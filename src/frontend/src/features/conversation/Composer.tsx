@@ -454,7 +454,7 @@ export function Composer(p: ComposerProps) {
               e.target.value = "";
             }}
           />
-          <ToolButton label="Attach files" text="Attach" showText={labelled} onClick={() => fileInput.current?.click()} disabled={!caps || !limits}>
+          <ToolButton label="Attach files" text="Attach" showText={labelled} onClick={() => fileInput.current?.click()} off={!caps || !limits ? READING : null}>
             <Paperclip aria-hidden className="size-5 shrink-0" />
           </ToolButton>
           <ToolButton
@@ -466,7 +466,7 @@ export function Composer(p: ComposerProps) {
               setPanel((v) => !v);
             }}
             pressed={panel}
-            disabled={!caps}
+            off={!caps ? READING : null}
           >
             <LayoutGrid aria-hidden className="size-5 shrink-0" />
           </ToolButton>
@@ -485,7 +485,7 @@ export function Composer(p: ComposerProps) {
               setMenu({ kind: "slash", filter: "", tool: true });
               setActive(0);
               box.current?.focus();
-            }} pressed={open && menu?.kind === "slash"} disabled={!caps || actions.length === 0}>
+            }} pressed={open && menu?.kind === "slash"} off={!caps ? READING : actions.length === 0 ? `there is nothing to start in ${p.name}` : null}>
             <SquareSlash aria-hidden className="size-5 shrink-0" />
           </ToolButton>
           {/* In every composer, so the toolbar never changes between pages: off where there is nobody beneath to send it to (real-stack 17). */}
@@ -503,7 +503,7 @@ export function Composer(p: ComposerProps) {
               }}
               pressed={open && menu?.kind === "mention"}
               // The four tools are on or off together while what can be used here is read (conversation 25).
-              disabled={!caps || !p.onMention || p.targets.length === 0}
+              off={!caps ? READING : !p.onMention || p.targets.length === 0 ? `no one works in ${p.name} to mention` : null}
             >
               <AtSign aria-hidden className="size-5 shrink-0" />
             </ToolButton>
@@ -647,13 +647,22 @@ function useInUse(form: RefObject<HTMLFormElement | null>): boolean {
   return inUse;
 }
 
-function ToolButton({ label, text, showText, onClick, children, pressed, disabled }: { label: string; text: string; showText: boolean; onClick: () => void; children: ReactNode; pressed?: boolean; disabled?: boolean }) {
+/**
+ * One of the composer's tools. `off`: why it cannot be used now — it is disabled, and its tooltip says why after its name
+ * (final review D3: "Mention" was greyed with only "Mention someone" in its tooltip). A disabled tool always says why.
+ */
+/** Why every tool waits while what can be used here is still being read. */
+const READING = "ready once what it can use here has been read";
+
+function ToolButton({ label, text, showText, onClick, children, pressed, off }: { label: string; text: string; showText: boolean; onClick: () => void; children: ReactNode; pressed?: boolean; off?: string | null }) {
+  const disabled = !!off;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      title={label}
+      aria-description={off ?? undefined}
+      title={off ? `${label}: ${off}` : label}
       aria-pressed={pressed}
       disabled={disabled}
       data-tool={text}

@@ -88,6 +88,19 @@ export function useLocation(): { pathname: string; search: URLSearchParams } {
   return { pathname: url.pathname, search: url.searchParams };
 }
 
+/**
+ * Whether an address is the page on screen: the same path, and the same scope — the one query word that changes which
+ * page it is. `defaultScope` is the scope a page with none shows (the organisation's), so `/hires` and
+ * `/hires?scope=<org>` are one page. The one rule every menu reads to mark where you are (final review T4).
+ */
+export function sameRoute(href: string, here: { pathname: string; search: URLSearchParams }, defaultScope?: string | null): boolean {
+  const url = new URL(href, "http://console.local");
+  const path = (p: string) => p.replace(/\/+$/, "") || "/";
+  if (path(url.pathname) !== path(here.pathname)) return false;
+  const scope = (q: URLSearchParams) => q.get("scope") || defaultScope || "";
+  return scope(url.searchParams) === scope(here.search) && (url.searchParams.get("organisation") ?? "") === (here.search.get("organisation") ?? "");
+}
+
 export type Route =
   | { name: "home" }
   | { name: "sign-in" }

@@ -1,9 +1,10 @@
 import { useCallback, useId, useRef, useState } from "react";
-import { ChevronRight, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { MENU_ITEM } from "@/components/ui/layout";
 import { Popover } from "@/components/ui/popover";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
+import { MenuLink } from "@/components/MenuLink";
 import { BALANCE_DOT, BALANCE_SAID, balanceState } from "@/lib/balance";
 import { formatNumber } from "@/lib/format";
 import { paths } from "@/lib/router";
@@ -170,16 +171,15 @@ export function AccountMenu() {
         <Icon name="employee" className="size-5" />
       </button>
       <Popover id={id} anchor={trigger} open={open} onClose={close} className="w-72 gap-1 p-2">
-        <Link href={paths.account()} onClick={close} className={MENU_ITEM}>
+        {/* The page you are on is marked, not a link (final review T4). */}
+        <MenuLink href={paths.account()} onClick={close} className={MENU_ITEM}>
           <Icon name="employee" className="size-4 text-ink-muted" />
           <span className="flex-1">Your account</span>
-          <ChevronRight aria-hidden className="size-4 text-ink-muted" />
-        </Link>
-        <Link href={paths.system()} onClick={close} className={MENU_ITEM}>
+        </MenuLink>
+        <MenuLink href={paths.system()} onClick={close} className={MENU_ITEM}>
           <Icon name="health" className="size-4 text-ink-muted" />
           <span className="flex-1">System status</span>
-          <ChevronRight aria-hidden className="size-4 text-ink-muted" />
-        </Link>
+        </MenuLink>
         <div className="flex flex-col gap-1.5 border-y px-1 py-2.5">
           <span className="px-2 text-sm font-medium text-ink-muted">Mode</span>
           <ModeToggle fill />

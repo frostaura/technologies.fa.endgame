@@ -15,7 +15,12 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
  *    destructive control shows its confirmation. A press with none of these is a DEAD control. What a press opens —
  *    a menu, a sheet, a fold — has its own controls pressed in turn, from a fresh world, opening it first.
  * 2. Every list of places or people (a nav, a menu, a sheet's list, a listbox) never holds two entries for the same
- *    place, and never offers only the place you are already in.
+ *    place, and never offers only the place you are already in. A sheet or a menu is one list across ALL its sections
+ *    (the trail at its top and the places under it, final review T1): no place twice, compared by where an entry goes
+ *    (its `data-place`, else its address) and never by its words alone. The place or page you are on is marked
+ *    (`aria-current`) and is not a live link or button there; an entry going to the very page on screen is not offered
+ *    unmarked (final review T4). No select or listbox offers two choices that read the same (final review T3: a project
+ *    and its app, told apart only by an indent a phone's picker does not show).
  * 3. Every disabled control says why: a `title` or `aria-describedby` that is more than its own name, or — the form
  *    rule (`filled`, ARCH-011) — a field in its own form still empty.
  * 4. No console error and no page error while it is pressed.
@@ -98,7 +103,7 @@ interface Control {
 }
 
 interface Finding {
-  what: "dead" | "duplicate" | "only-here" | "unexplained-disabled" | "error" | "cannot-press";
+  what: "dead" | "duplicate" | "only-here" | "current-live" | "current-unmarked" | "same-label" | "unexplained-disabled" | "error" | "cannot-press";
   size: string;
   persona: string;
   scenario: string;
@@ -177,6 +182,9 @@ function installSweep() {
   /** The controls on screen, inside `within` when given, in document order, each with a key that finds it again. */
   /** The choice already made (the selected tab, the checked option, the link to this very page): pressing it again is not asked to do anything. */
   function chosenNow(el: Element): boolean {
+    // A control that opens something (More, a menu) is pressed even where it is marked as where you are: what it opens is
+    // checked too (final review T4: More, marked on Hiring, was never opened there, so Hiring in it was never seen).
+    if (el.hasAttribute("aria-expanded") || el.hasAttribute("aria-haspopup")) return false;
     if (["page", "true", "location", "step"].includes(el.getAttribute("aria-current") ?? "")) return true;
     if (["tab", "option", "radio", "menuitemradio"].includes(el.getAttribute("role") ?? "") && (el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-checked") === "true")) return true;
     // The pressed half of a switch of several (Normal | Technical): the choice made, as a checked radio is.
@@ -235,13 +243,17 @@ function installSweep() {
     return [...out];
   }
   function entriesOf(list: Element): HTMLElement[] {
-    return [...list.querySelectorAll<HTMLElement>("a[href], [role=menuitem], [role=menuitemradio], [role=option], [role=link]")].filter((e) => shown(e) && !e.closest("[data-markdown]"));
+    return [...list.querySelectorAll<HTMLElement>("a[href], [role=menuitem], [role=menuitemradio], [role=option], [role=link], [data-place]")].filter((e) => shown(e) && !e.closest("[data-markdown]"));
   }
+  /** Where an entry goes: the place it names (`data-place`), else its address and words. */
+  const whereTo = (e: Element) => (e.getAttribute("data-place") !== null ? `place ${e.getAttribute("data-place")}` : `${targetOf(e)} as ${JSON.stringify(nameOf(e))}`);
+  /** The visible words of a choice, as a picker shows them: no indent, no runs of spaces. */
+  const optionWords = (o: Element) => (o.textContent ?? "").replace(/[\s\u00a0\u2002\u2003]+/g, " ").trim();
   function listName(list: Element): string {
     return list.getAttribute("aria-label") ?? text(list.closest(LAYER)?.querySelector("h1, h2, h3")) ?? list.tagName.toLowerCase();
   }
-  function checkPlaces(selector?: string): { what: "duplicate" | "only-here"; control: string; detail: string }[] {
-    const out: { what: "duplicate" | "only-here"; control: string; detail: string }[] = [];
+  function checkPlaces(selector?: string): { what: "duplicate" | "only-here" | "current-live" | "current-unmarked" | "same-label"; control: string; detail: string }[] {
+    const out: { what: "duplicate" | "only-here" | "current-live" | "current-unmarked" | "same-label"; control: string; detail: string }[] = [];
     const within = selector ? document.querySelector(selector) : null;
     if (selector && !within) return out;
     for (const list of placeLists(within)) {
@@ -271,11 +283,32 @@ function installSweep() {
     }
     for (const scope of scopes) {
       const own = lists.filter((l) => scope.contains(l)).flatMap(entriesOf);
+      const name = listName(lists.find((l) => scope.contains(l)) ?? scope);
+      // (a) One list across all its sections: the trail at the top and the places under it name each place once.
+      const byPlace = new Map<string, Set<Element>>();
+      for (const e of new Set(own)) {
+        const row = e.closest("li, [role=listitem], [role=menuitem], [role=option], tr") ?? e;
+        const t = whereTo(e);
+        byPlace.set(t, new Set([...(byPlace.get(t) ?? []), row]));
+      }
+      for (const [t, rows] of byPlace) if (rows.size > 1) out.push({ what: "duplicate", control: name, detail: `${rows.size} entries across its sections go to ${t}` });
+      // (b) Where you are is marked and is not a live link or button; the page on screen is never offered unmarked.
+      for (const e of new Set(own)) {
+        const live = e.matches("a[href], button:not(:disabled), [role=menuitem], [role=link], [role=option]");
+        if (live && isCurrent(e) && !e.matches("[role=option], [role=menuitemradio]")) out.push({ what: "current-live", control: name, detail: `where you are, ${JSON.stringify(nameOf(e))}, is a live ${e.tagName.toLowerCase()}: pressing it only closes the ${name}` });
+        if (e.matches("a[href]") && e.getAttribute("data-place") === null && !isCurrent(e) && targetOf(e) === currentRoute()) out.push({ what: "current-unmarked", control: name, detail: `it offers ${JSON.stringify(nameOf(e))}, the page on screen, as a link with no mark` });
+      }
       const here = lists.filter((l) => scope.contains(l)).flatMap((l) => [...l.querySelectorAll("[aria-current]")]).filter((e) => shown(e) && isCurrent(e));
       if (own.length === 0 && here.length === 0) continue;
       const choices = [...new Set(own)].filter((e) => !isCurrent(e));
-      const name = listName(lists.find((l) => scope.contains(l)) ?? scope);
       if (choices.length === 0) out.push({ what: "only-here", control: name, detail: `it offers only where you are: ${[...new Set([...own, ...here])].map(nameOf).map((n) => JSON.stringify(n)).join(", ")}` });
+    }
+    // (c) No picker offers two choices that read the same: a phone's picker shows the words alone.
+    const pickers = [...(within ?? document).querySelectorAll("select, [role=listbox]"), ...(within?.matches("select, [role=listbox]") ? [within] : [])].filter((x) => shown(x) || (x instanceof HTMLSelectElement && !!x.parentElement && shown(x.parentElement)));
+    for (const picker of new Set(pickers)) {
+      const words = [...picker.querySelectorAll("option, [role=option]")].map(optionWords).filter(Boolean);
+      const twice = [...new Set(words.filter((w, i) => words.indexOf(w) !== i))];
+      if (twice.length) out.push({ what: "same-label", control: nameOf(picker) || "a picker", detail: `two choices read the same: ${twice.map((w) => JSON.stringify(w)).join(", ")}` });
     }
     return out;
   }
@@ -429,7 +462,7 @@ type Sweep = {
   openedSince: () => string[];
   expandedRegion: () => string | null;
   stop: () => void;
-  checkPlaces: (within?: string) => { what: "duplicate" | "only-here"; control: string; detail: string }[];
+  checkPlaces: (within?: string) => { what: "duplicate" | "only-here" | "current-live" | "current-unmarked" | "same-label"; control: string; detail: string }[];
   checkDisabled: (within?: string) => { control: string; detail: string }[];
 };
 interface Catalogue {

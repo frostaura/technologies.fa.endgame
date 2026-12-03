@@ -20,7 +20,8 @@ import type { Autonomy, RuleSet, Tree } from "@/store/types";
 import { Fold } from "@/components/Fold";
 import { formatNumber, plural } from "@/lib/format";
 import { AppShell } from "../shell/AppShell";
-import { KNOWN_TOOLS, placements, scopeName, toolLabel } from "../workforce/workforceModel";
+import { KNOWN_TOOLS, scopeName, toolLabel } from "../workforce/workforceModel";
+import { placeName, placeOptions } from "@/lib/places";
 import { groupRules } from "./autonomyModel";
 
 const CHECKPOINTS: { key: "start" | "plan" | "hire"; label: string; detail: string }[] = [
@@ -74,17 +75,16 @@ export function AutonomyView() {
   const scope = search.get("scope") ?? org?.slug ?? "";
   const query = useGetAutonomyQuery(scope, { skip: !scope });
   const view = scope ? viewOf(query) : tree.isError ? { kind: "failed" as const, reason: "The organisation could not be read.", status: null } : { kind: "loading" as const };
-  const name = scopeName(tree.data, scope);
   // The role at this level, as the server resolves it: the deepest grant wins (PPL-01).
   const role = effectiveRole(tree.data, me.data, scope);
   const admin = role === "admin" || role === "owner";
   const readOnly = useId();
 
   return (
-    <AppShell crumbs={[...(org ? [{ label: org.name, href: paths.home() }] : []), ...(org && scope !== org.slug ? [{ label: name, href: paths.manage(scope) }] : []), { label: "Autonomy" }]} aside={<CascadeAside />}>
+    <AppShell scope={scope.includes("/") ? scope : undefined} crumbs={[...(org && !scope.includes("/") ? [{ label: org.name, href: paths.home() }] : []), { label: "Autonomy" }]} aside={<CascadeAside />}>
       <PageHeader
         className={RISE}
-        title={`How much ${name} does on its own`}
+        title={`How much ${placeName(tree.data, scope)} does on its own`}
         lead="Set once for the organisation, narrowed for a division, project or app. The credit budget is the limit that is always on."
         actions={
           tree.data && (
@@ -93,9 +93,9 @@ export function AutonomyView() {
                 Level
               </label>
               <Select id="autonomy-scope" value={scope} onChange={(e) => navigate(paths.autonomy(e.target.value), { replace: true })} className="sm:w-64">
-                {placements(tree.data).map((p) => (
+                {placeOptions(tree.data).map((p) => (
                   <option key={p.scope} value={p.scope}>
-                    {`${"— ".repeat(p.depth)}${p.label}`}
+                    {p.option}
                   </option>
                 ))}
               </Select>
