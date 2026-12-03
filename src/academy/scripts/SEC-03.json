@@ -54,6 +54,11 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "click": {
             "text": "Save the secret"
           }
@@ -67,6 +72,13 @@
     {
       "step": 5,
       "kind": "demo",
+      "act": [
+        {
+          "clock": {
+            "release": true
+          }
+        }
+      ],
       "highlight": {
         "text": "STRIPE_API_KEY",
         "note": "The name joins the list at once, set here."

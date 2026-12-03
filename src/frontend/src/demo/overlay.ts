@@ -678,7 +678,8 @@ function place() {
     if (!asRegion && !floating) {
       // A control is ringed as itself: another control beside it (the next icon in a pane's header) is never
       // taken in with it — the ring's line passes between them (final review A3: TALK-23 step 1 rang two icons).
-      const self = shownEl.matches(CONTROL) ? shownEl : null;
+      // (A field keeps its own button with it: "Name" and its "Save the name" are one row, its hint under both.)
+      const self = shownEl.matches(CONTROL) && !shownEl.matches("input, select, textarea") ? shownEl : null;
       const neighbours = self ? content.filter((c) => { const other = c.el?.closest(CONTROL); return !other || other === self || self.contains(other); }) : content;
       const grown = absorbNeighbours(subject, neighbours, view);
       if (inside(grown) || !inside(subject)) subject = grown;
@@ -760,7 +761,10 @@ function place() {
     // Round a bar's tab, with no clear ground above it as the page now rests (a row of controls set right over the bar),
     // the page under the bar is moved, once and by at most 80 px, to the nearest place that leaves the number clear ground
     // above the tab — rather than hang it inside the ring beside the tab's own count (final review A6).
-    if (barTab && markerBox && tabInk && !nudged && overlap({ left: markerBox.left, top: markerBox.top, right: markerBox.left + MARKER, bottom: markerBox.top + MARKER }, shown) > MARKER * MARKER * 0.5) {
+    const markAt = (m: { left: number; top: number }): Box => ({ left: m.left, top: m.top, right: m.left + MARKER, bottom: m.top + MARKER });
+    // Settled where it may not be: inside the ring, or on the page's words or controls (none clear outside it).
+    const wrong = (m: { left: number; top: number }, boxes: Box[]) => overlap(markAt(m), shown) > MARKER * MARKER * 0.5 || boxes.some((a) => !holds(a, tabInk ?? shown, 1) && overlap(a, markAt(m)) > 0);
+    if (barTab && markerBox && tabInk && !nudged && wrong(markerBox, avoid)) {
       nudged = true;
       const memo = new Map<Element, boolean>();
       const most = (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight;
@@ -770,7 +774,7 @@ function place() {
         // What the page shows once moved: its boxes moved with it (what was under the bar comes up over it), then cut to the screen.
         const moved = seenParts(avoidAll.map((a) => (a.el && standsOver(a.el, memo) ? a : moveBox(a, { dx: 0, dy: -dy }))), clipFor(document.body), (b) => !b.el || standsOver(b.el, memo));
         const at = markerAt(shown, bound, moved, MARKER, () => true, tabInk, true);
-        if (at && overlap({ left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER }, shown) <= MARKER * MARKER * 0.5) {
+        if (at && !wrong(at, moved)) {
           window.scrollBy({ top: dy, behavior: "instant" });
           placed = null;
           hide();
@@ -999,6 +1003,8 @@ function drawnNow(el: HTMLElement | null): boolean {
  * could, the ring is owed a place in the view's upper part, with what follows it showing under it.
  */
 function moreBelow(el: Element): number {
+  // A bar fixed to the window (the phone's bottom bar, rung whole) has nothing below it to bring up.
+  if (/fixed|sticky/.test((el.ownerDocument.defaultView ?? window).getComputedStyle(el).position)) return 0;
   for (let box = el.parentElement; box && box !== el.ownerDocument.body && box !== el.ownerDocument.documentElement; box = box.parentElement) {
     const st = (box.ownerDocument.defaultView ?? window).getComputedStyle(box);
     if (/(auto|scroll)/.test(st.overflowY) && box.scrollHeight > box.clientHeight + 2) return Math.max(0, box.scrollHeight - box.clientHeight - box.scrollTop);
