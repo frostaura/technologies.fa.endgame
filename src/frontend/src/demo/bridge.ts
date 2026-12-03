@@ -284,11 +284,11 @@ export function inspect(target: Target | string): { found: boolean; tag?: string
  * such place that holds it is asked to show itself (`endgame:reveal`, which the fold and the shell
  * listen for), so a lesson written at desktop size plays the same in a phone-width frame.
  */
-export function revealHidden(target: Target | string): boolean {
+export function revealHidden(target: Target | string, where = "[data-fold-body], [data-talk-target]"): boolean {
   const t: Target = typeof target === "string" ? { text: target } : target;
   const want = compact(t.text ?? t.label);
   let asked = false;
-  for (const box of document.querySelectorAll<HTMLElement>("[data-fold-body], [data-talk-target]")) {
+  for (const box of document.querySelectorAll<HTMLElement>(where)) {
     // Shown already (a `display: contents` box has no box of its own; its parent says whether it shows).
     if (box.getClientRects().length > 0 || (box.parentElement?.getClientRects().length ?? 0) > 0 && getComputedStyle(box).display !== "none" && !box.closest("[hidden]")) continue;
     // A field is named by its placeholder or label, which are not among its words.
@@ -452,6 +452,12 @@ function pageBars(el: Element): { top: number; bottom: number } {
 }
 
 /**
+ * A page's own folds (a run's parts): the only places a ring opens again by itself. A phone's conversation sheet is not
+ * one — a person who closed it is not handed it back open.
+ */
+const FOLD = "[data-fold-body]";
+
+/**
  * The folds round what a step rang that hide it now, each asked to open (`endgame:reveal`): the page folded one after the
  * ring was drawn — a run's "Getting ready" folds the moment its first part begins, a second after BLD-05 step 1 rang
  * "Estimated the cost again" in it, and the ring was gone for good while the step still named it. Returns whether any
@@ -461,7 +467,7 @@ export function unfoldAround(el: Element): boolean {
   if (el.getClientRects().length > 0) return false;
   let asked = false;
   for (let box = el.parentElement; box; box = box.parentElement) {
-    if (!box.matches("[data-fold-body], [data-talk-target]") || box.getClientRects().length > 0) continue;
+    if (!box.matches(FOLD) || box.getClientRects().length > 0) continue;
     box.dispatchEvent(new CustomEvent("endgame:reveal", { bubbles: true }));
     asked = true;
   }
@@ -926,7 +932,7 @@ export const endgameDemo = {
       const now = performance.now();
       if (now - refoldAsked > 250) {
         refoldAsked = now;
-        revealHidden(target);
+        revealHidden(target, FOLD);
       }
       return null;
     });
