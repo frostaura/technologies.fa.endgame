@@ -408,6 +408,8 @@ const SETTLE = 120;
 const STEADY = 140;
 const STEADY_MOST = 900;
 let steady = { key: "", since: 0, from: 0, shown: false };
+/** Whether the page under a bar's tab has been moved once already to give its number clear ground. */
+let nudged = false;
 /**
  * What the ring showed last, for the academy's checks (`endgameDemo.ring()`): its box, the part in
  * view, what it is cut to, what was named, the words its line runs through, and the number's place.
@@ -743,7 +745,8 @@ function place() {
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
     // Round a dialog rung whole, the page behind its scrim is still under any number hung outside it: its words are avoided too.
-    const avoid = seenAvoid(panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)]);
+    const avoidAll: (Box & { el?: Element })[] = panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)];
+    const avoid = seenAvoid(avoidAll);
     // It may hang outside a card that clips its own overflow (a disclosure, a tile): it is drawn over the page, so the
     // screen it is seen on (the window less the console's bars) is its bound, never the card's own edge, where a
     // ring that filled its card left the number nowhere but inside it (visual review 8, frame #2: CRED-01 step 4).
@@ -754,6 +757,28 @@ function place() {
     // A tab fills its bar's height; what it shows (its icon, its label, its count) is what the number keeps off.
     const tabInk = barTab ? content.filter((c) => c.el && tracked?.contains(c.el)).reduce<Box | null>((a, c) => (a ? union(a, c) : c), null) : null;
     const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, barTab ? { left: 0, top: clipFor(document.body).top, right: view.width, bottom: view.height } : holds(markerView, shown, 1) ? markerView : clip, avoid, MARKER, clearGround, tabInk ?? subject, barTab);
+    // Round a bar's tab, with no clear ground above it as the page now rests (a row of controls set right over the bar),
+    // the page under the bar is moved, once and by at most 80 px, to the nearest place that leaves the number clear ground
+    // above the tab — rather than hang it inside the ring beside the tab's own count (final review A6).
+    if (barTab && markerBox && tabInk && !nudged && overlap({ left: markerBox.left, top: markerBox.top, right: markerBox.left + MARKER, bottom: markerBox.top + MARKER }, shown) > MARKER * MARKER * 0.5) {
+      nudged = true;
+      const memo = new Map<Element, boolean>();
+      const most = (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight;
+      const bound = { left: 0, top: clipFor(document.body).top, right: view.width, bottom: view.height };
+      for (const dy of Array.from({ length: 40 }, (_, i) => (i % 2 ? -1 : 1) * 4 * (Math.floor(i / 2) + 1))) {
+        if (window.scrollY + dy < 0 || window.scrollY + dy > most) continue;
+        // What the page shows once moved: its boxes moved with it (what was under the bar comes up over it), then cut to the screen.
+        const moved = seenParts(avoidAll.map((a) => (a.el && standsOver(a.el, memo) ? a : moveBox(a, { dx: 0, dy: -dy }))), clipFor(document.body), (b) => !b.el || standsOver(b.el, memo));
+        const at = markerAt(shown, bound, moved, MARKER, () => true, tabInk, true);
+        if (at && overlap({ left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER }, shown) <= MARKER * MARKER * 0.5) {
+          window.scrollBy({ top: dy, behavior: "instant" });
+          placed = null;
+          hide();
+          frame = requestAnimationFrame(place);
+          return;
+        }
+      }
+    }
     const inClip = !!markerBox && holds(clip, { left: markerBox.left, top: markerBox.top, right: markerBox.left + MARKER, bottom: markerBox.top + MARKER }, 0.5);
     placed = { key, at: now, moved: 0, named, clip, inClip, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
@@ -877,6 +902,7 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   unfolded = { times: 0, at: 0 };
   squeezes = 0;
   steady = { key: "", since: 0, from: performance.now(), shown: false };
+  nudged = false;
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
