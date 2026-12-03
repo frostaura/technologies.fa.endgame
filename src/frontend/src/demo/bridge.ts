@@ -531,7 +531,9 @@ function reveal(el: Element, smooth: boolean, subject: Element = el, want?: Box)
   if (by < 0 && tucked && !tucked.contains(el)) by = snapScroll(s, n, { left: 0, right: win.innerWidth, top: Math.max(bars.top, tucked.offsetHeight), bottom: bars.bottom });
   // What sits in a layer stuck to the window (the docked conversation pane) does not move with the page: the page
   // behind it is left where it is, so a step about the pane never scrolls the page under it.
-  if (by && !inFixedLayer(el)) win.scrollBy({ top: by, behavior });
+  // A tab of the phone's bottom bar is always in view: the page under it is left where it is (NOTE-05 step 1 rang the
+  // bell's tab and scrolled the notices to their foot, so the row that had just lost "New" went out of view).
+  if (by && !inFixedLayer(el) && !el.closest("[data-bottom-nav]")) win.scrollBy({ top: by, behavior });
   const frame = win.frameElement;
   if (frame && win !== window) reveal(frame, smooth);
 }
