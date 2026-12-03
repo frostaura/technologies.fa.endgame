@@ -244,8 +244,10 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             {lines.technical && <code className="break-all font-mono text-xs text-ink-muted">{lines.technical}</code>}
           </span>
         )}
-        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 items-center gap-2" : "contents page-wide:col-start-2 page-wide:row-span-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3 page-split:contents"}>
-          <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0" : "page-wide:mt-0.5 page-wide:w-64 page-wide:shrink-0 page-wide:flex-nowrap page-wide:self-start page-split:mt-1.5 page-split:w-auto page-split:flex-wrap page-split:self-center")}>
+        {/* In the bell's popover the tags keep their words whole (final review D5: "Needs you" was cut to "Need…" beside a long
+            time): they wrap among themselves, and the time with "Mark read" moves under them, to the right, when the line is full. */}
+        <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5" : "contents page-wide:col-start-2 page-wide:row-span-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3 page-split:contents"}>
+          <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0 max-w-full [&>*]:shrink-0" : "page-wide:mt-0.5 page-wide:w-64 page-wide:shrink-0 page-wide:flex-nowrap page-wide:self-start page-split:mt-1.5 page-split:w-auto page-split:flex-wrap page-split:self-center")}>
             {/* What kind of notice it is, in one tone on every row (desktop 45); an urgent one still open says so in a tag of its own. */}
             <Badge tone={refused ? "bad" : "neutral"}>{lines.kind}</Badge>
             {recovered ? <Badge tone="good">Working again</Badge> : needsYouNow(item) && <Badge tone="warn">Needs you</Badge>}
@@ -261,6 +263,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
             )}
 
           </span>
+          <span className={compact ? "ml-auto flex shrink-0 items-center gap-2" : "contents"}>
           <time
             dateTime={item.createdAt}
             title={item.createdAt}
@@ -276,6 +279,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
               {unread && <MarkRead onClick={() => void read()} />}
             </span>
           )}
+          </span>
         </div>
         {problem && (
           <p role="alert" className="col-span-2 row-start-5 mt-1 text-sm text-attention-text">

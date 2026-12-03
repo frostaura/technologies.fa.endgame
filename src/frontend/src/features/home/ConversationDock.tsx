@@ -759,7 +759,13 @@ function BusyCount({ busy, compact = false }: { busy: Busy[]; compact?: boolean 
         aria-label={`${busy.length} at work here`}
         title={busy.map((w) => w.line).join("\n")}
         data-busy-count=""
-        className={cn("flex min-h-touch items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-ink-muted hover:bg-ground hover:text-ink", compact && "-my-2.5", open && "text-ink")}
+        // Compact (under the title): the pill drawn is 28 px and its 44 px target is an invisible overhang, so its pressed or
+        // hovered ground never covers the title above it (final review D6: half of "Talking to Northwind" sat under it).
+        className={cn(
+          "relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-ink-muted hover:bg-ground hover:text-ink",
+          compact ? "h-7 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']" : "min-h-touch",
+          open && "bg-ground text-ink",
+        )}
       >
         <span aria-hidden className={cn("size-1.5 rounded-full", waiting ? "bg-warn" : "animate-pulse bg-primary motion-reduce:animate-none")} />
         {busy.length} at work
