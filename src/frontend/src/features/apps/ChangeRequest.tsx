@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { Spinner } from "@/components/states";
 import { SECTION } from "@/components/ui/page";
-import { filled, Textarea } from "@/components/ui/field";
+import { StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
@@ -25,6 +25,7 @@ export function ChangeRequest({ appId, appName }: { appId: string; appName: stri
   const [estimateChange, estimating] = useEstimateChangeMutation();
   const [requestChange, starting] = useRequestChangeMutation();
   const fieldId = useId();
+  const needs = stillNeeded(["what should change", request]);
   const text = request.trim();
 
   const price = async (event: FormEvent) => {
@@ -87,14 +88,17 @@ export function ChangeRequest({ appId, appName }: { appId: string; appName: stri
             onCancel={() => setEstimate(null)}
           />
         ) : (
-          <Button type="submit" variant="secondary" className="self-start" disabled={!filled(request) || estimating.isLoading}>
-            {estimating.isLoading ? (
-              <>
-                <Spinner inherit />
-                Working it out…
-              </>
-            ) : "See what it costs"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button type="submit" variant="secondary" disabled={!!needs || estimating.isLoading} aria-describedby={needs ? `${fieldId}-needs` : undefined}>
+              {estimating.isLoading ? (
+                <>
+                  <Spinner inherit />
+                  Working it out…
+                </>
+              ) : "See what it costs"}
+            </Button>
+            <StillNeeded id={`${fieldId}-needs`} why={needs} />
+          </div>
         )}
       </form>
       {error && (

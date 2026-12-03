@@ -4,7 +4,7 @@ import { ConfirmCard } from "@/components/ui/confirm";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, filled, Input, Select, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
+import { Field, Input, Select, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
@@ -91,7 +91,8 @@ export function OwnLimit({ organisation, credits, isOwner }: { organisation: str
           confirm={saving.isLoading ? "Saving…" : "Save my limit"}
           cancel="Not now"
           destructive={false}
-          busy={!filled(value) || saving.isLoading}
+          busy={saving.isLoading}
+          needs={stillNeeded(["how far below zero you may go", value])}
           onSubmit={(e) => void submit(e)}
           onCancel={() => setOpen(false)}
         >
@@ -305,7 +306,8 @@ export function TopUpRequests({ organisation, isOwner, isAdmin }: { organisation
             confirm={sending.isLoading ? "Sending…" : "Ask for it"}
             cancel="Not now"
             destructive={false}
-            busy={!filled(amount) || sending.isLoading || openCount >= 5}
+            busy={sending.isLoading || openCount >= 5}
+            needs={stillNeeded(["how many credits", amount])}
             onSubmit={(e) => void submit(e)}
             onCancel={() => setOpen(false)}
           >
@@ -467,7 +469,8 @@ export function CapControl({
             confirm="Save the cap"
             cancel="Not now"
             destructive={false}
-            busy={!filled(value) || busy}
+            busy={busy}
+            needs={stillNeeded(["a number of credits", value])}
             onSubmit={(e) => void save(e)}
             onCancel={() => setOpen(false)}
             also={

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { ACTION_LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
-import { Field, filled, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { capitalise, formatCredits, formatDate, formatNumber } from "@/lib/format";
 import { PageHeader, SECTION, SIDE_TITLE, useShowAll } from "@/components/ui/page";
 import { RISE, stagger } from "@/lib/motion";
@@ -347,6 +347,8 @@ function RaiseHire({ scope, name, tree, onClose }: { scope: string; name: string
   const [reason, setReason] = useState("");
   const [cost, setCost] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const needsId = useId();
+  const needs = stillNeeded(["a name", draft.name], ["a role", draft.role], ["a monthly cost", cost], ["a reason", reason]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -396,12 +398,13 @@ function RaiseHire({ scope, name, tree, onClose }: { scope: string; name: string
         </Field>
       </div>
       <span className="flex flex-wrap gap-2 border-t pt-4">
-        <Button type="submit" disabled={!filled(draft.name, draft.role, cost, reason) || state.isLoading}>
+        <Button type="submit" disabled={!!needs || state.isLoading} aria-describedby={needs ? needsId : undefined}>
           {state.isLoading ? "Asking…" : "Ask for this hire"}
         </Button>
         <Button variant="secondary" onClick={onClose}>
           Not now
         </Button>
+        <StillNeeded id={needsId} why={needs} className="basis-full" />
       </span>
       {error && (
         <p role="alert" className="text-sm text-attention-text">

@@ -122,7 +122,7 @@
           ],
           "highlight": {
             "text": "Save the proposal",
-            "note": "With the reason emptied, Save stays off: a proposal always gives its reason, so nothing can be sent without one."
+            "note": "With the reason emptied, Save stays off and says why beside it: “Add a reason first.” A proposal always gives its reason."
           }
         }
       ]
@@ -159,7 +159,7 @@
           ],
           "highlight": {
             "text": "Save the proposal",
-            "note": "With the name emptied, Save stays off, as it does with the role emptied: nothing can be sent without both."
+            "note": "With the name emptied, Save stays off and says “Add a name first.”, as it does for the role: nothing can be sent without both."
           }
         }
       ]

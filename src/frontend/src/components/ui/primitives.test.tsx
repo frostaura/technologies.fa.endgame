@@ -428,6 +428,19 @@ describe("a disabled form button says why (final review T6)", () => {
     rerender(<StillNeeded id="why" why={null} />);
     expect(container.querySelector("#why")).toBeNull();
   });
+
+  it("keeps a ConfirmCard form's confirm off while it needs something, naming the reason, and on once it is filled", () => {
+    const props = { label: "Cap", question: "Cap", confirm: "Save", cancel: "Not now", destructive: false, onSubmit: () => {}, onCancel: () => {} };
+    const { rerender } = render(<ConfirmCard {...props} needs="Add a number of credits first." />);
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    const why = document.getElementById(save.getAttribute("aria-describedby") ?? "");
+    expect(why?.textContent).toBe("Add a number of credits first.");
+    rerender(<ConfirmCard {...props} needs={null} />);
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("aria-describedby")).toBe(false);
+    expect(document.querySelector("[data-still-needed]")).toBeNull();
+  });
 });
 
 describe("a menu's row (final review T4)", () => {

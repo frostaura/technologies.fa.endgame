@@ -9,7 +9,7 @@ import { Link } from "@/components/Link";
 import { Bar, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Alert, StatusTag } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { filled, Textarea } from "@/components/ui/field";
+import { stillNeeded, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
 import { evenTwoColumns, stack, useActingInside, useMasonry } from "@/features/home/masonry";
 import { SECTION, SIDE_TITLE, SideCard, TITLE, useShowAll } from "@/components/ui/page";
@@ -729,7 +729,8 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
           confirm="Research it again with this change"
           cancel="Not now"
           destructive={false}
-          busy={!filled(changeNote) || state.isLoading}
+          busy={state.isLoading}
+          needs={stillNeeded(["what should change", changeNote])}
           onSubmit={changeSubmit}
           onCancel={() => setConfirming(null)}
         >

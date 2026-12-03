@@ -1,9 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { SECTION, SideCard, TITLE } from "@/components/ui/page";
-import { Field, filled, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { GROWING } from "./layout";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Stat } from "@/components/ui/stat";
@@ -257,6 +257,8 @@ function EditHire({ hire, tree, onDone, onError }: { hire: Hire; tree: Tree | un
   const [reason, setReason] = useState(hire.reason);
   const [cost, setCost] = useState(String(hire.expectedMonthlyCredits));
   const [error, setError] = useState<string | null>(null);
+  const needsId = useId();
+  const needs = stillNeeded(["a name", draft.name], ["a role", draft.role], ["a monthly cost", cost], ["a reason", reason]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -307,12 +309,13 @@ function EditHire({ hire, tree, onDone, onError }: { hire: Hire; tree: Tree | un
         <Textarea id="hire-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className={GROWING} />
       </Field>
       <span className="flex flex-wrap gap-2 border-t pt-4">
-        <Button type="submit" disabled={!filled(draft.name, draft.role, cost, reason) || state.isLoading}>
+        <Button type="submit" disabled={!!needs || state.isLoading} aria-describedby={needs ? needsId : undefined}>
           Save the proposal
         </Button>
         <Button variant="secondary" onClick={onDone}>
           Cancel
         </Button>
+        <StillNeeded id={needsId} why={needs} className="basis-full" />
       </span>
       {error && (
         <p role="alert" className="text-sm text-attention-text">

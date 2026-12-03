@@ -10,7 +10,7 @@ import { SECTION, SIDE_TITLE, TITLE, useShowAll } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
-import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Select, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { enoughToSay, estimateFigure, estimateHeadline } from "@/lib/estimates";
@@ -517,7 +517,8 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
           confirm="Move"
           cancel="Cancel"
           destructive={false}
-          busy={busy || (scope === employee.scope && manager === (employee.reportsTo?.id ?? ""))}
+          busy={busy}
+          needs={scope === employee.scope && manager === (employee.reportsTo?.id ?? "") ? "Choose another place or manager first." : null}
           onSubmit={(e) => {
             e.preventDefault();
             void run(
@@ -685,6 +686,8 @@ function EditJob({ employee, managers, tree, onDone, onError }: { employee: Empl
   const before = draftOf(employee, employee.jobDescription);
   const [draft, setDraft] = useState(before);
   const [problem, setProblem] = useState<string | null>(null);
+  const needsId = useId();
+  const needs = stillNeeded(["a name", draft.name], ["a role", draft.role]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -721,12 +724,13 @@ function EditJob({ employee, managers, tree, onDone, onError }: { employee: Empl
       <h2 className={SECTION}>{employee.name}&rsquo;s job</h2>
       <JobFields draft={draft} onChange={setDraft} managers={managers} tree={tree} allowStandard={!employee.jobDescription.modelTier} budgetLabel="Its own monthly budget" />
       <span className="flex flex-wrap gap-2 border-t pt-4">
-        <Button type="submit" disabled={!filled(draft.name, draft.role) || state.isLoading}>
+        <Button type="submit" disabled={!!needs || state.isLoading} aria-describedby={needs ? needsId : undefined}>
           Save the job
         </Button>
         <Button variant="secondary" onClick={onDone}>
           Cancel
         </Button>
+        <StillNeeded id={needsId} why={needs} className="basis-full" />
       </span>
       {problem && (
         <p role="alert" className="text-sm text-attention-text">
@@ -1368,7 +1372,8 @@ function MemoryForm({ employee, entry, includeArchived, onDone, className }: { e
       confirm={entry ? "Save the correction" : "Add it"}
       cancel="Cancel"
       destructive={false}
-      busy={!filled(title, body) || adding.isLoading || correcting.isLoading}
+      busy={adding.isLoading || correcting.isLoading}
+      needs={stillNeeded(["a few words", title], [`what ${employee.name} should remember`, body])}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
       className={className}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
+import { StillNeeded } from "./field";
 
 /**
  * The control a person last pressed, and where it was when they pressed it: the trigger a confirmation that
@@ -43,7 +44,8 @@ function anchorToTrigger(el: HTMLElement | null): number | null {
  * form that changes a setting in place (a budget, a manager). Escape is the way back. It scrolls itself fully
  * into view, above a phone's bottom bar.
  *
- * `onSubmit` makes it a form, for a confirmation that takes a field (`children`), such as a reason.
+ * `onSubmit` makes it a form, for a confirmation that takes a field (`children`), such as a reason. `needs` is what that
+ * form still lacks (`stillNeeded` in `field.tsx`): while it is set the confirm is off and says why, in a quiet line under the choices.
  *
  * `flat`: inside a card already drawn (Manage's add forms), it is part of that card — the card's own padding, no edge,
  * lift or fill of its own — never a card in a card.
@@ -58,6 +60,7 @@ export function ConfirmCard({
   onCancel,
   onSubmit,
   busy = false,
+  needs = null,
   destructive = true,
   role = "group",
   focus = false,
@@ -76,6 +79,8 @@ export function ConfirmCard({
   onCancel: () => void;
   onSubmit?: (event: FormEvent) => void;
   busy?: boolean;
+  /** What the form still lacks, from `stillNeeded`: the confirm is off and this says why (a disabled control always says why). */
+  needs?: string | null;
   /** False for a confirmation that commits rather than removes (building against a verdict). */
   destructive?: boolean;
   role?: "group" | "alertdialog";
@@ -93,6 +98,7 @@ export function ConfirmCard({
 }) {
   const ref = useRef<HTMLElement>(null);
   const questionId = useId();
+  const needsId = useId();
   const [pointer, setPointer] = useState<number | null>(null);
   useLayoutEffect(() => setPointer(flat ? null : anchorToTrigger(ref.current)), [flat]);
   // It opens where it was asked for, and all of it comes into view — above a phone's bottom bar (its scroll margin).
@@ -123,7 +129,7 @@ export function ConfirmCard({
           {children}
         </div>
         <div data-confirm-choices="" className="flex shrink-0 flex-col gap-2 sm:confirm-pair:flex-row sm:confirm-pair:items-center">
-          <Button variant={destructive ? "danger" : "primary"} type={onSubmit ? "submit" : "button"} onClick={onSubmit ? undefined : onConfirm} disabled={busy} className="sm:confirm-pair:min-w-28">
+          <Button variant={destructive ? "danger" : "primary"} type={onSubmit ? "submit" : "button"} onClick={onSubmit ? undefined : onConfirm} disabled={busy || !!needs} aria-describedby={needs ? needsId : undefined} className="sm:confirm-pair:min-w-28">
             {confirm}
           </Button>
           <Button variant="secondary" onClick={onCancel} className="sm:confirm-pair:min-w-28">
@@ -131,6 +137,8 @@ export function ConfirmCard({
           </Button>
         </div>
       </div>
+      {/* What the form still lacks, under the choices: on the right with them in one band, at the left when they stack. */}
+      <StillNeeded id={needsId} why={needs} className="mt-2 confirm-row:text-right" />
       {also && (
         <div data-confirm-also="" className="mt-3 flex border-t pt-3">
           {also}

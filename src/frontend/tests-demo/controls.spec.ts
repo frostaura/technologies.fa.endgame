@@ -21,8 +21,9 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
  *    (`aria-current`) and is not a live link or button there; an entry going to the very page on screen is not offered
  *    unmarked (final review T4). No select or listbox offers two choices that read the same (final review T3: a project
  *    and its app, told apart only by an indent a phone's picker does not show).
- * 3. Every disabled control says why: a `title` or `aria-describedby` that is more than its own name, or — the form
- *    rule (`filled`, ARCH-011) — a field in its own form still empty.
+ * 3. Every disabled control says why: a `title` or `aria-describedby` that is more than its own name. A form's main
+ *    button off until its fields are filled (`filled`, ARCH-011) is no exception: it names the `StillNeeded` line beside
+ *    it ("Add a name first."). An empty field nearby is not a reason a person can read.
  * 4. No console error and no page error while it is pressed.
  *
  * Bounded and deterministic: one test per size and route as the Owner of the busy `default` world; one per size and
@@ -328,11 +329,7 @@ function installSweep() {
       const group = el.closest("fieldset[aria-describedby], [role=radiogroup][aria-describedby], [role=group][aria-describedby]");
       const described = `${el.getAttribute("aria-describedby") ?? ""} ${group?.getAttribute("aria-describedby") ?? ""}`.split(/\s+/).filter(Boolean).map((id) => text(document.getElementById(id))).join(" ").trim();
       if (described) continue;
-      // The form rule: its form (or the card holding it with its fields) has a field still empty.
-      const form = el.closest("form") ?? el.closest("section, [role=region], [data-confirm], [role=dialog]");
-      const empty = form && [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select")].some((f) => shown(f) && !f.disabled && f.value.trim() === "");
-      if (empty) continue;
-      out.push({ control: `${c.kind} "${name}"`, detail: "disabled with no reason given (no title, no aria-describedby, no empty field in its form)" });
+      out.push({ control: `${c.kind} "${name}"`, detail: "disabled with no reason given (no title, no aria-describedby naming a reason)" });
     }
     return out;
   }
