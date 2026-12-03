@@ -49,7 +49,7 @@ export function ProgressPage() {
   const op = opTrack ? trackStats(progress, opTrack) : undefined;
   const opNext = nextUp(progress, opTrack, catalogue);
   const anything = Object.keys(progress.flows).length > 0;
-  const total = figures.flows;
+  const total = figures.pathFlows;
 
   return (
     <Page>
@@ -84,7 +84,7 @@ export function ProgressPage() {
       )}
 
       <dl className="mt-4 grid grid-cols-3 gap-2 sm:gap-4" data-testid="overall">
-        <Stat label="Flows done" figure={done} of={total} note={`On the ${figures.paths} paths`} ring={<ProgressRing done={done} total={total} label={`${done} of ${total} client flows done`} />} />
+        <Stat label="Flows done" figure={done} of={total} note={`On the ${figures.paths} paths`} ring={<ProgressRing done={done} total={total} label={`${done} of ${total} flows on the paths done`} />} />
         {/* Flows opened and not yet done: a flow finished leaves this count for "Flows done" (round eight, academy 36: "Started 0" beside ten flows done). */}
         <Stat label="In progress" figure={started} note={started ? "Opened, not yet done: each picks up where you left it." : "A flow you open and leave unfinished waits here."} />
         <Stat

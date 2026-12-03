@@ -780,12 +780,18 @@ test("the headline figures are one set: the cover, your progress and About agree
   const flows = await page.locator("[data-figure=flows]").first().textContent();
   const steps = await page.locator("[data-figure=steps]").first().textContent();
   expect(Number(flows)).toBeGreaterThan(100);
-  await page.goto("./#/progress");
-  await expect(page.getByTestId("overall")).toContainText(`of ${flows}`);
   await page.goto("./#/about");
   expect(await page.locator("[data-figure=flows]").first().textContent()).toBe(flows);
   expect(await page.locator("[data-figure=steps]").first().textContent()).toBe(steps);
   await expect(page.getByTestId("figures-note")).toContainText(`${flows} flows and ${steps} steps`);
+  // Progress is counted against the flows the paths teach, which About names (final review A8).
+  const onPaths = (await page.locator("[data-figure=path-flows]").count()) ? await page.locator("[data-figure=path-flows]").first().textContent() : flows;
+  await page.goto("./#/progress");
+  await expect(page.getByTestId("overall")).toContainText(`of ${onPaths}`);
+  // The cover's flows are what Browse lists: its area cards add up to it.
+  await page.goto("./#/browse");
+  const areaCounts = await page.getByTestId("choice-grid").first().locator("li").evaluateAll((lis) => lis.map((li) => Number(/\d+/.exec(li.textContent ?? "")?.[0] ?? 0)));
+  expect(areaCounts.reduce((a, b) => a + b, 0)).toBe(Number(flows));
 });
 
 test("Next always leads to another flow, never the one being read (A21)", async ({ page }) => {

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { StepTrack } from "./ProgressMarks.tsx";
 import { ui } from "./ui.ts";
 
@@ -22,6 +22,9 @@ export interface StageActions {
   trying: boolean;
   onReplay: () => void;
   canReplay: boolean;
+  /** Why each is off on this step, said beside it while it is (a disabled control always says why). */
+  tryWhy?: string | null;
+  replayWhy?: string | null;
   /** Whether any step of this flow has a live console to hand over, or anything to play again. */
   hasTry?: boolean;
   hasReplay?: boolean;
@@ -62,16 +65,29 @@ export function StepPager({ active, total, furthest, onPrev, onNext, end, resume
   // "Try it yourself" while it is on reads as pressed (the accent's tint and edge), never as switched off (frame #26).
   // Where the row has no room for the words (a phone's bar, the bar under a 1,280 window's console, the larger
   // console's foot), each action keeps a word under its icon, so it is never a bare symbol (academy #16, #12; frame #24).
-  const action = (label: string, word: string, d: string, onClick: () => void, disabled: boolean, extra: Record<string, unknown> = {}, on = false) => (
-    <button type="button" onClick={onClick} disabled={disabled} className={`${labels ? `${ui.small} shrink-0 whitespace-nowrap px-4` : `${ui.icon} flex-col gap-0.5 rounded-md px-1.5`} ${on ? "border-primary bg-primary-tint text-primary-link hover:bg-primary-tint" : ""}`} aria-label={label} {...extra}>
-      <Icon d={d} />
-      {labels && <span>{label}</span>}
-      {!labels && <span className="text-xs font-medium leading-none" aria-hidden="true">{word}</span>}
-    </button>
-  );
+  const ids = useId();
+  // Off on this step, it says why: as its tooltip (on the place it stands in, since a disabled button takes no pointer)
+  // and to a screen reader, which reads the reason after its name (final review A7).
+  const action = (label: string, word: string, d: string, onClick: () => void, disabled: boolean, extra: Record<string, unknown> = {}, on = false, why?: string | null) => {
+    const reason = disabled && why ? why : null;
+    const id = `${ids}-${word}`;
+    const button = (
+      <button type="button" onClick={onClick} disabled={disabled} className={`${labels ? `${ui.small} shrink-0 whitespace-nowrap px-4` : `${ui.icon} flex-col gap-0.5 rounded-md px-1.5`} ${on ? "border-primary bg-primary-tint text-primary-link hover:bg-primary-tint" : ""}`} aria-label={label} aria-describedby={reason ? id : undefined} {...extra}>
+        <Icon d={d} />
+        {labels && <span>{label}</span>}
+        {!labels && <span className="text-xs font-medium leading-none" aria-hidden="true">{word}</span>}
+      </button>
+    );
+    return reason ? (
+      <span className="inline-flex shrink-0" title={reason} data-off-why={reason}>
+        {button}
+        <span id={id} className="sr-only">{reason}</span>
+      </span>
+    ) : button;
+  };
   const trying = !!actions?.trying;
-  const tryIt = actions && actions.hasTry !== false && action("Try it yourself", "Try", HAND, actions.onTry, !actions.canTry && !trying, { "aria-pressed": trying }, trying);
-  const again = actions && actions.hasReplay !== false && action("Show me again", "Again", AGAIN, actions.onReplay, !actions.canReplay);
+  const tryIt = actions && actions.hasTry !== false && action("Try it yourself", "Try", HAND, actions.onTry, !actions.canTry && !trying, { "aria-pressed": trying }, trying, actions.tryWhy);
+  const again = actions && actions.hasReplay !== false && action("Show me again", "Again", AGAIN, actions.onReplay, !actions.canReplay, {}, false, actions.replayWhy);
   const prev = (
     <button type="button" onClick={onPrev} disabled={active <= 1} className={`${ui.quiet} min-w-touch shrink-0 px-0`} aria-label="Previous step">
       <Chevron back />

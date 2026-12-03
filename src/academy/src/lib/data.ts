@@ -86,10 +86,15 @@ export const pathFlows: Flow[] = [...new Set(content.tracks.filter((t) => CLIENT
 /**
  * The academy's headline figures, counted once and shown the same on every page: the cover, your
  * progress and About all read these. The operator handbook is counted apart, and never mixed in.
+ * "Flows" is every client flow — what Browse lists, area by area, so the cover's figure is the sum of
+ * Browse's areas (final review A8: the cover said 293 while Browse's areas summed to 297, the four
+ * reference entries counted on one and not the other). Progress is counted against `pathFlows`, the
+ * flows the paths teach, and says so.
  */
 export const figures = {
-  flows: pathFlows.length,
-  steps: stepsOf(pathFlows),
+  flows: clientFlows.length,
+  steps: stepsOf(clientFlows),
+  pathFlows: pathFlows.length,
   reference: clientFlows.length - pathFlows.length,
   areas: content.areas.length,
   paths: CLIENT_LEVELS.length,
