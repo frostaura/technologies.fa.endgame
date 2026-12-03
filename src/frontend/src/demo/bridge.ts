@@ -934,6 +934,8 @@ export const endgameDemo = {
     reveal(ringed, !reduced(), subject);
     // Laid out once the scroll that brings it into view has come to rest, never chased through it (A9).
     await scrolledToRest(ringed);
+    // The page may have grown round it while it scrolled (a run's log filling in): placed again where it now rests.
+    reveal(ringed, false, subject);
     if (mine !== moment) return true;
     let refoldAsked = 0;
     showSpotlight(ringed, { marker: typeof args.marker === "number" ? args.marker : null, region, keep: (want, current) => (current && current !== ringed && current.isConnected ? reveal(current, false, current, want) : reveal(ringed, false, subject, want)), unfold: unfoldAround }, () => {
