@@ -674,8 +674,8 @@ Shared vocabulary used below:
 - **Needs:** Admin. The organisation has an overdraft above 0.
 - **Steps:**
   1. Read the list: each part's name, level, "<n> below zero" and "Set by <name>, <date>". Technical mode adds the path.
-  2. Choose a part in "Which part" and type into "Below zero, at most".
-  3. Press "Set this limit". The message "<Part> now stops at <n> below zero." appears and the list reloads.
+  2. Choose a part in "Which part" — each named with what it is: "Technologies (division)", "Court booking (project)", "Court booking (app)" — and type into "Below zero, at most".
+  3. Press "Set this limit" (off until a figure is typed, with "Add how far below zero it may go first." under it). The message "<Part> now stops at <n> below zero." appears and the list reloads.
 - **You know it worked when:** the part appears in "Tighter limits already set" with the new figure.
 - **Variations and refusals:**
   - Empty list: "No division, project or app is held to less than the organisation."
