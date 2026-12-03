@@ -32,7 +32,9 @@ Everything an agent does is traceable as it happens, and a person can stop or re
 
 `POST /internal/runs`, `POST /internal/runs/claim`, `POST /internal/runs/{id}/lease`, `GET|POST /internal/runs/{id}/events`,
 `POST /internal/tasks`, `PATCH /internal/tasks/{id}`, `POST /internal/tasks/checkout`. A lease's first take of a
-queued run appends `run.started`; `run.finished { outcome, summary, totals }` updates the employee and releases
+queued run appends `run.started`, except the Runner's claim: the Runner appends it itself once the estimate and the
+start gate (budget, and the start checkpoint's "Start this work?") let the work begin, so the log reads estimate →
+approval asked → answered → `run.started`, and work that never began has none; `run.finished { outcome, summary, totals }` updates the employee and releases
 reservations in the same transaction.
 
 ## Alternate and failure flows
