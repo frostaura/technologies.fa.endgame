@@ -112,7 +112,9 @@ describe("RunView", () => {
 
     expect(screen.getByText("Waiting for you")).toBeTruthy();
     expect(screen.getAllByText("Argue against it first.").length).toBe(2);
-    expect(screen.getByText("Passed its check")).toBeTruthy();
+    // One state per part: the plan's tag and the step list's say the same (final review D1).
+    expect(within(screen.getByRole("list", { name: "Parts of the plan" })).getByText("Passed its check")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Steps" })).getAllByText("Passed its check").length).toBeGreaterThan(0);
     // The steps are gathered under the part they are for; the part's heading names it once, its lines say what happened, never
     // "this part" (real-stack 14, real 16).
     const part = screen.getByRole("list", { name: "Steps: Part 1 of 1" });

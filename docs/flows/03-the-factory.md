@@ -596,7 +596,7 @@ Read from the code on 2026-11-25, one reader per area; nothing here was taken fr
   1. The card asks "Start this work? Estimated {n} credits." The detail reads "{h} credits are left in the budget." Both figures are shown with at most two decimals ("277.32").
   2. Press **"Approve"** to start.
   3. Press **"Decline"** (optionally with a note), then **"Yes, decline"** on "Decline and stop this work?" (**"Keep it"** goes back; a decline that only skips a step is not asked twice), to end the run. The card says "Declined. It was not done, so the work has stopped." The badge reads "You declined to start this" (not a failure), the outcome "You declined to start this work at its estimate, so nothing was done and nothing was charged." with your note, the cost reads "Charged" with no estimate score, and **"Try again"** is offered. In technical mode the run ends as cancelled with the reason `declined_at_start`.
-- **You know it worked when:** after approving, "Work started" and the work appear.
+- **You know it worked when:** after approving, "Work started" and the work appear. "Step by step" reads in the order it happened, in every run: "Estimated the cost", "Asked for your approval", "You answered: approved", then "Work started"; a declined start never says "Work started".
 - **Variations and refusals:** this applies to research, build, change, task and suggest runs. A conversation is never held here: a chat message is answered without "Start this work?" (the budget still pauses it, IDEA-04, and each action it takes asks on its own).
 - **Where:** `RunExecutor.GateAsync`.
 - **Reachable from:** UI.
@@ -768,7 +768,7 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
   1. The panel shows the badge "Proposed", then "Agreed" (or "Not agreed" once the work ended without it, a declined plan included), and "{done} of {n} parts done" — or, for work that failed after every part passed, "{n} of {n} parts built · stopped at review and finish", with a last row naming that stage, tagged "Did not pass".
   2. The summary.
   3. **"What you asked for"**: the requirements in your words. On a change to an app, the parts it already had are listed apart, under **"What it already did, checked again"**.
-  4. **"Parts of the plan"**: each with "To do", "Passed its check" or "Sent back", and a plain outcome line. In technical mode: the id, detail, "Covers …", "Check: …" and evidence.
+  4. **"Parts of the plan"**: each with the same tag as its part in "Step by step" — "To do", "Working" for the part under way, "Passed its check", "Sent back", "Did not pass" — and a plain outcome line. In technical mode: the id, detail, "Covers …", "Check: …" and evidence.
   5. **"Left out, on purpose"**: each requirement with its reason.
   6. Technical mode shows the files, tests and check behind each part; a part the planner wrote no plain words for says "The files and tests behind each part are in technical mode."
   7. "The builder · The plan" message: "{summary}. {n} parts, each built, then checked in the running app against what you asked for. All {n} things the idea asks for are covered." (or "Left out: … because …").

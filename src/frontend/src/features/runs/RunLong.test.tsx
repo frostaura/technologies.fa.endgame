@@ -89,7 +89,9 @@ describe("a long run", () => {
     expect(parts.map((p) => p.querySelector("button")?.textContent ?? "")).toEqual([expect.stringContaining("Getting ready"), expect.stringContaining("Part 1 of 5"), expect.stringContaining("Part 2 of 5")]);
     expect(parts.map((p) => p.dataset.open !== undefined)).toEqual([false, false, true]);
     // The part sent back three times ended the run: it says so, and the part's own words are said once, in its heading.
-    expect(parts[2]?.textContent).toContain("Did not succeed");
+    // Its tag is the plan's, "Did not pass", in both places (final review D1).
+    expect(parts[2]?.textContent).toContain("Did not pass");
+    expect(within(screen.getByRole("list", { name: "Parts of the plan" })).getAllByText("Did not pass").length).toBeGreaterThan(0);
     const open2 = within(screen.getByRole("list", { name: "Steps: Part 2 of 5" }));
     expect(open2.getAllByText(/^Checked — did not pass/).length).toBe(4);
     // A whole part's lines are a screenful, not hundreds.

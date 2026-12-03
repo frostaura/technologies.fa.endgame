@@ -326,9 +326,11 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // Work that failed after every part passed its check failed in what came after the parts (its review): the plan says where,
   // so a failed build's plan never reads as all green under the red banner (real-stack 3).
   const stoppedAfter = status === "failed" && !declined && !planDeclined && !budgetStopped && derived.plan ? stoppedAfterParts(derived.plan, sections) : null;
+  // One state per part of the plan, read from the steps: the plan's tag says what the step list says (final review D1).
+  const partStates = useMemo(() => (sections && derived.plan ? new Map(withPartsAhead(sections, derived.plan, mode, terminal).map((x) => [x.key, x.state])) : null), [sections, derived.plan, mode, terminal]);
   const plan = derived.plan ? (
     <Fold title="The plan" summary={planSummary(derived.plan, stoppedAfter, terminal)} icon={<Icon name="plan" />}>
-      <PlanPanel plan={derived.plan} mode={mode} publicOnlyNote={derived.publicOnlyNote} terminal={terminal} tasks={derived.tasks} stoppedAfter={stoppedAfter} />
+      <PlanPanel plan={derived.plan} mode={mode} publicOnlyNote={derived.publicOnlyNote} terminal={terminal} tasks={derived.tasks} stoppedAfter={stoppedAfter} states={partStates} />
     </Fold>
   ) : null;
   const trace = <Trace timeline={timeline} sections={sections} mode={mode} stream={log.stream} status={status} replaying={!caughtUp} />;
@@ -734,9 +736,12 @@ function planSummary(plan: DerivedPlan, stoppedAfter: string | null = null, term
   return plan.items.length > 0 ? `${state} · ${formatNumber(passed)} of ${plural(plan.items.length, "part")} done` : state;
 }
 
-/** A part of the plan's state, in the one vocabulary: passed, sent back, or still to do. */
+/** A part that passed its check, said the same in the plan and in the step list. */
+const PASSED: { label: string; tone: BadgeTone } = { label: "Passed its check", tone: "good" };
+
+/** A part of the plan's state before its steps are read: passed, sent back, or still to do. */
 function itemState(item: PlanItem, terminal: boolean): { label: string; tone: BadgeTone } {
-  if (item.result === "passed") return { label: "Passed its check", tone: "good" };
+  if (item.result === "passed") return PASSED;
   if (item.result === "failed") return terminal ? { label: "Did not pass", tone: "bad" } : { label: "Sent back", tone: "warn" };
   // A part the work ended before reaching is not still to do.
   return terminal ? { label: "Not reached", tone: "neutral" } : { label: "To do", tone: "neutral" };
@@ -746,7 +751,7 @@ function itemState(item: PlanItem, terminal: boolean): { label: string; tone: Ba
  * The plan as a contract: each item in the owner's words, with whether it passed its check, the tag in one place on every
  * item. The files, endpoints and test commands behind each item are technical detail, shown in technical mode.
  */
-function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter = null }: { plan: DerivedPlan; mode: Mode; publicOnlyNote: string | null; terminal: boolean; tasks: readonly DerivedTask[]; stoppedAfter?: string | null }) {
+function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter = null, states = null }: { plan: DerivedPlan; mode: Mode; publicOnlyNote: string | null; terminal: boolean; tasks: readonly DerivedTask[]; stoppedAfter?: string | null; states?: ReadonlyMap<string, { label: string; tone: BadgeTone }> | null }) {
   const technical = mode === "technical";
   const passed = plan.items.filter((i) => i.result === "passed").length;
   // A change's last part re-checks what the app already did: those are not things the owner just asked for.
@@ -782,7 +787,8 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
             const label = planItemLabel(plan, item.id, mode) ?? item.id;
             const check = technical ? item.check : null;
             const evidence = technical ? item.evidence : null;
-            const state = itemState(item, terminal);
+            // The part's state as its steps say it, so the tag, its tasks' line and the step list never disagree (final review D1).
+            const state = states?.get(item.id) ?? itemState(item, terminal);
             return (
               // Held to a width a little past the words' reading measure, so on a wide card each tag stands by its words, one
               // column for every row, never 650 px away at the card's edge (desktop 6).
@@ -910,8 +916,9 @@ function sectionsOf(items: TimelineItem[], plan: DerivedPlan, mode: Mode, tasks:
     const item = plan.items.find((x) => x.id === s.key);
     const task = item ? tasks.find((t) => t.summary === item.text) : undefined;
     if (item) {
-      if (item.result === "passed") s.state = { label: "Done", tone: "good" };
-      else if (task?.status === "failed" || (item.result === "failed" && terminal)) s.state = { label: "Did not succeed", tone: "bad" };
+      if (item.result === "passed") s.state = PASSED;
+      else if (item.result === "failed" && terminal) s.state = { label: "Did not pass", tone: "bad" };
+      else if (task?.status === "failed") s.state = { label: "Did not succeed", tone: "bad" };
       else if (current && !terminal) s.state = underWayState(status);
       else if (item.result === "failed") s.state = { label: "Sent back", tone: "warn" };
       else s.state = current && terminal ? (declined || status === "cancelled" ? { label: "Ended", tone: "neutral" } : { label: "Stopped", tone: "bad" }) : { label: "Done", tone: "good" };
