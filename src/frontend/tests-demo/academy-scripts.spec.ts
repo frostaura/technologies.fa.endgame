@@ -604,6 +604,60 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 
 }
 
 /**
+ * A ring holds while the clock plays on: a step is read for as long as the learner likes, and the live demo keeps moving
+ * under it. The ring is sampled every 100 ms for four seconds once it has come to rest, and every sample shows it, whole.
+ * Read once, as the play above reads it, these passed or failed by when the read fell (the full gate run, 2026-12-03):
+ * - BLD-05 step 1 rings "Estimated the cost again" in the run's "Getting ready", which the run page folds a second later
+ *   as part 1 begins: the ring went for good (it now opens the fold again, `unfoldAround` in src/demo/bridge.ts);
+ * - TALK-21 step 4 on a phone rings the work card a few seconds after the person's own send, while the thread still
+ *   kept to its foot whenever the answer grew: the card was pulled out of view and back, its ring cut to 12 % between
+ *   (the thread now leaves the person's hands when anything else moves it: `useFollowOwnSend`).
+ */
+for (const { flow, step, size } of [
+  { flow: "BLD-05", step: 1, size: SIZES[0] },
+  { flow: "BLD-05", step: 1, size: SIZES[1] },
+  { flow: "TALK-21", step: 4, size: SIZES[1] },
+  { flow: "TALK-21", step: 4, size: SIZES[0] },
+].filter((c) => wanted(c.flow))) {
+  test(`${flow} step ${step} (${size.name}): the ring stays drawn and whole while the clock plays on`, async ({ page }) => {
+    const script = JSON.parse(readFileSync(path.join(dir, `${flow}.json`), "utf8")) as StepScript;
+    const call = caller(page);
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto(`/technologies.fa.endgame/demo/index.html?embed=1`);
+    await page.waitForFunction(() => "endgameDemo" in window);
+    await call("reset");
+    await call("goto", { route: script.start, persona: script.persona, scenario: script.scenario });
+    for (const st of script.steps.filter((s) => s.kind === "demo" && s.step <= step)) {
+      if (st.goto) await call("goto", { route: st.goto, ...(st.persona ? { persona: st.persona } : {}), ...(st.scenario ? { scenario: st.scenario } : {}) });
+      if (st.clock) await call("clock", st.clock);
+      if (st.act) await call("act", st.act, size.name === "phone");
+      if (st.highlight) await call("highlight", { ...st.highlight, marker: st.step });
+    }
+    // At rest first, as the play reads it: two reads 150 ms apart agree.
+    let ring = (await call("ring")) as RingState;
+    for (let i = 0; i < 40; i++) {
+      await page.waitForTimeout(150);
+      const again = (await call("ring")) as RingState;
+      const still = again.shown && ring.shown && near(again.visible, ring.visible, 1);
+      ring = again;
+      if (still) break;
+    }
+    const gone: string[] = [];
+    const cut: string[] = [];
+    for (let t = 0; t < 4000; t += 100) {
+      const r = (await call("ring")) as RingState;
+      if (!r.shown || !r.ring || !r.visible) gone.push(`${t} ms`);
+      else if (area(r.visible) < 0.85 * area(r.ring)) cut.push(`${t} ms: ${Math.round((100 * area(r.visible)) / area(r.ring))}% of the ring shows`);
+      await page.waitForTimeout(100);
+    }
+    // Never cut by the edge of its scroll area while it rests.
+    expect(cut, "the ring cut").toEqual([]);
+    // A fold opened again takes a frame or two to draw: one sample may fall in it, never more.
+    expect(gone.length, `no ring at ${gone.join(", ")}`).toBeLessThanOrEqual(1);
+  });
+}
+
+/**
  * A step's field is found by its own label before one whose label merely starts with the same words:
  * PPL-04 chose "Builder" in "Role for Lena Fischer" (a member's row, above the form) and left the
  * invitation's own "Role" at Viewer, so its caption said Builder over a console that said Viewer

@@ -452,6 +452,23 @@ function pageBars(el: Element): { top: number; bottom: number } {
 }
 
 /**
+ * The folds round what a step rang that hide it now, each asked to open (`endgame:reveal`): the page folded one after the
+ * ring was drawn — a run's "Getting ready" folds the moment its first part begins, a second after BLD-05 step 1 rang
+ * "Estimated the cost again" in it, and the ring was gone for good while the step still named it. Returns whether any
+ * was asked (it opens on the next render: the ring is laid out on it again then). The overlay calls it (`unfold`).
+ */
+export function unfoldAround(el: Element): boolean {
+  if (el.getClientRects().length > 0) return false;
+  let asked = false;
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    if (!box.matches("[data-fold-body], [data-talk-target]") || box.getClientRects().length > 0) continue;
+    box.dispatchEvent(new CustomEvent("endgame:reveal", { bubbles: true }));
+    asked = true;
+  }
+  return asked;
+}
+
+/**
  * Brings what a step shows into view in the demo's own page — and in an Edge page's frame, for a
  * control inside one — and never further out. `scrollIntoView` would also scroll the academy's page
  * around the embedded demo (they share an origin), which moves the learner off the step. A subject
@@ -899,7 +916,20 @@ export const endgameDemo = {
     const region = dialog ? false : !!args.region;
     const subject = dialog ? subjectOf(dialog) : closed ? subjectOf(el, region) : around;
     reveal(ringed, !reduced(), subject);
-    showSpotlight(ringed, { marker: typeof args.marker === "number" ? args.marker : null, region, keep: (want, current) => (current && current !== ringed && current.isConnected ? reveal(current, false, current, want) : reveal(ringed, false, subject, want)) }, () => (dialog && dialog.isConnected ? dialog : find(target, false, false, true)));
+    let refoldAsked = 0;
+    showSpotlight(ringed, { marker: typeof args.marker === "number" ? args.marker : null, region, keep: (want, current) => (current && current !== ringed && current.isConnected ? reveal(current, false, current, want) : reveal(ringed, false, subject, want)), unfold: unfoldAround }, () => {
+      if (dialog && dialog.isConnected) return dialog;
+      const again = find(target, false, false, true);
+      if (again) return again;
+      // Drawn again inside a fold the page has just closed (a run's part, folded as the next begins, draws its rows anew):
+      // the fold is asked to open, a few times a second at most, and the ring follows the new one once it shows.
+      const now = performance.now();
+      if (now - refoldAsked > 250) {
+        refoldAsked = now;
+        revealHidden(target);
+      }
+      return null;
+    });
     await scrolledToRest(ringed);
     return true;
   },

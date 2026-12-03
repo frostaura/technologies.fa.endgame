@@ -366,6 +366,13 @@ let partShown: HTMLElement | null = null;
 /** Brings what is ringed back into view when the page moves it out (a conversation that follows its newest reply down). */
 let keep: ((want?: Box, current?: HTMLElement) => void) | null = null;
 let kept = { times: 0, at: 0 };
+/**
+ * Opens a fold the page closed over what is ringed (a run's finished part, folded as the next begins): asked whenever
+ * the ringed thing has no box at all, apart from `keep`'s few scrolls, which a live page may already have spent
+ * (BLD-05 step 1: the run page's growth used them, and the ring was lost to the fold for good). Returns whether it asked.
+ */
+let unfold: ((el: HTMLElement) => boolean) | null = null;
+let unfolded = { times: 0, at: 0 };
 /** How many times a squeezed ring has had its area scrolled, this spotlight. */
 let squeezes = 0;
 let lostSince = 0;
@@ -542,6 +549,8 @@ function place() {
       tracked.setAttribute("data-demo-ringed", "");
       subjectEl = subjectOf(again, asRegion);
       placed = null;
+      // Found again after it was gone a while (a fold the page closed, opened for it): brought into view at once, as if just rung.
+      if (lostSince) kept = { times: 0, at: 0 };
     } else {
       lostSince ||= performance.now();
       if (performance.now() - lostSince > 10_000) {
@@ -556,6 +565,16 @@ function place() {
   lostSince = 0;
   // A dialog opened over the control: the ring waits, hidden, until it closes.
   if (covered(tracked) || (subjectEl && subjectEl !== tracked && onPage(subjectEl) && covered(subjectEl))) {
+    hide();
+    frame = requestAnimationFrame(place);
+    return;
+  }
+  // Folded away by the page since it was rung: the fold is asked to open, and the ring waits for it, hidden.
+  if (unfold && tracked.getClientRects().length === 0 && unfolded.times < 6 && performance.now() - unfolded.at > 250 && unfold(tracked)) {
+    unfolded = { times: unfolded.times + 1, at: performance.now() };
+    // Opened, it may lie out of view (the page shrank round the fold): it is brought back as if just rung.
+    kept = { times: 0, at: 0 };
+    placed = null;
     hide();
     frame = requestAnimationFrame(place);
     return;
@@ -813,7 +832,7 @@ function place() {
  * under its frame starts with the same number); `region` rings a region as it is, where a step
  * shows a state rather than a control. `again` finds the element anew when the screen replaces it.
  */
-export function showSpotlight(el: HTMLElement, options: { marker?: number | null; region?: boolean; keep?: (want?: Box, current?: HTMLElement) => void } = {}, again?: () => HTMLElement | null) {
+export function showSpotlight(el: HTMLElement, options: { marker?: number | null; region?: boolean; keep?: (want?: Box, current?: HTMLElement) => void; unfold?: (el: HTMLElement) => boolean } = {}, again?: () => HTMLElement | null) {
   clearSpotlight();
   tracked = el;
   asRegion = !!options.region;
@@ -822,6 +841,8 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   refind = again ?? null;
   keep = options.keep ?? null;
   kept = { times: 0, at: performance.now() };
+  unfold = options.unfold ?? null;
+  unfolded = { times: 0, at: 0 };
   squeezes = 0;
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
@@ -855,6 +876,7 @@ export function clearSpotlight() {
   subjectEl = null;
   refind = null;
   keep = null;
+  unfold = null;
   lostSince = 0;
   placed = null;
   number = null;
