@@ -92,10 +92,17 @@ function contentBoxes(): Content[] {
   const out: Content[] = [];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const memo = new Map<Element, Box>();
   const push = (r: DOMRect, dx: number, dy: number, text = false, el?: Element) => {
     if (r.width * r.height < 4) return;
     const b = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy, text, el };
     if (b.right <= 0 || b.bottom <= 0 || b.left >= vw || b.top >= vh) return;
+    // Scrolled wholly out of the area that shows it (a conversation's earlier lines, above its list's top edge and so
+    // "under" the pane's header): not drawn, so never a neighbour the ring takes in or keeps off (TALK-01 step 7 took in
+    // a message scrolled under the header and rang the count through the title over it).
+    // (A run of words is cut by the box it is in; a control, picture or chart by the box around it.)
+    const holder = text ? el : el?.parentElement;
+    if (holder && overlap(b, shownIn(holder, memo, dx, dy)) <= 0) return;
     out.push(b);
   };
   const visit = (doc: Document, dx: number, dy: number) => {
@@ -124,6 +131,31 @@ function contentBoxes(): Content[] {
   };
   visit(document, 0, 0);
   return out;
+}
+
+/**
+ * The part of the page an element's contents can be drawn in, in the demo's page coordinates: cut by every box on its
+ * way up that scrolls or clips its contents (a line ended with an ellipsis is not one: its words run on to be cut
+ * neatly). Unlike `clipFor`, no bar is taken off: words under a bar are still drawn, and the ring keeps off them.
+ */
+function shownIn(el: Element, memo: Map<Element, Box>, dx: number, dy: number): Box {
+  const known = memo.get(el);
+  if (known) return known;
+  const doc = el.ownerDocument;
+  const up = el.parentElement && el !== doc.body ? shownIn(el.parentElement, memo, dx, dy) : { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+  let box = up;
+  const s = (doc.defaultView ?? window).getComputedStyle(el);
+  const endsWords = s.textOverflow === "ellipsis" || (s.getPropertyValue("-webkit-line-clamp") || "none") !== "none";
+  // An HTML box only: an SVG's own parts report no client size, and a `display: contents` box has no box to clip to.
+  const html = el.namespaceURI === "http://www.w3.org/1999/xhtml" && s.display !== "contents";
+  if (html && el !== doc.body && el !== doc.documentElement && !endsWords && /(auto|scroll|hidden|clip)/.test(`${s.overflowX} ${s.overflowY}`)) {
+    const r = el.getBoundingClientRect();
+    const left = r.left + dx + el.clientLeft;
+    const top = r.top + dy + el.clientTop;
+    box = intersect(up, { left, top, right: left + el.clientWidth, bottom: top + el.clientHeight });
+  }
+  memo.set(el, box);
+  return box;
 }
 
 /** Every control's whole box (a link's padding included), in the demo's page coordinates: the step's number keeps off all of it. */
