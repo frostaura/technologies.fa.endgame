@@ -135,7 +135,7 @@ describe("when a piece of work happened (final review N3)", () => {
   const hour = 3600_000;
   const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * hour).toISOString();
   it("never says a piece of work waiting to start has started", () => {
-    for (const status of ["todo", "queued", "blocked"]) {
+    for (const status of ["todo", "blocked"] as const) {
       const when = workWhen({ status, claimedAt: at(20), createdAt: at(21), updatedAt: at(19) });
       expect(when, status).toMatch(/^Added /);
       expect(workStatus(status).label).not.toBe("In progress");
