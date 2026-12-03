@@ -549,7 +549,9 @@ async function unseenQuotes(page: Page, note: string): Promise<string[]> {
 async function steady(page: Page) {
   const call = caller(page);
   const read = async () => {
-    const { answering, ...rest } = (await call("state")) as { answering: boolean };
+    const { answering, ...rest } = (await call("state")) as { answering: boolean; heading?: string | null };
+    // A heading that is only a figure (the credits balance) moves with the live clock: where a step ends is the page, not the figure.
+    if (typeof rest.heading === "string" && /^[\d,.\s]+$/.test(rest.heading)) rest.heading = "<figure>";
     return answering ? null : JSON.stringify(rest);
   };
   let last = await read();
