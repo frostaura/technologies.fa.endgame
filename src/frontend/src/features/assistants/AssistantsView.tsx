@@ -7,7 +7,7 @@ import { OneTime } from "@/components/OneTime";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, filled, Input, Select } from "@/components/ui/field";
+import { Field, Input, Select, StillNeeded, stillNeeded } from "@/components/ui/field";
 import { formatDate } from "@/lib/format";
 import { lastUse } from "./assistantsModel";
 import { RISE } from "@/lib/motion";
@@ -210,6 +210,7 @@ function NewToken({ organisation, highest, technical }: { organisation: string; 
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [made, setMade] = useState<AccessTokenCreated | null>(null);
+  const needs = stillNeeded(["a name for the assistant", name]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -270,10 +271,12 @@ function NewToken({ organisation, highest, technical }: { organisation: string; 
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Button type="submit" disabled={!filled(name) || sending}>
+          <Button type="submit" disabled={!!needs || sending} aria-describedby={needs ? `${ids.name}-needs` : undefined}>
             {sending ? "Making the key…" : technical ? "Create token" : "Make the key"}
           </Button>
           <p className="max-w-prose text-sm text-ink-body">{ROLE_MAY[role]}</p>
+          {/* What is missing, while it is, under the button (final review T6). */}
+          <StillNeeded id={`${ids.name}-needs`} why={needs} className="basis-full" />
         </div>
       </form>
     </section>

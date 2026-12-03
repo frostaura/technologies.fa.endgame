@@ -5,7 +5,7 @@ import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { filled, Input } from "@/components/ui/field";
+import { Input, StillNeeded, stillNeeded } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
 import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { timeAgo } from "@/lib/format";
@@ -262,6 +262,9 @@ function SecretForm({ scope, fixedName, existing = [], at, onNotice, onSaved }: 
   const valueId = useId();
   const nameProblem = fixedName ? null : secretNameProblem(name);
   const replacing = fixedName !== undefined || existing.some((s) => s.name === name && !s.inherited);
+  // The one rule (`filled`): off until every field it needs holds something — the name (unless it is fixed) AND the value
+  // (console-small 8 #34: a value alone enabled "Save the secret" with the name empty) — and what is missing said beside it.
+  const needs = stillNeeded(...(fixedName ? [] : [["its name", name] as [string, string]]), ["the value", value]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -323,11 +326,13 @@ function SecretForm({ scope, fixedName, existing = [], at, onNotice, onSaved }: 
         />
         {touched && value.length === 0 && !saving && <span className="text-sm text-attention-text">Type the value to store.</span>}
       </div>
-      {/* The one rule (`filled`): off until every field it needs holds something — the name (unless it is fixed) AND the value
-          (console-small 8 #34: a value alone enabled "Save the secret" with the name empty). */}
-      <Button type="submit" className="self-start" disabled={saving || value.length === 0 || (!fixedName && !filled(name))}>
-        {saving ? "Saving…" : replacing ? "Replace the secret" : "Save the secret"}
-      </Button>
+      <div className="flex flex-col items-start gap-1.5">
+        <Button type="submit" disabled={saving || !!needs} aria-describedby={needs ? `${valueId}-needs` : undefined}>
+          {saving ? "Saving…" : replacing ? "Replace the secret" : "Save the secret"}
+        </Button>
+        {/* What is missing, while it is (final review T6). */}
+        <StillNeeded id={`${valueId}-needs`} why={needs} />
+      </div>
     </form>
   );
 }

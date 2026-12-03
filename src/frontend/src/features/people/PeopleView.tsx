@@ -7,7 +7,7 @@ import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
-import { Field, filled, Input, Select } from "@/components/ui/field";
+import { Field, Input, Select, StillNeeded, stillNeeded } from "@/components/ui/field";
 import { formatDate } from "@/lib/format";
 import { RISE } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -22,7 +22,8 @@ import type { Member, MemberInvitation, MemberRole, Tree } from "@/store/types";
 import { Fold } from "@/components/Fold";
 import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { AppShell } from "../shell/AppShell";
-import { placements, scopeName } from "../workforce/workforceModel";
+import { placeName, placeOptions } from "@/lib/places";
+import { scopeName } from "../workforce/workforceModel";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Roles a person can be invited to. There is one Owner, the person the organisation was set up for. */
@@ -52,7 +53,8 @@ export function PeopleView() {
   const [outcome, setOutcome] = useState<{ done: boolean; text: string } | null>(null);
 
   return (
-    <AppShell crumbs={[...(org ? [{ label: org.name, href: paths.home() }] : []), ...(scope.includes("/") ? [{ label: here }] : []), { label: "People" }]} aside={
+    // The trail from the scope (the shell names every level down to it, each its own place): never a level as bare words.
+    <AppShell scope={scope.includes("/") ? scope : undefined} crumbs={[...(org && !scope.includes("/") ? [{ label: org.name, href: paths.home() }] : []), { label: "People" }]} aside={
         <Fold title="What each role may do" summary="Owner, Admin, Builder and Viewer">
           <RolesAside />
         </Fold>
@@ -60,7 +62,7 @@ export function PeopleView() {
     >
       <PageHeader
         className={RISE}
-        title={`People in ${here}`}
+        title={`People in ${placeName(tree.data, scope)}`}
         lead="Everyone with a role here, and where each grant was set. A grant holds for everything beneath where it is set."
         actions={<ScopePicker tree={tree.data} scope={scope} />}
       />
@@ -152,7 +154,7 @@ function Rows({ label, variant, members, row }: { label: string; variant: keyof 
 }
 
 function ScopePicker({ tree, scope }: { tree: Tree | undefined; scope: string }) {
-  const options = placements(tree);
+  const options = placeOptions(tree);
   const id = useId();
   if (options.length <= 1) return null;
   return (
@@ -371,7 +373,8 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
   const [invited, setInvited] = useState<MemberInvitation | null>(null);
   const typed = email.trim();
   const invalid = typed.length > 0 && !EMAIL.test(typed);
-  const options = placements(tree).filter((o) => o.scope === scope || o.scope.startsWith(`${scope}/`));
+  const needs = stillNeeded(["their e-mail address", email]);
+  const options = placeOptions(tree, { within: scope });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -429,20 +432,26 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
           </Field>
           <Field id={ids.level} label="Where" hint="The role holds here and beneath.">
             <Select id={ids.level} value={level} onChange={(e) => setLevel(e.target.value)} aria-describedby={`${ids.level}-hint`}>
-              {(options.length > 0 ? options : [{ scope, label: scopeName(tree, scope), depth: 0 }]).map((o) => (
-                <option key={o.scope} value={o.scope}>
-                  {" ".repeat(Math.max(0, o.depth - (scope.split("/").length - 1)))}
-                  {o.label}
-                </option>
-              ))}
+              {options.length > 0 ? (
+                options.map((o) => (
+                  <option key={o.scope} value={o.scope}>
+                    {o.option}
+                  </option>
+                ))
+              ) : (
+                <option value={scope}>{scopeName(tree, scope)}</option>
+              )}
             </Select>
           </Field>
         </div>
         <p className={cn(WIDE, "text-sm text-ink-body")}>{ROLE_MAY[role]}</p>
         <p className={cn(WIDE, "text-sm text-ink-muted")}>Someone new gets a one-time code to make their passkey with. It works for {INVITATION_DAYS} days; a new one can be sent from their row.</p>
-        <Button type="submit" className={cn(WIDE, "justify-self-start")} disabled={!filled(email) || sending}>
-          {sending ? "Inviting…" : "Invite"}
-        </Button>
+        <div className={cn(WIDE, "flex flex-wrap items-center gap-x-4 gap-y-2")}>
+          <Button type="submit" disabled={!!needs || sending} aria-describedby={needs ? `${ids.email}-needs` : undefined}>
+            {sending ? "Inviting…" : "Invite"}
+          </Button>
+          <StillNeeded id={`${ids.email}-needs`} why={needs} />
+        </div>
       </form>
     </section>
   );
