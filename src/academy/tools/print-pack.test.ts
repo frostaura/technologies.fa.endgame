@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { BIG_HOLE_FLOOR, HOLE_FLOOR, fill, SHRINK_FLOOR, SLACK, type Placed } from "./print-pack.ts";
+import { BIG_HOLE_FLOOR, HOLE_FLOOR, contentBox, fill, SHRINK_FLOOR, SLACK, type Placed } from "./print-pack.ts";
 
 const box = { top: 53, bottom: 1070 };
 
@@ -47,5 +47,38 @@ describe("filling the print version's pages (round five: 42)", () => {
     expect(scale).toBeGreaterThanOrEqual(HOLE_FLOOR);
     expect(scale).toBeLessThan(BIG_HOLE_FLOOR);
     expect(fill([prev, { page: 4, top: 53, height: 900, picture: 500, after: 16 }], box).shrink).toEqual({});
+  });
+});
+
+describe("the page's content box: its top read off where the blocks landed, its foot the content height below (round nine: page 58, NOTE-03)", () => {
+  // A4 less 14 mm top and bottom, in CSS pixels; this printer writes a page's first block at its content's top (about -1).
+  const content = { top: 52.9, height: 1016.7 };
+  const page = (n: number, top: number, height: number, code = false): Placed => ({ page: n, top, height, after: 16, ...(code ? { code } : {}) });
+  const ordinary = [2, 3, 4, 5, 6, 7].flatMap((n) => [page(n, -1, 400), page(n, 415, 600)]);
+
+  it("starts where the pages' first blocks start, and ends the content height below", () => {
+    const b = contentBox(ordinary, content);
+    expect(b.top).toBe(0);
+    expect(b.bottom).toBeCloseTo(1016.7, 1);
+  });
+
+  it("ends there in a short document whose pages all end short of the foot (the operator handbook)", () => {
+    const short = [2, 3, 4, 5, 6].flatMap((n) => [page(n, -1, 400), page(n, 415, 480)]);
+    expect(contentBox(short, content).bottom).toBeCloseTo(1016.7, 1);
+  });
+
+  it("is not moved by blocks of code that run on to the next page, nor by a block taller than a page", () => {
+    const runOn = [8, 9, 10, 11, 12, 13].map((n) => page(n, 650, 600, true));
+    const b = contentBox([...ordinary, ...runOn, page(14, 24, 1038)], content);
+    expect(b.bottom).toBeCloseTo(1016.7, 1);
+  });
+
+  it("lets a block that would end past that foot leave its picture to be drawn smaller: the hole is the real one", () => {
+    // NOTE-03 as printed: its step's picture ends at 527 on page 58; the last step (508 tall, a 287 picture) went to page 59.
+    const runOn = [8, 9, 10, 11, 12, 13].map((n) => page(n, 650, 600, true));
+    const blocks: Placed[] = [...ordinary, ...runOn, { page: 58, top: 423, height: 104, picture: 104, after: 8 }, { page: 59, top: -1, height: 508, picture: 287, after: 16 }];
+    const scale = fill(blocks, contentBox(blocks, content)).shrink[blocks.length - 1];
+    expect(scale).toBeDefined();
+    expect(527 + 16 + 508 - 287 * (1 - (scale ?? 1))).toBeLessThanOrEqual(1016.7 - SLACK + 1);
   });
 });

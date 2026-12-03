@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type Page } from "@playwright/test";
 import { serve } from "./serve.ts";
 import { pack } from "./pdf-pack.ts";
-import { CODE_HOLE, fill, type Filling, type Placed } from "./print-pack.ts";
+import { CODE_HOLE, contentBox, fill, type Filling, type Placed } from "./print-pack.ts";
 import { MIN_CODE_LINES, checkPrint, dpiOf, pageFill, type CheckedBlock, type PrintedCode, type PrintedPicture } from "./print-check.ts";
 import { atCss, cellOf, contentOf, decodeGray, isEmpty, shownIn, type Gray, type PictureMemo } from "./print-pictures.ts";
 import { printedPoints } from "./print-crop.ts";
@@ -241,7 +241,21 @@ async function prepare(page: Page, filling: Filling, code: CodeSetting, links: b
           .filter((i) => i.dataset.printStep)
           .map((i) => ({ src: i.getAttribute("src") ?? "", step: i.dataset.printStep ?? "", pixels: Number(i.dataset.pixels) || i.naturalWidth, width: i.getBoundingClientRect().width, cuts: Number(i.dataset.cuts ?? 0), font: Number(i.dataset.font ?? 0), cssWidth: Number(i.dataset.cssWidth ?? 0) }));
         const isCode = el.matches("pre[data-pack=code]");
-        const lines = isCode ? [...el.children].filter((c) => !c.matches("[data-cue]")).map((c) => c.getBoundingClientRect().bottom - r.top) : undefined;
+        // Where each PRINTED line ends: a line of the terminal that wraps prints as several, and is cut between them. Counted
+        // by the terminal's own lines, a block of three long wrapped lines could never keep six before a cut, and moving it
+        // to the next page and back again never settled (the operator handbook's OPS-18, round nine).
+        const lines = isCode
+          ? [...el.children]
+              .filter((c) => !c.matches("[data-cue]"))
+              .flatMap((c) => {
+                const range = document.createRange();
+                range.selectNodeContents(c);
+                const boxes = [...range.getClientRects()].filter((x) => x.height > 0).map((x) => x.bottom - r.top);
+                return boxes.length ? boxes : [c.getBoundingClientRect().bottom - r.top];
+              })
+              .sort((x, y) => x - y)
+              .filter((l, k, all) => k === 0 || l - (all[k - 1] ?? 0) > 2)
+          : undefined;
         return { height: r.height, ...(imgs.length === 1 && img ? { picture: img.getBoundingClientRect().height } : {}), ...(isCode ? { code: true, lines, cue: el.querySelector<HTMLElement>(":scope > [data-cue]")?.style.visibility === "visible" } : {}), after: prev ? r.top - prev.bottom : 0, ...(flow ? { flow } : {}), pictures };
       });
       if (list) {
@@ -348,12 +362,8 @@ async function main() {
       await one.close();
       const at = targets(first.pdf);
       const placed: Placed[] = first.blocks.map((b) => ({ ...b, page: at[b.id]?.page ?? 0, top: at[b.id]?.top ?? 0 }));
-      // The foot of a page's content as this printer sets it (its footer takes a little of the margin): the lowest
-      // a block ended on any page, among the five lowest so one odd block cannot move it.
-      const ends = placed.filter((p) => p.page > 0).map((p) => p.top + p.height).sort((x, y) => y - x);
-      // Its top likewise: the highest a block started on any page (the cover aside), among the five highest.
-      const starts = placed.filter((p) => p.page > 1).map((p) => p.top).sort((x, y) => x - y);
-      const box = { top: Math.max(0, Math.min(CONTENT.top, (starts[4] ?? CONTENT.top) - 2)), bottom: Math.min(CONTENT.bottom, (ends[4] ?? CONTENT.bottom) + 2) };
+      // The page's content box as this printer set it: its top read off the blocks, its foot the content height below (`contentBox`).
+      const box = contentBox(placed, { top: CONTENT.top, height: CONTENT.bottom - CONTENT.top });
       const filling = fill(placed, box);
       if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${file}.placed.json`), JSON.stringify({ box, placed, filling }));
       // 2. The pictures that leave a hole drawn smaller; where each flow now starts. Each block a link
@@ -397,7 +407,7 @@ async function main() {
         const top = landed[b.id]?.top ?? 0;
         const page = landed[b.id]?.page ?? 0;
         const c = codeAsPrinted(b, top, page, box);
-        return { page, top, height: b.height, ...(b.flow ? { flow: b.flow } : {}), pictures: b.pictures, ...(c ? { code: c } : {}) };
+        return { page, top, height: b.height, after: b.after, ...(b.flow ? { flow: b.flow } : {}), pictures: b.pictures, ...(c ? { code: c } : {}) };
       });
       lookAt(checked, dir);
       const problems = checkPrint(checked, box);

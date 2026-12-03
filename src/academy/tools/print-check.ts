@@ -58,6 +58,8 @@ export interface CheckedBlock {
   flow?: string;
   pictures: PrintedPicture[];
   code?: PrintedCode;
+  /** How far below the block before it this one starts in the long column, in CSS pixels: past `RUN_ON_GAP`, words that may break lie between. */
+  after?: number;
 }
 
 export interface PageBox {
@@ -67,15 +69,30 @@ export interface PageBox {
 
 export const dpiOf = (p: Pick<PrintedPicture, "pixels" | "width">) => (p.width > 0 ? p.pixels / (p.width / 96) : Infinity);
 
-/** How full each page is: the foot of its lowest block, as a share of the page's content height. */
+/** A gap in the long column, inside one flow, wider than a block's own margins: something that is not a block (words that may break) lies in it. */
+export const RUN_ON_GAP = 48;
+
+/**
+ * How full each page is: the foot of the lowest thing printed on it, as a share of the page's content height. That is
+ * its lowest block's foot — or lower, where words that may break (a long step, `PrintPage.tsx`) follow that block and run
+ * on to the next page: they fill the page to its foot. Read from blocks alone, a page that ended in a long step's words
+ * was taken for a hole below the block before them (round nine: RUN-01, "47% full" over a page full of its fourth step).
+ */
 export function pageFill(blocks: CheckedBlock[], box: PageBox): Map<number, number> {
   const out = new Map<number, number>();
   const span = box.bottom - box.top;
-  for (const b of blocks) {
-    if (b.page < 1) continue;
-    const foot = Math.min(box.bottom, b.top + b.height);
-    out.set(b.page, Math.max(out.get(b.page) ?? 0, (foot - box.top) / span));
-  }
+  const reach = (page: number, foot: number) => out.set(page, Math.max(out.get(page) ?? 0, (Math.min(box.bottom, foot) - box.top) / span));
+  blocks.forEach((b, i) => {
+    if (b.page < 1) return;
+    reach(b.page, b.top + b.height);
+    const prev = blocks[i - 1];
+    // What lay between this block and the one before, less what of it printed above this block on its own page, printed
+    // under the block before on its page.
+    if (prev && prev.page > 0 && b.page === prev.page + 1 && !!b.flow && b.flow === prev.flow && (b.after ?? 0) > RUN_ON_GAP) {
+      const spill = (b.after ?? 0) - Math.max(0, b.top - box.top);
+      if (spill > 0) reach(prev.page, prev.top + prev.height + spill);
+    }
+  });
   return out;
 }
 

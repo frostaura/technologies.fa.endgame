@@ -41,6 +41,18 @@ describe("the print check (round seven, academy 34–37)", () => {
     const fill = pageFill([{ page: 2, top: 400, height: 2000, pictures: [] }, block(2, 0.1)], box);
     expect(fill.get(2)).toBe(1);
   });
+
+  it("counts a long step's words that run on from a page as filling it to its foot (round nine: RUN-01)", () => {
+    // RUN-01 as printed: step 3 ends at 479 on page 68; step 4's 636 px of words (not a block) fill the rest and end
+    // on page 69, where the mark after them stands at 99.
+    const before: CheckedBlock = { page: 68, top: box.top + 399, height: 80, flow: "RUN-01", pictures: [] };
+    const after: CheckedBlock = { page: 69, top: box.top + 99, height: 0, flow: "RUN-01", pictures: [], after: 636 };
+    expect(pageFill([before, after], box).get(68)).toBeGreaterThan(0.99);
+    expect(checkPrint([before, after, { page: 69, top: box.top + 115, height: 100, flow: "RUN-01", pictures: [], after: 16 }], box)).toEqual([]);
+    // Only words between them: blocks set straight after each other leave the hole they leave.
+    const next: CheckedBlock = { ...after, top: box.top, height: 0.8 * span, after: 16 };
+    expect(checkPrint([before, next], box)).toEqual([`page 68 is ${Math.round((100 * 479) / span)}% full in the middle of RUN-01`]);
+  });
 });
 
 describe("the print check (round eight, academy 29–33)", () => {

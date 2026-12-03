@@ -54,6 +54,25 @@ export interface PageBox {
   bottom: number;
 }
 
+/**
+ * The page's content box as this printer set it: its top read off where the blocks landed — the highest a block started
+ * on any page past the cover, among the five highest, so one odd block cannot move it — and its foot the page's content
+ * height below that top (A4 less its `@page` margins).
+ *
+ * The foot was read off the blocks too, the lowest five a block ended, which only a block that ends on its own page can
+ * tell: blocks of code that run on across a page (the operator flows' long terminals) end on the next page, below it, and
+ * put the foot 53 px too low, so a block that could not fit was judged to fit, its picture was never drawn smaller, and
+ * Chromium moved it whole, leaving the page before half empty (round nine: page 58 of the academy, 49 % full in NOTE-03);
+ * and in a short document few pages are full, so the lowest five ends sat above the foot. The printer fills a page to its
+ * content height (the academy's full pages end within 2 px of it), so that is the foot.
+ * `content` is the page's content height in CSS pixels and its top from the page's edge.
+ */
+export function contentBox(blocks: Pick<Placed, "page" | "top">[], content: { top: number; height: number }): PageBox {
+  const starts = blocks.filter((p) => p.page > 1).map((p) => p.top).sort((x, y) => x - y);
+  const top = Math.max(0, Math.min(content.top, (starts[4] ?? content.top) - 2));
+  return { top, bottom: top + content.height };
+}
+
 /** A block of code moved whole may leave at most this share of a page empty; past it, it runs on across the page with its cue. */
 export const CODE_HOLE = 0.25;
 
