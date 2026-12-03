@@ -331,9 +331,9 @@ function WhereYouAre({ crumbs, tree, here, others, onDone }: { crumbs: Crumb[]; 
           </ol>
         </nav>
       )}
-      <TreePlaces tree={tree} here={here} onDone={onDone} first={pages.length === 0} />
+      {/* Short, so it is in sight on a phone on its side before the tree's long list (final review T2: it sat under it). */}
       {others.length > 0 && (
-        <nav aria-label="Your other organisations" className="mt-4 border-t pt-3">
+        <nav aria-label="Your other organisations" className={cn("pb-3", pages.length > 0 && "mt-2 border-t pt-3")}>
           <h3 className="pb-1 text-sm font-semibold text-ink-muted">Your other organisations</h3>
           <ul className="flex flex-col">
             {others.map((o) => (
@@ -356,6 +356,7 @@ function WhereYouAre({ crumbs, tree, here, others, onDone }: { crumbs: Crumb[]; 
           </ul>
         </nav>
       )}
+      <TreePlaces tree={tree} here={here} onDone={onDone} first={pages.length === 0 && others.length === 0} />
     </>
   );
 }
