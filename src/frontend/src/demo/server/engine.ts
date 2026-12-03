@@ -86,20 +86,26 @@ export class Script {
 // ---------------------------------------------------------------------------------------------
 
 type Listener = (event: RunEvent) => void;
-const listeners = new Map<string, Set<Listener>>();
+/**
+ * Who reads each run's stream, by the run's own record in its own world — never by its id alone. Every fresh start (a reset,
+ * a new scenario) builds a world with the same run ids, and an answer still in flight from the world before is written to
+ * that world's record: keyed by id, it was read by the new world's stream too, so the new page showed a plan approval it
+ * never gave (the controls sweep: "Yes, decline" pressed, then a fresh start, and Decline was gone).
+ */
+const listeners = new WeakMap<DemoRun, Set<Listener>>();
 
-export function listen(runId: string, fn: Listener): () => void {
-  let set = listeners.get(runId);
+export function listen(r: DemoRun, fn: Listener): () => void {
+  let set = listeners.get(r);
   if (!set) {
     set = new Set();
-    listeners.set(runId, set);
+    listeners.set(r, set);
   }
   set.add(fn);
   return () => set.delete(fn);
 }
 
-function publish(runId: string, event: RunEvent) {
-  for (const fn of listeners.get(runId) ?? []) fn(event);
+function publish(r: DemoRun, event: RunEvent) {
+  for (const fn of listeners.get(r) ?? []) fn(event);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -159,7 +165,7 @@ export function append(world: World, r: DemoRun, type: string, payload: Record<s
       break;
   }
   if (status !== r.run.status) world.changed.push("Run", "Tree");
-  publish(r.run.id, event);
+  publish(r, event);
   return event;
 }
 

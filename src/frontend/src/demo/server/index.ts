@@ -140,7 +140,7 @@ export function createControlPlane(options: ControlPlaneOptions): ControlPlane {
       this.dispatchEvent(opened);
       const after = Number(u.searchParams.get("after") ?? 0);
       for (const e of r.events) if (e.seq > after) this.send(e);
-      this.stop = listen(r.run.id, (e) => this.send(e));
+      this.stop = listen(r, (e) => this.send(e));
     }
 
     private send(e: { seq: number; type: string; at: string; payload: Record<string, unknown> }) {
