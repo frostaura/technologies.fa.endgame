@@ -813,7 +813,8 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
                 <span className="min-w-0 max-w-prose break-words font-medium">{technical ? `${item.id} · ${label}` : label}</span>
                 {/* The tag: always in the right-hand column on a wide card, always under the words on a narrow one. */}
                 <span className="col-start-2 flex items-start sm:col-start-3 sm:row-start-1 sm:justify-end">
-                  <Badge tone={state.tone}>{state.label}</Badge>
+                  {/* Marked when the part passed, so a lesson rings this tag and not a step-list row with the same words. */}
+                  <Badge tone={state.tone} data-plan-passed={state.label === PASSED.label || undefined}>{state.label}</Badge>
                 </span>
                 {technical && item.detail && <p className="col-start-2 whitespace-pre-line break-words text-sm text-ink-body">{item.detail}</p>}
                 {technical && item.covers.length > 0 && <span className="col-start-2 text-sm text-ink-muted">Covers {item.covers.join(", ")}</span>}

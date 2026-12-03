@@ -77,7 +77,7 @@
         }
       ],
       "highlight": {
-        "text": "Passed its check",
+        "selector": "[data-item] [data-plan-passed]",
         "note": "And when checked, its part in the plan reads “Passed its check”."
       }
     }
