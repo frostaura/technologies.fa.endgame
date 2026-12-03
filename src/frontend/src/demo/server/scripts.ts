@@ -245,6 +245,18 @@ function declinedStop(w: World, r: DemoRun) {
   append(w, r, "run.finished", { outcome: "cancelled", reason: "declined_at_start", summary: "The owner declined to start this work at its estimate.", totals: { credits: 0 } });
 }
 
+/**
+ * How every run's log opens, from this one place (final review N1/N2): the estimate (when the run makes its own), then the
+ * gate — waiting for budget, and with the start checkpoint "Start this work?" asked and answered — and only then "Work
+ * started" (`RunExecutor.GateAsync`, which appends `run.started` once the gate lets the work begin). A start the owner
+ * declined ends at the gate, never having started.
+ */
+function begin(s: Script, run: DemoRun, o: { estimate?: Record<string, unknown>; gate?: { expected: number; prefix: string } } = {}) {
+  if (o.estimate) s.wait(300).event("estimate.made", o.estimate);
+  if (o.gate) gate(s, run, o.gate.expected, o.gate.prefix);
+  s.event("run.started", { holder: "runner-demo-1" });
+}
+
 /** What research says when no AI model could be reached (`ResearchWorkflow`); the gateway's answer is technical detail. */
 export const MODELS_UNREACHABLE = "Endgame could not reach its AI models, so no research was done and nothing was charged. Try again; if it keeps happening, tell FrostAura.";
 
@@ -310,8 +322,7 @@ defineScript("research", (world, run) => {
   // Who was there before this run: one this run hired is still hired by it when its steps are rebuilt.
   let researcher = employeeAt(world, run.run.scope, "Market researcher");
   if (researcher?.id === uuidFor(`employee:${researcherKey}`) && hiredBy(world, researcher.id, run.run.id)) researcher = undefined;
-  s.event("run.started", { holder: "runner-demo-1" });
-  gate(s, run, run.run.estimateCredits ?? 12, "research");
+  begin(s, run, { gate: { expected: run.run.estimateCredits ?? 12, prefix: "research" } });
   // No AI model can be reached: the run stops at once, plainly, with nothing charged (`StopReasons.ModelUnreachable`, D64).
   s.effect((w, r) => {
     if (!w.modelsOffline) return;
@@ -990,13 +1001,11 @@ defineScript("build", (world, run) => {
   const engName = world.employees.find((e) => e.id === engId)?.name ?? eng.name;
   const qaName = world.employees.find((e) => e.id === qaId)?.name ?? qa.name;
 
-  s.event("run.started", { holder: "runner-demo-1" });
   if (!p.retryOf) {
     const startCredits = typeof p.startEstimate === "number" ? p.startEstimate : 120;
-    s.wait(300).event("estimate.made", { basis: "the starting figure for build runs (fewer than 3 finished runs to learn from)", stage: "start", source: "runner", credits: startCredits, samples: 0 });
-    gate(s, run, startCredits, "build");
+    begin(s, run, { estimate: { basis: "the starting figure for build runs (fewer than 3 finished runs to learn from)", stage: "start", source: "runner", credits: startCredits, samples: 0 }, gate: { expected: startCredits, prefix: "build" } });
   } else {
-    gate(s, run, run.run.estimateCredits ?? 20, "build");
+    begin(s, run, { gate: { expected: run.run.estimateCredits ?? 20, prefix: "build" } });
   }
   s.wait(200).event("message", { data: { autonomy: setting(world, projectPath, "autonomy")?.value ?? "auto", estimate: run.run.estimateCredits ?? 120, headroom: headroomAt(world, run.run.scope) }, kind: "workflow.step", step: "estimate.gate", agent: "workflow" });
   if (!p.retryOf) {
@@ -1119,8 +1128,7 @@ defineScript("change", (world, run) => {
   const eng = employeeAt(world, projectPath, "Software engineer");
   const qa = employeeAt(world, projectPath, "QA engineer");
   const s = new Script();
-  s.event("run.started", { holder: "runner-demo-1" });
-  gate(s, run, run.run.estimateCredits ?? 10, "change");
+  begin(s, run, { gate: { expected: run.run.estimateCredits ?? 10, prefix: "change" } });
   s.wait(200).event("message", { data: { autonomy: setting(world, appPath, "autonomy")?.value ?? "auto", estimate: run.run.estimateCredits, headroom: headroomAt(world, appPath) }, kind: "workflow.step", step: "estimate.gate", agent: "workflow" });
   if (!p.retryOf) {
     // The red-line screen: the same product, so research is not repeated, but a change is never built over a red line.
@@ -1239,7 +1247,7 @@ defineScript("conversation", (world, run) => {
   const from: Record<string, string> = who ? { from: "assistant", by: who.name, employeeId: who.id } : { from: "assistant" };
   // An employee answers as itself; otherwise Endgame's own assistant does (TALK-05).
   const said = (paragraphs: string[]) => say(s, from, paragraphs);
-  s.event("run.started", { holder: "runner-demo-1" });
+  begin(s, run);
   s.wait(500);
   // The model call is refused for budget: the conversation says so itself, with the way to more credits (TALK-15).
   s.effect((w, r) => {
@@ -1549,7 +1557,7 @@ defineScript("review", (world, run) => {
   const p = run.playback?.params ?? {};
   const e = world.employees.find((x) => x.id === p.employeeId);
   const s = new Script();
-  s.event("run.started", { holder: "runner-demo-1" });
+  begin(s, run);
   s.wait(600);
   cycle(s, run, { agent: "memory-review", employeeId: e?.id ?? null, taskType: "review", credits: 0.03, tool: { name: "read_memory", args: {}, result: "Read the memory." } });
   s.wait(900);
@@ -1586,7 +1594,7 @@ defineScript("review", (world, run) => {
 defineScript("suggest", (_world, run) => {
   const scope = run.run.scope;
   const s = new Script();
-  s.event("run.started", { holder: "runner-demo-1" });
+  begin(s, run);
   for (let k = 0; k < 3; k += 1) {
     s.wait(900);
     cycle(s, run, { agent: "suggest", employeeId: null, taskType: "research", credits: 0.05, tool: { name: "read_organisation", args: { scope }, result: "Read what the organisation holds." } });
