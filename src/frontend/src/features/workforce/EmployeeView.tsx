@@ -16,6 +16,7 @@ import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { enoughToSay, estimateFigure, estimateHeadline } from "@/lib/estimates";
 import { formatCredits, formatNumber, headlineCredits, plural, possessive, timeAgo } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
+import { placeOptions } from "@/lib/places";
 import { describeError, viewOf, type ViewState } from "@/lib/queryState";
 import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -67,7 +68,6 @@ import {
   memoryChangeTitle,
   memoryChangeWhy,
   personLabels,
-  placements,
   possibleManagers,
   scopeName,
   serviceLabel,
@@ -432,9 +432,9 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
           </label>
           <span className="flex flex-wrap gap-2 max-sm:w-full">
             <Select id={ids.rehire} value={rehireTo} onChange={(e) => setRehireTo(e.target.value)} className="w-72 max-sm:w-full">
-              {placements(tree).map((p) => (
+              {placeOptions(tree).map((p) => (
                 <option key={p.scope} value={p.scope}>
-                  {`${"\u2003".repeat(p.depth)}${p.label}${p.scope === employee.scope ? " (where it was)" : ""}`}
+                  {`${p.option}${p.scope === employee.scope ? " (where it was)" : ""}`}
                 </option>
               ))}
             </Select>
@@ -534,9 +534,9 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
         >
           <Field id="reassign-to" label={`Move ${employee.name} to`} hint="Its memory travels with it.">
             <Select id="reassign-to" value={scope} onChange={(e) => setScope(e.target.value)}>
-              {placements(tree).map((p) => (
+              {placeOptions(tree).map((p) => (
                 <option key={p.scope} value={p.scope}>
-                  {`${"\u2003".repeat(p.depth)}${p.label}`}
+                  {p.option}
                 </option>
               ))}
             </Select>
