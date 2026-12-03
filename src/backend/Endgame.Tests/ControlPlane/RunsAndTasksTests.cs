@@ -177,6 +177,12 @@ public sealed class RunsAndTasksTests(PostgresServer postgres) : IAsyncLifetime
         }
 
         Assert.Equal(new[] { first, second }.Order(), claimed.Order());
+        // A claim appends nothing: the Runner says "Work started" once the estimate and its start gate let the work begin
+        // (final review N1/N2), so a claimed run's log has no run.started yet.
+        foreach (var id in claimed)
+        {
+            Assert.DoesNotContain((await ControlPlaneApp.Ok(service.GetAsync($"/internal/runs/{id}/events"))).AsArray(), e => e!["type"]!.GetValue<string>() == "run.started");
+        }
     }
 
     [Fact]

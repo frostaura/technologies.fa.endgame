@@ -524,7 +524,9 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
 
     /// <summary>
     /// The Runner asks for work: claims the oldest queued run (or one whose lease lapsed) across every
-    /// organisation, with one conditional update that skips rows another claimer holds.
+    /// organisation, with one conditional update that skips rows another claimer holds. The claim appends
+    /// nothing: the Runner appends <c>run.started</c> itself once the run's estimate and its start gate have
+    /// let the work begin, so the log reads estimate, approval, then "Work started" (final review N1/N2).
     /// </summary>
     public async Task<RunView?> ClaimNextAsync(string holder, TimeSpan ttl, IReadOnlyList<string> kinds, CancellationToken cancellationToken)
     {
@@ -542,7 +544,6 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
         session.UseSystem();
         var now = Microseconds(clock.GetUtcNow());
         Guid org, run;
-        bool firstStart;
         await using (var command = await db.CommandAsync("""
             UPDATE runs SET lease_holder = @holder, lease_expires_at = @until, status = 'running', started_at = COALESCE(started_at, @now)
             WHERE id = (
@@ -553,7 +554,7 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
                 ORDER BY created_at
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1)
-            RETURNING organisation_id, id, (started_at = @now)
+            RETURNING organisation_id, id
             """, cancellationToken, P("holder", holder), P("until", now + ttl), P("now", now), Texts("kinds", kinds)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
@@ -565,12 +566,6 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
 
             org = reader.GetGuid(0);
             run = reader.GetGuid(1);
-            firstStart = reader.GetBoolean(2);
-        }
-
-        if (firstStart)
-        {
-            await AppendAsync(org, run, [new NewEvent(RunEventTypes.RunStarted, new JsonObject { ["holder"] = holder })], holder, null, cancellationToken);
         }
 
         return await GetAsync(org, run, cancellationToken);

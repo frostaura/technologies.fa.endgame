@@ -75,10 +75,17 @@ public sealed class RunExecutor(
                 Journal = new WorkflowJournal(history, log),
             };
             logger.LogInformation("Run {RunId} ({Kind}) taken by {Holder}; {Events} events to replay.", run.Id, run.Kind, holder, history.Count);
-            outcome = await GateAsync(ctx, cancellationToken)
-                ?? (byKind.TryGetValue(run.Kind, out var workflow)
+            if (await GateAsync(ctx, cancellationToken) is { } gated)
+            {
+                outcome = gated;
+            }
+            else
+            {
+                await StartedAsync(ctx, holder, cancellationToken);
+                outcome = byKind.TryGetValue(run.Kind, out var workflow)
                     ? await workflow.RunAsync(ctx, cancellationToken)
-                    : WorkflowOutcome.Failure($"This Runner has no workflow for '{run.Kind}' runs."));
+                    : WorkflowOutcome.Failure($"This Runner has no workflow for '{run.Kind}' runs.");
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -181,6 +188,21 @@ public sealed class RunExecutor(
 
         await ctx.Journal.RecordAsync("estimate.gate", new JsonObject { ["estimate"] = expected, ["headroom"] = headroom, ["autonomy"] = autonomy }, cancellationToken);
         return null;
+    }
+
+    /// <summary>
+    /// "Work started", once the gate has let the work begin: the log reads the estimate, then — with the start checkpoint —
+    /// "Start this work?" and its answer, and only then <c>run.started</c> (final review N1/N2). A claim no longer appends it,
+    /// so a run that waits for budget or is declined at its start never says it started; a resumed run already has it.
+    /// </summary>
+    private static async Task StartedAsync(RunContext ctx, string holder, CancellationToken cancellationToken)
+    {
+        if (ctx.History.Any(e => e.Type == RunEventTypes.RunStarted))
+        {
+            return;
+        }
+
+        await ctx.AppendAsync(RunEventTypes.RunStarted, new JsonObject { ["holder"] = holder }, cancellationToken);
     }
 
     private async Task FinishAsync(RunInfo run, ControlPlaneRunLog log, WorkflowOutcome outcome, LeaseKeeper keeper, CancellationToken cancellationToken)

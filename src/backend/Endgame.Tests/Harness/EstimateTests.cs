@@ -118,6 +118,55 @@ public sealed class EstimateTests
         }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task The_log_opens_with_the_estimate_then_the_start_approval_then_work_started(bool startCheckpoint, bool approve)
+    {
+        // Final review N1/N2: "Work started" never comes before "Estimated the cost" or before "Start this work?" and its answer.
+        var cp = new FakeControlPlane(Scope, "task", "x") { Headroom = 100m, AnswerApproval = _ => approve };
+        if (startCheckpoint)
+        {
+            cp.Setting("autonomy", JsonValue.Create("checkpoints")!);
+            cp.Setting("checkpoint.start", JsonValue.Create(true)!);
+        }
+
+        await Executor(cp, new ScriptedModel()).ExecuteAsync(cp.Info(), "runner-test", () => false, CancellationToken.None);
+        var types = cp.Types.ToList();
+        if (startCheckpoint && !approve)
+        {
+            // A start the owner declined did not start.
+            Assert.DoesNotContain("run.started", types);
+            return;
+        }
+
+        var started = types.IndexOf("run.started");
+        Assert.Single(types, t => t == "run.started");
+        Assert.True(types.IndexOf("estimate.made") < started, string.Join(", ", types));
+        if (startCheckpoint)
+        {
+            Assert.True(types.IndexOf("approval.answered") < started, string.Join(", ", types));
+        }
+
+        Assert.True(started < types.IndexOf("model.requested") || !types.Contains("model.requested"), string.Join(", ", types));
+    }
+
+    [Fact]
+    public async Task Work_waiting_for_budget_has_not_started_and_a_resumed_run_says_it_started_once()
+    {
+        var cp = new FakeControlPlane(Scope, "task", "x") { Headroom = 1m };
+        await Executor(cp, new ScriptedModel()).ExecuteAsync(cp.Info(), "runner-test", () => false, CancellationToken.None);
+        Assert.DoesNotContain("run.started", cp.Types);
+
+        // Already started before it was paused: replayed, it is not said again.
+        var again = new FakeControlPlane(Scope, "task", "x") { Headroom = 100m };
+        again.Append("estimate.made", new JsonObject { ["credits"] = 1m });
+        again.Append("run.started", new JsonObject { ["holder"] = "runner-before" });
+        await Executor(again, new ScriptedModel()).ExecuteAsync(again.Info(), "runner-test", () => false, CancellationToken.None);
+        Assert.Single(again.Types, t => t == "run.started");
+    }
+
     [Fact]
     public async Task A_conversation_is_never_held_at_the_start_checkpoint_but_still_waits_for_budget()
     {
