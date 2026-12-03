@@ -29,7 +29,7 @@ import type { StepScript } from "../content/scripts.ts";
 import { Sheet } from "../components/Sheet.tsx";
 import { DoneTick, DoneToggle } from "../components/DoneToggle.tsx";
 import { Medal } from "../components/ProgressMarks.tsx";
-import { mediaOf, type Media } from "../stage/media.ts";
+import { mediaOf, whyOff, type Media } from "../stage/media.ts";
 import { NotFound } from "./NotFound.tsx";
 
 /** A flow id shown as words (not a link): the one id style (`INLINE_STYLE.id`), without the link's underline. */
@@ -496,6 +496,8 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     },
     // While the learner drives, "Show me again" is a way back too: it takes the console back and plays the step (frame #26).
     canReplay: status.replayable,
+    tryWhy: whyOff("try", mediaOf(f, branchScript ?? script, branch && branchScript ? branch.step : active), status.live && status.frame === "ready"),
+    replayWhy: whyOff("replay", mediaOf(f, branchScript ?? script, branch && branchScript ? branch.step : active), status.live),
     // A flow whose steps are all requests or terminals has no console to try; one of requests alone, nothing to play again.
     hasTry: kinds.has("demo"),
     hasReplay: kinds.has("demo") ? !!script : kinds.has("terminal") || kinds.has("code"),

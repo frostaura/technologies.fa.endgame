@@ -52,7 +52,7 @@
         }
       ],
       "highlight": {
-        "text": "Needs you",
+        "text": "Start researching an idea: “Start researching a booking app for the club's two rowing boats.”",
         "note": "The assistant asked to start research: a checkpoint, so it waits for your answer here."
       }
     },

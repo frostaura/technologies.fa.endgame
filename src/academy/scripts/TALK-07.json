@@ -98,6 +98,11 @@
           "wait": {
             "text": "Research has started"
           }
+        },
+        {
+          "wait": {
+            "text": "3 researchers, at the same time"
+          }
         }
       ],
       "highlight": {

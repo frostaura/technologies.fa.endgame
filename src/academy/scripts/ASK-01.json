@@ -18,6 +18,11 @@
       "kind": "demo",
       "act": [
         {
+          "clock": {
+            "hold": true
+          }
+        },
+        {
           "type": {
             "into": {
               "text": "Which days are busiest?"
@@ -39,6 +44,13 @@
     {
       "step": 3,
       "kind": "demo",
+      "act": [
+        {
+          "clock": {
+            "release": true
+          }
+        }
+      ],
       "highlight": {
         "text": "At most",
         "note": "The most it can cost: up to three model calls, each priced at its most. It is charged at what it really costs."

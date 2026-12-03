@@ -27,7 +27,11 @@ export function About() {
           </p>
           <Figures className="mt-8 max-w-read" />
           <p className="mt-4 max-w-read text-sm text-ink-muted" data-testid="figures-note">
-            The {figures.flows} flows and {figures.steps} steps are the ones the {figures.paths} paths teach. {figures.reference > 0 && `${figures.reference} reference entries sit outside every path and are found by browsing. `}
+            {figures.reference > 0 ? (
+              <>The {figures.flows} flows and {figures.steps} steps are every flow you can browse: the {figures.paths} paths teach <span data-figure="path-flows">{figures.pathFlows}</span> of them, and {figures.reference} reference entries sit outside every path. </>
+            ) : (
+              <>The {figures.flows} flows and {figures.steps} steps are the ones the {figures.paths} paths teach. </>
+            )}
             The operator handbook, for FrostAura alone, adds {figures.operatorFlows} flows and {figures.operatorSteps} steps of its own.
           </p>
 

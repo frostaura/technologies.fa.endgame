@@ -49,7 +49,7 @@
         }
       ],
       "highlight": {
-        "text": "Manage Club Reading List",
+        "selector": "[role=group][aria-label='The app it built']",
         "note": "A finished build leads to its app: open it, or manage it here."
       }
     },

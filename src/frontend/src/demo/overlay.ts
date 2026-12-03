@@ -258,6 +258,9 @@ function cardAround(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** The console's bars of tabs: a phone's bottom bar. */
+const BAR_TABS = "[data-bottom-nav]";
+
 /** Things a learner presses or types into: ringed as themselves, not as the card around them. */
 const CONTROL = "button, a[href], input, select, textarea, summary, [role=button], [role=link], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=menuitem]";
 
@@ -395,6 +398,20 @@ function onPage(el: Element): boolean {
 let placed: { key: string; at: number; moved: number; named: Box; clip: Box; ring: Box; marker: { left: number; top: number } | null; inClip: boolean; crossed: Box[]; around: Box } | null = null;
 /** How long what is marked stays still after a move before the mark is laid out again where it came to rest. */
 const SETTLE = 120;
+/**
+ * A ring is first drawn once what it marks has held still for `STEADY` ms (`steady`): laid out while a
+ * page still scrolled or a thread still grew under it, it was drawn, carried off, hidden, drawn again
+ * without its number and moved twice more before it settled — four places in 2.4 s (final review A9,
+ * TALK-07 step 5 on a phone). Never held back longer than `STEADY_MOST` after the step rang it: a
+ * thing that keeps moving (a live figure) is ringed as it is.
+ */
+const STEADY = 140;
+/** How long a ring whose element the page is drawing anew stays where it was before it is hidden. */
+const REDRAW_GRACE = 400;
+const STEADY_MOST = 900;
+let steady = { key: "", since: 0, from: 0, shown: false };
+/** Whether the page under a bar's tab has been moved once already to give its number clear ground. */
+let nudged = false;
 /**
  * What the ring showed last, for the academy's checks (`endgameDemo.ring()`): its box, the part in
  * view, what it is cut to, what was named, the words its line runs through, and the number's place.
@@ -557,7 +574,9 @@ function place() {
         clearSpotlight();
         return;
       }
-      hide();
+      // Drawn anew by the page (a run's part folded and opened again redraws its rows): the ring stays where it was for
+      // the moment that takes, rather than blink out (BLD-05 step 1 under load: gone for two samples of 100 ms).
+      if (performance.now() - lostSince > REDRAW_GRACE) hide();
       frame = requestAnimationFrame(place);
       return;
     }
@@ -575,13 +594,23 @@ function place() {
     // Opened, it may lie out of view (the page shrank round the fold): it is brought back as if just rung.
     kept = { times: 0, at: 0 };
     placed = null;
-    hide();
+    if (unfolded.times > 1) hide();
     frame = requestAnimationFrame(place);
     return;
   }
   const named = boxOf(tracked);
   const clip = clipFor(tracked);
   const view = { width: window.innerWidth, height: window.innerHeight };
+  if (!steady.shown) {
+    const now0 = performance.now();
+    const where = [named.left, named.top, named.right, named.bottom, clip.top, clip.bottom].map(Math.round).join(",");
+    if (where !== steady.key) steady = { ...steady, key: where, since: now0 };
+    if (now0 - steady.since < STEADY && now0 - steady.from < STEADY_MOST) {
+      hide();
+      frame = requestAnimationFrame(place);
+      return;
+    }
+  }
   // What the ring goes round as well as what was named: a card that grows as its figure loads ("0.09
   // credits this month") is re-fitted the moment it does, never cut for seconds (visual review 7, frame #10).
   const around0 = subjectEl && subjectEl !== tracked && onPage(subjectEl) ? boxOf(subjectEl) : named;
@@ -651,7 +680,12 @@ function place() {
     // A layer floating over the page (a dropdown) is its own block: the page's words behind it are not its neighbours.
     const floating = layerOf(shownEl);
     if (!asRegion && !floating) {
-      const grown = absorbNeighbours(subject, content, view);
+      // A control is ringed as itself: another control beside it (the next icon in a pane's header) is never
+      // taken in with it — the ring's line passes between them (final review A3: TALK-23 step 1 rang two icons).
+      // (A field keeps its own button with it: "Name" and its "Save the name" are one row, its hint under both.)
+      const self = shownEl.matches(CONTROL) && !shownEl.matches("input, select, textarea") ? shownEl : null;
+      const neighbours = self ? content.filter((c) => { const other = c.el?.closest(CONTROL); return !other || other === self || self.contains(other); }) : content;
+      const grown = absorbNeighbours(subject, neighbours, view);
       if (inside(grown) || !inside(subject)) subject = grown;
     }
     let around = ringBox(subject, ringInsets(subject, content));
@@ -716,13 +750,43 @@ function place() {
     // The number hangs outside the ring's corner, off the words around it (`markerAt`).
     const shown = intersect(drawn, clip);
     // Round a dialog rung whole, the page behind its scrim is still under any number hung outside it: its words are avoided too.
-    const avoid = seenAvoid(panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)]);
+    const avoidAll: (Box & { el?: Element })[] = panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)];
+    const avoid = seenAvoid(avoidAll);
     // It may hang outside a card that clips its own overflow (a disclosure, a tile): it is drawn over the page, so the
     // screen it is seen on (the window less the console's bars) is its bound, never the card's own edge, where a
     // ring that filled its card left the number nowhere but inside it (visual review 8, frame #2: CRED-01 step 4).
     const seenIn = bars(tracked);
     const markerView = { left: 0, top: seenIn.top, right: view.width, bottom: seenIn.bottom };
-    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, holds(markerView, shown, 1) ? markerView : clip, avoid, MARKER, clearGround, subject);
+    // A tab of a bar (the phone's bottom bar): its number only ever hangs outside its ring (`markerAt`, `outsideOnly`).
+    const barTab = !!tracked.closest(BAR_TABS);
+    // A tab fills its bar's height; what it shows (its icon, its label, its count) is what the number keeps off.
+    const tabInk = barTab ? content.filter((c) => c.el && tracked?.contains(c.el)).reduce<Box | null>((a, c) => (a ? union(a, c) : c), null) : null;
+    const markerBox = number === null || shown.right - shown.left < 8 || shown.bottom - shown.top < 8 ? null : markerAt(shown, barTab ? { left: 0, top: clipFor(document.body).top, right: view.width, bottom: view.height } : holds(markerView, shown, 1) ? markerView : clip, avoid, MARKER, clearGround, tabInk ?? subject, barTab);
+    // Round a bar's tab, with no clear ground above it as the page now rests (a row of controls set right over the bar),
+    // the page under the bar is moved, once and by at most 80 px, to the nearest place that leaves the number clear ground
+    // above the tab — rather than hang it inside the ring beside the tab's own count (final review A6).
+    const markAt = (m: { left: number; top: number }): Box => ({ left: m.left, top: m.top, right: m.left + MARKER, bottom: m.top + MARKER });
+    // Settled where it may not be: inside the ring, or on the page's words or controls (none clear outside it).
+    const wrong = (m: { left: number; top: number }, boxes: Box[]) => overlap(markAt(m), shown) > MARKER * MARKER * 0.5 || boxes.some((a) => !holds(a, tabInk ?? shown, 1) && overlap(a, markAt(m)) > 0);
+    if (barTab && markerBox && tabInk && !nudged && wrong(markerBox, avoid)) {
+      nudged = true;
+      const memo = new Map<Element, boolean>();
+      const most = (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight;
+      const bound = { left: 0, top: clipFor(document.body).top, right: view.width, bottom: view.height };
+      for (const dy of Array.from({ length: 40 }, (_, i) => (i % 2 ? -1 : 1) * 4 * (Math.floor(i / 2) + 1))) {
+        if (window.scrollY + dy < 0 || window.scrollY + dy > most) continue;
+        // What the page shows once moved: its boxes moved with it (what was under the bar comes up over it), then cut to the screen.
+        const moved = seenParts(avoidAll.map((a) => (a.el && standsOver(a.el, memo) ? a : moveBox(a, { dx: 0, dy: -dy }))), clipFor(document.body), (b) => !b.el || standsOver(b.el, memo));
+        const at = markerAt(shown, bound, moved, MARKER, () => true, tabInk, true);
+        if (at && !wrong(at, moved)) {
+          window.scrollBy({ top: dy, behavior: "instant" });
+          placed = null;
+          hide();
+          frame = requestAnimationFrame(place);
+          return;
+        }
+      }
+    }
     const inClip = !!markerBox && holds(clip, { left: markerBox.left, top: markerBox.top, right: markerBox.left + MARKER, bottom: markerBox.top + MARKER }, 0.5);
     placed = { key, at: now, moved: 0, named, clip, inClip, ring: drawn, marker: markerBox, around, crossed: crossed(drawn, content, clip)
       // A subject bigger than its view (a whole app's page) is ringed along the view's edges: words a
@@ -794,6 +858,7 @@ function place() {
     keep(undefined, partShown ?? tracked ?? undefined);
   }
   setShown(ring, true);
+  steady.shown = true;
   // Cut where its scroll area ends: never drawn over a sticky header, a bar, or the next pane. The
   // element is the part that shows (`ringElement`): the number is laid out on that part's corner.
   const drawnEl = ringElement(box, visible);
@@ -844,6 +909,8 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
   unfold = options.unfold ?? null;
   unfolded = { times: 0, at: 0 };
   squeezes = 0;
+  steady = { key: "", since: 0, from: performance.now(), shown: false };
+  nudged = false;
   subjectEl = subjectOf(el, asRegion);
   rung = [...rung.filter((r) => r.subject.isConnected), { subject: subjectEl, named: el }];
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
@@ -940,6 +1007,8 @@ function drawnNow(el: HTMLElement | null): boolean {
  * could, the ring is owed a place in the view's upper part, with what follows it showing under it.
  */
 function moreBelow(el: Element): number {
+  // A bar fixed to the window (the phone's bottom bar, rung whole) has nothing below it to bring up.
+  if (/fixed|sticky/.test((el.ownerDocument.defaultView ?? window).getComputedStyle(el).position)) return 0;
   for (let box = el.parentElement; box && box !== el.ownerDocument.body && box !== el.ownerDocument.documentElement; box = box.parentElement) {
     const st = (box.ownerDocument.defaultView ?? window).getComputedStyle(box);
     if (/(auto|scroll)/.test(st.overflowY) && box.scrollHeight > box.clientHeight + 2) return Math.max(0, box.scrollHeight - box.clientHeight - box.scrollTop);

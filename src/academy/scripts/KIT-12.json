@@ -41,7 +41,7 @@
     {
       "step": 3,
       "kind": "email",
-      "from": "Notes <bookings@northwind.example>",
+      "from": "Court booking <bookings@northwind.example>",
       "to": "maya@northwind.example",
       "subject": "Your court is booked",
       "body": [

@@ -28,17 +28,17 @@
     {
       "step": 2,
       "kind": "demo",
-      "highlight": {
-        "text": "Sign in to endgame.example with a passkey?",
-        "note": "No e-mail is asked for, so the device offers any Endgame passkey it holds."
-      },
       "act": [
         {
           "clock": {
             "release": true
           }
         }
-      ]
+      ],
+      "highlight": {
+        "selector": "[data-demo-device] ul",
+        "note": "No e-mail is asked for, so the device offers any Endgame passkey it holds."
+      }
     },
     {
       "step": 3,

@@ -159,7 +159,8 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
   to Endgame), so the frame's own bar then names no second address.
 - **One row of controls.** Previous · where you are · Try it yourself · Show me again · Next, each in
   a fixed place (`components/StepPager.tsx`), grouped as one: an action that does not apply to a step
-  is disabled in its place, never removed, so nothing in the row moves — except in a flow where it
+  is disabled in its place, never removed, and says why (its tooltip and its description: "Nothing to play
+  again: this step is a request and its answer, shown whole."), so nothing in the row moves — except in a flow where it
   applies to no step (a flow of requests has no console to try), where it is not drawn at all. Try
   and Show me again carry their words wherever the row has the room (the bar from about 1,100 px of
   frame, a tablet's bar) and are icons with a word under each wherever it has not ("Try", "Again": a phone's bar, the bar under a 1,280 window's console, the larger console's foot), and keep their places while a branch plays.
@@ -337,6 +338,9 @@ The browser keeps `endgame-academy:progress:v2` in `localStorage`:
   the flow, "Step n of m" and its segments; the header carries a "Resume" pill (or "Next up", once
   that flow is finished). Opening a flow begun and not finished, with no step in the address, lands
   on its step, and the pager offers "Start from the beginning".
+- **The headline figures** (`lib/data.ts` `figures`): "flows" is every client flow, what Browse lists, so the
+  cover's figure is the sum of Browse's areas; progress is counted against the flows the paths teach
+  (`pathFlows`), which About names beside the reference entries outside every path.
 - **Derived, never stored**: per-path counts (the operator handbook apart from the client paths),
   *next up* (the next flow not done in the path's order — after the one just finished, then from the
   top — with any missing "Learn first" put ahead of it, however deep), the badge per finished path,
@@ -379,7 +383,11 @@ The browser keeps `endgame-academy:progress:v2` in `localStorage`:
   the foot of its view with more below, and its number hangs on it on clear ground (measured on the
   page: on no words and no control) and never shows without it; every phrase its caption quotes is
   on the console's screen; and a step's ring never names words that the flow's step before or after
-  quotes while its own does not (a caption off by one) — `src/frontend/tests-demo/academy-scripts.spec.ts`.
+  quotes while its own does not (a caption off by one); a ring round a control holds no other control, a ring
+round a whole form never stands for a caption about one of its fields, a passing state a step rings ("Inviting…")
+is still on screen when the ring is read, and round a bottom-bar tab the number hangs outside the ring; and the
+first ring of HIRE-02, EMP-04 and TALK-06 comes within a second of the console settling, laid out in at most
+two places — `src/frontend/tests-demo/academy-scripts.spec.ts`.
 - The player never scrolls the window by itself, at any size — nor does the console in its frame (its
   own `scrollIntoView` and focus are kept inside the demo's page, ARCH-009), held at 375 and 768 on
   every step of ONT-02, ONT-04 and ORG-19 with the real console; the steps are set out once at every

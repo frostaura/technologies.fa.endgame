@@ -17,7 +17,8 @@
       "step": 2,
       "kind": "demo",
       "highlight": {
-        "selector": "article[aria-label='Club Reading List']",
+        "selector": "article[aria-label='Club Reading List'] div:has(> span[title='Building'])",
+        "region": true,
         "note": "A stage chip — here Building — unless the project is live with apps."
       }
     },

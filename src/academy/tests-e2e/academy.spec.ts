@@ -240,6 +240,8 @@ test("the step being read has one outline; the keyboard's focus is a separate ri
   // No outline is drawn (Tailwind's outline-none is a transparent one, kept for forced-colours mode).
   expect(ring.outline === "none" || ring.outlineColour === "rgba(0, 0, 0, 0)", `${ring.outline} ${ring.outlineColour}`).toBe(true);
   expect(ring.shadow).toMatch(/inset/);
+  // Read once the card's border has finished easing in (its colour transitions; read mid-way it was 3% of the accent).
+  await expect.poll(() => card.evaluate((c) => getComputedStyle(c).borderTopColor)).toMatch(/^rgb\(/);
   const edge = await card.evaluate((c) => ({ width: getComputedStyle(c).borderTopWidth, colour: getComputedStyle(c).borderTopColor }));
   expect(edge.width).toBe("2px");
   // The ring is drawn in the accent, the card's read border's colour: the same blue as every other focus ring.
@@ -780,12 +782,18 @@ test("the headline figures are one set: the cover, your progress and About agree
   const flows = await page.locator("[data-figure=flows]").first().textContent();
   const steps = await page.locator("[data-figure=steps]").first().textContent();
   expect(Number(flows)).toBeGreaterThan(100);
-  await page.goto("./#/progress");
-  await expect(page.getByTestId("overall")).toContainText(`of ${flows}`);
   await page.goto("./#/about");
   expect(await page.locator("[data-figure=flows]").first().textContent()).toBe(flows);
   expect(await page.locator("[data-figure=steps]").first().textContent()).toBe(steps);
   await expect(page.getByTestId("figures-note")).toContainText(`${flows} flows and ${steps} steps`);
+  // Progress is counted against the flows the paths teach, which About names (final review A8).
+  const onPaths = (await page.locator("[data-figure=path-flows]").count()) ? await page.locator("[data-figure=path-flows]").first().textContent() : flows;
+  await page.goto("./#/progress");
+  await expect(page.getByTestId("overall")).toContainText(`of ${onPaths}`);
+  // The cover's flows are what Browse lists: its area cards add up to it.
+  await page.goto("./#/browse");
+  const areaCounts = await page.getByTestId("choice-grid").first().locator("li").evaluateAll((lis) => lis.map((li) => Number(/\d+/.exec(li.textContent ?? "")?.[0] ?? 0)));
+  expect(areaCounts.reduce((a, b) => a + b, 0)).toBe(Number(flows));
 });
 
 test("Next always leads to another flow, never the one being read (A21)", async ({ page }) => {

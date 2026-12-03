@@ -27,7 +27,7 @@
         }
       ],
       "highlight": {
-        "text": "Invite someone",
+        "text": "Their name",
         "note": "The name is optional: shown to everyone in the organisation."
       }
     },
@@ -79,6 +79,11 @@
       "step": 5,
       "kind": "demo",
       "act": [
+        {
+          "clock": {
+            "hold": true
+          }
+        },
         {
           "click": {
             "text": "Invite"

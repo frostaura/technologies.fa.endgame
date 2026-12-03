@@ -33,7 +33,14 @@ import { expect, test, type Page } from "@playwright/test";
  * - (j) every ring carries its number (visual review 6, frame #2: 71 of 172 phone rings had none); a
  *   region that is the whole screen is ringed by nothing (frame #5), and says so (`whole`);
  * - (k) the number hangs at a corner of its ring (within 12 px), never inside it, and stays there while
- *   the console scrolls under them — ring and number move as one (visual review 8, frame #2, #3, #5).
+ *   the console scrolls under them — ring and number move as one (visual review 8, frame #2, #3, #5);
+ * - (m) the ring is on what the caption is about: a ring round a control holds no other control (TALK-23
+ *   step 1 rang two header icons), and a ring holding a whole form while its caption names one of its
+ *   fields fails (PPL-03 step 1 rang the form for "the name is optional") — final review A3, F6;
+ * - (n) a passing state the step rings ("Inviting…") is still what the ringed thing reads when the ring is
+ *   read: a caption never describes a moment the console has already passed (final review A1, A2, F7);
+ * - (o) round a tab of the phone's bottom bar, the number hangs outside the ring, never on the tab beside its
+ *   own count (final review A6, F2: "1" by the bell's "7").
  *
  * And, embedded in a page as the academy embeds it, at a phone's and a tablet's width, the lessons
  * whose console brings things into view by itself never scroll that page (frame #3).
@@ -67,6 +74,7 @@ interface Highlight {
   selector?: string;
   testId?: string;
   text?: string;
+  label?: string;
   note?: string;
   region?: true;
   none?: string;
@@ -338,6 +346,8 @@ for (const { script, variation, name } of plays) {
           // A row the step says has gone ("Lena's row is gone") is about its absence: nothing of it is owed to the ring.
           if (who && !/['’]s row (is gone|goes)\b/.test(note) && !(await ringHolds(page, ring.ring, who))) failed = `the caption is about ${who}'s row, and the ring holds no “${who}”`;
         }
+        // (m), (n), (o): the ring is on what the caption is about, at the moment the caption describes.
+        if (!failed && !step.highlight?.none && ring.shown) failed = await aboutTheCaption(page, step.highlight ?? {}, note ?? "");
         // (c) nothing over the console.
         if (!failed && (await page.locator("[data-demo-note]").count()) > 0) failed = "a caption bubble is drawn over the console";
         previous = { ring: step.highlight?.none ? null : ring.visible, note };
@@ -516,6 +526,65 @@ async function apartWhileScrolling(page: Page): Promise<string | null> {
   });
 }
 
+/** Words that say nothing about which field a caption is about. */
+const FILLER = new Set(["the", "their", "your", "its", "his", "her", "this", "that", "what", "where", "with", "from", "for", "and", "you", "optional"]);
+
+/**
+ * (m), (n), (o), measured on the page once the ring rests: what the caption is about is what is ringed.
+ * - A control named by its words is ringed alone: its ring holds no other control.
+ * - A form rung by its title, round three or more fields, whose caption names exactly one of them by its label's
+ *   words, has rung the form, not the field.
+ * - A text highlight that names a passing state (it ends in "…") still finds those words on what it rang.
+ * - Round a tab of the bottom bar, the number's middle is outside the ring.
+ */
+async function aboutTheCaption(page: Page, highlight: Highlight, note: string): Promise<string | null> {
+  return page.evaluate(([h, caption, filler]) => {
+    const ringEl = document.querySelector<HTMLElement>("[data-demo-spotlight]");
+    const named = document.querySelector<HTMLElement>("[data-demo-ringed]");
+    if (!ringEl || !named || ringEl.style.display === "none") return null;
+    const r = ringEl.getBoundingClientRect();
+    // Seen: drawn, and on top where it stands (not behind a sheet or a dialog over the page).
+    const shown = (el: Element) => {
+      const b = el.getBoundingClientRect();
+      if (!(b.width > 2 && b.height > 2 && (el as HTMLElement).checkVisibility?.({ visibilityProperty: true }) !== false)) return false;
+      const hit = document.elementFromPoint(Math.min(Math.max((b.left + b.right) / 2, 0), innerWidth - 1), Math.min(Math.max((b.top + b.bottom) / 2, 0), innerHeight - 1));
+      return !!hit && (hit === el || el.contains(hit) || hit.contains(el) || !!hit.closest("[data-demo-spotlight], [data-demo-marker], [data-demo-cursor]"));
+    };
+    const inside = (el: Element) => {
+      const b = el.getBoundingClientRect();
+      return b.left >= r.left - 1 && b.top >= r.top - 1 && b.right <= r.right + 1 && b.bottom <= r.bottom + 1;
+    };
+    const CONTROLS = "button, a[href], input, select, textarea, [role=button], [role=link], [role=tab]";
+    const nb = named.getBoundingClientRect();
+    if (!h.region && (h.text || h.label) && named.matches(CONTROLS) && nb.width * nb.height * 4 >= r.width * r.height) {
+      const other = [...document.querySelectorAll(CONTROLS)].find((c) => c !== named && !named.contains(c) && !c.contains(named) && !c.closest("[data-demo-chrome]") && shown(c) && inside(c));
+      if (other) return `the ring round the control “${(named.getAttribute("aria-label") ?? named.textContent ?? "").trim().slice(0, 40)}” holds another, “${(other.getAttribute("aria-label") ?? other.textContent ?? "").trim().slice(0, 40)}”`;
+    }
+    const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter((w) => w.length >= 3 && !(filler as string[]).includes(w));
+    const said = new Set(words(caption));
+    const fields = [...document.querySelectorAll<HTMLElement>("input:not([type=hidden]), select, textarea")].filter((f) => shown(f) && inside(f) && !f.closest("[data-demo-chrome]"));
+    // Judged where the step named the form by its own title (PPL-03 step 1 named "Invite someone"): a caption may name
+    // a field in passing while it rings words under the form.
+    if (!h.region && fields.length >= 3 && named.matches("h1, h2, h3, h4, h5, h6, legend, [role=heading]")) {
+      const labelOf = (f: HTMLElement) => (f.id ? document.querySelector(`label[for="${CSS.escape(f.id)}"]`)?.textContent : null) ?? f.getAttribute("aria-label") ?? f.closest("label")?.textContent ?? "";
+      const matched = fields.map(labelOf).filter((l) => { const w = words(l); return w.length > 0 && w.every((x) => said.has(x)); });
+      if (matched.length === 1) return `the caption is about the field “${matched[0]?.trim()}”, and the ring holds the whole form (${fields.length} fields)`;
+    }
+    if (h.text && /…$/.test(h.text.trim())) {
+      const reads = `${named.innerText ?? ""} ${named.getAttribute("aria-label") ?? ""}`;
+      if (!reads.includes(h.text.trim())) return `the step rings “${h.text}”, a passing moment the console has already left: what it rang now reads “${reads.trim().slice(0, 40)}”`;
+    }
+    const mark = document.querySelector<HTMLElement>("[data-demo-marker]");
+    if (mark && mark.style.display !== "none" && named.closest("[data-bottom-nav]")) {
+      const m = mark.getBoundingClientRect();
+      const x = (m.left + m.right) / 2;
+      const y = (m.top + m.bottom) / 2;
+      if (x > r.left && x < r.right && y > r.top && y < r.bottom) return "the step's number sits inside the ring round a tab of the bottom bar, where it reads as the tab's count";
+    }
+    return null;
+  }, [highlight, note, [...FILLER]] as const);
+}
+
 /** Whether words drawn inside the ring's box include these. */
 async function ringHolds(page: Page, ring: Box, words: string): Promise<boolean> {
   return page.evaluate(([r, w]) => {
@@ -656,6 +725,68 @@ for (const { flow, step, size } of [
     expect(cut, "the ring cut").toEqual([]);
     // A fold opened again takes a frame or two to draw: one sample may fall in it, never more.
     expect(gone.length, `no ring at ${gone.join(", ")}`).toBeLessThanOrEqual(1);
+  });
+}
+
+/**
+ * The first ring comes with the page, and is laid out once (final review F10, A9). Played as the academy plays a step —
+ * its actions with their number, then its spotlight — the first ring is drawn within a second of the console settling
+ * (nothing on it still loading), where it took 2.4–3.5 s for the whole of the step's actions; and from the moment the
+ * spotlight is asked for, the ring takes at most two places and never vanishes once drawn, where TALK-07 step 5 on a
+ * phone took four places in 2.4 s, twice vanishing and once without its number.
+ */
+for (const { flow, step, size } of [
+  { flow: "HIRE-02", step: 1, size: SIZES[0] },
+  { flow: "EMP-04", step: 1, size: SIZES[0] },
+  { flow: "TALK-06", step: 1, size: SIZES[0] },
+  { flow: "TALK-07", step: 5, size: SIZES[1] },
+].filter((c) => wanted(c.flow))) {
+  test(`${flow} step ${step} (${size.name}): the first ring comes with the page and is laid out once`, async ({ page }) => {
+    const script = JSON.parse(readFileSync(path.join(dir, `${flow}.json`), "utf8")) as StepScript;
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto(`/technologies.fa.endgame/demo/index.html?embed=1`);
+    await page.waitForFunction(() => "endgameDemo" in window);
+    const seen = await page.evaluate(async ([s, n]) => {
+      type Demo = { reset: () => void; goto: (a: object) => Promise<void>; act: (a: unknown[], instant?: boolean, marker?: number) => Promise<void>; clock: (a: object) => void; highlight: (a: object) => Promise<unknown> };
+      const d = (window as unknown as { endgameDemo: Demo }).endgameDemo;
+      d.reset();
+      await d.goto({ route: s.start, persona: s.persona, scenario: s.scenario });
+      for (const st of s.steps.filter((x) => x.kind === "demo" && x.step < n)) {
+        if (st.goto) await d.goto({ route: st.goto });
+        if (st.clock) d.clock(st.clock);
+        if (st.act) await d.act(st.act, true);
+      }
+      const t0 = performance.now();
+      const samples: { t: number; busy: boolean; ring: string | null; marked: boolean }[] = [];
+      const read = () => {
+        const r = document.querySelector<HTMLElement>("[data-demo-spotlight]");
+        const m = document.querySelector<HTMLElement>("[data-demo-marker]");
+        const b = r && r.style.display !== "none" ? r.getBoundingClientRect() : null;
+        samples.push({ t: performance.now() - t0, busy: !!document.querySelector('.animate-shimmer, [aria-busy="true"]'), ring: b ? [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v / 4)).join(",") : null, marked: !!m && m.style.display !== "none" });
+      };
+      const timer = setInterval(read, 25);
+      const st = s.steps.find((x) => x.step === n) as Step;
+      if (st.goto) await d.goto({ route: st.goto });
+      if (st.clock) d.clock(st.clock);
+      if (st.act) await d.act(st.act, false, n);
+      const asked = performance.now() - t0;
+      if (st.highlight) await d.highlight({ ...st.highlight, marker: n });
+      await new Promise((r) => setTimeout(r, 2500));
+      clearInterval(timer);
+      return { samples, asked };
+    }, [script, step] as const);
+    const first = seen.samples.find((x) => x.ring);
+    expect(first, "a ring is drawn").toBeTruthy();
+    // Settled: the last moment the console was still loading before the first ring.
+    const quietAt = Math.max(0, ...seen.samples.filter((x) => x.busy && x.t < (first?.t ?? 0)).map((x) => x.t));
+    expect((first?.t ?? Infinity) - quietAt, "ms from the console settling to the first ring").toBeLessThanOrEqual(1000);
+    // From the spotlight on: at most two places (where the actions played, then what the step names), never gone once drawn.
+    const after = seen.samples.filter((x) => x.t >= seen.asked);
+    const drawnFrom = after.findIndex((x) => x.ring);
+    const places = new Set(after.filter((x) => x.ring).map((x) => x.ring));
+    const gone = after.slice(Math.max(0, drawnFrom)).filter((x, i, all) => !x.ring && all.slice(i).some((y) => y.ring));
+    expect(places.size, `ring places: ${[...places].join(" | ")}`).toBeLessThanOrEqual(2);
+    expect(gone.length, "samples with no ring between rings").toBeLessThanOrEqual(1);
   });
 }
 
