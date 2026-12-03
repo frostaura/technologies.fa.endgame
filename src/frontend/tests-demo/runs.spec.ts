@@ -467,9 +467,11 @@ for (const width of [320, 375]) {
     // mark, not beside it, so two levels of indent never leave it a 170 px column.
     const rows = await last.locator("li[data-seq]").evaluateAll((lis) =>
       lis
-        .map((li) => ({ mark: li.firstElementChild?.getBoundingClientRect(), detail: li.querySelector("p")?.getBoundingClientRect() }))
-        .filter((r) => r.mark && r.detail && r.detail.width > 0)
-        .map((r) => ({ markLeft: Math.round(r.mark!.left), left: Math.round(r.detail!.left), width: Math.round(r.detail!.width) })),
+        .flatMap((li) => {
+          const mark = li.firstElementChild?.getBoundingClientRect();
+          const detail = li.querySelector("p")?.getBoundingClientRect();
+          return mark && detail && detail.width > 0 ? [{ markLeft: Math.round(mark.left), left: Math.round(detail.left), width: Math.round(detail.width) }] : [];
+        }),
     );
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
