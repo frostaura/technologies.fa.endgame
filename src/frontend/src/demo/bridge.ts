@@ -818,16 +818,26 @@ function targetOf(a: Action): { target: Target | string; field: boolean } | null
  * learner sees at once what the step is about. Nothing is waited for: a control not drawn yet is left
  * to the step's own spotlight.
  */
-function ringWhereActing(actions: Action[], marker: number) {
+function ringWhereActing(actions: Action[], marker: number): boolean {
   const els = actions.map(targetOf).flatMap((t) => (t ? [find(t.target, t.field, true)] : [])).filter((el): el is HTMLElement => !!el && el.ownerDocument === document);
-  if (!els.length) return;
+  if (!els.length) return false;
   let box: HTMLElement | null = els[0] as HTMLElement;
   while (box && !els.every((el) => box?.contains(el))) box = box.parentElement;
-  if (!box || box === document.body) return;
+  if (!box || box === document.body) return false;
   const r = box.getBoundingClientRect();
-  if (r.height > window.innerHeight * 0.62 || r.width * r.height > 0.6 * window.innerWidth * window.innerHeight) return;
-  showSpotlight(box, { marker });
+  if (r.height > window.innerHeight * 0.62 || r.width * r.height > 0.6 * window.innerWidth * window.innerHeight) return false;
+  // Nothing still loading stands where it plays: a skeleton is not what the step is about.
+  if (loading()) return false;
+  // Brought into view as the step's own spotlight is (a card below the fold, which the press then scrolls
+  // to anyway): a ring drawn out of view is not drawn at all, and HIRE-02's waited 1.5 s for its press.
+  const shown = box;
+  reveal(shown, !reduced());
+  showSpotlight(shown, { marker, keep: (want, current) => reveal(current && current !== shown && current.isConnected ? current : shown, false, current && current !== shown && current.isConnected ? current : shown, want) });
+  return true;
 }
+
+/** How often a step's actions look again for where they play, until they are ringed (`ACT_RING_EVERY`). */
+const ACT_RING_EVERY = 100;
 
 async function settleBeforeHolding() {
   await quiet();
@@ -922,6 +932,9 @@ export const endgameDemo = {
     const region = dialog ? false : !!args.region;
     const subject = dialog ? subjectOf(dialog) : closed ? subjectOf(el, region) : around;
     reveal(ringed, !reduced(), subject);
+    // Laid out once the scroll that brings it into view has come to rest, never chased through it (A9).
+    await scrolledToRest(ringed);
+    if (mine !== moment) return true;
     let refoldAsked = 0;
     showSpotlight(ringed, { marker: typeof args.marker === "number" ? args.marker : null, region, keep: (want, current) => (current && current !== ringed && current.isConnected ? reveal(current, false, current, want) : reveal(ringed, false, subject, want)), unfold: unfoldAround }, () => {
       if (dialog && dialog.isConnected) return dialog;
@@ -949,13 +962,26 @@ export const endgameDemo = {
     // play (the form a name is typed into, the button pressed), and the motion plays inside it — the
     // step's own spotlight then lands where the actions ended (visual review 6, frame #14: ID-01 step 3
     // showed no ring for 6.5 s while its form was filled in).
-    actingIn = ++moment;
-    if (!instant && typeof marker === "number") ringWhereActing(actions, marker);
+    const mine = (actingIn = ++moment);
+    // Looked for again until it is found, not only once as the step begins: the screen a step opens is
+    // often still drawing then, and the ring waited for the whole act — a second or three of a caption
+    // over an unmarked console (final review F10: HIRE-02, EMP-04, TALK-06 at 2.4–3.5 s). Whatever
+    // actions are still to play are what it rings.
+    let next = 0;
+    let ringedHere = !instant && typeof marker === "number" && ringWhereActing(actions, marker);
+    const looking = instant || typeof marker !== "number" ? 0 : window.setInterval(() => {
+      if (ringedHere || moment !== mine || next >= actions.length) return;
+      ringedHere = ringWhereActing(actions.slice(next), marker);
+    }, ACT_RING_EVERY);
     instantNow = instant;
     keepFocusOut(Infinity);
     try {
-      for (const a of actions) await perform(a);
+      for (const a of actions) {
+        await perform(a);
+        next += 1;
+      }
     } finally {
+      if (looking) window.clearInterval(looking);
       instantNow = false;
       actingIn = -1;
       // A screen that focuses a field as it opens (a form shown by the click) does so just after.

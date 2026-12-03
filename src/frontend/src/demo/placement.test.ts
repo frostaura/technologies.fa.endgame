@@ -440,3 +440,29 @@ describe("the number keeps off what is seen, not what a bar hides", () => {
     expect(cornerDistance(m, ring)).toBeLessThanOrEqual(12);
   });
 });
+
+describe("the number on a tab of a bar", () => {
+  // Final review A6/F2: on a phone the number sat inside the ring round the bell's tab, beside its own "7", and read as a count.
+  const ring = box(153, 576, 246, 636);
+  const tab = box(156, 576, 234, 640);
+  const ink = box(180, 583, 214, 628); // its icon, its count and its label
+  const screen = box(0, 56, 390, 640);
+  const neighbours = [box(78, 576, 156, 640), box(234, 576, 312, 640), box(17, 487, 373, 555), tab];
+  const inside = (at: { left: number; top: number }) => overlap({ left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER }, ink) > 0;
+
+  it("hangs outside the ring, off the tab's own icon and count, even where the page comes close above the bar", () => {
+    const at = markerAt(ring, screen, neighbours, MARKER, () => true, ink, true);
+    expect(at).not.toBeNull();
+    if (!at) return;
+    expect(inside(at)).toBe(false);
+    expect(at.top + MARKER).toBeLessThanOrEqual(ink.top);
+    expect(cornerDistance({ left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER }, ring)).toBeLessThanOrEqual(12);
+    // Off the card above the bar and off the neighbouring tabs.
+    for (const n of neighbours.slice(0, 3)) expect(overlap({ left: at.left, top: at.top, right: at.left + MARKER, bottom: at.top + MARKER }, n)).toBe(0);
+  });
+
+  it("without the rule, the same ring takes its inner corner, on the tab", () => {
+    const at = markerAt(ring, box(0, 576, 390, 640), neighbours, MARKER, () => true, ink, false);
+    expect(at && at.top).toBeGreaterThanOrEqual(ring.top);
+  });
+});

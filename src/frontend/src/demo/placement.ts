@@ -267,8 +267,14 @@ export function snapScroll(subject: Box, named: Box, view: Box, margin = SNAP_MA
  * count badge on "Operator access", over an "Open" button, on "Remove"): where no clear place
  * touches the ring outside, it is set inside the ring (below), so every ring carries its number.
  */
-export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true, subject?: Box): { left: number; top: number } | null {
-  const candidates = markerPlaces(ring, size);
+export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER, free: (at: Box) => boolean = () => true, subject?: Box, outsideOnly = false): { left: number; top: number } | null {
+  // Round a tab of a bar (the phone's Alerts, its credits), the number hangs only outside the ring, wholly: inside it, or
+  // on its corner, it sat beside the tab's own count and read as one — "1" by the bell's "7" (final review A6, F2).
+  const gap0 = MARKER_GAP;
+  const all = markerPlaces(ring, size);
+  // Off the tab itself: over the ring's own room above it at most (the tab's icon and label stay clear), never on what it rings.
+  const own = subject ?? ring;
+  const candidates = outsideOnly ? all.filter((c) => !overlapsBox(c, own, size)) : all;
   const boxAt = (c: { left: number; top: number }): Box => ({ left: c.left, top: c.top, right: c.left + size, bottom: c.top + size });
   const inView = (c: { left: number; top: number }, edge: number) => c.left >= view.left + edge && c.top >= view.top + edge && c.left + size <= view.right - edge && c.top + size <= view.bottom - edge;
   const clear = (c: { left: number; top: number }, room: number) => {
@@ -281,6 +287,25 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER,
   // the place in view it covers least — never inside the ring, never wandering along its edge.
   for (const c of candidates) if (inView(c, MARKER_CLEAR) && clear(c, MARKER_CLEAR) && free(boxAt(c))) return c;
   for (const c of candidates) if (inView(c, 2) && clear(c, 1) && free(boxAt(c))) return c;
+  if (outsideOnly) {
+    // The tab it rings is not a neighbour: the number may stand on the tab's bare top, off what it shows.
+    const others = avoid.filter((a) => !(holds(a, own, 1) && overlap(a, ring) > 0));
+    const clearOf = (c: { left: number; top: number }) => {
+      const b = boxAt(c);
+      return others.every((a) => overlap(a, { left: b.left - 1, top: b.top - 1, right: b.right + 1, bottom: b.bottom + 1 }) === 0);
+    };
+    // Off a bar, over the page: a card's bare ground is ground here (the page scrolls under the bar); words and controls are not.
+    for (const c of candidates) if (inView(c, 2) && clearOf(c)) return c;
+    // Where the page comes close above the bar (a card's foot a few pixels over it), the number comes down onto the ring's own
+    // room above the tab, at its top-left corner and then its top-right, until it is clear — never onto the tab.
+    // At the corner, then a few pixels in from it, so a neighbouring tab's box (the bar's full height) is not touched.
+    for (const left of [ring.left, ring.right - size, ring.left + MARKER_GAP + 2, ring.right - size - MARKER_GAP - 2]) {
+      for (let top = ring.top - size - gap0; top <= own.top - size; top += 2) {
+        const c = { left, top };
+        if (inView(c, 2) && clearOf(c) && !overlapsBox(c, own, size)) return c;
+      }
+    }
+  }
   // A ring with no clear ground at any corner outside it (a card the width of a phone, rows set tight
   // round it): its own corner, inside the line, where that is empty ground — never on its words, nor on
   // a neighbour's link, where 90 phone steps put it once it could not go inside (visual review 8, frame #2).
@@ -311,6 +336,11 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER,
   }
   const covers = (c: { left: number; top: number }) => avoid.reduce((sum, a) => sum + overlap(a, boxAt(c)), 0);
   return shown.reduce((best, c) => (covers(c) < covers(best) ? c : best));
+}
+
+/** Whether the number placed at `c` covers any of the ring's box. */
+function overlapsBox(c: { left: number; top: number }, ring: Box, size: number): boolean {
+  return overlap({ left: c.left, top: c.top, right: c.left + size, bottom: c.top + size }, ring) > 0;
 }
 
 /** The clear ground kept round the step's number: off words, controls and the frame's edge (visual review 8, frame #5). */
