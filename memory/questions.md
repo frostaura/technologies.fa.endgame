@@ -2,7 +2,7 @@
 name: technologies-fa-endgame-questions
 description: "Founder-owned: the Portainer stack and secrets for the first deploy; when the public, unlicensed repository goes private; who sends email; the first three invited organisations; margin and hosting rates; the operators list."
 type: question
-last_verified: 2026-11-26
+last_verified: 2026-12-03
 ---
 
 # Open questions — founder-owned
@@ -27,3 +27,6 @@ last_verified: 2026-11-26
 8. **Is the red-lines reading of God mode right?** An agent passed it on conditions
    ([decisions](decisions.md)); he answered "You assume correct" on 2026-11-24. Listed until he
    has read the conditions themselves.
+9. **The decisions the backlog waits on** (`docs/backlog.md`, last section): the passkey list
+   endpoint, the OpenRouter key, hosted-app rebuilds, the "Theo" naming, a shared engineer per
+   division, starter credits, auto-restart, outbound MCP connectors, one status vocabulary.

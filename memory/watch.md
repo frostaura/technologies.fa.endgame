@@ -2,7 +2,7 @@
 name: technologies-fa-endgame-watch
 description: "Nothing deployed or proven outside this Mac: passkeys in a real browser, HTTPS, the tunnel, real mail and God mode on the real stack are unverified. Margin and hosting rates are placeholders. Small factory and console debts listed."
 type: watch
-last_verified: 2026-11-26
+last_verified: 2026-12-03
 ---
 
 # Known debts
@@ -41,9 +41,9 @@ record, estimate accuracy, hosting cost) were fixed and seen fixed on the real s
   platform absorbs repair, so the margin question above matters.
 
 **Academy — owed**
-- Six steps point at a brief busy word (ASK-01 to ASK-03, IDEA-01, PPL-03, SEC-03); they depend
-  on how long the fake server takes and are not covered by the same-moment check, which holds
-  only the `ID-` flows.
+- ASK-01, SEC-03 and PPL-03 now hold their busy word while ringed and the spec checks it; the
+  rest of the Academy's leftovers (F8 low rings, three demo-world gaps, ACC-04's booking) are in
+  `docs/backlog.md`.
 - Two pictures keep a caption close to its target (HOST-06 variation 1, PPL-08 step 4).
 
 **Product gaps recorded as flows, by decision or still open**

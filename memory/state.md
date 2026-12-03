@@ -1,8 +1,8 @@
 ---
 name: technologies-fa-endgame-state
-description: "Whole product merged on main, every gate green, CI green; seven multi-arch images published to Docker Hub. The academy (327 flows, live demo, two PDFs) is on GitHub Pages. Nothing deployed, no users."
+description: "Whole product on main after review rounds to 16, every gate and CI green at a7f89b55; academy (297 flows, live demo, two PDFs) on Pages. Leftovers in docs/backlog.md. Nothing deployed, no users."
 type: state
-last_verified: 2026-11-26
+last_verified: 2026-12-03
 ---
 
 # Current state
@@ -15,15 +15,21 @@ against [`../docs/specs/endgame-build-plan.md`](../docs/specs/endgame-build-plan
   the factory part by part, and runs as a private app in its own container at its own address. An
   app can be changed in words; the change is built in a preview and everything the app did before
   is checked again.
-- **Gates on `main` (run locally, 2026-11-26):** `lint build test demo-check academy-lint
-  academy-test site academy-e2e demo-e2e`, all passing with zero warnings. `demo-e2e` plays every
-  academy step script and variation against the demo with an empty allow-list.
-- **CI on GitHub:** every job passes (2026-11-26, commit 4a027d2), including the fourteen publish
+- **Review rounds to 16 (to 2026-12-03)** closed the final review: one place helper and "(project)"/"(app)"
+  labels in every picker, menus that mark where you are, a reason under every disabled button
+  (the controls sweep allows no exemption), one run-log order, and Academy rings on what each
+  caption is about. What was judged and left is in `docs/backlog.md`.
+- **Gates on merged `main` (run locally, 2026-12-03, 119fa8c0 plus the v16 fix):** `build lint test
+  test-frontend demo-test demo-check academy-lint academy-test site academy-e2e appkit-proof e2e-stack`
+  green; `demo-e2e` 1,211 passed with 6 failed, of which 4 passed on isolated reruns and 2 (BLD-06,
+  TALK-01) were fixed, after which all 523 academy-scripts tests passed. The backup rehearsal failed once
+  on Docker start-up and passed alone.
+- **CI on GitHub:** CI and Academy both green on c034b2b5 (2026-12-03); docs-only a7f89b55 followed. Including the fourteen publish
   jobs and seven multi-arch tags: `frostaura/technologies.fa.endgame-<service>` on Docker Hub,
   `latest` and `sha-<commit>`, amd64 and arm64. The Portainer redeploy job is off behind
   `DEPLOY_ENABLED`. No scheduled workflow exists.
-- **The academy is published:** `https://frostaura.github.io/technologies.fa.endgame/` — 327 flows
-  (291 for clients, 36 for operators) in five tracks from `docs/flows/`, each step either live in a demo build of the real console
+- **The academy is published:** `https://frostaura.github.io/technologies.fa.endgame/` — 297 browsable flows on its cover
+  (293 taught by the paths) in five tracks from `docs/flows/`, each step either live in a demo build of the real console
   (an in-browser fake control plane on mock data) or pictured, with search, a free-play demo, a
   QR code and two PDFs (clients; operators). The Pages workflow republishes it on every push.
 - **Walked by the orchestrator in Chrome (2026-11-25/26):** the real stack at its gateway — home,
