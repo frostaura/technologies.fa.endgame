@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { conversationTrail, normaliseCrumbs, placeLine, scopeTrail, trailFromScope } from "./crumbs";
+import { conversationTrail, normaliseCrumbs, placeLine, scopeTrail, trailFromScope, trailPlaces } from "./crumbs";
 
 describe("normaliseCrumbs", () => {
   const org = { label: "Northwind", href: "/" };
@@ -31,8 +31,8 @@ describe("the trail from a scope (console-desktop 6 #9, #19, #28)", () => {
 
   it("names every level down to the scope, each linked to its page", () => {
     expect(scopeTrail(tree, "northwind/operations/gift-cards", href)).toEqual([
-      { label: "Operations", href: "/tree?scope=northwind/operations" },
-      { label: "Gift Cards", href: "/tree?scope=northwind/operations/gift-cards" },
+      { label: "Operations", href: "/tree?scope=northwind/operations", place: "northwind/operations" },
+      { label: "Gift Cards", href: "/tree?scope=northwind/operations/gift-cards", place: "northwind/operations/gift-cards" },
     ]);
   });
 
@@ -73,5 +73,26 @@ describe("the trail while the conversation fills the page (console-desktop #36)"
     // A place that already links somewhere keeps its link; an empty trail stays empty.
     expect(conversationTrail([{ label: "Acme", href: "/" }, { label: "Bookings", href: "/runs/r1" }], back)[1]?.href).toBe("/runs/r1");
     expect(conversationTrail([], back)).toEqual([]);
+  });
+});
+
+describe("trailPlaces (final review T1)", () => {
+  const tree = {
+    organisation: { slug: "acme", name: "Acme" },
+    divisions: [{ slug: "tech", name: "Technologies", projects: [{ slug: "court", name: "Court booking", apps: [{ id: "a1", slug: "court", name: "Court booking" }] }] }],
+  } as never;
+
+  it("knows which steps of a trail are places, walking down by name, and which are pages", () => {
+    expect(trailPlaces(tree, [{ label: "Acme", href: "/" }, { label: "Technologies" }, { label: "Hiring" }], null)).toEqual(["acme", "acme/tech", null]);
+    // A step after a page is a page too, whatever it is called.
+    expect(trailPlaces(tree, [{ label: "Acme" }, { label: "Hiring" }, { label: "Technologies" }], null)).toEqual(["acme", null, null]);
+  });
+
+  it("takes a step's own place when it says, and the page's own place for its last step", () => {
+    expect(trailPlaces(tree, [{ label: "Acme" }, { label: "Technologies", place: "acme/tech" }, { label: "Court booking" }], "acme/tech/court/court")).toEqual(["acme", "acme/tech", "acme/tech/court/court"]);
+  });
+
+  it("knows an app's step by its link", () => {
+    expect(trailPlaces(tree, [{ label: "Acme" }, { label: "Technologies" }, { label: "Court booking" }, { label: "Court booking", href: "/apps/a1" }, { label: "A run" }], null)).toEqual(["acme", "acme/tech", "acme/tech/court", "acme/tech/court/court", null]);
   });
 });

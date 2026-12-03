@@ -51,7 +51,7 @@ export function scopeTrail(tree: Tree | undefined | null, scope: string | null |
   const out: Crumb[] = [];
   const crumb = (label: string, place: Place): Crumb => {
     const where = to(place.path, place);
-    return typeof where === "string" ? { label, href: where } : { label, ...where };
+    return typeof where === "string" ? { label, href: where, place: place.path } : { label, ...where, place: place.path };
   };
   const d = tree.divisions.find((x) => x.slug === divSlug);
   if (!d) return [];
@@ -105,4 +105,47 @@ export function conversationTrail(trail: Crumb[], back: () => void): Crumb[] {
   const last = trail[trail.length - 1] as Crumb;
   const place = last.href || last.onSelect ? last : { ...last, onSelect: back };
   return [...trail.slice(0, -1), place, { label: "Conversation" }];
+}
+
+/**
+ * Which steps of a trail are places in the tree, and which (by scope): the organisation, a division, a project, an app —
+ * and not a page (Hiring, a run, a person). A step built from a scope says so itself (`place`); otherwise the trail is
+ * walked down the tree by name from the organisation, an app step known by its link. `here` is the place the page itself
+ * IS (an app's page, the org chart at a level): the trail's last step, whatever its name. A step the walk cannot place
+ * ends the walk: what follows is a page.
+ */
+export function trailPlaces(tree: Tree | undefined | null, crumbs: Crumb[], here: string | null): (string | null)[] {
+  const org = tree?.organisation;
+  let at: string | null = null;
+  let walking = true;
+  return crumbs.map((crumb, i) => {
+    if (i === crumbs.length - 1 && here) return here;
+    if (crumb.place) {
+      at = crumb.place;
+      return crumb.place;
+    }
+    if (!walking || !org) return null;
+    if (at === null) {
+      if (crumb.label === org.name) return (at = org.slug);
+      walking = false;
+      return null;
+    }
+    const [, divSlug, projSlug, appSlug] = at.split("/");
+    const appId = crumb.href?.match(/^\/apps\/([^/?#]+)/)?.[1];
+    const d = divSlug ? tree?.divisions.find((x) => x.slug === divSlug) : undefined;
+    const p = projSlug ? d?.projects.find((x) => x.slug === projSlug) : undefined;
+    const next =
+      appSlug
+        ? undefined
+        : p
+          ? p.apps.find((a) => (appId ? a.id === appId : a.name === crumb.label))?.slug
+          : d
+            ? d.projects.find((x) => x.name === crumb.label)?.slug
+            : tree?.divisions.find((x) => x.name === crumb.label)?.slug;
+    if (!next) {
+      walking = false;
+      return null;
+    }
+    return (at = `${at}/${next}`);
+  });
 }

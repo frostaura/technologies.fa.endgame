@@ -250,12 +250,10 @@ describe("the bottom bar, round five", () => {
     expect(phoneTab("/")).toBe("home");
     for (const p of ["/apps/a1", "/runs/r1", "/ideas/i1", "/employees/e1", "/start"]) expect(phoneTab(p), p).toBe("home");
     for (const p of ["/tree", "/people", "/hires", "/secrets", "/autonomy", "/system", "/account", "/operator", "/assistants"]) expect(phoneTab(p), p).toBe("more");
-    // The organisation-wide page is More's; the same page about a place in the tree is Home's (console-small 8 #9).
-    const at = (scope: string) => new URLSearchParams({ scope });
-    for (const p of ["/tree", "/people", "/hires", "/secrets", "/autonomy"]) {
-      expect(phoneTab(p, at("northwind")), p).toBe("more");
-      expect(phoneTab(p, at("northwind/technologies/court-booking")), p).toBe("home");
-    }
+    // One rule (final review T5): a page with its own entry in More is More's at every level of the tree — the tab is read
+    // from the page alone, never its scope, so switching People's scope never moves the highlight from More to Home.
+    expect(phoneTab.length).toBe(1);
+    for (const p of ["/tree", "/people", "/hires", "/secrets", "/autonomy", "/suggestions"]) expect(phoneTab(p), p).toBe("more");
     expect(phoneTab("/hires/h1")).toBe("home");
     expect(phoneTab("/notifications")).toBe("alerts");
     expect(phoneTab("/credits")).toBe("credits");
@@ -418,6 +416,71 @@ describe("the shell on a phone", () => {
     fireEvent.click(within(trail).getByRole("button", { name: /Technologies/ }));
     expect(select).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog", { name: "Where you are" })).toBeNull();
+  });
+
+  const NODE = { spend: { monthCredits: 0 }, workers: [] };
+  const app = (id: string, slug: string, name: string) => ({ id, slug, name, health: "healthy", running: "awake", access: "private", sharedWith: 0, visitsToday: null, lastVisitAt: null, ...NODE });
+  const project = (slug: string, name: string, apps: unknown[]) => ({ id: `p-${slug}`, slug, name, stage: "live", ideaId: null, note: null, progress: null, apps, ...NODE });
+  const division = (slug: string, name: string, projects: unknown[]) => ({ id: `d-${slug}`, slug, name, projects, ...NODE });
+
+  it("names every place once across the sheet, marks where you are without a link, and offers your other organisations (final review T1, T2)", async () => {
+    pretend(PHONE);
+    const tree = {
+      ...TREE,
+      divisions: [division("technologies", "Technologies", [project("court-booking", "Court booking", [app("a1", "court-booking", "Court booking"), app("a2", "ledger", "Ledger")])])],
+    };
+    const memberships = [...ME.memberships, { id: "m2", scope: "quay", level: "organisation", role: "admin", organisationId: "o2", organisationSlug: "quay", organisationName: "Quayside Bakery" }];
+    stubApi({
+      "GET /api/me": json({ ...ME, memberships }),
+      "GET /api/tree": json(tree),
+      "GET /api/credits": json(CREDITS),
+      "GET /api/notifications": json({ organisation: "acme", unread: 0, notifications: [] }),
+    });
+    window.history.replaceState(null, "", "/hires?scope=acme/technologies");
+    renderWithStore(
+      <AppShell scope="acme/technologies" crumbs={[{ label: "Hiring" }]}>
+        <h1>Hiring</h1>
+      </AppShell>,
+    );
+    await screen.findByRole("button", { name: /Where you are: Acme, then Technologies, then Hiring/ });
+    fireEvent.click(screen.getByRole("button", { name: /Where you are/ }));
+    const sheet = screen.getByRole("dialog", { name: "Where you are" });
+    await within(sheet).findByRole("navigation", { name: "Everywhere in Acme" });
+    // Each place once: Technologies is in the list, not again in a trail above it.
+    expect(within(sheet).getAllByText("Technologies")).toHaveLength(1);
+    expect(within(sheet).getAllByText("Court booking")).toHaveLength(1);
+    // Where you are (this page) is marked, with the place it is in, and is not a link or a button.
+    const here = sheet.querySelector("[aria-current=page]") as HTMLElement;
+    expect(here.textContent).toContain("Hiring");
+    expect(here.textContent).toContain("In Acme / Technologies");
+    expect(here.closest("a, button")).toBeNull();
+    // Your other organisation, one press away.
+    const others = within(sheet).getByRole("navigation", { name: "Your other organisations" });
+    expect(within(others).getByRole("button", { name: "Quayside Bakery" })).toBeTruthy();
+  });
+
+  it("marks the app you are on in the sheet, as its project's row when the two share a name, and never as a link (final review T1)", async () => {
+    pretend(PHONE);
+    const tree = {
+      ...TREE,
+      divisions: [division("technologies", "Technologies", [project("court-booking", "Court booking", [app("a1", "court-booking", "Court booking")])])],
+    };
+    stubApi({ "GET /api/me": json(ME), "GET /api/tree": json(tree), "GET /api/credits": json(CREDITS), "GET /api/notifications": json({ organisation: "acme", unread: 0, notifications: [] }) });
+    window.history.replaceState(null, "", "/apps/a1");
+    renderWithStore(
+      <AppShell scope="acme/technologies/court-booking" crumbs={[{ label: "Court booking" }]}>
+        <h1>Court booking</h1>
+      </AppShell>,
+    );
+    await screen.findByRole("link", { name: "Up to Technologies" });
+    fireEvent.click(screen.getByRole("button", { name: /Where you are/ }));
+    const sheet = screen.getByRole("dialog", { name: "Where you are" });
+    await within(sheet).findByRole("navigation", { name: "Everywhere in Acme" });
+    const current = [...sheet.querySelectorAll("[aria-current=page]")];
+    expect(current).toHaveLength(1);
+    expect(current[0]?.textContent).toBe("Court booking");
+    expect(current[0]?.closest("a, button")).toBeNull();
+    expect(within(sheet).getAllByText("Court booking")).toHaveLength(1);
   });
 
   it("puts the page's conversation in a sheet one tap away, with the page's own launcher where it put it", async () => {

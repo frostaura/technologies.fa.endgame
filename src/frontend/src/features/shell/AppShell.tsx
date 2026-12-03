@@ -37,6 +37,8 @@ export interface Crumb {
   href?: string;
   /** Instead of a link: select this level in place (the home screen's breadcrumb). */
   onSelect?: () => void;
+  /** The place in the tree this step IS (`org/division/project/app`), when it is one rather than a page: set by `scopeTrail`. */
+  place?: string;
 }
 
 /** The conversation a screen holds beside it on a desktop, and in a sheet on a phone or a tablet. */

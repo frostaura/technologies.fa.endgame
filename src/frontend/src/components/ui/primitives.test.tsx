@@ -6,7 +6,8 @@ import { Link } from "../Link";
 import { Checkbox, CheckRow, Radio } from "./check";
 import { ChipRow, Chip, PersonChip } from "./chip";
 import { ConfirmCard } from "./confirm";
-import { filled } from "./field";
+import { filled, StillNeeded, stillNeeded } from "./field";
+import { MenuLink } from "../MenuLink";
 import { ContentGrid, Updated } from "./page";
 import { Popover } from "./popover";
 import { Stat, StatRow } from "./stat";
@@ -410,5 +411,42 @@ describe("a message page's mark (console-desktop 39)", () => {
     const tile = screen.getByTestId("m").parentElement;
     expect(tile?.hasAttribute("data-welcome-mark")).toBe(true);
     expect(tile?.className).toContain("size-14");
+  });
+});
+
+describe("a disabled form button says why (final review T6)", () => {
+  it("names what is still missing, and nothing once the form is ready", () => {
+    expect(stillNeeded(["a name", ""])).toBe("Add a name first.");
+    expect(stillNeeded(["a name", " "], ["the value", ""])).toBe("Add a name and the value first.");
+    expect(stillNeeded(["a", ""], ["b", ""], ["c", "x"], ["d", []])).toBe("Add a, b and d first.");
+    expect(stillNeeded(["a name", "Kitchen"])).toBeNull();
+  });
+
+  it("draws the reason as a quiet line the button can name, and nothing without one", () => {
+    const { container, rerender } = render(<StillNeeded id="why" why="Add a name first." />);
+    expect(container.querySelector("#why")?.textContent).toBe("Add a name first.");
+    rerender(<StillNeeded id="why" why={null} />);
+    expect(container.querySelector("#why")).toBeNull();
+  });
+});
+
+describe("a menu's row (final review T4)", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+  it("is a link to its page, and on that page is where you are: marked, and not a link", () => {
+    window.history.replaceState(null, "", "/hires?scope=acme");
+    const { container } = render(
+      <>
+        <MenuLink href="/hires?scope=acme" className="row">
+          <span>Hiring</span>
+        </MenuLink>
+        <MenuLink href="/people?scope=acme" className="row">
+          <span>People</span>
+        </MenuLink>
+      </>,
+    );
+    const here = container.querySelector("[aria-current=page]");
+    expect(here?.textContent).toBe("Hiring");
+    expect(here?.closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: "People" }).getAttribute("href")).toBe("/people?scope=acme");
   });
 });
