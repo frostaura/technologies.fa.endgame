@@ -62,6 +62,11 @@ describe("an employee's whole job", () => {
     renderWithStore(<EmployeeView employeeId="e1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Edit the job" }));
     const form = within(screen.getByRole("form", { name: "Edit Ada's job" }));
+    // Emptied, Save is off and says what is missing; filled again, it is on.
+    fireEvent.change(form.getByLabelText("Role"), { target: { value: " " } });
+    const save = form.getByRole("button", { name: "Save the job" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Add a role first.");
     fireEvent.change(form.getByLabelText("Role"), { target: { value: "Lead researcher" } });
     fireEvent.click(form.getByRole("checkbox", { name: "Change files" }));
     fireEvent.change(form.getByLabelText("Its own monthly budget"), { target: { value: "" } });
@@ -159,6 +164,8 @@ describe("editing a proposal", () => {
     // A reason of spaces is nothing: Save waits for one (the one empty-form rule), so nothing is sent.
     const save = screen.getByRole("button", { name: "Save the proposal" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
+    // ...and says why, beside it (a disabled control always says why).
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Add a reason first.");
     fireEvent.click(save);
     expect(api.calls.some((c) => c.method === "PATCH")).toBe(false);
   });
@@ -173,10 +180,18 @@ describe("hiring by hand", () => {
     renderWithStore(<HiresView />);
     fireEvent.click(await screen.findByRole("button", { name: "Ask for a hire" }));
     const form = within(await screen.findByRole("form", { name: "Ask for a hire for Tools" }));
+    // Empty, the ask is off and names everything it still needs; each field filled drops out of the line.
+    const ask = form.getByRole("button", { name: "Ask for this hire" }) as HTMLButtonElement;
+    const why = () => document.getElementById(ask.getAttribute("aria-describedby") ?? "")?.textContent;
+    expect(ask.disabled).toBe(true);
+    expect(why()).toBe("Add a name, a role, a monthly cost and a reason first.");
     fireEvent.change(form.getByLabelText("Name"), { target: { value: "Kit" } });
+    expect(why()).toBe("Add a role, a monthly cost and a reason first.");
     fireEvent.change(form.getByLabelText("Role"), { target: { value: "Designer" } });
     fireEvent.change(form.getByLabelText("What it should cost a month"), { target: { value: "120" } });
     fireEvent.change(form.getByLabelText("Why this hire"), { target: { value: "Nobody designs here." } });
+    expect(ask.disabled).toBe(false);
+    expect(ask.hasAttribute("aria-describedby")).toBe(false);
     fireEvent.click(form.getByRole("button", { name: "Ask for this hire" }));
     await waitFor(() => expect(window.location.pathname).toBe("/hires/h7"));
     expect(api.calls.find((c) => c.method === "POST")?.body).toMatchObject({ scope: "acme/tools", name: "Kit", role: "Designer", reason: "Nobody designs here.", expectedMonthlyCredits: 120, trigger: "owner" });

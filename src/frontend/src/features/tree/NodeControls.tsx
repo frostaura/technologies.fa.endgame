@@ -3,7 +3,7 @@ import { ConfirmCard } from "@/components/ui/confirm";
 import { useCardNote } from "@/components/cardNote";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, filled, Input } from "@/components/ui/field";
+import { Field, Input, StillNeeded, stillNeeded } from "@/components/ui/field";
 import { isValidSlug, slugify } from "@/lib/format";
 import { describeError, errorStatus } from "@/lib/queryState";
 import { useCreateNodeMutation, useDeleteNodeMutation, useUpdateNodeMutation, type TreeArg } from "@/store/api";
@@ -36,6 +36,7 @@ export function RenameNode({ level, id, name, slug, tree, onDone }: { level: Man
   const fieldId = useId();
   const typed = value.trim();
   const problem = typed.length === 0 ? "A name cannot be empty." : typed.length > NAME_LIMIT ? `A name is at most ${NAME_LIMIT} characters.` : null;
+  const needs = stillNeeded(["a name", value]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -67,10 +68,11 @@ export function RenameNode({ level, id, name, slug, tree, onDone }: { level: Man
         <div data-rename-row="" className="flex flex-wrap items-center gap-2">
           <Input id={fieldId} value={value} maxLength={NAME_LIMIT + 1} onChange={(e) => setValue(e.target.value)} aria-describedby={`${fieldId}-hint`} aria-invalid={!!problem} className="max-w-md flex-1 basis-56" />
           {/* Off while the name is empty or too long, naming the problem said under the field as its reason. */}
-          <Button type="submit" className="shrink-0" disabled={!filled(value) || !!problem || state.isLoading} aria-describedby={problem && value.length > 0 ? `${fieldId}-problem` : undefined}>
+          <Button type="submit" className="shrink-0" disabled={!!needs || !!problem || state.isLoading} aria-describedby={needs ? `${fieldId}-needs` : problem && value.length > 0 ? `${fieldId}-problem` : undefined}>
             {state.isLoading ? "Saving…" : "Save the name"}
           </Button>
         </div>
+        <StillNeeded id={`${fieldId}-needs`} why={needs} />
       </Field>
       {result && <Outcome ok={result.ok}>{result.text}</Outcome>}
     </form>
@@ -235,7 +237,8 @@ export function CreateChild({ level, parent, parentName, onCreated, onCancel }: 
       cancel="Not now"
       destructive={false}
       flat
-      busy={!filled(name, shown) || state.isLoading}
+      busy={state.isLoading}
+      needs={stillNeeded(["a name", name], ["its address", shown])}
       onSubmit={(e) => void submit(e)}
       onCancel={() => onCancel?.()}
     >

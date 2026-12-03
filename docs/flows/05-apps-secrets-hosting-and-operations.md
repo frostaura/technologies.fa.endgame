@@ -234,7 +234,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Level:** Advanced · **Learn first:** CRED-03 · **What you learn:** an app can be held to its own cap, inside whatever holds the levels above it.
 - **Steps:**
   1. The card says what holds it: "<n> credits a month, set on <App>", "<n> credits a month, from <Level>", or "No cap on it or above it: only the organisation's balance and overdraft hold it."
-  2. Press **"Set its own"** (or **"Change it"**), an outlined button. A card opens in its place headed "Set its monthly cap"; type into "Credits a month" ("Save" is off until a figure is typed) and press **"Save"** ("Not now" beside it): "<App> may spend <n> credits a month here."
+  2. Press **"Set its own"** (or **"Change it"**), an outlined button. A card opens in its place headed "Set its monthly cap"; type into "Credits a month" ("Save" is off until a figure is typed, with "Add a number of credits first." under it) and press **"Save"** ("Not now" beside it): "<App> may spend <n> credits a month here."
   3. **"Remove it"** (outlined in red) removes its own; the card then says which cap applies.
 - **You know it worked when:** the card and the "Cost this month" tile ("Own cap: <n>", "Cap above: <n>" or "No cap set") agree.
 - **Variations and refusals:** "Type a number of credits." · refused: "It was not saved: <reason> It is as it was." · failed read: "Its cap could not be loaded". Below Admin: "An Admin or the Owner sets these."

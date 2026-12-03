@@ -7,7 +7,7 @@ import { Failed, Loading, Skeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { LINK_ALONE } from "@/components/ui/layout";
-import { filled, Input } from "@/components/ui/field";
+import { Input, StillNeeded, stillNeeded } from "@/components/ui/field";
 import { formatCredits, plural } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { navigate, paths } from "@/lib/router";
@@ -172,8 +172,9 @@ function Limit({
             question={`Set ${title.toLowerCase()}`}
             confirm="Save"
             cancel="Not now"
-            // Disabled until a figure is typed (ARCH-011's one rule): sent empty, Save did nothing at all (the controls sweep).
-            busy={saving.isLoading || !filled(value)}
+            // Off until a figure is typed (ARCH-011's one rule), and it says so: sent empty, Save did nothing at all (the controls sweep).
+            busy={saving.isLoading}
+            needs={stillNeeded(["a number of credits", value])}
             onSubmit={(e) => void submit(e)}
             onCancel={() => setOpen(false)}
           >
@@ -233,6 +234,7 @@ export function IdleMinutes({ app, canChange }: { app: AppDetail; canChange: boo
   const [update, state] = useUpdateAppSettingsMutation();
   const dispatch = useAppDispatch();
   const [value, setValue] = useState(String(app.idleMinutes));
+  const needs = stillNeeded(["a number of minutes", value]);
   const [result, setResult] = useCardNote<Said>("idle-minutes");
   const id = useId();
   const n = Number(value.trim());
@@ -277,10 +279,11 @@ export function IdleMinutes({ app, canChange }: { app: AppDetail; canChange: boo
       {/* "Save" sits on the field's own row, centred on it; the hint and any problem go under both. */}
       <div className="flex items-center gap-2">
         <Input id={id} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby={`${id}-hint${value.trim() && !valid ? ` ${id}-problem` : ""}`} aria-invalid={!valid} className="w-36 min-w-0" />
-        <Button type="submit" size="sm" variant="secondary" disabled={!filled(value) || !valid || state.isLoading} aria-describedby={value.trim() && !valid ? `${id}-problem` : undefined}>
+        <Button type="submit" size="sm" variant="secondary" disabled={!!needs || !valid || state.isLoading} aria-describedby={needs ? `${id}-needs` : value.trim() && !valid ? `${id}-problem` : undefined}>
           Save
         </Button>
       </div>
+      <StillNeeded id={`${id}-needs`} why={needs} />
       <span id={`${id}-hint`} className="text-sm text-ink-muted">
         From 1 to 1,440 (a day).
       </span>

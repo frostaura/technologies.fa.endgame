@@ -96,7 +96,7 @@
           ],
           "highlight": {
             "text": "Save the job",
-            "note": "With the name emptied, Save stays off: a job needs a name and a role, and spaces count as nothing. Nothing can be sent."
+            "note": "With the name emptied, Save stays off and says “Add a name first.”: a job needs a name and a role, and spaces count as nothing."
           }
         }
       ]

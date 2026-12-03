@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { TITLE } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
-import { filled, Input } from "@/components/ui/field";
+import { Input, StillNeeded, stillNeeded } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
 import { RISE, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,7 @@ export function SignInView() {
   const nameId = useId();
   const emailId = useId();
   const codeId = useId();
+  const needs = stillNeeded(["your name", displayName], ["your e-mail address", email]);
   const supported = passkeysSupported();
   const dispatch = useAppDispatch();
   // Read as the screen first draws: the console replaces the address with /sign-in straight after.
@@ -186,12 +187,13 @@ export function SignInView() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" disabled={!supported || !filled(displayName, email) || busy !== null}>
+              <Button type="submit" disabled={!supported || !!needs || busy !== null} aria-describedby={needs ? `${nameId}-needs` : undefined}>
                 {busy === "register" ? "Waiting for your device…" : "Create passkey"}
               </Button>
               <Button variant="quiet" onClick={() => setCreating(false)} disabled={busy !== null}>
                 I already have one
               </Button>
+              <StillNeeded id={`${nameId}-needs`} why={needs} className="basis-full" />
             </div>
           </form>
         ) : (

@@ -122,7 +122,7 @@ Shared vocabulary used below:
   3. "Cancel" leaves it as it was.
 - **You know it worked when:** the new values show in "The drafted job description" and in the cost aside.
 - **Variations and refusals:**
-  - "Save the proposal" stays off while the name, the role, the expected cost or the reason is empty (spaces count as nothing): a proposal always gives its reason, and nothing is sent half-written.
+  - "Save the proposal" stays off while the name, the role, the expected cost or the reason is empty (spaces count as nothing), saying what is missing beside it ("Add a name and a reason first."): a proposal always gives its reason, and nothing is sent half-written.
   - Local checks once it is filled in: "A budget is a number of credits a month, or empty for none of its own." · "The monthly cost is a number of credits." (nothing is sent).
   - A budget below the expected cost caps it: under the cost field, "Its own budget caps what it can cost: an expected cost above the budget is saved as the budget.", and the cost is sent as the budget.
   - **Emptying the budget removes it** (`clearMonthlyCreditLimit`); "Reports to: Nobody" clears the manager (`clearReportsTo`).
@@ -206,7 +206,7 @@ Shared vocabulary used below:
   3. Press "Ask for this hire". You are taken to the proposal, which reads "You asked for this hire".
 - **You know it worked when:** the proposal page opens; in auto-mode within budget it is already "Hired".
 - **Variations and refusals:**
-  - "Ask for this hire" stays off until the name, the role, "What it should cost a month" and "Why this hire" all hold something (spaces count as nothing).
+  - "Ask for this hire" stays off until the name, the role, "What it should cost a month" and "Why this hire" all hold something (spaces count as nothing); until then it says what is missing beside it ("Add a name, a role, a monthly cost and a reason first.").
   - Local, once it is filled in: "Say what it should cost a month, in credits." (the cost is not a number of credits) · "A budget is a number of credits a month, or empty for none of its own."
   - Server: "The hire was not asked for: <reason>" (an unknown thinking power, a service the platform does not offer, a reporting loop, a reason over 4000 characters).
   - Below Admin the button is not shown.
@@ -409,7 +409,7 @@ Shared vocabulary used below:
   2. Change what you need and press "Save the job". The record shows it at once; only what changed is sent.
 - **You know it worked when:** the header, "Job description" and "Reports to" show the change.
 - **Variations and refusals:**
-  - "Save the job" stays off while the name or the role is empty (spaces count as nothing).
+  - "Save the job" stays off while the name or the role is empty (spaces count as nothing), with "Add a name first." (or the role) beside it.
   - Local, once both are there: "A budget is a number of credits a month, or empty for none of its own."
   - Emptying the budget removes it; "Nobody" clears the manager.
   - Server: "Could not change the job: <reason> Nothing was changed." and the record goes back (an unknown tier, a reporting loop, text over the limits).
@@ -480,7 +480,7 @@ Shared vocabulary used below:
   3. When saved it reads "Added by a person".
 - **You know it worked when:** the entry shows the origin "Added by a person".
 - **Variations and refusals:**
-  - "Add it" stays off until "In a few words" and "What <Name> should remember" both hold something (spaces count as nothing): nothing is sent empty.
+  - "Add it" stays off until "In a few words" and "What <Name> should remember" both hold something (spaces count as nothing), saying under its choices what is missing ("Add a few words and what <Name> should remember first."): nothing is sent empty.
   - Server refusal: "It was not saved: <reason>" and the entry is removed. Title or body over the limits: 400. Released: 409.
   - The place an entry is about defaults to the employee's own level. Choosing another place (`scope`) is API only.
 - **Where:** `EmployeeView.tsx` (MemoryForm). `POST /api/employees/{id}/memory { title, body, kind, scope? }`. `MemoryService.AddAsync`.

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Field, filled, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, filled, Input, Select, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber, isValidSlug, signedNumber, slugify, timeAgo } from "@/lib/format";
 import { RISE } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -283,7 +283,8 @@ function TopUpForm({ organisation, name, request, onDone, onAdded }: { organisat
       confirm={sending.isLoading ? "Adding…" : request ? "Add it and close the request" : "Add the credits"}
       cancel="Not now"
       destructive={false}
-      busy={!filled(amount, note) || sending.isLoading}
+      busy={sending.isLoading}
+      needs={stillNeeded(["the credits to add", amount], ["a note", note])}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
     >
@@ -331,7 +332,8 @@ function OverdraftForm({ org, onDone, onSaved }: { org: OperatorOrganisation; on
       confirm={saving.isLoading ? "Saving…" : "Save"}
       cancel="Not now"
       destructive={false}
-      busy={!filled(value) || saving.isLoading}
+      busy={saving.isLoading}
+      needs={stillNeeded(["how far below zero it may go", value])}
       onSubmit={(e) => void submit(e)}
       onCancel={onDone}
     >
@@ -678,6 +680,7 @@ function ProvisionAside() {
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const doesOk = does.trim().length >= MIN_DESCRIPTION;
   const reasonOk = !manual || reason.trim().length >= MIN_REASON;
+  const needs = stillNeeded(["its name", name], ["its address name", shownSlug], ["the Owner's e-mail", email], ["what it does", does], ...(manual ? [["your reason", reason] as [string, string]] : []));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -775,9 +778,12 @@ function ProvisionAside() {
           </fieldset>
         )}
         <p className="text-sm text-ink-muted">What it does is screened against FrostAura&rsquo;s red lines before it is set up, its name is checked against FrostAura&rsquo;s own addresses, and every idea it has is screened again.</p>
-        <Button type="submit" className="self-start" disabled={!filled(name, shownSlug, email, does, manual ? reason : true) || sending}>
-          {sending ? "Setting it up…" : "Set it up"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button type="submit" disabled={!!needs || sending} aria-describedby={needs ? `${ids.name}-needs` : undefined}>
+            {sending ? "Setting it up…" : "Set it up"}
+          </Button>
+          <StillNeeded id={`${ids.name}-needs`} why={needs} />
+        </div>
       </form>
     </section>
   );

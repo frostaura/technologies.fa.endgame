@@ -331,7 +331,7 @@ Throughout, "the dock" means the conversation panel. It is in `ConversationDock.
 - **You know it worked when:** the organisation band shows the new name.
 - **Variations and refusals:**
   - Anyone but the Owner reads "The Owner renames the organisation." in place of the field.
-  - Empty: "A name cannot be empty."; over 200 characters: "A name is at most 200 characters." Either way "Save the name" stays disabled, the problem under the field its stated reason.
+  - Empty: "Add a name first." beside it; only spaces: "A name cannot be empty."; over 200 characters: "A name is at most 200 characters." Either way "Save the name" stays disabled, the problem under the field its stated reason.
   - Pressed with the name unchanged: "It is called {name} already: type a new name to change it." (it is enabled once the field holds a name, ARCH-011).
   - MCP `node_update` refuses organisations with "An organisation is renamed by its Owner, through PATCH /api/organisations/{id} with a signed-in session; not with an assistant's key."
   - Suspending or reinstating is FrostAura's (ORG-15).
@@ -537,7 +537,7 @@ The cascade carries six kinds of value: `permission`, `secret`, `budget`, `rule_
   3. The chart and the breadcrumb follow the new name.
 - **You know it worked when:** the outline, the chart and the breadcrumb show the new name.
 - **Variations and refusals:**
-  - Empty: "A name cannot be empty."; over 200 characters: "A name is at most 200 characters."
+  - Empty: "Add a name first." beside it; only spaces: "A name cannot be empty."; over 200 characters: "A name is at most 200 characters."
   - Refused by the server: "The name was not changed: {reason} It is back to {old name}." and the old name returns.
   - Below the role: "An Admin or above renames a division." / "A Builder or above renames a project."
 - **Where:** `features/tree/NodeControls.tsx` (`RenameNode`); `TreeEndpoints.MapNodeChanges`; `ControlPlaneTools` `node_update`.
