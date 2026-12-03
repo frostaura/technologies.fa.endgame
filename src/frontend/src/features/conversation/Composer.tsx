@@ -228,6 +228,8 @@ export function Composer(p: ComposerProps) {
   const typed = !open || !menu ? p.draft : menu.kind === "slash" ? (menu.tool ? p.draft : "") : `${p.draft.slice(0, menu.start)}${p.draft.slice(menu.start + 1 + menu.filter.length)}`;
   const empty = typed.trim().length === 0 && p.files.ready.length === 0;
   const canSend = !empty && !blocked && p.estimate.kind !== "loading";
+  // Off, Send says why, as every disabled control does: its tooltip names what it waits for.
+  const sendWhy = canSend ? undefined : empty ? "Type a message first" : blocked ?? "Working out what it costs first";
   // While a reply is being written and nothing new is typed, the send button is the stop button, in the same place.
   const stopping = p.live && empty;
 
@@ -534,6 +536,7 @@ export function Composer(p: ComposerProps) {
               type="submit"
               disabled={!canSend}
               aria-label="Send"
+              title={sendWhy}
               data-ready={canSend || undefined}
               className="ml-1 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-primary text-primary-ink shadow-press transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:border disabled:border-border-strong disabled:bg-surface disabled:text-ink-muted disabled:shadow-none motion-reduce:transition-none"
             >

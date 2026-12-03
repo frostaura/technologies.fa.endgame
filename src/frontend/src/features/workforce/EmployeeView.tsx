@@ -517,7 +517,8 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
           confirm="Move"
           cancel="Cancel"
           destructive={false}
-          busy={busy || (scope === employee.scope && manager === (employee.reportsTo?.id ?? ""))}
+          busy={busy}
+          needs={scope === employee.scope && manager === (employee.reportsTo?.id ?? "") ? "Choose another place or manager first." : null}
           onSubmit={(e) => {
             e.preventDefault();
             void run(

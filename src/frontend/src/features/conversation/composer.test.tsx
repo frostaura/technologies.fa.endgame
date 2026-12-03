@@ -140,6 +140,8 @@ describe("the composer", () => {
     expect(screen.getByText("It answers from what Endgame holds here; it does not search the web.")).toBeTruthy();
     expect(screen.queryByText("Don’t search the web")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: /Answer only/ }));
+    // Empty, Send is off and says why.
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).title).toBe("Type a message first");
     fireEvent.change(input, { target: { value: "How is it going?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(stub.calls.filter((c) => c.method === "POST" && c.path === "/api/conversations")).toHaveLength(1));
@@ -263,7 +265,10 @@ describe("the composer", () => {
     // A PDF is read for its words alone, so a picture inside one would not be seen: it is not offered as a way round.
     expect(said).toContain("a picture inside a PDF is not seen either");
     expect(said).not.toContain("put it in a PDF");
-    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    // Off, it says why: the refusal itself, as its tooltip.
+    expect(send.title).toContain("Glen reads text only");
   });
 
   it("lets a picture go to an answerer one of whose models can look at it", async () => {
