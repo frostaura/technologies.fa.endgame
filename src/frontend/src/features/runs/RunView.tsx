@@ -87,6 +87,14 @@ const TONE_CLASS: Record<StepTone, string> = {
  * time and the cost are one quiet line under them (`MetaLine`), rather than a column that leaves the words a third of it.
  */
 const ROW = "grid grid-cols-lead-grow items-start gap-x-3 sm:grid-cols-step-wide";
+/**
+ * A step's (or a piece's) words on a phone: the title beside its mark, and everything under the title — its detail, its tag,
+ * when and what it cost — across the whole row, under the mark too, so two levels of indent never leave the words a 170 px
+ * column (final review small #20). The indent itself stays: it is the hierarchy, and the academy's step number sits in it
+ * (4fd58a58, BLD-09). From `sm` the words are one column beside the mark, as before.
+ */
+const WORDS = "flex min-w-0 flex-col max-sm:contents";
+const UNDER = "max-sm:col-span-2";
 
 /** A media query as state: the side panel is beside the page only where the page keeps room for itself. */
 function useMinWidth(px: number): boolean {
@@ -1062,17 +1070,17 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
       <span aria-hidden className="flex size-8 items-center justify-center rounded-xs bg-ground text-ink-muted">
         {empty ? <Icon name="plan" className="size-4" /> : <ChevronDown className={cn("size-5 transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />}
       </span>
-      <span className="flex min-w-0 flex-col gap-1">
+      <span className={cn(WORDS, "gap-1")}>
         {/* The part's own words in full beside its number, never cut (desktop old 22, r6 18). */}
-        <span className="min-w-0 break-words text-ink-body">
+        <span className="min-w-0 break-words text-ink-body max-sm:self-center">
           <span className="font-semibold text-ink">{section.heading}</span>
           {section.label && <> {section.label}</>}
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
+        <span className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted", UNDER)}>
           <Badge tone={section.state.tone}>{section.state.label}</Badge>
           {!empty && <span>{plural(lines, "step")}</span>}
         </span>
-        <MetaLine credits={credits} free={free} at={section.first || null} until={section.last} />
+        <MetaLine credits={credits} free={free} at={section.first || null} until={section.last} className={UNDER} />
       </span>
       <Meta credits={credits} free={free} at={section.first || null} until={section.last} />
     </>
@@ -1081,9 +1089,9 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
     <li data-part={section.key} data-open={open || undefined} data-empty={empty || undefined} className="border-b last:border-b-0">
       {empty ? (
         // Nothing this attempt recorded for it: a line that says so, with nothing to open.
-        <div className={cn(ROW, "w-full px-4 py-3 sm:px-5")}>{summary}</div>
+        <div className={cn(ROW, "w-full px-4 py-3 max-sm:gap-y-1 sm:px-5")}>{summary}</div>
       ) : (
-        <button type="button" aria-expanded={open} onClick={() => setToggled(!open)} className={cn(ROW, "min-h-touch w-full bg-surface px-4 py-3 text-left hover:bg-ground sm:px-5", open && "border-b")}>
+        <button type="button" aria-expanded={open} onClick={() => setToggled(!open)} className={cn(ROW, "min-h-touch w-full bg-surface px-4 py-3 text-left hover:bg-ground max-sm:gap-y-1 sm:px-5", open && "border-b")}>
           {summary}
         </button>
       )}
@@ -1158,11 +1166,11 @@ function IndexLine({ section }: { section: Section }) {
 }
 
 /** On a phone: when, and what it cost, on one line under the words. */
-function MetaLine({ credits, free, at, until }: { credits: string | null; free?: string | null; at: string | null; until?: string }) {
+function MetaLine({ credits, free, at, until, className }: { credits: string | null; free?: string | null; at: string | null; until?: string; className?: string }) {
   const parts = [at ? (until && until !== at && formatTime(until) !== formatTime(at) ? `${formatTime(at)} to ${formatTime(until)}` : formatTime(at)) : null, credits, free ?? null].filter(Boolean);
   if (parts.length === 0) return null;
   return (
-    <span data-meta-line="" className="text-sm tabular-nums text-ink-muted sm:hidden">
+    <span data-meta-line="" className={cn("text-sm tabular-nums text-ink-muted sm:hidden", className)}>
       {parts.join(" · ")}
     </span>
   );
@@ -1261,12 +1269,12 @@ function StepRow({ item }: { item: TimelineStep }) {
   const phone = useContext(OnPhone);
   const long = !!detail && (detail.length > (phone ? LONG_DETAIL / 2 : LONG_DETAIL) || detail.split("\n").length > 3);
   return (
-    <li data-seq={item.seq} className={cn(ROW, "border-b px-4 py-3 last:border-b-0 sm:px-5")}>
+    <li data-seq={item.seq} className={cn(ROW, "border-b px-4 py-3 last:border-b-0 max-sm:gap-y-0.5 sm:px-5")}>
       <span className={cn("flex size-8 items-center justify-center rounded-xs", TONE_CLASS[item.tone])}>
         <StepIcon icon={item.icon} />
       </span>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="flex min-w-0 items-baseline gap-2">
+      <div className={cn(WORDS, "gap-0.5")}>
+        <span className="flex min-w-0 items-baseline gap-2 max-sm:self-center">
           <span className="min-w-0 break-words font-medium">{title}</span>
           {item.repeat && item.repeat > 1 && (
             <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-ink-muted" title={item.progress ? `The latest of ${item.repeat} updates` : `Said ${item.repeat} times in a row`}>
@@ -1278,25 +1286,25 @@ function StepRow({ item }: { item: TimelineStep }) {
           (hasMarkdown(detail) && (whole || !long) && !item.raw ? (
             // A step's words take the row's width up to its cost column: a step is a line or three, clamped when longer, so a
             // reading measure only left a gap on every row of a wide card (desktop 17).
-            <Markdown text={detail} className="text-ink-body" />
+            <Markdown text={detail} className={cn("min-w-0 text-ink-body", UNDER)} />
           ) : (
-            <p className={cn("whitespace-pre-line break-words text-ink-body", !whole && long && "line-clamp-3")}>{item.raw ? detail : plainMarkdown(detail)}</p>
+            <p className={cn("min-w-0 whitespace-pre-line break-words text-ink-body", UNDER, !whole && long && "line-clamp-3")}>{item.raw ? detail : plainMarkdown(detail)}</p>
           ))}
         {long && (
-          <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className="self-start rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch">
+          <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className={cn("self-start justify-self-start rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch", UNDER)}>
             {whole ? "Show less" : "Show all of it"}
           </button>
         )}
         {/* Technical mode: the event as recorded, a press away on the line itself rather than a fold under every line (real-stack 47). */}
         {item.raw && item.raw !== "{}" && (
           <>
-            <button type="button" aria-expanded={raw} onClick={() => setRaw((x) => !x)} className="self-start rounded-xs font-mono text-xs text-primary-link hover:text-primary-hover touch:min-h-touch">
+            <button type="button" aria-expanded={raw} onClick={() => setRaw((x) => !x)} className={cn("self-start justify-self-start rounded-xs font-mono text-xs text-primary-link hover:text-primary-hover touch:min-h-touch", UNDER)}>
               {raw ? "Hide the event" : `Event #${item.seq}${item.pairedSeq ? ` and #${item.pairedSeq}` : ""}`}
             </button>
-            {raw && <pre className="max-h-96 overflow-auto rounded-xs bg-ground p-3 font-mono text-xs">{item.raw}</pre>}
+            {raw && <pre className={cn("max-h-96 min-w-0 overflow-auto rounded-xs bg-ground p-3 font-mono text-xs", UNDER)}>{item.raw}</pre>}
           </>
         )}
-        <MetaLine credits={item.credits} free={item.free} at={item.at || null} />
+        <MetaLine credits={item.credits} free={item.free} at={item.at || null} className={UNDER} />
       </div>
       <Meta credits={item.credits} free={item.free} at={item.at || null} />
     </li>
@@ -1338,11 +1346,11 @@ function GroupRow({ group }: { group: TimelineGroup }) {
       <span className="flex size-8 items-center justify-center rounded-xs bg-ground text-ink-body">
         <Icon name="contractors" className="size-4" />
       </span>
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="break-words font-medium">{inPart(group.title, words)}</span>
+      <span className={cn(WORDS, "gap-1")}>
+        <span className="min-w-0 break-words font-medium max-sm:self-center">{inPart(group.title, words)}</span>
         {/* What it came back with, on a line of its own; then its tag, searches and steps on one line, as a part's row is. */}
-        {group.outcome && <span className="min-w-0 break-words text-ink-body">{inPart(group.outcome, words)}</span>}
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        {group.outcome && <span className={cn("min-w-0 break-words text-ink-body", UNDER)}>{inPart(group.outcome, words)}</span>}
+        <span className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-sm", UNDER)}>
           <Badge tone={status.tone}>{status.label}</Badge>
           {group.searches > 0 && <span className="text-ink-muted">{plural(group.searches, "search", "searches")}</span>}
           {steps > 0 ? (
@@ -1351,7 +1359,7 @@ function GroupRow({ group }: { group: TimelineGroup }) {
             group.status === "working" && <span className="text-ink-muted">Starting…</span>
           )}
         </span>
-        <MetaLine credits={credits} free={free} at={group.at || null} />
+        <MetaLine credits={credits} free={free} at={group.at || null} className={UNDER} />
       </span>
       <Meta credits={credits} free={free} at={group.at || null} />
     </>
@@ -1360,11 +1368,11 @@ function GroupRow({ group }: { group: TimelineGroup }) {
     <li data-group={group.agent} data-open={open || undefined} className="border-b last:border-b-0">
       {steps > 0 ? (
         // A disclosure row (the timeline's own fold, as a part's is): the whole line opens and folds its steps.
-        <button type="button" aria-expanded={open} onClick={() => setToggled(!open)} className={cn(ROW, "min-h-touch w-full px-4 py-3 text-left hover:bg-ground sm:px-5")}>
+        <button type="button" aria-expanded={open} onClick={() => setToggled(!open)} className={cn(ROW, "min-h-touch w-full px-4 py-3 text-left hover:bg-ground max-sm:gap-y-1 sm:px-5")}>
           {summary}
         </button>
       ) : (
-        <div className={cn(ROW, "w-full px-4 py-3 sm:px-5")}>{summary}</div>
+        <div className={cn(ROW, "w-full px-4 py-3 max-sm:gap-y-1 sm:px-5")}>{summary}</div>
       )}
       {open && (
         <ol aria-label={`Steps: ${group.title}`} className="ml-8 flex flex-col border-l-2 border-border sm:ml-10">

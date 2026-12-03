@@ -233,7 +233,7 @@ for (const [width, height] of [[1512, 900], [1920, 1080], [2560, 1300]] as const
     const index = page.getByTestId("parts-index");
     await expect(index).toBeVisible();
     await expect(index.locator("[data-index-part]")).toHaveCount(6);
-    await expect(index.locator("[data-index-part]").filter({ hasText: "Did not succeed" })).toHaveCount(1);
+    await expect(index.locator("[data-index-part]").filter({ hasText: "Did not pass" })).toHaveCount(1);
     // Scrolled to the foot of the steps, the figures and the index are still on screen, under the header.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.getByRole("region", { name: "Cost" })).toBeInViewport();
@@ -455,3 +455,26 @@ test("at 2560 a plan's tags stand by their words, one column for every row", asy
   for (const r of rows) expect(r.gap, "a tag stands far from its words").toBeLessThan(260);
   expect(new Set(rows.map((r) => r.left)).size, "the tags are not in one column").toBe(1);
 });
+
+for (const width of [320, 375]) {
+  test(`a step's words take the row's width under its mark on a ${width} phone (final review small #20)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, "build-published", width, 800);
+    await noSideways(page);
+    const last = page.locator("ol[aria-label='Steps'] > li[data-part]").last();
+    if ((await last.getAttribute("data-open")) === null) await last.locator(":scope > button").click();
+    // The indent stays (the hierarchy, and the academy's step number sits in it); the detail under a title starts under the
+    // mark, not beside it, so two levels of indent never leave it a 170 px column.
+    const rows = await last.locator("li[data-seq]").evaluateAll((lis) =>
+      lis
+        .map((li) => ({ mark: li.firstElementChild?.getBoundingClientRect(), detail: li.querySelector("p")?.getBoundingClientRect() }))
+        .filter((r) => r.mark && r.detail && r.detail.width > 0)
+        .map((r) => ({ markLeft: Math.round(r.mark!.left), left: Math.round(r.detail!.left), width: Math.round(r.detail!.width) })),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.left, "the detail starts under the mark").toBe(r.markLeft);
+      expect(r.width).toBeGreaterThanOrEqual(width - 110);
+    }
+  });
+}
