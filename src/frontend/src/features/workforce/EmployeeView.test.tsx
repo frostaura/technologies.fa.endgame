@@ -210,6 +210,26 @@ describe("EmployeeView", () => {
     expect(text).toContain("2.4 credits estimated");
   });
 
+  it("on a phone puts every row's credits on a line of their own, and never says waiting work has started (final review small #24, N3)", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ media: query, matches: query === viewportQueries.phone, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const tasks = [
+      { ...TASKS[0], id: "ta", title: "Estimated and done", actualCredits: 8, estimateCredits: 8 },
+      { ...TASKS[0], id: "tb", title: "Done with no estimate", actualCredits: 1.8, estimateCredits: null },
+      { ...TASKS[0], id: "tc", title: "Waiting on another", status: "blocked", claimedAt: new Date(Date.now() - 20 * 3600_000).toISOString(), createdAt: new Date(Date.now() - 21 * 3600_000).toISOString(), actualCredits: null, estimateCredits: 4 },
+    ];
+    stub(json(employeeDetailFixture()), { "GET /api/tasks": json(tasks) });
+    renderWithStore(<EmployeeView employeeId="e1" />);
+    await screen.findByRole("link", { name: "Estimated and done" });
+    const rows = [...screen.getByRole("list", { name: "Tasks" }).querySelectorAll<HTMLElement>(":scope > li")];
+    expect(rows).toHaveLength(3);
+    // The same shape on every row: the figure is the row's own line, never inside the status-and-date line.
+    for (const row of rows) expect(row.querySelector(":scope > [data-credits]")?.textContent).toMatch(/credits/);
+    const waiting = rows[2] as HTMLElement;
+    expect(waiting.textContent).toContain("Waiting to start");
+    expect(waiting.textContent).toMatch(/Added 21 hours ago/);
+    expect(waiting.textContent).not.toMatch(/Started/);
+  });
+
   it("shows an empty memory and a memory that failed to load, distinctly", async () => {
     stub(json(employeeDetailFixture()), { "GET /api/employees/e1/memory": json([]) });
     const first = renderWithStore(<EmployeeView employeeId="e1" />);

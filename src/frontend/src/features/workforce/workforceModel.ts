@@ -1,7 +1,7 @@
 import type { BadgeTone } from "@/components/ui/badge";
-import { formatCredits, formatDate, formatNumber, plural } from "@/lib/format";
+import { formatCredits, formatDate, formatNumber, plural, timeAgo } from "@/lib/format";
 import type { Mode } from "@/features/runs/runModel";
-import type { EmployeePatch, EmployeeStatus, Hire, HireEdit, HireTrigger, JobDescription, MemoryChange, MemoryEntry, MemoryKind, PersonRef, RecurringRole, TrackRecord, Tree } from "@/store/types";
+import type { EmployeePatch, EmployeeStatus, Hire, HireEdit, HireTrigger, JobDescription, MemoryChange, MemoryEntry, MemoryKind, PersonRef, RecurringRole, TaskItem, TrackRecord, Tree } from "@/store/types";
 import { memoryTitle } from "./memoryText";
 
 /**
@@ -145,6 +145,15 @@ export const WORK_STATUS: Record<string, { label: string; tone: BadgeTone; ended
 /** A piece of work's status, said in the one vocabulary; an unknown one as itself, neutral. */
 export function workStatus(status: string): { label: string; tone: BadgeTone; ended: boolean } {
   return WORK_STATUS[status] ?? { label: status.replace(/_/g, " "), tone: "neutral", ended: false };
+}
+
+/** The statuses of work that has not begun: "Waiting to start" or "To do" is never beside "Started …" (final review N3). */
+const NOT_BEGUN = new Set(["todo", "queued", "blocked"]);
+
+/** When a piece of work happened, said to agree with its status: ended, started, or — not begun yet — added. */
+export function workWhen(t: Pick<TaskItem, "status" | "claimedAt" | "createdAt" | "updatedAt">): string {
+  if (workStatus(t.status).ended) return `Ended ${timeAgo(t.updatedAt)}`;
+  return t.claimedAt && !NOT_BEGUN.has(t.status) ? `Started ${timeAgo(t.claimedAt)}` : `Added ${timeAgo(t.createdAt)}`;
 }
 
 /**

@@ -74,6 +74,7 @@ import {
   tierLabel,
   toolLabel,
   workStatus,
+  workWhen,
 } from "./workforceModel";
 
 /**
@@ -758,8 +759,7 @@ interface WorkRow {
 }
 
 function taskRow(t: TaskItem): WorkRow {
-  const s = workStatus(t.status);
-  const when = s.ended ? `Ended ${timeAgo(t.updatedAt)}` : t.claimedAt ? `Started ${timeAgo(t.claimedAt)}` : `Added ${timeAgo(t.createdAt)}`;
+  const when = workWhen(t);
   const credits =
     // Always with its unit: "1.8 credits", never a bare "1.8" beside "8 of 8 estimated" (console-small 5 #27).
     t.actualCredits !== null
@@ -872,9 +872,14 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
                       <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-body">
                         <Badge tone={s.tone}>{s.label}</Badge>
                         <span className="whitespace-nowrap">{r.when}</span>
-                        {/* What it cost always at the line's right end, wrapped or not (console-small 7 #26). */}
-                        {withCredits && r.credits && <span className="ml-auto whitespace-nowrap text-ink-muted">{r.credits}</span>}
                       </span>
+                      {/* What it cost on a line of its own at the right, on every row alike: never beside the date on a short row and
+                          under it on a long one (console-small 7 #26, final review small #24). */}
+                      {withCredits && r.credits && (
+                        <span data-credits="" className="self-end whitespace-nowrap text-sm text-ink-muted">
+                          {r.credits}
+                        </span>
+                      )}
                     </li>
                   );
                 })}

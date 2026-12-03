@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { MemoryChange } from "@/store/types";
-import { draftProblem, expectedMonthly, groupedTools, memoryChangeTitle, memoryChangeWhy, nameWithRole, personLabels, plainTool, toolLabel, workStatus } from "./workforceModel";
+import { draftProblem, expectedMonthly, groupedTools, memoryChangeTitle, memoryChangeWhy, nameWithRole, personLabels, plainTool, toolLabel, workStatus, workWhen } from "./workforceModel";
 
 const SRC = path.join(import.meta.dirname, "../../../..");
 
@@ -128,5 +128,19 @@ describe("a note the control plane folded (real-stack 7 #22, with the shared lan
     const change = (by: string) => [{ id: "c1", memoryId: "m1", action: "merged", by, userId: null, runId: null, detail: null, at: "2026-12-01T00:00:00Z" }] as unknown as Parameters<typeof entryOrigin>[1];
     expect(entryOrigin(entry, change("platform"))).toBe("Merged by Endgame");
     expect(entryOrigin(entry, change("review"))).toBe("Merged at a review");
+  });
+});
+
+describe("when a piece of work happened (final review N3)", () => {
+  const hour = 3600_000;
+  const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * hour).toISOString();
+  it("never says a piece of work waiting to start has started", () => {
+    for (const status of ["todo", "queued", "blocked"]) {
+      const when = workWhen({ status, claimedAt: at(20), createdAt: at(21), updatedAt: at(19) });
+      expect(when, status).toMatch(/^Added /);
+      expect(workStatus(status).label).not.toBe("In progress");
+    }
+    expect(workWhen({ status: "in_progress", claimedAt: at(2), createdAt: at(3), updatedAt: at(1) })).toMatch(/^Started /);
+    expect(workWhen({ status: "done", claimedAt: at(2), createdAt: at(3), updatedAt: at(1) })).toMatch(/^Ended /);
   });
 });

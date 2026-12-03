@@ -560,7 +560,8 @@ function longRecord(w: World) {
       holderRunId: null,
       holderEmployeeId: null,
       employeeId: kasper.id,
-      claimedAt: status === "todo" ? null : ago(mins),
+      // Work waiting to start was never taken on (final review N3).
+      claimedAt: status === "todo" || status === "blocked" ? null : ago(mins),
       estimateCredits: estimate,
       actualCredits: status === "done" || status === "failed" ? Math.round((estimate ?? 3) * (0.6 + (i % 4) * 0.2) * 10) / 10 : null,
       dependsOn: [],
