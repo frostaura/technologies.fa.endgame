@@ -240,6 +240,8 @@ test("the step being read has one outline; the keyboard's focus is a separate ri
   // No outline is drawn (Tailwind's outline-none is a transparent one, kept for forced-colours mode).
   expect(ring.outline === "none" || ring.outlineColour === "rgba(0, 0, 0, 0)", `${ring.outline} ${ring.outlineColour}`).toBe(true);
   expect(ring.shadow).toMatch(/inset/);
+  // Read once the card's border has finished easing in (its colour transitions; read mid-way it was 3% of the accent).
+  await expect.poll(() => card.evaluate((c) => getComputedStyle(c).borderTopColor)).toMatch(/^rgb\(/);
   const edge = await card.evaluate((c) => ({ width: getComputedStyle(c).borderTopWidth, colour: getComputedStyle(c).borderTopColor }));
   expect(edge.width).toBe("2px");
   // The ring is drawn in the accent, the card's read border's colour: the same blue as every other focus ring.

@@ -406,6 +406,8 @@ const SETTLE = 120;
  * thing that keeps moving (a live figure) is ringed as it is.
  */
 const STEADY = 140;
+/** How long a ring whose element the page is drawing anew stays where it was before it is hidden. */
+const REDRAW_GRACE = 400;
 const STEADY_MOST = 900;
 let steady = { key: "", since: 0, from: 0, shown: false };
 /** Whether the page under a bar's tab has been moved once already to give its number clear ground. */
@@ -572,7 +574,9 @@ function place() {
         clearSpotlight();
         return;
       }
-      hide();
+      // Drawn anew by the page (a run's part folded and opened again redraws its rows): the ring stays where it was for
+      // the moment that takes, rather than blink out (BLD-05 step 1 under load: gone for two samples of 100 ms).
+      if (performance.now() - lostSince > REDRAW_GRACE) hide();
       frame = requestAnimationFrame(place);
       return;
     }
@@ -590,7 +594,7 @@ function place() {
     // Opened, it may lie out of view (the page shrank round the fold): it is brought back as if just rung.
     kept = { times: 0, at: 0 };
     placed = null;
-    hide();
+    if (unfolded.times > 1) hide();
     frame = requestAnimationFrame(place);
     return;
   }
