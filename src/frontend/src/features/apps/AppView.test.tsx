@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppDetail } from "@/store/types";
 import { ONTOLOGY_APP, SAVED, VERSIONS } from "@/test/breadth";
 import { ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
+import { buildWorld } from "@/demo/world/scenarios";
+import { dispatch } from "@/demo/server/index";
 import { AppView } from "./AppView";
 import { notOpenable, visitsNote } from "./appModel";
 
@@ -303,6 +305,24 @@ describe("AppView", () => {
     const list = await screen.findByRole("list", { name: "People it is shared with" });
     expect(within(list).getByText("ann@example.test")).toBeTruthy();
     expect(within(list).getByText("Registered")).toBeTruthy();
+  });
+
+  it("says one count of people registered wherever it shows one, from the demo's own Court booking (final review D2)", async () => {
+    const w = buildWorld("default", "owner").world;
+    const court = w.apps.find((a) => a.name === "Court booking");
+    if (!court) throw new Error("no Court booking in the demo");
+    const read = async (p: string) => (await dispatch(w, "GET", p, new URLSearchParams(), {})).body;
+    const detail = (await read(`apps/${court.id}`)) as AppDetail;
+    const shares = (await read(`apps/${court.id}/shares`)) as { registered: boolean }[];
+    // Its figures as the demo says them, on the test's own app, so the page reads them as it would at the demo's.
+    stub(json({ ...APP, settings: detail.settings, sharedWith: detail.sharedWith, endUsers: detail.endUsers }), { "GET /api/apps/a1/shares": json(shares), "GET /api/ontology": json(ONTOLOGY_APP) });
+    renderWithStore(<AppView appId="a1" />);
+    const list = await screen.findByRole("list", { name: "People it is shared with" });
+    const registered = within(list).getAllByText("Registered").length;
+    // The list has someone invited who has not registered yet: the count is of those who have.
+    expect(shares.length).toBeGreaterThan(registered);
+    expect(screen.getByRole("radio", { name: /^Shared:/ }).closest("label")?.textContent).toContain(`people you invite, after they register (${registered} so far)`);
+    expect(within(await screen.findByRole("list", { name: "What it uses" })).getByText(`${registered} people signed up`)).toBeTruthy();
   });
 
   it("shows a refused share list as a failure, never as nobody", async () => {

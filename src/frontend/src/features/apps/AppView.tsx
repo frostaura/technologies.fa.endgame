@@ -813,7 +813,9 @@ function Settings({ app, orgName, canRun, canChooseWho }: { app: AppDetail; orgN
   ];
   const access: { value: AppAccess; text: string }[] = [
     { value: "private", text: `Private: only people in ${orgName}` },
-    { value: "shared", text: `Shared: people you invite, after they register${app.sharedWith > 0 ? ` (${app.sharedWith} so far)` : ""}` },
+    // "So far" counts the people who have registered — the same figure as "… signed up" beside it — never the invitations
+    // still waiting, which the list of who it is shared with marks "Invited" (final review D2).
+    { value: "shared", text: `Shared: people you invite, after they register${app.endUsers > 0 ? ` (${formatNumber(app.endUsers)} so far)` : ""}` },
     { value: "public", text: "Public: anyone, no sign-in needed to open it" },
   ];
 

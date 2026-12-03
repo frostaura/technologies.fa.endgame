@@ -203,7 +203,7 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
     w.apps.push(d);
     return d;
   };
-  app(`${ORG}/technologies/court-booking/web`, "Court booking", { running: "always-on", runningSetting: "always-on", access: "shared", healthSummary: "Healthy: 412 requests today, none failed.", telemetry: tele(186, 412, 0, 38, 210, 2), capCredits: 400, endUsers: 3, runningCost: estimated(9.4, 21.9, 310), publishedAt: a(41 * day) });
+  app(`${ORG}/technologies/court-booking/web`, "Court booking", { running: "always-on", runningSetting: "always-on", access: "shared", healthSummary: "Healthy: 412 requests today, none failed.", telemetry: tele(186, 412, 0, 38, 210, 2), capCredits: 400, endUsers: 2, runningCost: estimated(9.4, 21.9, 310), publishedAt: a(41 * day) });
   app(`${ORG}/learning/course-notes/web`, "Course Notes", { running: "asleep", status: "sleeping", healthSummary: "Asleep; it wakes on the next visit.", telemetry: tele(4, 31, 0, 22, 140, 95), runningCost: estimated(2.1, 18.4, 96), publishedAt: a(33 * day) });
   app(`${ORG}/learning/tutor-match/web`, "Tutor Match", { running: "awake", healthSummary: "Running; nothing measured yet.", telemetry: null, publishedAt: a(40), runningCost: notEnoughHistory(0) });
   app(`${ORG}/operations/stock-counter/web`, "Stock Counter", { running: "paused", status: "stopped", pausedReason: "budget", health: "unknown", healthSummary: "Paused: a monthly budget above it is spent. Raising the budget or the new month restores it.", telemetry: tele(0, 0, 0, 0, 0, 3 * 60), runningCost: estimated(3.2, 17.9, 120), publishedAt: a(25 * day) });

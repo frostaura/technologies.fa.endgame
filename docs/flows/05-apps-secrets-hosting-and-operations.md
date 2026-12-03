@@ -133,7 +133,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Steps:**
   1. Three radios are shown:
      - "Private: only people in <org name>"
-     - "Shared: people you invite, after they register (<n> so far)" (the count appears only when it is above zero)
+     - "Shared: people you invite, after they register (<n> so far)" (n is the people who have registered — the same figure as "<n> people signed up", and the rows marked "Registered" in "Shared with"; invitations still waiting are not counted; the count appears only when it is above zero)
      - "Public: anyone, no sign-in needed to open it"
   2. The person picks Private or Shared. The choice is saved at once through `POST /api/apps/{id}/settings { access }`.
   3. The edge's routes are refreshed. From the next request, Edge's access check applies the new setting (KIT-01 to KIT-07).
