@@ -207,6 +207,59 @@ defineScenario({
     if (tech) tech.name = "Technologies and the club's own digital services";
   },
 });
+/**
+ * The real stack's shape (real-stack 1, 6, 9, 36): one live division holding six projects, each one app of the same name,
+ * and an engineer pair on each — so two people go by every name, some reporting to the lead and some to no one. Home, its
+ * two graphs and Manage are checked against it at every width, since the default world's four divisions hide what one does.
+ */
+defineScenario({
+  name: "one-division",
+  title: "One division of six one-app projects, as the real stack has",
+  route: "/",
+  featured: BASE_FEATURED,
+  apply: (w) => {
+    const gone = [`${ORG}/learning`, `${ORG}/operations`, `${ORG}/events`];
+    const kept = (path: string) => !gone.some((g) => path === g || path.startsWith(`${g}/`));
+    w.nodes = w.nodes.filter((n) => kept(n.path));
+    w.apps = w.apps.filter((a) => kept(a.path));
+    w.spend = w.spend.filter((s) => kept(s.path));
+    w.budgets = w.budgets.filter((b) => kept(b.path));
+    w.employees = w.employees.filter((e) => kept(e.scope));
+    const ids = new Set(w.employees.map((e) => e.id));
+    w.trackRecords = w.trackRecords.filter((t) => ids.has(t.employeeId));
+    const template = w.apps.find((a) => a.path === `${ORG}/technologies/court-booking/web`);
+    const lead = w.employees.find((e) => e.scope === `${ORG}/technologies` && e.role === "Division lead");
+    const engineer = w.employees.find((e) => e.scope === `${ORG}/technologies/court-booking` && e.role === "Software engineer");
+    if (!template || !lead || !engineer) return;
+    const at = new Date().toISOString();
+    const names = ["Dive Trip Ready", "Compressor Service Log", "Dive Seat Sheet", "Club Reading List", "Lost and Found", "Gear Locker"];
+    names.forEach((name, i) => {
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const path = `${ORG}/technologies/${slug}`;
+      w.nodes.push({ id: uuidFor(`node:${path}`), path, slug, name, level: "project", createdAt: at, stage: "live", ideaId: null, note: null });
+      w.nodes.push({ id: uuidFor(`node:${path}/web`), path: `${path}/web`, slug: "web", name, level: "app", createdAt: at, stage: null, ideaId: null, note: null });
+      const visits = [42, 7, 118, 3, 0, 19][i] ?? 0;
+      w.apps.push({
+        ...structuredClone(template),
+        id: uuidFor(`app:${path}/web`),
+        path: `${path}/web`,
+        name,
+        access: "private",
+        endUsers: 0,
+        running: i % 3 === 0 ? "always-on" : "asleep",
+        telemetry: template.telemetry ? { ...template.telemetry, visitsToday: visits } : null,
+      });
+      w.spend.push({ path: `${path}/web`, ai: [12.4, 1.65, 33.1, 0.4, 0, 8.25][i] ?? 0, hosting: 0.6 });
+      // A pair on every project, alike in name across projects: the first three pairs report to the lead, the rest to no one.
+      for (const [key, who, role] of [["engineer", "Theo", "Software engineer"], ["qa", "Nadia", "QA engineer"]] as const) {
+        const id = uuidFor(`employee:${path}:${key}`);
+        w.employees.push({ ...structuredClone(engineer), id, name: who, role, scope: path, reportsTo: i < 3 ? { id: lead.id, name: lead.name } : null, jobDescription: { ...engineer.jobDescription, scope: path, mandate: `Look after ${name}.` } });
+        const record = w.trackRecords.find((t) => t.employeeId === engineer.id);
+        if (record) w.trackRecords.push({ ...structuredClone(record), employeeId: id });
+      }
+    });
+  },
+});
 defineScenario({ name: "account", title: "Your account: passkeys and roles", route: "/account", featured: BASE_FEATURED });
 defineScenario({ name: "employee-released", title: "An employee who was let go", route: "/employees/{employee}", featured: { ...BASE_FEATURED, employee: uuidFor(`employee:${ORG}/operations/stock-counter:engineer`) } }, "employee-let-go");
 defineScenario({ name: "two-organisations", title: "A person in two organisations", route: "/", persona: "two-organisations", featured: BASE_FEATURED });
