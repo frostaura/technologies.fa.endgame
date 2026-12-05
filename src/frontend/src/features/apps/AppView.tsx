@@ -11,7 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LINK_ALONE } from "@/components/ui/layout";
 import { Input, StillNeeded, stillNeeded } from "@/components/ui/field";
-import { capitalise, formatCredits, formatDate, formatDuration, formatNumber, headlineNumber, plural, timeAgo } from "@/lib/format";
+import { capitalise, formatCredits, formatDate, formatDuration, formatNumber, headlineNumber, plural, possessive, timeAgo } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
 import { paths } from "@/lib/router";
@@ -703,8 +703,8 @@ function InvitationCode({ created, appName, onDone }: { created: AppShareCreated
     <div role="status" aria-label="Invitation code" className="flex flex-col gap-3 rounded-sm border border-success-text bg-success-tint px-4 py-3">
       <p className="text-ink">
         {created.emailed
-          ? `${created.email} is invited, and the code was e-mailed to them. If it does not arrive, give them this code; they register with it at ${appName}’s sign-up page within 14 days, before ${formatDate(created.expiresAt)}.`
-          : `${created.email} is invited. No e-mail was sent, so give them this code; they register with it at ${appName}’s sign-up page within 14 days, before ${formatDate(created.expiresAt)}.`}
+          ? `${created.email} is invited, and the code was e-mailed to them. If it does not arrive, give them this code; they register with it at ${possessive(appName)} sign-up page within 14 days, before ${formatDate(created.expiresAt)}.`
+          : `${created.email} is invited. No e-mail was sent, so give them this code; they register with it at ${possessive(appName)} sign-up page within 14 days, before ${formatDate(created.expiresAt)}.`}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <code className="min-w-0 break-all rounded-xs bg-surface px-3 py-2 font-mono text-base">{created.invitationCode}</code>

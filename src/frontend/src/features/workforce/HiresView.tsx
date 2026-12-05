@@ -6,7 +6,7 @@ import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
-import { ACTION_LINK } from "@/components/ui/layout";
+import { ACTION_LINK, LINK } from "@/components/ui/layout";
 import { Cell, Table, TableRow, type Column } from "@/components/ui/table";
 import { Field, Input, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { capitalise, formatCredits, formatDate, formatNumber } from "@/lib/format";
@@ -215,7 +215,7 @@ function Why({ id, text }: { id: string; text: string }) {
   if (!text) return null;
   return (
     <>
-      <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((x) => !x)} className="relative z-10 -my-1 flex min-h-8 items-center gap-1 self-start text-sm font-medium text-primary-link hover:underline touch:min-h-touch">
+      <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((x) => !x)} className={cn(LINK, "relative z-10 -my-1 flex min-h-8 items-center gap-1 self-start text-sm touch:min-h-touch")}>
         Why
         <ChevronDown aria-hidden className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
       </button>

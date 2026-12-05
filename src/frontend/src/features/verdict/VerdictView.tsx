@@ -502,7 +502,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
             aria-expanded={open}
             aria-controls="full-reasoning"
             onClick={() => setOpen((x) => !x)}
-            className="flex items-center self-start rounded-xs font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch"
+            className={cn(LINK, "flex items-center self-start rounded-xs touch:min-h-touch")}
           >
             {open ? "Hide the full reasoning" : "Read the full reasoning"}
           </button>

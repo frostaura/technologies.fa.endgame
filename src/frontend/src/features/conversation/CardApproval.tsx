@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/field";
 import { describeError } from "@/lib/queryState";
 import { TAP } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { LINK } from "@/components/ui/layout";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { useAppSelector } from "@/store";
 import { useAnswerApprovalMutation } from "@/store/api";
@@ -88,7 +89,7 @@ export function CardApproval({ runId, approval: asked, standalone = false }: { r
                 </p>
               )}
               {long && (
-                <button type="button" onClick={() => setWhole((w) => !w)} aria-expanded={whole} aria-controls={words.detail ? detailId : undefined} className={cn("rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+                <button type="button" onClick={() => setWhole((w) => !w)} aria-expanded={whole} aria-controls={words.detail ? detailId : undefined} className={cn(LINK, "rounded-xs text-sm", TAP)}>
                   {whole ? "Show less" : "Read all of it"}
                 </button>
               )}

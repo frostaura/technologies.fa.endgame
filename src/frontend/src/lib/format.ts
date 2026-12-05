@@ -85,9 +85,13 @@ export function tidyCreditAmounts(text: string): string {
   });
 }
 
-/** "Acme’s", and "Harbour Tutors’" for a name that already ends in s. */
+/**
+ * A name's possessive, ONE rule everywhere: the name, an apostrophe and an s — "Iris’s memory", "Harbour Tutors’s apps" —
+ * never "Iris’" on one page and "Iris’s" on the next (real-stack 32). Every console line that says whose something is
+ * builds it here.
+ */
 export function possessive(name: string): string {
-  return /s$/i.test(name.trim()) ? `${name}’` : `${name}’s`;
+  return `${name.trim()}’s`;
 }
 
 export function plural(n: number, one: string, many: string = `${one}s`): string {

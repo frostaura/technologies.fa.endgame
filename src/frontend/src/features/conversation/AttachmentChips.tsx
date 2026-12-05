@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FileText, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { LINK } from "@/components/ui/layout";
 import type { ConversationAttachment } from "@/store/types";
 import { formatBytes, middleName, openAttachment, useAttachmentUrl, type DraftFile } from "./attachments";
 import { Lightbox } from "./Lightbox";
@@ -50,14 +51,14 @@ export function DraftChips({ files, onRemove, imagesRefused = false, columns = 2
           {kept.length > shown.length && (
             // A quiet link, lighter than the files it stands for, never the look of the main action (conversation 38).
             <li className="flex items-center">
-              <button type="button" onClick={() => setAll(true)} aria-label={`Show ${kept.length - shown.length} more files`} className="flex min-h-touch items-center rounded-xs px-2 text-sm font-semibold text-primary-link hover:text-primary-hover">
+              <button type="button" onClick={() => setAll(true)} aria-label={`Show ${kept.length - shown.length} more files`} className={cn(LINK, "flex min-h-touch items-center rounded-xs px-2 text-sm")}>
                 +{kept.length - shown.length} more
               </button>
             </li>
           )}
           {all && kept.length > limit + 1 && (
             <li className="col-span-full">
-              <button type="button" onClick={() => setAll(false)} className="flex min-h-touch items-center rounded-xs px-2 text-sm font-semibold text-primary-link hover:text-primary-hover">
+              <button type="button" onClick={() => setAll(false)} className={cn(LINK, "flex min-h-touch items-center rounded-xs px-2 text-sm")}>
                 Fewer
               </button>
             </li>

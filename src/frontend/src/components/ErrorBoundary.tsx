@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { LINK } from "@/components/ui/layout";
 import { Button } from "./ui/button";
 import { Icon } from "./Icon";
 
@@ -64,7 +65,7 @@ export function CrashNotice({ name, error, variant, onRetry }: { name: string; e
           Try again
         </Button>
         {/* A plain anchor on purpose: a full load is the surest way back if the app itself is unwell. */}
-        <a href="/" className="inline-flex min-h-touch items-center rounded-xs px-3 text-sm font-semibold text-primary-link hover:text-primary-hover">
+        <a href="/" className={cn(LINK, "inline-flex min-h-touch items-center rounded-xs px-3 text-sm")}>
           Back to the org chart
         </a>
       </div>

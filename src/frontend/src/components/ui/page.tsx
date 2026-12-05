@@ -1,6 +1,7 @@
 import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { formatTime, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { LINK } from "./layout";
 
 /**
  * The page's own building blocks (ARCH-011). The shell (`AppShell`) draws the frame — the header, the
@@ -117,7 +118,7 @@ export function useShowAll<T>(items: readonly T[], limit = 5, noun = "") {
   const shown = all || extra <= 1 ? items : items.slice(0, limit);
   const control =
     extra > 1 ? (
-      <button type="button" aria-expanded={all} onClick={() => setAll((was) => !was)} className="min-h-touch self-start rounded-xs font-semibold text-primary-link hover:text-primary-hover">
+      <button type="button" aria-expanded={all} onClick={() => setAll((was) => !was)} className={cn(LINK, "min-h-touch self-start rounded-xs")}>
         {all ? "Show fewer" : `Show all ${items.length}${noun ? ` ${noun}` : ""}`}
       </button>
     ) : null;

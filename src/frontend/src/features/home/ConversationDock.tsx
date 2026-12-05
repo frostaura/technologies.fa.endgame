@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsLeft, ChevronsRight, Ma
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
+import { possessive } from "@/lib/format";
 import { markdownToPlain } from "@/lib/markdown";
 import { Skeleton } from "@/components/states";
 import { Popover } from "@/components/ui/popover";
@@ -13,6 +14,7 @@ import { navigate, paths, useLocation } from "@/lib/router";
 import { TAP } from "@/lib/touch";
 import { ARRIVAL, useFollowLatest } from "@/lib/useFollowLatest";
 import { cn } from "@/lib/utils";
+import { LINK } from "@/components/ui/layout";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { busyHere, type Busy } from "./busyModel";
 import { CollapsedRail, TypingDots } from "./CollapsedRail";
@@ -619,7 +621,7 @@ function PaneHeader({ tree, selection, name, inSheet, onEmployeePage, busy, onGo
     <h2 className={cn("min-w-0 truncate font-sans font-semibold leading-snug tracking-normal", inSheet ? "text-base short:text-sm" : "text-base low:text-sm")} title={quiet ? hint : `Talking to ${name}`}>
       Talking to{" "}
       {record ? (
-        <Link href={record} title={`See ${name}’s job, record and memory`} data-record="" className="rounded-xs text-ink underline decoration-border-strong underline-offset-2 hover:text-primary-hover hover:decoration-current">
+        <Link href={record} title={`See ${possessive(name)} job, record and memory`} data-record="" className="rounded-xs text-ink underline decoration-border-strong underline-offset-2 hover:text-primary-hover hover:decoration-current">
           {name}
         </Link>
       ) : (
@@ -1149,7 +1151,7 @@ function Steps({ steps, runId, toolCalls }: { steps: string[]; runId: string; to
             {summary}
           </span>
         )}
-        <Link href={paths.run(runId)} className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-xs py-0.5 text-xs font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch">
+        <Link href={paths.run(runId)} className={cn(LINK, "flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-xs py-0.5 text-xs touch:min-h-touch")}>
           {/* It opens in this tab: no new-tab arrow (conversation 25). */}
           See how it got there
         </Link>
@@ -1177,7 +1179,7 @@ function Notice({ text, budget, finished = false, onRetry }: { text: string; bud
       tone={finished ? "neutral" : "attention"}
       action={
         budget ? (
-          <Link href={paths.credits()} className={cn("rounded-xs font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+          <Link href={paths.credits()} className={cn(LINK, "rounded-xs", TAP)}>
             See credits
           </Link>
         ) : onRetry ? (
@@ -1251,7 +1253,7 @@ function StoppedMark({ onRetry }: { onRetry?: () => void }) {
       {onRetry && (
         <>
           <span aria-hidden>·</span>
-          <button type="button" onClick={onRetry} className={cn("rounded-xs font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+          <button type="button" onClick={onRetry} className={cn(LINK, "rounded-xs", TAP)}>
             Ask again
           </button>
         </>

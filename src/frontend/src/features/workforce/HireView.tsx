@@ -10,7 +10,7 @@ import { Stat } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LINK } from "@/components/ui/layout";
-import { formatCredits, formatDate, formatNumber } from "@/lib/format";
+import { formatCredits, formatDate, formatNumber, possessive } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
 import { paths } from "@/lib/router";
@@ -239,7 +239,7 @@ function Decided({ hire }: { hire: Hire }) {
       )}
       {hire.employeeId && (
         <Link href={paths.employee(hire.employeeId)} className={cn(LINK, "self-start")}>
-          See {hire.name}’s record
+          See {possessive(hire.name)} record
         </Link>
       )}
     </section>

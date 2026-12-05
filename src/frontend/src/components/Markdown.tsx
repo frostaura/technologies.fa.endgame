@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { parseMarkdown, type Align, type Inline } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
+import { LINK } from "@/components/ui/layout";
 import { Icon } from "./Icon";
 import type { IconName } from "./iconNames";
 import { Link } from "./Link";
@@ -162,7 +163,7 @@ function inline(nodes: Inline[]): ReactNode {
       case "link": {
         if (!n.href.startsWith("/")) {
           return (
-            <a key={i} href={n.href} target="_blank" rel="noreferrer noopener" className="rounded-xs font-semibold text-primary-link underline hover:text-primary-hover">
+            <a key={i} href={n.href} target="_blank" rel="noreferrer noopener" className={cn(LINK, "rounded-xs")}>
               {inline(n.children)}
             </a>
           );
@@ -170,7 +171,7 @@ function inline(nodes: Inline[]): ReactNode {
         const chip = chipFor(n.href);
         if (!chip) {
           return (
-            <Link key={i} href={n.href} className="rounded-xs font-semibold text-primary-link underline hover:text-primary-hover">
+            <Link key={i} href={n.href} className={cn(LINK, "rounded-xs")}>
               {inline(n.children)}
             </Link>
           );
