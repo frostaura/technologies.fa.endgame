@@ -112,6 +112,9 @@ public sealed class AuthorizationMatrixTests(PostgresServer postgres) : IAsyncLi
     private static readonly Dictionary<string, string> Exempt = new(StringComparer.Ordinal)
     {
         ["GET /api/me"] = "the caller's own account",
+        ["GET /api/me/passkeys"] = "the caller's own passkeys (MyPasskeysTests)",
+        ["PATCH /api/me/passkeys/{id}"] = "one of the caller's own passkeys; anyone else's is not found (MyPasskeysTests)",
+        ["DELETE /api/me/passkeys/{id}"] = "one of the caller's own passkeys, never the last; anyone else's is not found (MyPasskeysTests)",
         ["POST /api/ideas/estimate"] = "free arithmetic, deliberately open before an organisation exists",
         ["GET /api/tokens"] = "the caller's own tokens",
         ["POST /api/tokens"] = "the caller's own token; its role cap is tested in McpTests",

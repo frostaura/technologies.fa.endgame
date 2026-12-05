@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.Http.Json;
 using Endgame.Domain.Tree;
 using Endgame.Infrastructure.Persistence;
+using Endgame.Infrastructure.Persistence.Records;
 using Endgame.Infrastructure.Tenancy;
 using Endgame.Infrastructure.Tree;
 using Endgame.Tests.Fixtures;
@@ -88,11 +89,23 @@ public sealed class TreeDeletableTests(PostgresServer postgres, ITestOutputHelpe
         await ControlPlaneApp.Created(owner.PostAsJsonAsync("/api/ideas", new { text = "A tide-table board for the club", constraints = Array.Empty<string>(), scope = "frostaura/asked" }));
 
         var (organisation, nodes) = await NodesAsync();
+
+        // A build record cascades with its app: read through, it holds nothing on its own.
+        var built = await owner.AppAsync("frostaura/parts/shell", "built");
+        await using (var scope = app.Scope())
+        {
+            scope.ServiceProvider.GetRequiredService<TenantSession>().UseOrganisation(organisation);
+            var db = scope.ServiceProvider.GetRequiredService<EndgameDbContext>();
+            db.AppBuilds.Add(new AppBuildRecord { Id = Guid.NewGuid(), OrganisationId = organisation, AppId = built, Version = "v1", ServicesJson = "{}", BuiltAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        (_, nodes) = await NodesAsync();
         var (rule, trial) = await BothAsync(organisation, nodes);
         Assert.Equal(trial.Order(), rule.Order());
 
         // And the answers themselves, so parity cannot pass with both wrong.
-        Assert.Subset(rule, new HashSet<Guid> { empty, spare, unused, configured, tuned });
+        Assert.Subset(rule, new HashSet<Guid> { empty, spare, unused, configured, tuned, built });
         foreach (var held in new[] { bare, parts, shell, staffed, busy, used, asked })
         {
             Assert.DoesNotContain(held, rule);
@@ -101,7 +114,7 @@ public sealed class TreeDeletableTests(PostgresServer postgres, ITestOutputHelpe
     }
 
     [Fact]
-    public async Task Every_restricting_reference_to_a_division_project_or_app_is_read_and_none_cascades()
+    public async Task Every_restricting_reference_to_a_division_project_or_app_is_read_and_every_cascade_is_read_through()
     {
         await using var scope = app.Scope();
         var db = scope.ServiceProvider.GetRequiredService<EndgameDbContext>();
@@ -113,7 +126,10 @@ public sealed class TreeDeletableTests(PostgresServer postgres, ITestOutputHelpe
         }
 
         var rule = DeletionRule.Build(references);
-        Assert.True(rule.Exact, "A reference that cascades: the trial delete answers until DeletionRule reads through it.");
+        Assert.True(rule.Exact, "A cascade that leads into another cascade: the trial delete answers until DeletionRule reads through it.");
+        // An app's build records cascade with it: they are read through, never held against the app themselves.
+        Assert.Contains(references, r => r.Table == "app_builds" && r.Target == "apps" && r.OnDelete == 'c');
+        Assert.DoesNotContain("\"app_builds\" x WHERE", rule.QueryFor("apps"), StringComparison.Ordinal);
         Assert.DoesNotContain("cascade_entries", rule.QueryFor("apps"), StringComparison.Ordinal);
         Assert.Contains("\"runs\"", rule.QueryFor("apps"), StringComparison.Ordinal);
     }

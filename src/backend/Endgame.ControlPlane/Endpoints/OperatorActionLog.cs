@@ -24,7 +24,7 @@ internal sealed class OperatorActionLog : IEndpointFilter
     /// </summary>
     public static readonly IReadOnlySet<string> Reads = new HashSet<string>(StringComparer.Ordinal)
     {
-        "EstimateIdea", "EstimateRetry", "EstimateChange", "EstimateMessage", "EstimateAsk", "EstimateSuggestions",
+        "EstimateIdea", "EstimateRetry", "EstimateChange", "EstimateRebuild", "EstimateMessage", "EstimateAsk", "EstimateSuggestions",
     };
 
     /// <summary>What each change is called in the log. Anything not named here is described by its summary.</summary>
