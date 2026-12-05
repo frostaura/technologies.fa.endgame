@@ -374,33 +374,47 @@ async function main() {
       const code: CodeSetting = { cues: [], pushed: [] };
       let second = first;
       let landed = at;
-      for (let round = 0; ; round++) {
-        const two = await fresh();
-        second = await render(two, route, filling, code, true);
-        await two.close();
-        landed = targets(second.pdf);
-        const cues: number[] = [];
-        // A block moved to start a page stays moved only while the page before it still could not take six of its lines: the
-        // pictures drawn smaller and the blocks moved before it may have made the room since.
-        const pushed = code.pushed.filter((i) => {
-          const b = second.blocks[i];
-          const prev = second.blocks[i - 1];
-          if (!b || !prev) return false;
-          const before = landed[prev.id];
-          const line = (b.lines?.[1] ?? 0) - (b.lines?.[0] ?? 0) || 16;
-          return !before || box.bottom - (before.top + prev.height) < (b.lines?.[0] ?? 0) + MIN_CODE_LINES * line;
-        });
-        second.blocks.forEach((b, i) => {
-          const c = codeAsPrinted(b, landed[b.id]?.top ?? 0, landed[b.id]?.page ?? 0, box);
-          if (!c?.crosses) return;
-          if (c.linesBefore < MIN_CODE_LINES && !pushed.includes(i) && (landed[b.id]?.top ?? 0) > box.top + 12) pushed.push(i);
-          else cues.push(i);
-        });
-        if (process.env.PRINT_DEBUG) process.stdout.write(`${file} round ${round}: cues ${cues.join(",")} pushed ${pushed.join(",")}\n`);
-        const same = cues.length === code.cues.length && cues.every((c) => code.cues.includes(c)) && pushed.length === code.pushed.length && pushed.every((c) => code.pushed.includes(c));
-        if (same || round >= 8) break;
-        code.cues = cues;
-        code.pushed = pushed;
+      // Filled again on the layout the filling made, until it leaves no hole it has not planned for: a picture drawn smaller
+      // moves every page after it, and a picture that fitted on the first layout could be moved whole onto the next page on
+      // the second, leaving a page half empty mid-flow that the first filling never saw (BLD-09, once SEC-03's print copy
+      // was held still). Only pictures not yet drawn smaller are added, so a filled page is never undone; four rounds at most.
+      for (let filled = 0; ; filled++) {
+        for (let round = 0; ; round++) {
+          const two = await fresh();
+          second = await render(two, route, filling, code, true);
+          await two.close();
+          landed = targets(second.pdf);
+          const cues: number[] = [];
+          // A block moved to start a page stays moved only while the page before it still could not take six of its lines: the
+          // pictures drawn smaller and the blocks moved before it may have made the room since.
+          const pushed = code.pushed.filter((i) => {
+            const b = second.blocks[i];
+            const prev = second.blocks[i - 1];
+            if (!b || !prev) return false;
+            const before = landed[prev.id];
+            const line = (b.lines?.[1] ?? 0) - (b.lines?.[0] ?? 0) || 16;
+            return !before || box.bottom - (before.top + prev.height) < (b.lines?.[0] ?? 0) + MIN_CODE_LINES * line;
+          });
+          second.blocks.forEach((b, i) => {
+            const c = codeAsPrinted(b, landed[b.id]?.top ?? 0, landed[b.id]?.page ?? 0, box);
+            if (!c?.crosses) return;
+            if (c.linesBefore < MIN_CODE_LINES && !pushed.includes(i) && (landed[b.id]?.top ?? 0) > box.top + 12) pushed.push(i);
+            else cues.push(i);
+          });
+          if (process.env.PRINT_DEBUG) process.stdout.write(`${file} round ${round}: cues ${cues.join(",")} pushed ${pushed.join(",")}\n`);
+          const same = cues.length === code.cues.length && cues.every((c) => code.cues.includes(c)) && pushed.length === code.pushed.length && pushed.every((c) => code.pushed.includes(c));
+          if (same || round >= 8) break;
+          code.cues = cues;
+          code.pushed = pushed;
+        }
+        if (filled >= 3) break;
+        const again = fill(second.blocks.map((b) => ({ ...b, page: landed[b.id]?.page ?? 0, top: landed[b.id]?.top ?? 0 })), box);
+        const more = Object.entries(again.shrink).filter(([i]) => !(i in filling.shrink));
+        const runOnMore = again.runOn.filter((i) => !filling.runOn.includes(i));
+        if (process.env.PRINT_DEBUG) process.stdout.write(`${file} filling ${filled}: ${more.length} more pictures drawn smaller, ${runOnMore.length} more blocks run on\n`);
+        if (!more.length && !runOnMore.length) break;
+        for (const [i, scale] of more) filling.shrink[Number(i)] = scale;
+        filling.runOn.push(...runOnMore);
       }
       const pages = flowPages(second.pdf);
       const checked: CheckedBlock[] = second.blocks.map((b) => {
