@@ -92,6 +92,7 @@ public static class DependencyInjection
         services.AddScoped<HireService>();
         services.AddScoped<OntologyService>();
         services.AddScoped<AccountService>();
+        services.AddScoped<PasskeyService>();
         services.AddScoped<CallerCeiling>();
         services.AddScoped<OperatorOverview>();
         services.AddScoped<AccessTokenService>();

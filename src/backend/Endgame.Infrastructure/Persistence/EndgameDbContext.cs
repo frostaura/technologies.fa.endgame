@@ -122,6 +122,8 @@ public sealed class EndgameDbContext : IdentityUserContext<EndgameUser, Guid>, I
 
     public DbSet<PlatformCostRecord> PlatformCosts => Set<PlatformCostRecord>();
 
+    public DbSet<PasskeyUseRecord> PasskeyUses => Set<PasskeyUseRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

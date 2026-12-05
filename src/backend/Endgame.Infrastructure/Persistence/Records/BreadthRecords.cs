@@ -219,3 +219,16 @@ public sealed class PlatformCostRecord
 
     public DateTimeOffset At { get; set; }
 }
+
+/// <summary>
+/// When a member's passkey last signed them in (v17, console-desktop #27): Identity keeps the passkey's public half, name and
+/// creation time but not its last use. Written on each passkey sign-in; gone with the passkey.
+/// </summary>
+public sealed class PasskeyUseRecord
+{
+    public byte[] CredentialId { get; set; } = [];
+
+    public Guid UserId { get; set; }
+
+    public DateTimeOffset LastUsedAt { get; set; }
+}

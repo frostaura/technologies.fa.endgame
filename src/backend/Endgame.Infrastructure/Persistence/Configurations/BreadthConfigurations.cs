@@ -201,3 +201,17 @@ internal sealed class PlatformCostConfiguration : IEntityTypeConfiguration<Platf
         builder.HasIndex(c => new { c.Purpose, c.At });
     }
 }
+
+internal sealed class PasskeyUseConfiguration : IEntityTypeConfiguration<PasskeyUseRecord>
+{
+    public void Configure(EntityTypeBuilder<PasskeyUseRecord> builder)
+    {
+        builder.ToTable("user_passkey_uses");
+        builder.HasKey(u => u.CredentialId);
+        builder.Property(u => u.CredentialId).HasColumnName("credential_id");
+        builder.Property(u => u.UserId).HasColumnName("user_id");
+        builder.Property(u => u.LastUsedAt).HasColumnName("last_used_at");
+        builder.HasIndex(u => u.UserId);
+        builder.HasOne<Identity.EndgameUser>().WithMany().HasForeignKey(u => u.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

@@ -99,7 +99,7 @@ internal static class AuthEndpoints
         .WithSummary("Starts registering a passkey: for the first organisation's Owner, an invited person, or another passkey on the signed-in account.");
 
         auth.MapPost("/passkey/register/complete", async (CredentialRequest request, HttpContext http, SignInManager<EndgameUser> signIn, UserManager<EndgameUser> users,
-            AccountService accounts, AccessService access, IDataProtectionProvider protection, CancellationToken ct) =>
+            AccountService accounts, AccessService access, PasskeyService passkeys, IDataProtectionProvider protection, CancellationToken ct) =>
         {
             if (!http.Request.Cookies.TryGetValue(RegistrationCookie, out var sealedState))
             {
@@ -144,6 +144,7 @@ internal static class AuthEndpoints
                 await accounts.ClearInvitationAsync(user);
             }
 
+            await passkeys.RecordUseAsync(user, attestation.Passkey.CredentialId, ct);
             await signIn.SignInAsync(user, isPersistent: true);
             return Results.Ok(await MeAsync(user, users, access, ct));
         })
@@ -160,7 +161,7 @@ internal static class AuthEndpoints
         .WithName("PasskeyLoginOptions")
         .WithSummary("Starts signing in with a passkey.");
 
-        auth.MapPost("/passkey/login/complete", async (CredentialRequest request, SignInManager<EndgameUser> signIn, UserManager<EndgameUser> users, AccessService access, CancellationToken ct) =>
+        auth.MapPost("/passkey/login/complete", async (CredentialRequest request, SignInManager<EndgameUser> signIn, UserManager<EndgameUser> users, AccessService access, PasskeyService passkeys, CancellationToken ct) =>
         {
             var credential = Caller.CredentialJson(request.Credential);
             var assertion = await signIn.PerformPasskeyAssertionAsync(credential);
@@ -170,6 +171,7 @@ internal static class AuthEndpoints
             }
 
             await users.AddOrUpdatePasskeyAsync(assertion.User, assertion.Passkey);
+            await passkeys.RecordUseAsync(assertion.User, assertion.Passkey.CredentialId, ct);
             await signIn.SignInAsync(assertion.User, isPersistent: true);
             return Results.Ok(await MeAsync(assertion.User, users, access, ct));
         })
@@ -203,7 +205,32 @@ internal static class AuthEndpoints
         .WithName("GetMe")
         .WithSummary("Who is signed in, and every role they hold and where.")
         .Produces<MeView>();
+
+        // Your passkeys (console-desktop #27): listed, renamed and removed — never the last one.
+        var mine = api.MapGroup("/me/passkeys").RequireAuthorization().WithTags("Session");
+        mine.MapGet("", async (HttpContext http, UserManager<EndgameUser> users, PasskeyService passkeys, CancellationToken ct) =>
+            Results.Ok(await passkeys.ListAsync(await SignedInAsync(http, users), ct)))
+        .WithName("ListMyPasskeys")
+        .WithSummary("The signed-in person's passkeys, newest first: name, where it lives (synced, device, security-key, phone or unknown), when it was made and last signed them in.")
+        .Produces<IReadOnlyList<PasskeyView>>();
+
+        mine.MapPatch("/{id}", async (string id, PasskeyRenameRequest request, HttpContext http, UserManager<EndgameUser> users, PasskeyService passkeys, CancellationToken ct) =>
+            Results.Ok(await passkeys.RenameAsync(await SignedInAsync(http, users), id, request.Name, ct)))
+        .WithName("RenameMyPasskey")
+        .WithSummary("Names one of your passkeys (1 to 60 characters).")
+        .Produces<PasskeyView>();
+
+        mine.MapDelete("/{id}", async (string id, HttpContext http, UserManager<EndgameUser> users, PasskeyService passkeys, CancellationToken ct) =>
+        {
+            await passkeys.RemoveAsync(await SignedInAsync(http, users), id, ct);
+            return Results.NoContent();
+        })
+        .WithName("RemoveMyPasskey")
+        .WithSummary("Removes one of your passkeys. Your last one is refused (409 last_passkey): it is the only way you sign in.");
     }
+
+    private static async Task<EndgameUser> SignedInAsync(HttpContext http, UserManager<EndgameUser> users) =>
+        await users.GetUserAsync(http.User) ?? throw EndgameProblem.Unauthenticated();
 
     /// <summary>
     /// Development-only sign-in for unattended end-to-end tests and browser walks, which cannot approve
