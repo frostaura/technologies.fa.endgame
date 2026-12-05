@@ -85,6 +85,13 @@ export function useMasonry<T>(
         el.dataset.masonryItem = id;
         observed.current.set(id, el);
         observer.current?.observe(el);
+        // Its height is read as it is attached, before the frame is painted, not left to the observer's next callback
+        // (real-stack R8 #1): the 1 px rows are spanned by the heights in hand, so a height held from an estimate — an item
+        // the observer never reported, such as one first drawn inside a folded section — held a band of empty rows open.
+        if (el.getClientRects().length > 0) {
+          const h = Math.round(el.offsetHeight);
+          setHeights((was) => (was[id] === h ? was : { ...was, [id]: h }));
+        }
       } else observed.current.delete(id);
     },
     [],

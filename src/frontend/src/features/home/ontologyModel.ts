@@ -162,6 +162,27 @@ export function teamsOf(nodes: OntologyNode[], edges: OntologyEdge[]): Team[] {
     const m = manager.get(id);
     if (m && workers.has(m.id) && !reaches(m.id, id)) above.set(id, m.id);
   }
+  // ONE nesting rule (real-stack R8 #9): a person sits under the person above them — the one they report to, or, when they
+  // report to no one, the person who works at the nearest place above their own (a project's pair under the division's
+  // lead), said in words as "works under". Two pairs on two projects of one division were drawn one indented, one not,
+  // only because one pair's records named a manager.
+  const holderAt = new Map<string, string>();
+  for (const [id, w] of workers) if (w.node.type === "employee") for (const p of w.places) if (!holderAt.has(p.id)) holderAt.set(p.id, id);
+  for (const [id, w] of workers) {
+    if (above.has(id) || manager.has(id) || w.node.type === "person") continue;
+    const start = w.places[0]?.id;
+    const seen = new Set<string>();
+    for (let at = start ? parent.get(start) : undefined; at && !seen.has(at); at = parent.get(at)) {
+      seen.add(at);
+      if (byId.get(at)?.type === "organisation") break;
+      const holder = holderAt.get(at);
+      if (holder && holder !== id && !reaches(holder, id)) {
+        above.set(id, holder);
+        manager.set(id, { id: holder, how: "works under" });
+        break;
+      }
+    }
+  }
   const roots: Worker[] = [];
   for (const [id, w] of workers) {
     const boss = workers.get(above.get(id) ?? "");

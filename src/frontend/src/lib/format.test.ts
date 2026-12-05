@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCredits, formatNumber, headlineCredits, headlineNumber, percent, possessive, share, signedNumber, tidyCreditAmounts } from "./format";
+import { formatCredits, formatNumber, roundShown, headlineCredits, headlineNumber, percent, possessive, share, signedNumber, tidyCreditAmounts } from "./format";
 import { spentAgainst } from "./estimates";
 import { needLines } from "@/features/home/needsYouModel";
 
@@ -25,6 +25,15 @@ describe("formatNumber: one precision rule (ARCH-011)", () => {
 });
 
 describe("small amounts (D12)", () => {
+  it("rounds a half up as the control plane does, so a phone, a desktop and a sentence show one figure (real-stack R8 #5)", () => {
+    // 1.645 is 1.64499… in binary: read naively it rounded down, where the server's CreditText says 1.65.
+    expect(formatNumber(1.645)).toBe("1.65");
+    expect(formatNumber(1.65)).toBe("1.65");
+    expect(formatNumber(1.005)).toBe("1.01");
+    expect(roundShown(1.645)).toBe(1.65);
+    expect(roundShown(-2.675)).toBe(-2.68);
+  });
+
   it("never rounds a real cost to nothing", () => {
     expect(formatNumber(0.05)).toBe("0.05");
     expect(formatNumber(0.04)).toBe("0.04");

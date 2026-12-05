@@ -17,7 +17,7 @@ export const MINUS = "\u2212";
 export function formatNumber(n: number): string {
   const abs = Math.abs(n);
   if (abs > 0 && abs < 0.005) return n > 0 ? "<0.01" : "0";
-  const rounded = abs >= 10 || Number.isInteger(n) ? Math.round(abs) : Math.round(abs * 100) / 100;
+  const rounded = shownMagnitude(abs);
   if (rounded === 0) return "0";
   const text = rounded.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
   return n < 0 ? `${MINUS}${text}` : text;
@@ -28,9 +28,19 @@ export function formatNumber(n: number): string {
  * the sum of the parts as shown (`sumShown`), so "0.05 + 0.53" never sits beside "0.57" (real-stack review 6, #4).
  */
 export function roundShown(n: number): number {
-  const abs = Math.abs(n);
-  const r = abs >= 10 ? Math.round(abs) : Math.round(abs * 100) / 100;
+  const r = shownMagnitude(Math.abs(n));
   return n < 0 ? -r : r;
+}
+
+/**
+ * THE precision of a figure (real-stack R8 #5: 1.7 on a phone, 1.65 on a desktop, for one figure): whole from 10, else to
+ * the hundredth, a half always rounded up as the control plane's `CreditText` rounds it (away from zero) — read through
+ * twelve significant digits first, so binary noise never turns 1.645 into 1.64 here and 1.65 in a sentence the server wrote.
+ * Every figure of credits goes through it, by `formatNumber`, `roundShown` and `formatCredits`; nothing else rounds one.
+ */
+function shownMagnitude(abs: number): number {
+  if (abs >= 10) return Math.round(abs);
+  return Math.round(Number((abs * 100).toPrecision(12))) / 100;
 }
 
 /** The total of parts as they are shown: each rounded by the one rule, then added (and that total shown by the rule). */

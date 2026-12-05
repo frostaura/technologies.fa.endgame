@@ -20,7 +20,7 @@ import { useViewport } from "@/lib/useViewport";
 import { AppShell } from "../shell/AppShell";
 import { ContextPanel } from "./ContextPanel";
 import { ArchiveNode, CreateChild, DeleteNode, RenameNode } from "./NodeControls";
-import { LEVEL_NAME, childLevel, flatten, may, nodeAt, whoMay, type ManagedNode } from "./treeManage";
+import { LEVEL_NAME, childLevel, flatten, may, nodeAt, outlineRows, whoMay, type ManagedNode } from "./treeManage";
 import { appHolds } from "../apps/appModel";
 import { nodeStatus, StatusTag } from "@/components/ui/status";
 
@@ -83,11 +83,30 @@ export function ManageView() {
           Name your organisation, and its divisions, projects and apps are managed here.
         </Empty>
       )}
-      {(active.isLoading || (org && view.kind === "loading")) && (
-        <Loading label="Loading the organisation" className="flex flex-col gap-6 lg:flex-row">
-          <Skeleton className="h-80 rounded-md lg:w-aside 3xl:w-aside-wide" />
-          <Skeleton className="h-80 rounded-md lg:flex-1" />
-        </Loading>
+      {/* The organisation is known before its tree (real-stack R8 #2): the outline opens on its name, and only the rows under
+          it wait — never a page of shimmer. */}
+      {org && view.kind === "loading" ? (
+        <div data-state="summary-first" className="flex flex-col gap-6 md:flex-row md:items-start">
+          <nav aria-label="Every part of the organisation" className="flex flex-col rounded-md border bg-surface p-2 shadow-card md:w-72 md:shrink-0 lg:w-aside 3xl:w-aside-wide">
+            <span className="flex min-h-touch items-center gap-2.5 bg-primary-tint py-2.5 pl-2 pr-3 font-semibold">
+              <Icon name="organisation" className="size-4 shrink-0 text-ink-body" />
+              <span className="min-w-0 flex-1 break-words">{org.name}</span>
+            </span>
+            <Loading label={`Loading what is in ${org.name}`} className="flex flex-col gap-3 py-3 pl-8 pr-3">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-5 w-40 max-w-full" />
+              ))}
+            </Loading>
+          </nav>
+          <Skeleton className="h-80 rounded-md md:flex-1" />
+        </div>
+      ) : (
+        active.isLoading && (
+          <Loading label="Loading the organisation" className="flex flex-col gap-6 lg:flex-row">
+            <Skeleton className="h-80 rounded-md lg:w-aside 3xl:w-aside-wide" />
+            <Skeleton className="h-80 rounded-md lg:flex-1" />
+          </Loading>
+        )
       )}
       {org && view.kind === "failed" && <Failed title="The organisation could not be loaded" reason={view.reason} status={view.status} onRetry={() => void query.refetch()} />}
       {view.kind === "loaded" && selected && (
@@ -124,6 +143,7 @@ export function ManageView() {
 }
 
 function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected: string; onSelect: (scope: string) => void }) {
+  const rows = outlineRows(nodes);
   // It stays in view beside a long part, as a side panel does (console-desktop 6 #8, still there in round seven): a tree
   // taller than the screen under the header scrolls INSIDE its card rather than scrolling away with the page, so no part
   // of it is ever out of reach and the outline never leaves the screen.
@@ -131,34 +151,38 @@ function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected
     <div className="md:sticky md:top-chrome md:-mt-6 md:flex md:max-h-dock md:w-72 md:shrink-0 md:flex-col md:pb-6 md:pt-6 lg:w-aside 3xl:w-aside-wide">
       <nav aria-label="Every part of the organisation" className="flex flex-col overflow-hidden rounded-md border bg-surface p-2 shadow-card md:min-h-0 md:overflow-y-auto md:overscroll-contain">
       <ul className="flex flex-col">
-        {nodes.map((n, i) => (
+        {rows.map(({ node: n, app }, i) => {
+          const current = n.scope === selected || app?.scope === selected;
+          return (
           <li key={n.scope}>
             <button
               type="button"
-              aria-current={n.scope === selected ? "true" : undefined}
+              aria-current={current ? "true" : undefined}
               onClick={() => onSelect(n.scope)}
               className={cn(
                 "relative flex min-h-touch w-full items-start gap-2.5 py-2.5 pr-3 text-left transition-colors hover:bg-primary-tint",
                 INDENT[n.depth] ?? INDENT[3],
-                n.scope === selected && "bg-primary-tint font-semibold",
+                current && "bg-primary-tint font-semibold",
                 n.archived && "text-ink-muted",
               )}
             >
               {/* A level's guide runs on while the rows below still hang from it, and stops at the middle of its last (real-stack 35). */}
               {Array.from({ length: Math.min(n.depth, 3) }, (_, g) => (
-                <span key={g} aria-hidden data-guide="" className={cn("absolute top-0 w-px bg-border", (nodes[i + 1]?.depth ?? 0) > g ? "bottom-0" : "h-1/2", GUIDE[g + 1])} />
+                <span key={g} aria-hidden data-guide="" className={cn("absolute top-0 w-px bg-border", (rows[i + 1]?.node.depth ?? 0) > g ? "bottom-0" : "h-1/2", GUIDE[g + 1])} />
               ))}
               {/* The icon keeps to the name's first line when a long name wraps (console-desktop 12). */}
               <Icon name={ICON[n.level]} className={cn("mt-0.5 size-4 shrink-0", n.archived ? "text-ink-muted" : "text-ink-body")} />
               {/* Names are never cut: a long one wraps under itself. */}
               <span className="min-w-0 flex-1 break-words">{n.name}</span>
-              {/* An app usually shares its project's name: the row says which of the two it is (console-desktop 12, real-stack 52). */}
-              {n.level === "app" && !n.archived && <span className="shrink-0 pt-0.5 text-xs text-ink-muted">App</span>}
+              {/* An app that shares its project's name is folded into the project's row, which says it holds it (real-stack R8 #36);
+                  an app on a row of its own says which of the two it is (console-desktop 12, real-stack 52). */}
+              {!n.archived && (app || n.level === "app") && <span data-outline-kind="" className="shrink-0 pt-0.5 text-xs text-ink-muted">{app ? "Project and app" : "App"}</span>}
               {n.archived && <StatusTag tag={nodeStatus(true)} />}
               <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted sm:hidden" />
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
       </nav>
     </div>
@@ -189,7 +213,7 @@ function NodePanel({
   const app = useGetAppQuery(node.id, { skip: node.level !== "app" || !node.archived });
   const published = app.data ? app.data.version !== null || app.data.publishedAt !== null : false;
   const children = nodes.filter((n) => n.parent === node.scope);
-  const parentName = node.parent ? (nodeAt(nodes, node.parent)?.name ?? node.parent) : null;
+  const parent = node.parent ? nodeAt(nodes, node.parent) : null;
 
   // One message at a time in the panel (D37): renaming, archiving and deleting replace each other's note.
   return (
@@ -200,8 +224,10 @@ function NodePanel({
             {/* Its state sits beside what it is, in the same place at every level (console-small 27). */}
             <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span className="text-eyebrow font-semibold uppercase text-ink-muted">
+                {/* Where it sits, with what that place is: "App in the Compressor Service Log project", never "App in Compressor
+                    Service Log" over a title of the same words (real-stack R8 #36). */}
                 {LEVEL_NAME[node.level]}
-                {parentName ? ` in ${parentName}` : ""}
+                {parent ? (parent.level === "organisation" ? ` in ${parent.name}` : ` in the ${parent.name} ${parent.level}`) : ""}
               </span>
               <StatusTag tag={nodeStatus(node.archived)} />
             </span>

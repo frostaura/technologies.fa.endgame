@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ExternalLink, Plus } from "lucide-react";
+import { Archive, ChevronDown, ExternalLink, Plus } from "lucide-react";
 import { useViewport } from "@/lib/useViewport";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import type { Tree, TreeApp, TreeDivision, TreeProject, Worker } from "@/store/types";
 import type { Selection } from "@/store/uiSlice";
 import { isArchived } from "../tree/treeManage";
-import { balancedCount, placeInColumns, stack, useMasonry } from "./masonry";
+import { balancedCount, stack, useMasonry } from "./masonry";
 import { activityLine, appChips, appNote, contractorsLabel, progressLine, saysSame, sharedNames, splitWorkers, stageChip, type Chip, workerLabel } from "./treeModel";
 import { employeeStatus, nodeStatus, says, StatusTag } from "@/components/ui/status";
 
@@ -33,6 +33,8 @@ const SharedNames = createContext<ReadonlySet<string>>(new Set());
  * chart takes as many columns as its width holds, up to four.
  */
 const COLUMN = { min: 384, tablet: 320, gap: 24, max: 4 } as const;
+/** A division row's mark: its letter, or the archive's glyph on the row that folds the archived ones away (small 2). */
+const DIVISION_TILE = "flex size-10 shrink-0 items-center justify-center rounded-xs max-sm:size-8";
 /** How many of a division's projects the chart shows before "Show all". */
 const PROJECTS_SHOWN = 6;
 
@@ -78,11 +80,12 @@ function projectEstimate(p: TreeProject): number {
   return 120 + p.apps.length * 150 + (p.progress ? 70 : 0) + (p.workers.length > 0 ? 54 : 0);
 }
 
-/** How tall a division will draw, before it is measured: its header, and its projects in `inner` columns side by side. */
+/** How tall a division will draw, before it is measured: its header, and its projects in rows of `inner` side by side. */
 function estimate(division: TreeDivision, inner = 1): number {
   const shown = division.projects.slice(0, PROJECTS_SHOWN);
-  const cols = placeInColumns(shown, inner, projectEstimate, 14);
-  const projects = Math.max(0, ...cols.map((c) => c.reduce((n, p) => n + projectEstimate(p) + 14, 0)));
+  const across = Math.max(1, inner);
+  let projects = 0;
+  for (let i = 0; i < shown.length; i += across) projects += Math.max(...shown.slice(i, i + across).map(projectEstimate)) + 14;
   return 88 + (division.workers.length > 0 ? 54 : 0) + projects;
 }
 
@@ -112,7 +115,15 @@ export function OrgChart({ tree, selection, onSelect }: Props) {
         {live.length === 1 && live[0] ? <Lone division={live[0]} draw={draw} /> : <Masonry divisions={live} draw={draw} />}
       </section>
       {archived.length > 0 && (
-        <Disclosure title={`Archived (${archived.length})`} summary={archived.map((d) => d.name).join(", ")}>
+        <Disclosure
+          title={`Archived (${archived.length})`}
+          summary={archived.map((d) => d.name).join(", ")}
+          tile={
+            <span className={cn(DIVISION_TILE, "bg-quiet text-ink-muted")}>
+              <Archive className="size-5 max-sm:size-4" />
+            </span>
+          }
+        >
           <section aria-label="Archived divisions">
             <Masonry divisions={archived} draw={(d, i, inner) => draw(d, live.length + i, inner)} />
           </section>
@@ -254,7 +265,7 @@ function DivisionColumn({
           className="flex min-h-touch min-w-0 flex-1 items-center gap-3.5 rounded-xs text-left max-sm:gap-3 after:absolute after:inset-0 after:rounded-md disabled:cursor-default"
         >
           {/* The division's letter, in ink: one look for every division (ARCH-011's single accent). */}
-          <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-xs font-display text-lg font-bold max-sm:size-8 max-sm:text-base", archived ? "bg-quiet text-ink-muted" : "bg-ink text-surface")}>
+          <span aria-hidden className={cn(DIVISION_TILE, "font-display text-lg font-bold max-sm:text-base", archived ? "bg-quiet text-ink-muted" : "bg-ink text-surface")}>
             {division.name.trim()[0]?.toUpperCase()}
           </span>
           <span className="flex min-w-0 flex-col">
@@ -300,16 +311,13 @@ function DivisionColumn({
             {projects.length === 0 ? (
               <p data-state="empty" className="px-1 py-2 text-ink-muted">No projects in {division.name} yet.</p>
             ) : (
-              // Side by side in columns, each project under the shortest so far and as tall as its own content: never stretched
-              // to its neighbour's height with a dead band at its foot (real-stack 20), never a hole under a short one.
+              // Side by side in rows, in reading order: each row's cards start on one line (real-stack R8 #6: a masonry's columns
+              // left their tops 20–60 px apart and read "Lost and Found, Dive Trip Ready, Dive Seat Sheet" out of order), and each is
+              // as tall as its own content, never stretched to its neighbour's height with a dead band at its foot (real-stack 20).
               // Every division's cards are one width, whatever how many it holds: a lone project is never stretched across the row.
               <div data-project-columns={across} className="grid items-start gap-3.5" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
-                {placeInColumns(shown, across, projectEstimate, 14).map((column, c) => (
-                  <div key={c} className="flex min-w-0 flex-col gap-3.5">
-                    {column.map((project) => (
-                      <ProjectCard key={project.id} project={project} scope={`${scope}/${project.slug}`} trail={[...trail, project.name]} selection={selection} onSelect={onSelect} manage={manage} />
-                    ))}
-                  </div>
+                {shown.map((project) => (
+                  <ProjectCard key={project.id} project={project} scope={`${scope}/${project.slug}`} trail={[...trail, project.name]} selection={selection} onSelect={onSelect} manage={manage} />
                 ))}
               </div>
             )}

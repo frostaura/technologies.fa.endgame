@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
  * The home page and Manage at desktop and tablet sizes, in the built demo: what the visual reviews
@@ -33,8 +33,11 @@ async function graphHolds(page: Page, tab: string) {
       const b = el.getBoundingClientRect();
       if (b.width === 0 || el.closest(".sr-only")) continue;
       const text = (el.textContent ?? "").slice(0, 30);
-      if (b.right > edge.right + 1 || b.left < edge.left - 1) out.push(`${el.tagName}: ${text}`);
-      if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible") cut.push(text);
+      // The data-flow matrix narrower than its least width scrolls sideways inside its card (real-stack R8 #11): what lies past
+      // the card's edge in that scroller is reached by scrolling, not cut, and the scroller itself is no cut word.
+      const scrolled = el.closest("[data-scrolls]");
+      if (!scrolled && (b.right > edge.right + 1 || b.left < edge.left - 1)) out.push(`${el.tagName}: ${text}`);
+      if (!el.hasAttribute("data-scrolls") && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible") cut.push(text);
       const own = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? "").trim());
       if (own && parseFloat(getComputedStyle(el).fontSize) < 14) small.push(`${text} (${getComputedStyle(el).fontSize})`);
     }
@@ -47,6 +50,21 @@ async function graphHolds(page: Page, tab: string) {
   expect(r.cut, `${tab}: cut short`).toEqual([]);
   expect(r.small, `${tab}: text under 14 px`).toEqual([]);
   expect(r.key, `${tab}: the key does not match the marks drawn`).toEqual(r.body);
+}
+
+/** A division's project grid: every row's cards start on one line, and none is stretched past its own content. */
+async function rowsOf(grid: Locator) {
+  return grid.evaluate((g) => {
+    const across = Number((g as HTMLElement).dataset.projectColumns ?? 1);
+    const cards = [...g.children] as HTMLElement[];
+    const ragged: string[] = [];
+    for (let i = 0; i < cards.length; i += across) {
+      const tops = cards.slice(i, i + across).map((c) => Math.round(c.getBoundingClientRect().top));
+      if (new Set(tops).size > 1) ragged.push(`row ${i / across + 1}: ${tops.join(", ")}`);
+    }
+    const stretched = cards.filter((a) => a.getBoundingClientRect().bottom - (a.lastElementChild?.getBoundingClientRect().bottom ?? 0) > 40).length;
+    return { ragged, stretched };
+  });
 }
 
 async function noSideways(page: Page) {
@@ -312,11 +330,41 @@ test.describe("home on a phone", () => {
     }
   });
 
-  test("the banner's figures are three then two, none left alone on a row (console-small 5)", async ({ page }) => {
+  test("the banner's figures are three and three, none left alone on a row and no hole under Apps (console-small 5, final review small 1)", async ({ page }) => {
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      await open(page, "default", "/");
+      const tops = await page.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => Math.round(e.getBoundingClientRect().top)));
+      const rows = [...new Set(tops)].map((t) => tops.filter((x) => x === t).length);
+      expect(rows, `at ${width}`).toEqual([3, 3]);
+      await expect(page.locator("[data-org-figures]")).toContainText("Working");
+    }
+  });
+
+  test("on a phone the data flow is one list whose marks stand in one column (small 5)", async ({ page }) => {
     await open(page, "default", "/");
-    const tops = await page.locator("[data-org-figures] [data-stat-value]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    const rows = [...new Set(tops)].map((t) => tops.filter((x) => x === t).length);
-    expect(rows).toEqual([3, 2]);
+    await page.getByRole("tab", { name: /^(How data flows|Data flow)$/ }).first().click();
+    await expect(page.locator("[data-flow-line]").first()).toBeVisible();
+    const lefts = await page.locator("[data-flow-line] > :last-child [data-mark]").evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
+    expect(lefts.length, "the marks land at more than one place").toBe(1);
+  });
+
+  test("the Archived row lines up with the division rows: the same tile slot and the same trailing chevron column (small 2)", async ({ page }) => {
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      await open(page, "default", "/");
+      const r = await page.evaluate(() => {
+        const head = document.querySelector<HTMLElement>("[data-division-header]");
+        const name = head?.querySelector<HTMLElement>("[data-division-name]");
+        const chevron = head?.querySelector<HTMLElement>("button[aria-expanded] svg");
+        const row = document.querySelector<HTMLElement>("[data-fold-tile]");
+        const title = row?.querySelector<HTMLElement>(".font-display");
+        const mark = [...(row?.querySelectorAll<SVGElement>("svg[data-fold-chevron]") ?? [])].find((c) => c.getBoundingClientRect().width > 0);
+        return { name: name?.getBoundingClientRect().left ?? 0, title: title?.getBoundingClientRect().left ?? 0, chevron: chevron?.getBoundingClientRect().right ?? 0, mark: mark?.getBoundingClientRect().right ?? 0 };
+      });
+      expect(Math.abs(r.title - r.name), `the Archived title starts off the division names at ${width}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(r.mark - r.chevron), `the Archived chevron is off the division chevrons at ${width}`).toBeLessThanOrEqual(2);
+    }
   });
 
   test("choosing a graph view brings it into view (console-small 16)", async ({ page }) => {
@@ -430,18 +478,11 @@ for (const [width, height] of [[1280, 800], [1512, 900], [1920, 1080], [2560, 13
       });
     // The reviewers measured 700–780 px under the short columns; balanced, the columns end within a project card of each other.
     await expect.poll(async () => { const e = await ends(); return Math.max(...e) - Math.min(...e); }, { message: "a column ends far above the others" }).toBeLessThan(320);
-    // Side by side, a division's projects start level and each card ends with its own content (no dead band at its foot).
+    // Side by side, a division's projects sit in rows that start level, in reading order (real-stack R8 #6), and each card
+    // ends with its own content (no dead band at its foot).
     for (const grid of await chart.locator("[data-project-columns]").all()) {
-      const r = await grid.evaluate((g) => {
-        const columns = [...g.children].filter((c) => c.firstElementChild);
-        const tops = columns.map((c) => Math.round(c.firstElementChild?.getBoundingClientRect().top ?? 0));
-        const stretched = [...g.querySelectorAll("article")].filter((a) => {
-          const last = a.lastElementChild?.getBoundingClientRect().bottom ?? 0;
-          return a.getBoundingClientRect().bottom - last > 40;
-        }).length;
-        return { tops, stretched };
-      });
-      expect(new Set(r.tops).size, "first project cards start at different heights").toBeLessThanOrEqual(1);
+      const r = await rowsOf(grid);
+      expect(r.ragged, "a row's project cards start at different heights").toEqual([]);
       expect(r.stretched, "a project card is stretched past its content").toBe(0);
     }
     // One card width on one grid: a lone project keeps its column, never twice its siblings' width (desktop 8).
@@ -577,3 +618,53 @@ for (const [width, height] of [
     });
   }
 }
+
+// Real-stack R8 #1 and #6, held on the real stack's shape (one division of six one-app projects) as well as the default world:
+// the page ends where its content does, the chevron of "Archived" sits by its words, and the project cards are rows.
+for (const [width, height] of [[1920, 1080], [2560, 1300]] as const) {
+  test(`at ${width} home ends where its content ends, its project rows start level, and Archived's chevron sits by its words (real-stack 1, 6; desktop 12)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const scenario of ["default", "one-division"]) {
+      await open(page, scenario, "/");
+      const r = await page.evaluate(() => {
+        const main = document.querySelector("main") as HTMLElement;
+        const last = [...main.children].filter((c) => c.getBoundingClientRect().height > 0).pop() as HTMLElement;
+        const chart = document.querySelector("section[aria-label='Organisation chart']") as HTMLElement;
+        const deepest = Math.max(...[...chart.querySelectorAll<HTMLElement>("article, [data-division-header]")].map((e) => e.getBoundingClientRect().bottom));
+        return { gap: Math.round(main.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom), chartGap: Math.round(chart.getBoundingClientRect().bottom - deepest), scroll: document.documentElement.scrollHeight, bottom: Math.round(main.getBoundingClientRect().bottom + scrollY) };
+      });
+      expect(r.chartGap, `${scenario}: an empty band under the chart's last card`).toBeLessThanOrEqual(60);
+      expect(r.gap, `${scenario}: an empty band under the page's content`).toBeLessThanOrEqual(80);
+      expect(r.scroll - r.bottom, `${scenario}: the page scrolls past its content`).toBeLessThanOrEqual(2);
+      for (const grid of await page.locator("[data-project-columns]").all()) expect((await rowsOf(grid)).ragged, `${scenario}: a ragged row`).toEqual([]);
+      if (scenario === "default") {
+        const gap = await page.evaluate(() => {
+          const row = document.querySelector<HTMLElement>("[data-fold-tile]");
+          const title = row?.querySelector<HTMLElement>(".font-display")?.getBoundingClientRect();
+          const mark = [...(row?.querySelectorAll<SVGElement>("svg[data-fold-chevron]") ?? [])].find((c) => c.getBoundingClientRect().width > 0)?.getBoundingClientRect();
+          return (mark?.left ?? 9999) - (title?.right ?? 0);
+        });
+        expect(gap, "Archived's chevron is far from its label").toBeLessThanOrEqual(16);
+      }
+    }
+  });
+}
+
+test("at 1280 the real stack's data flow is ONE matrix of apps by services, scrolling inside its card, never a card per app (real-stack 11)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "one-division", "/");
+  await page.getByRole("tab", { name: "How data flows" }).click();
+  await expect(page.getByRole("table", { name: "How data flows" })).toBeVisible();
+  await expect(page.locator("#chart-panel [data-row]")).toHaveCount(await page.locator("table[aria-label='How data flows'] tbody tr").count());
+  await noSideways(page);
+  await graphHolds(page, "How data flows");
+});
+
+test("Manage draws a project and its one same-named app as one row, the app's place named with what it is (real-stack 36)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "one-division", "/tree?scope=northwind%2Ftechnologies%2Fcompressor-service-log%2Fweb");
+  const outline = page.getByRole("navigation", { name: "Every part of the organisation" });
+  await expect(outline.getByRole("button", { name: /^Compressor Service Log/ })).toHaveCount(1);
+  await expect(outline.getByRole("button", { name: /^Compressor Service Log/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("region", { name: "App: Compressor Service Log" })).toContainText("App in the Compressor Service Log project");
+});
