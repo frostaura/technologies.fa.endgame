@@ -220,6 +220,27 @@ internal static class WorkEndpoints
         .WithName("ChangeApp")
         .WithSummary("Asks the factory to change a built app: screened against the red lines, planned, built and checked part by part, what worked before checked again, reviewed, and the new version published. 409 app_not_built or app_busy.")
         .Produces<PublicRunView>(201);
+        apps.MapPost("/{id:guid}/rebuild/estimate", async (Guid id, ClaimsPrincipal principal, AccessService access, ScopeResolver scopes, AppUpdateService updates, ChangeService changes, CancellationToken ct) =>
+        {
+            var scope = await scopes.FindNodeAsync(NodeLevel.App, id, ct) ?? throw EndgameProblem.NotFound("The app");
+            await access.RequireAsync(principal.Id(), scope, MemberRole.Builder, ct);
+            var update = await updates.ForAsync(scope, ct) ?? throw AppUpdateService.NoUpdate();
+            var estimate = await changes.EstimateAsync(scope, AppUpdateService.RebuildRequest(update), ct);
+            return Results.Ok(new ChangeEstimateView(estimate.Credits, estimate.Basis));
+        })
+        .WithName("EstimateRebuild").WithSummary("What rebuilding an app on the newest versions of the shared services it uses is expected to cost, before anything starts. Free. 409 no_update when nothing it uses has moved on.").Produces<ChangeEstimateView>();
+        apps.MapPost("/{id:guid}/rebuild", async (Guid id, ClaimsPrincipal principal, AccessService access, ScopeResolver scopes, AppUpdateService updates, ChangeService changes, ReadModels reads, CancellationToken ct) =>
+        {
+            var scope = await scopes.FindNodeAsync(NodeLevel.App, id, ct) ?? throw EndgameProblem.NotFound("The app");
+            await access.RequireAsync(principal.Id(), scope, MemberRole.Builder, ct);
+            var update = await updates.ForAsync(scope, ct) ?? throw AppUpdateService.NoUpdate();
+            var names = AppUpdateService.Join(update.Services.Select(s => AppUpdateService.NameOf(s.Service)).ToList());
+            var run = await changes.CreateAsync(scope, AppUpdateService.RebuildRequest(update), principal.Id(), "console", names, ct);
+            return Results.Created($"/api/runs/{run.Id}", await reads.RunAsync(scope.OrganisationId, run.Id, ct));
+        })
+        .WithName("RebuildApp")
+        .WithSummary("Rebuilds an app on the newest versions of the shared services it uses, only when its owner asks: the factory's normal change pipeline builds it again, checks everything it did still works, and publishes it. Never automatic. 409 no_update, app_not_built or app_busy.")
+        .Produces<PublicRunView>(201);
         apps.MapPost("/{id:guid}/settings", async (Guid id, AppSettingsRequest request, ClaimsPrincipal principal, UserManager<EndgameUser> users, AccessService access,
             ScopeResolver scopes, CascadeService cascade, ReadModels reads, EdgeNotifier edge, CancellationToken ct) =>
         {

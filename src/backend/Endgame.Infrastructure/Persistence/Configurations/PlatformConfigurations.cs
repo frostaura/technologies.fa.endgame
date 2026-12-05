@@ -340,3 +340,24 @@ internal sealed class AppHandoffConfiguration : IEntityTypeConfiguration<AppHand
         builder.HasIndex(h => h.CodeHash).IsUnique();
     }
 }
+
+internal sealed class AppBuildConfiguration : IEntityTypeConfiguration<AppBuildRecord>
+{
+    public void Configure(EntityTypeBuilder<AppBuildRecord> builder)
+    {
+        builder.ToTable("app_builds");
+        builder.HasKey(b => b.Id);
+        builder.Property(b => b.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(b => b.OrganisationId).HasColumnName("organisation_id");
+        builder.Property(b => b.AppId).HasColumnName("app_id");
+        // What a version was built with goes with the app: deleting the app deletes it.
+        builder.HasOne<App>().WithMany()
+            .HasForeignKey(b => new { b.OrganisationId, b.AppId })
+            .HasPrincipalKey(a => new { a.OrganisationId, a.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Property(b => b.Version).HasColumnName("version").HasMaxLength(App.MaxVersionLength);
+        builder.Property(b => b.ServicesJson).HasColumnName("services").HasColumnType("jsonb");
+        builder.Property(b => b.BuiltAt).HasColumnName("built_at");
+        builder.HasIndex(b => new { b.OrganisationId, b.AppId, b.Version }).IsUnique();
+    }
+}

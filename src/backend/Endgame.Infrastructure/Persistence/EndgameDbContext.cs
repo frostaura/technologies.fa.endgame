@@ -92,6 +92,8 @@ public sealed class EndgameDbContext : IdentityUserContext<EndgameUser, Guid>, I
 
     public DbSet<AppWebhookRecord> AppWebhooks => Set<AppWebhookRecord>();
 
+    public DbSet<AppBuildRecord> AppBuilds => Set<AppBuildRecord>();
+
     public DbSet<EmailMessageRecord> EmailMessages => Set<EmailMessageRecord>();
 
     public DbSet<TelemetryEventRecord> TelemetryEvents => Set<TelemetryEventRecord>();

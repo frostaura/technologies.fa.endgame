@@ -375,6 +375,43 @@ namespace Endgame.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Endgame.Infrastructure.Persistence.Records.AppBuildRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<DateTimeOffset>("BuiltAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("built_at");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organisation_id");
+
+                    b.Property<string>("ServicesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("services");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganisationId", "AppId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("app_builds", (string)null);
+                });
+
             modelBuilder.Entity("Endgame.Infrastructure.Persistence.Records.AppEndUserPasskeyRecord", b =>
                 {
                     b.Property<Guid>("OrganisationId")
@@ -3217,6 +3254,16 @@ namespace Endgame.Infrastructure.Persistence.Migrations
                     b.HasOne("Endgame.Infrastructure.Identity.EndgameUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Endgame.Infrastructure.Persistence.Records.AppBuildRecord", b =>
+                {
+                    b.HasOne("Endgame.Domain.Tree.App", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "AppId")
+                        .HasPrincipalKey("OrganisationId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
