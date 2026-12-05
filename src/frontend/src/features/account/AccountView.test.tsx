@@ -79,7 +79,7 @@ describe("Your account", () => {
     });
     renderWithStore(<AccountView />);
     const list = await screen.findByRole("list", { name: "Your passkeys" });
-    const laptop = within(list).getAllByRole("listitem")[1]!;
+    const [, laptop] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
     fireEvent.click(within(laptop).getByRole("button", { name: "Rename" }));
     const save = within(laptop).getByRole("button", { name: "Save the name" }) as HTMLButtonElement;
     // Nothing to save until it has a name: the confirm is off and says why.
@@ -89,7 +89,7 @@ describe("Your account", () => {
     fireEvent.click(within(laptop).getByRole("button", { name: "Save the name" }));
     await waitFor(() => expect(api.calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Home laptop" }));
 
-    const phone = within(list).getAllByRole("listitem")[0]!;
+    const [phone] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
     fireEvent.click(within(phone).getByRole("button", { name: "Remove" }));
     expect(within(phone).getByText("Remove Work phone?")).toBeTruthy();
     fireEvent.click(within(phone).getByRole("button", { name: "Yes, remove it" }));
