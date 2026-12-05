@@ -16,6 +16,8 @@ export interface HostedVisitor {
   email: string | null;
   /** End users of a shared app only: false once the app is no longer shared with them (ACC-12). Default true. */
   stillShared?: boolean;
+  /** An end user who registered just now (KIT-03, ACC-04): the app holds nothing of theirs yet. */
+  justRegistered?: boolean;
 }
 
 export interface HostedApp {

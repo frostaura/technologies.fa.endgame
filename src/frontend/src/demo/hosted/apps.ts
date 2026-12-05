@@ -114,6 +114,8 @@ export const BOOKED: ReadonlySet<string> = new Set([
 /** The signed-in member's own booking this evening, and the playing minutes left on their account. */
 export const OWN_BOOKING = { court: 3, start: "18:20" } as const;
 export const OWN_MINUTES = 280;
+/** A member who has just registered has bought no playing minutes yet: the club adds them with a package (ACC-04). */
+export const NEW_MEMBER_MINUTES = 0;
 
 export const slotKey = (court: number, start: string) => `${court} ${start}`;
 

@@ -521,7 +521,7 @@ describe("HostedAppView", () => {
 
     (doc.getElementById("code") as HTMLInputElement).value = "good-code";
     fireEvent.submit(must(doc.getElementById("sign-up")));
-    await waitFor(() => expect(ctx.onVisitorChange).toHaveBeenCalledWith({ kind: "end-user", displayName: "lee", email: "lee@readers.example" }));
+    await waitFor(() => expect(ctx.onVisitorChange).toHaveBeenCalledWith({ kind: "end-user", displayName: "lee", email: "lee@readers.example", justRegistered: true }));
     expect(ctx.passkey).toHaveBeenCalledWith({ action: "register", site: "endgame.example", account: "lee@readers.example" });
   });
 
@@ -680,6 +680,15 @@ describe("each hosted app's own page", () => {
     expect(screen.getByTestId("own-bookings").textContent).toContain("240 playing minutes left");
     fireEvent.click(must(screen.getAllByRole("button", { name: "Cancel" })[0]));
     expect(screen.getAllByTestId("own-booking")).toHaveLength(1);
+  });
+
+  it("Court booking, for someone who has just registered, shows no booking and the starting balance (ACC-04)", () => {
+    const fresh = { kind: "end-user" as const, displayName: "Weekend cover", email: "weekend.cover@northwind.example", justRegistered: true };
+    render(<HostedAppView ctx={context({ app: { id: "app-court-new", name: "Court booking", access: "shared", addresses: at("Court booking", "northwind/technologies/court-booking/web").addresses }, visitor: fresh })} />);
+    expect(screen.queryByTestId("own-booking")).toBeNull();
+    expect(screen.getByTestId("own-bookings").textContent).toContain("No playing minutes on your account yet");
+    expect(screen.queryByText(/280 playing minutes/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Book court/ })).toBeNull();
   });
 
   it("Court booking, public and signed out, shows the free slots and no booking", () => {
