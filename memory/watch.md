@@ -40,11 +40,11 @@ record, estimate accuracy, hosting cost) were fixed and seen fixed on the real s
 - The change cost 22 credits against 19 estimated, and 15 credits of repair went unbilled: the
   platform absorbs repair, so the margin question above matters.
 
-**Academy — owed**
-- ASK-01, SEC-03 and PPL-03 now hold their busy word while ringed and the spec checks it; the
-  rest of the Academy's leftovers (F8 low rings, three demo-world gaps, ACC-04's booking) are in
-  `docs/backlog.md`.
-- Two pictures keep a caption close to its target (HOST-06 variation 1, PPL-08 step 4).
+**Owed after v17 (2026-12-05)**
+- Dead space on the real stack's pages ("real #1") has a fix that was only seen in the demo.
+- Auto-restart (30 s, 3 an hour) is tested, never seen on a real crash; Dock keeps no restart count.
+- BLD-01 phone step 2 failed once under parallel load and passed alone; VERD-01 step 2's fix is
+  inferred from BLD-08's, never reproduced.
 
 **Product gaps recorded as flows, by decision or still open**
 - Nothing can be moved in the tree (TREE-10, deliberate). The spec's design stage does not
