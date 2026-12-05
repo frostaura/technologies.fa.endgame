@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { TAP } from "@/lib/touch";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { ACTION_LINK, LINK } from "@/components/ui/layout";
 import { PageHeader, SideCard, Welcome } from "@/components/ui/page";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
-import { enoughToSay, estimateFigure } from "@/lib/estimates";
+import { enoughToSay, estimateFigure, estimateHeadline } from "@/lib/estimates";
 import { formatCredits, formatNumber, isValidSlug, plural, slugify } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -18,6 +18,8 @@ import { ROLE_NAME, effectiveRole, roleRank } from "@/lib/roles";
 import { navigate, paths, useLocation } from "@/lib/router";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/useViewport";
+import { breakpoints } from "@/lib/tokens";
 import { platformHost, useCreateIdeaMutation, useCreateOrganisationMutation, useEstimateIdeaMutation, useGetAutonomyQuery, useGetCreditsQuery, useGetMeQuery, useGetSuggestionsQuery } from "@/store/api";
 import type { Autonomy, IdeaEstimate, MemberRole, Tree } from "@/store/types";
 import { isArchived } from "../tree/treeManage";
@@ -48,6 +50,9 @@ export function StartView() {
   const tree = useActiveTree();
   // The organisation field is for the very first one only: once one exists, organisations are provisioned by FrostAura.
   const firstRun = me.data ? me.data.organisation === null && !active.entered && tree.data?.firstRun !== false : false;
+  const phone = useViewport() === "phone";
+  // From 1280 the form is two columns, and what happens next stands under the estimate in the right one (desktop #28).
+  const beside = useMinWidth(breakpoints.xl);
   const roleOf = (scope: string): MemberRole | null => effectiveRole(tree.data, me.data, scope);
   // Where it may go: the whole organisation and each active division, wherever the person may start work.
   const places = org
@@ -131,6 +136,13 @@ export function StartView() {
   };
   const refused = unplaced || (blocked && !!org);
 
+  // One card, in one place: under the form, three across, it left about 350 px of nothing beside the idea at 1512 (desktop
+  // #28), so from 1280 it is the right column's last card, one step under another; narrower it follows the start.
+  const next = (
+    <section aria-label="What happens next" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4", !beside && "sm:p-6", RISE, stagger(6))}>
+      <NextSteps scope={firstRun ? null : (scope ?? null)} division={place && place.scope !== org?.slug ? place.label : null} column={beside} />
+    </section>
+  );
   return (
     <AppShell
       crumbs={org ? [{ label: org.name, href: active.entered ? paths.homeOf(org.slug) : paths.home() }, { label: "New idea" }] : [{ label: "Start" }]}
@@ -186,10 +198,11 @@ export function StartView() {
             and the start. From 1280 that is two columns — the idea beside how it starts — so a wide screen is used,
             and read left then right it is still the same order.
           */}
-          <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start xl:gap-10">
+          {/* The two columns end together: the idea's box grows to the height of what stands beside it (desktop #28). */}
+          <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-stretch xl:gap-10">
             {/* Each column is `contents` below 1280, so its fields sit in the one column and the phone's start can stay in view. */}
             <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-8">
-              <div className={cn("flex flex-col gap-2", RISE, stagger(1))}>
+              <div className={cn("flex flex-col gap-2 xl:flex-1", RISE, stagger(1))}>
                 <label htmlFor={ids.idea} className="font-medium">
                   The idea
                 </label>
@@ -204,7 +217,7 @@ export function StartView() {
                   // the previous key away: one character lost in 5 of 5 fast runs (small 42).
                   defaultValue=""
                   onChange={(e) => setIdea(e.target.value)}
-                  className="min-h-32 resize-y py-3 text-base leading-relaxed xl:min-h-60"
+                  className="min-h-32 resize-y py-3 text-base leading-relaxed xl:min-h-60 xl:flex-1"
                 />
               </div>
 
@@ -287,6 +300,10 @@ export function StartView() {
 
               <EstimatePanel state={estimate} scope={scope ?? null} firstRun={firstRun} />
 
+              {/* From 1280, what happens next stands in this column under the estimate, one step under another: under the form,
+                  three across, it left about 350 px of nothing beside the idea (desktop #28). Narrower it follows the start. */}
+              {beside && next}
+
               {submitError && (
                 <div id="start-error" data-state="failed">
                   <Alert tone="bad" title={`Research did not start: ${submitError} Nothing was charged.`} />
@@ -302,13 +319,20 @@ export function StartView() {
           <StartBar>
             {/* A disabled button names its reason (final review T6): the bar's own words beside it. */}
             <Button type="submit" disabled={!ready || submitting} aria-describedby={!ready && !submitting ? ids.why : undefined} className="phone:shrink-0">
-              {submitting ? "Starting research…" : "Research this idea"}
+              {/* On a phone the cost being worked out is said in the button itself, on one line: beside it, the words wrapped to two
+                  lines next to a spinner (small #30). */}
+              {submitting ? "Starting research…" : phone && estimate.kind === "loading" ? (
+                <>
+                  <Spinner inherit />
+                  Working out the cost…
+                </>
+              ) : "Research this idea"}
             </Button>
             <span className="text-ink-muted phone:text-sm">
               {estimate.kind === "loaded" && <span className="phone:hidden">Takes a few minutes. You can leave and come back.</span>}
               {/* Beside the button at every width while it waits, the bar says why (small 23, 40): "Working out the cost…" with a
                   spinner, never a pale button with no reason. Once it can start, a phone says what it will cost. */}
-              <span id={ids.why} data-testid="start-bar-state" className={cn("items-center gap-2", estimate.kind === "loaded" && ready ? "hidden phone:inline-flex" : "inline-flex")}>
+              <span id={ids.why} data-testid="start-bar-state" className={cn("items-center gap-2 phone:whitespace-nowrap", estimate.kind === "loaded" && ready ? "hidden phone:inline-flex" : "inline-flex", estimate.kind === "loading" && "phone:sr-only")}>
                 {estimate.kind === "loaded" && !ready && firstRun ? (
                   "Name the organisation first"
                 ) : estimate.kind === "loaded" ? (
@@ -329,9 +353,7 @@ export function StartView() {
             </span>
           </StartBar>
 
-          <section aria-label="What happens next" className={cn("flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4 sm:p-6", RISE, stagger(6))}>
-            <NextSteps scope={firstRun ? null : (scope ?? null)} division={place && place.scope !== org?.slug ? place.label : null} />
-          </section>
+          {!beside && next}
         </form>
       )}
     </AppShell>
@@ -356,7 +378,8 @@ function EstimatePanel({ state, scope, firstRun }: { state: EstimateState; scope
             ? shortfall(roomFor(credits.data, scope), state.estimate.credits)
             : null;
   return (
-    <section aria-label="Research estimate" aria-live="polite" className={cn("flex flex-col gap-2.5 rounded-md border bg-surface px-5 py-4 shadow-card", RISE, stagger(4))}>
+    // On a phone the start's row is this card's foot (small #30): the card opens at its bottom into it.
+    <section aria-label="Research estimate" aria-live="polite" className={cn("flex flex-col gap-2.5 rounded-md border bg-surface px-5 py-4 shadow-card phone:rounded-b-none phone:border-b-0 phone:pb-3 phone:shadow-none rail:rounded-b-md rail:border-b rail:pb-4 rail:shadow-card", RISE, stagger(4))}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">Research comes first</span>
         {state.kind === "loaded" && (
@@ -402,7 +425,7 @@ function EstimatePanel({ state, scope, firstRun }: { state: EstimateState; scope
 }
 
 /** What happens next, as the autonomy at the chosen place will actually do it: a stepper, first step current. */
-function NextSteps({ scope, division }: { scope: string | null; division: string | null }) {
+function NextSteps({ scope, division, column = false }: { scope: string | null; division: string | null; column?: boolean }) {
   const query = useGetAutonomyQuery(scope ?? "", { skip: !scope });
   const view = viewOf(query);
   const autonomy: Autonomy | null = scope ? (view.kind === "loaded" ? view.data : null) : null;
@@ -419,11 +442,12 @@ function NextSteps({ scope, division }: { scope: string | null; division: string
       {scope && view.kind === "failed" && <Failed title="What happens next could not be worked out" reason={view.reason} status={view.status} onRetry={() => void query.refetch()} />}
       {(!scope || view.kind === "loaded") && (
         // One column of steps joined by a line; where the page has the room, three across in two rows, read left to right.
-        <ol aria-label="Steps" className="flex flex-col page-medium:grid page-medium:grid-cols-2 page-medium:gap-x-8 page-medium:gap-y-5 page-wide:grid-cols-3">
+        // In a column of its own (beside the form from 1280) always one step under another.
+        <ol aria-label="Steps" className={cn("flex flex-col", !column && "page-medium:grid page-medium:grid-cols-2 page-medium:gap-x-8 page-medium:gap-y-5 page-wide:grid-cols-3")}>
           {nextSteps(autonomy, division).map(([title, text], i, all) => (
-            <li key={title} className={cn("relative flex gap-3.5 pb-4 last:pb-0 page-medium:pb-0", RISE, stagger(i))}>
+            <li key={title} className={cn("relative flex gap-3.5 pb-4 last:pb-0", !column && "page-medium:pb-0", RISE, stagger(i))}>
               {/* The line that joins each step to the next, in the one column only. */}
-              {i < all.length - 1 && <span aria-hidden className="absolute bottom-0 left-3.5 top-8 w-px -translate-x-1/2 bg-border-strong page-medium:hidden" />}
+              {i < all.length - 1 && <span aria-hidden className={cn("absolute bottom-0 left-3.5 top-8 w-px -translate-x-1/2 bg-border-strong", !column && "page-medium:hidden")} />}
               <span
                 aria-hidden
                 className={cn(
@@ -477,7 +501,9 @@ function Costs({ scope, estimate }: { scope: string; estimate: number | null }) 
           label="Estimates here"
           value={estimateFigure(c.estimates)}
           tone={enoughToSay(c.estimates) ? undefined : "muted"}
-          caption={enoughToSay(c.estimates) ? `across ${plural(c.estimates.pieces, "piece")} of work` : `only ${plural(c.estimates.pieces, "piece")} of work scored so far`}
+          // In the words an employee's record and Credits use for the same figures, one sentence form (real #45): a tile's caption,
+          // so no closing period, as on Iris's "Estimates" tile.
+          caption={enoughToSay(c.estimates) ? `across ${plural(c.estimates.pieces, "scored estimate")}` : estimateHeadline(c.estimates)}
         />
       )}
     </StatRow>
@@ -544,7 +570,11 @@ function StartBar({ children }: { children: ReactNode }) {
         data-pinned={pinned || undefined}
         className={cn(
           "flex flex-wrap items-center gap-x-4 gap-y-2",
-          "phone:sticky phone:bottom-nav-safe phone:z-10 phone:-mx-4 phone:flex-nowrap phone:border-t phone:border-transparent phone:px-4 phone:py-3 phone:data-[pinned]:border-border phone:data-[pinned]:bg-surface rail:static rail:mx-0 rail:border-t-0 rail:bg-transparent rail:px-0 rail:py-0",
+          // Resting in the page on a phone it is the foot of "Research comes first", inside that card (small #30): never a row
+          // alone in a band between two cards. Pinned above the bottom bar it is a bar across the screen.
+          "phone:sticky phone:bottom-nav-safe phone:z-10 phone:-mt-8 phone:flex-nowrap phone:rounded-b-md phone:border phone:border-t-0 phone:bg-surface phone:px-5 phone:pb-4 phone:pt-1",
+          "phone:data-[pinned]:-mx-4 phone:data-[pinned]:rounded-none phone:data-[pinned]:border-x-0 phone:data-[pinned]:border-b-0 phone:data-[pinned]:border-t phone:data-[pinned]:px-4 phone:data-[pinned]:py-3",
+          "rail:static rail:mx-0 rail:mt-0 rail:rounded-none rail:border-0 rail:bg-transparent rail:px-0 rail:py-0",
           RISE,
           stagger(5),
         )}
@@ -554,5 +584,20 @@ function StartBar({ children }: { children: ReactNode }) {
       {/* Where the row rests in the page: once it is pinned, this mark is below it. */}
       <span ref={after} aria-hidden className="-mt-8 block h-0" />
     </>
+  );
+}
+
+/** Whether the window is at least `px` wide; false where it cannot be asked (a test's document). */
+function useMinWidth(px: number): boolean {
+  const query = `(min-width: ${px}px)`;
+  return useSyncExternalStore(
+    (listener) => {
+      if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
+      const q = window.matchMedia(query);
+      q.addEventListener("change", listener);
+      return () => q.removeEventListener("change", listener);
+    },
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches,
+    () => false,
   );
 }

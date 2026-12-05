@@ -291,11 +291,14 @@ test.describe("a new idea", () => {
     expect(Math.abs((idea?.y ?? 0) - (where?.y ?? 999))).toBeLessThanOrEqual(2);
     expect((where?.x ?? 0) - (idea?.x ?? 0)).toBeGreaterThan(400);
     const side = page.locator("[data-side-panel]");
-    // What happens next is the page's own, under the form, three across; the side holds the costs and ideas (real-stack 27).
+    // What happens next is the page's own, in the form's right column under the estimate, one step under another — never a
+    // band under the form leaving ~350 px of nothing beside the idea (desktop #28); the side holds the costs and ideas (real-stack 27).
     const next = page.locator("main").getByRole("region", { name: "What happens next" });
     await expect(next.getByRole("list", { name: "Steps" }).locator(":scope > li")).toHaveCount(6);
     const stepTops = await next.getByRole("list", { name: "Steps" }).locator(":scope > li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(new Set(stepTops).size).toBe(2);
+    expect(new Set(stepTops).size).toBe(6);
+    const box = await next.boundingBox();
+    expect((box?.x ?? 0) - (idea?.x ?? 0), "beside the idea, in the right column").toBeGreaterThan(400);
     await expect(side.getByText("What research costs here")).toBeVisible();
     await expect(side.getByText("Start from what you run")).toBeVisible();
     // The constraint chips are chips: the standard height with a mouse.
