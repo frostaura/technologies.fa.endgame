@@ -693,7 +693,7 @@ Shared vocabulary used below:
 - **Level:** Core
 - **Learn first:** CRED-01.
 - **What you learn:** there is no card on file. Credits are added by FrostAura by hand when you ask.
-- **Starts at:** the `/credits` aside "Asking for more" ("There is no card on file: FrostAura adds credits by hand when you ask.").
+- **Starts at:** the `/credits` aside "Asking for more" ("There is no card on file: FrostAura adds credits by hand when you ask."). On a phone it is folded, like "If you run out" and "At the limit", under the line "FrostAura adds credits when you ask"; "Ask for a top-up" in the note above opens it.
 - **Needs:** Owner. Fewer than 5 open requests.
 - **Steps:**
   1. Press "Ask for a top-up". A card opens under it with the same heading, "Ask for a top-up". Fill in "How many credits" and optionally "A note for FrostAura" (up to 500 characters).
