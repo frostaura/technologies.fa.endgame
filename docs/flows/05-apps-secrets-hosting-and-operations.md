@@ -566,7 +566,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Level:** Core
 - **Learn first:** SHR-02
 - **What you learn:** the invitation code is shown once and never stored; only its hash is kept.
-- **You know it worked when:** a green box reads "<email> is invited…" with the code, and the address appears in the list as "Invited just now".
+- **You know it worked when:** a green box reads "<email> is invited…" with the code, and the address appears in the list as "Invited · just now".
 - **Steps:**
   1. The person types an address and presses "Invite". It reads "Inviting…". The address joins the list at once.
   2. The server makes a 32-character code valid for 14 days, keeps only its hash, and, when a mail server is configured, e-mails it: the subject is "<Org> shared <App> with you", and the message gives the app's address, says to choose "Create your sign-in" with this e-mail address and the code, and that the code works once, until a time in UTC.
