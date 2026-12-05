@@ -473,6 +473,15 @@ async function markerProblem(page: Page): Promise<string | null> {
       }
       return false;
     };
+    // The box of the line that ends an element's words with an ellipsis (it, or the line it runs in), where they stop being drawn.
+    const ended = (el: Element): DOMRect | null => {
+      for (let p: Element | null = el; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.textOverflow === "ellipsis" && /(hidden|clip)/.test(s.overflowX)) return p.getBoundingClientRect();
+        if (!/^inline/.test(s.display)) return null;
+      }
+      return null;
+    };
     const visit = (doc: Document, dx: number, dy: number) => {
       const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
       const range = doc.createRange();
@@ -483,7 +492,13 @@ async function markerProblem(page: Page): Promise<string | null> {
         const box = el.getBoundingClientRect();
         if (box.width <= 1 || box.height <= 1 || (getComputedStyle(el).clip || "auto") !== "auto" || covered(doc, el, box)) continue;
         range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy }) && !underBar(doc, el, r)) hits.push(`the words “${n.nodeValue.trim().slice(0, 40)}”`);
+        // A line ended with an ellipsis reports the words it would have run on to: only what shows of it is seen.
+        const ends = ended(el);
+        for (const r0 of range.getClientRects()) {
+          const r = ends ? { left: Math.max(r0.left, ends.left), top: Math.max(r0.top, ends.top), right: Math.min(r0.right, ends.right), bottom: Math.min(r0.bottom, ends.bottom) } : r0;
+          if (r.right - r.left < 1 || r.bottom - r.top < 1) continue;
+          if (meets({ left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy }) && !underBar(doc, el, r)) hits.push(`the words “${n.nodeValue.trim().slice(0, 40)}”`);
+        }
       }
       for (const el of doc.querySelectorAll("button, a[href], input, select, textarea, [role=button], [role=link], [role=tab]")) {
         if (el.closest("[data-demo-chrome]") || !(el as HTMLElement).checkVisibility?.()) continue;

@@ -277,6 +277,38 @@ describe("the step's number and what shows", () => {
     expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
   });
 
+  it("a neighbouring row drawn as a button, taken in with the one rung, is never its ground, though it crosses the ring's middle (BLD-08 on a phone)", () => {
+    // A check's group ("Checked", its tag and "Show its 1 step") over its result line, rung together; rows above and below it set tight.
+    const ring = box(59, 43, 365, 236);
+    const group = Object.assign(box(51, 52, 373, 148), { mine: false });
+    const show = Object.assign(box(170, 88, 280, 108), { mine: false });
+    const above = Object.assign(box(51, 0, 373, 40), { mine: false });
+    const below = Object.assign(box(51, 237, 373, 320), { mine: false });
+    const words = [box(111, 60, 170, 80), box(111, 90, 150, 106), box(290, 60, 357, 80), box(111, 161, 357, 193), box(111, 200, 200, 218), box(111, 10, 250, 30), box(111, 250, 250, 270)].map((w) => Object.assign(w, { text: true }));
+    const controls = [group, show, above, below];
+    // The card's edge either side is not clear ground (the page's own test): the number goes inside, at a clear corner.
+    const at = markerAt(ring, box(51, 0, 373, 640), [...controls, ...words], MARKER, () => false);
+    if (!at) throw new Error("no number");
+    const b = mbox(at);
+    expect(controls.every((c) => overlap(c, b) === 0)).toBe(true);
+    expect(words.every((w) => overlap(w, b) === 0)).toBe(true);
+    expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
+  });
+
+  it("the row it rings, drawn as one button across its middle, is its own ground (`mine` unset or true)", () => {
+    const ring = box(9, 170, 381, 229);
+    const row = Object.assign(box(17, 178, 373, 222), { mine: true });
+    const above = Object.assign(box(17, 133, 373, 177), { mine: false });
+    const below = Object.assign(box(17, 223, 373, 267), { mine: false });
+    const words = [Object.assign(box(61, 191, 110, 209), { text: true })];
+    const at = markerAt(ring, box(0, 0, 390, 640), [above, row, below, ...words], MARKER, () => true, row);
+    if (!at) throw new Error("no number");
+    const b = mbox(at);
+    expect(overlap(above, b)).toBe(0);
+    expect(overlap(below, b)).toBe(0);
+    expect(cornerDistance(b, ring)).toBeLessThanOrEqual(12);
+  });
+
   it("over a line too low to hold it, under a row of controls, slides out to the frame's edge at the corner (TALK-01 on a phone)", () => {
     // The cost line under the composer's tools: "Attach" over its left end, Send over its right.
     const ring = box(9, 604, 381, 631);

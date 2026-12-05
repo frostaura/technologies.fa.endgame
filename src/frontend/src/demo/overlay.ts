@@ -93,9 +93,18 @@ function contentBoxes(): Content[] {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const memo = new Map<Element, Box>();
+  const ended = new Map<Element, Box | null>();
   const push = (r: DOMRect, dx: number, dy: number, text = false, el?: Element) => {
     if (r.width * r.height < 4) return;
-    const b = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy, text, el };
+    let b = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy, text, el };
+    // A line ended with an ellipsis reports every word it would have run on to: only what shows of it is words on the page.
+    // Its hidden run reached across "Leave Northwind" in God mode's band, and the ring took the whole band in (ORG-18 step 4).
+    const cut = text && el ? endedIn(el, ended, dx, dy) : null;
+    if (cut) {
+      const seenPart = intersect(b, cut);
+      if (seenPart.right - seenPart.left < 1 || seenPart.bottom - seenPart.top < 1) return;
+      b = { ...b, ...seenPart };
+    }
     if (b.right <= 0 || b.bottom <= 0 || b.left >= vw || b.top >= vh) return;
     // Scrolled wholly out of the area that shows it (a conversation's earlier lines, above its list's top edge and so
     // "under" the pane's header): not drawn, so never a neighbour the ring takes in or keeps off (TALK-01 step 7 took in
@@ -131,6 +140,27 @@ function contentBoxes(): Content[] {
   };
   visit(document, 0, 0);
   return out;
+}
+
+/**
+ * The box of the nearest element, the one given or one above it in the same line, that ends its words with an ellipsis
+ * (`truncate`), in the demo's page coordinates: where its words stop being drawn. Null where nothing ends them. `memo`
+ * holds the answer per element for one layout.
+ */
+function endedIn(el: Element, memo: Map<Element, Box | null>, dx: number, dy: number): Box | null {
+  const known = memo.get(el);
+  if (known !== undefined) return known;
+  const s = (el.ownerDocument.defaultView ?? window).getComputedStyle(el);
+  let box: Box | null = null;
+  if (s.textOverflow === "ellipsis" && /(hidden|clip)/.test(s.overflowX)) {
+    const r = el.getBoundingClientRect();
+    box = { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy };
+  } else if (/^inline/.test(s.display) && el.parentElement) {
+    // Words inside a run of text (a bold word, a link) are ended by the line they are in.
+    box = endedIn(el.parentElement, memo, dx, dy);
+  }
+  memo.set(el, box);
+  return box;
 }
 
 /**
@@ -594,9 +624,25 @@ function clearGround(b: Box): boolean {
   return true;
 }
 
+/**
+ * Held still while a picture is taken (the academy's print copies, `tools/capture-shots.ts`): the ring stays as it is
+ * drawn and the page is never moved under it. Setting a screen aside for paper hides everything but what is pictured,
+ * and laid out again on that screen the ring read the hidden header as gone, judged itself low and scrolled the page
+ * 35 px between the crop's reading and its picture, cutting a line at the picture's top edge (SEC-03 step 5).
+ */
+let still = false;
+export function holdStill(on: boolean) {
+  still = on;
+  if (!on && tracked && ring && !frame) frame = requestAnimationFrame(place);
+}
+
 function place() {
   frame = 0;
   if (!tracked || !ring) return;
+  if (still) {
+    frame = requestAnimationFrame(place);
+    return;
+  }
   if (!onPage(tracked)) {
     // The screen drew it again (a refresh, a retry): the ring follows the new one, and waits a while for it.
     const again = refind?.();
@@ -804,7 +850,10 @@ function place() {
     const shown = intersect(drawn, clip);
     // Round a dialog rung whole, the page behind its scrim is still under any number hung outside it: its words are avoided too.
     const avoidAll: (Box & { el?: Element })[] = panel ? [...contentBoxes(), ...controlBoxes(null)] : [...content, ...controlBoxes(modal)];
-    const avoid = seenAvoid(avoidAll);
+    // A control is the ringed row's own (`mine`) only where it is the ringed element, holds it or is held by it: a neighbouring
+    // row drawn as a button, taken in with what is rung, is never ground for the number (`markerAt`).
+    const ringedEl: Element = tracked;
+    const avoid = seenAvoid(avoidAll).map((a) => (a.el && !(a as { text?: boolean }).text ? { ...a, mine: a.el === ringedEl || a.el.contains(ringedEl) || ringedEl.contains(a.el) } : a));
     // It may hang outside a card that clips its own overflow (a disclosure, a tile): it is drawn over the page, so the
     // screen it is seen on (the window less the console's bars) is its bound, never the card's own edge, where a
     // ring that filled its card left the number nowhere but inside it (visual review 8, frame #2: CRED-01 step 4).
@@ -985,6 +1034,7 @@ export function showSpotlight(el: HTMLElement, options: { marker?: number | null
 }
 
 export function clearSpotlight() {
+  still = false;
   document.removeEventListener("scroll", onScroll, { capture: true });
   if (frame) cancelAnimationFrame(frame);
   frame = 0;

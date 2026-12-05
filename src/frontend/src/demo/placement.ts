@@ -331,8 +331,14 @@ export function markerAt(ring: Box, view: Box, avoid: Box[] = [], size = MARKER,
   // a neighbour's link, where 90 phone steps put it once it could not go inside (visual review 8, frame #2).
   const corners = innerCorners(ring, size, subject);
   // Inside, what the ring itself holds whole (the row it rings, drawn as one button) is its own ground: only words and small controls count.
+  // Its own: across the ring's middle, at least half the ring, and not marked as another row's (`mine: false`, from the page).
+  // A row drawn as a button above the one rung, taken in with it (a check's group over its result line), crosses the middle
+  // too, but is a neighbour: the number on it sat on that row's button (BLD-08 step 3) — the half, and the ringed element
+  // itself, are the gate's own measure of what the ring goes round.
   const mid = { x: (ring.left + ring.right) / 2, y: (ring.top + ring.bottom) / 2 };
-  const small = avoid.filter((a) => (a as { text?: boolean }).text === true || !(a.left <= mid.x && a.right >= mid.x && a.top <= mid.y && a.bottom >= mid.y));
+  const ringArea = Math.max(1, (ring.right - ring.left) * (ring.bottom - ring.top));
+  const ownGround = (a: Box & { mine?: boolean }) => a.mine !== false && a.left <= mid.x && a.right >= mid.x && a.top <= mid.y && a.bottom >= mid.y && (a.right - a.left) * (a.bottom - a.top) >= 0.5 * ringArea;
+  const small = avoid.filter((a) => (a as { text?: boolean }).text === true || !ownGround(a));
   // Words keep a hair's room round the number; a neighbouring control only has to be off it — in a list of rows set edge to
   // edge (a phone's pages for a level), the row above ends on the very pixel the ringed row starts.
   const clearIn = (c: { left: number; top: number }) => {

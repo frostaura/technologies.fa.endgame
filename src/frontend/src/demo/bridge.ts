@@ -4,7 +4,7 @@ import { approveWhileWaiting, deviceAsking, newScreen, pressed } from "./device"
 import { currentAddress } from "@/lib/router";
 import { breakpoints } from "@/lib/tokens";
 import { currentViewport } from "@/lib/useViewport";
-import { clearSpotlight, clipFor, coveringLayer, forgetSteps, hideCursor, moveCursor, pageRect, ringState, showSpotlight, subjectOf } from "./overlay";
+import { clearSpotlight, clipFor, coveringLayer, forgetSteps, hideCursor, holdStill, moveCursor, pageRect, ringState, showSpotlight, subjectOf } from "./overlay";
 import { REST_ABOVE, snapScroll, type Box } from "./placement";
 import { PERSONAS, SCENARIOS, resolveRoute } from "./world/scenarios";
 
@@ -150,11 +150,11 @@ function documents(): Document[] {
 }
 
 /** The element a target names, or null; `field` prefers form controls (for typing and selecting), `show` is a spotlight's search. */
-export function find(target: Target | string, field = false, strict = false, show = false, exactOnly = false): HTMLElement | null {
+export function find(target: Target | string, field = false, strict = false, show = false, exactOnly = false, named = false): HTMLElement | null {
   laidOut = new WeakMap();
   try {
     for (const doc of documents()) {
-      const el = findIn(doc, target, field, strict, show, exactOnly);
+      const el = findIn(doc, target, field, strict, show, exactOnly, named);
       if (el) return el;
     }
     return null;
@@ -191,7 +191,8 @@ const byLength = (name: (el: HTMLElement) => string) => (a: HTMLElement, b: HTML
 
 /** `strict`: only a control or field that the words name — never a region or a run of text that merely holds them. */
 /** `exactOnly`: only what the words name outright — a control, field, heading or run of words that is exactly them. */
-function findIn(document: Document, target: Target | string, field: boolean, strict = false, show = false, exactOnly = false): HTMLElement | null {
+/** `namedOnly`: a control the words name or begin, never one whose words merely mention them (a card's sentence that says the place). */
+function findIn(document: Document, target: Target | string, field: boolean, strict = false, show = false, exactOnly = false, namedOnly = false): HTMLElement | null {
   const t: Target = typeof target === "string" ? { text: target } : target;
   if (t.selector) return [...document.querySelectorAll<HTMLElement>(t.selector)].find(visible) ?? null;
   if (t.testId) return [...document.querySelectorAll<HTMLElement>(`[data-testid="${CSS.escape(t.testId)}"]`)].find(visible) ?? null;
@@ -237,6 +238,7 @@ function findIn(document: Document, target: Target | string, field: boolean, str
   // Controls the words start, or are part of — whole words first, and a control that deletes or ends something last.
   const starts = controls.filter((c) => nameOf(c).startsWith(want) && holdsWhole(nameOf(c), want)).sort(byLength(nameOf))[0];
   if (starts) return starts;
+  if (namedOnly) return null;
   const contains = controls.filter((c) => holdsWhole(nameOf(c), want)).sort(byLength(nameOf));
   if (contains[0] && !(show && isDestructive(contains[0]))) return contains[0];
   if (!show) {
@@ -330,7 +332,10 @@ async function waitFor(target: Target | string, field = false, ms = 6000, prefer
       const inMore = await lookInSheets(target, field, show);
       if (inMore) return inMore;
     }
-    const el = find(target, field, performance.now() < patient, show);
+    // While patient, a control that merely mentions the words is not taken either: home's "Hire Lark…" card says
+    // "Technologies has briefed…", and drawn before the division's own button it was pressed for "Technologies" (TALK-02).
+    const waiting = performance.now() < patient;
+    const el = find(target, field, waiting, show, false, waiting);
     if (el) return el;
     const asked = revealHidden(target);
     if (performance.now() > until || stop()) throw new Error(`Nothing on the screen matches ${JSON.stringify(target)}.`);
@@ -1108,6 +1113,10 @@ export const endgameDemo = {
   },
   /** What the ring shows now (drawn, its box, the part in view, the area it is cut to): for the academy's checks. */
   ring: ringState,
+  /** Holds the ring and the page where they rest while a picture is taken (`true`), and lets them follow the page again (`false`). */
+  still(on: boolean) {
+    holdStill(on);
+  },
   /** Resolves once nothing on the screen is still loading (at most `ms`). */
   settled,
   reset() {

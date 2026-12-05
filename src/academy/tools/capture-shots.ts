@@ -530,6 +530,9 @@ function paintedBounds(): { x: number; y: number; width: number; height: number 
  * `tools/print-check.ts` holds every copy to it).
  */
 async function paperShot(page: Page, alone: "dialog" | number, crop: Box, trim = true): Promise<{ paper: Buffer; cuts: number; box: Box }> {
+  // The ring and the page held where the crop was read: laid out again on the screen set aside for paper, the ring read
+  // the hidden header as gone and moved the page under the crop (SEC-03 step 5, a line cut at the picture's top).
+  await page.evaluate(() => (window as unknown as { endgameDemo?: { still?: (on: boolean) => void } }).endgameDemo?.still?.(true));
   const hide = await page.addStyleTag({ content: PAPER_HIDES });
   await page.evaluate(isolate, [alone, PAPER_HIDES] as ["dialog" | number, string]);
   let clip = crop;
@@ -548,6 +551,7 @@ async function paperShot(page: Page, alone: "dialog" | number, crop: Box, trim =
   if (cuts && process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `cut-${Date.now()}.json`), JSON.stringify({ clip, lines: shown }));
   await page.evaluate(unisolate);
   await hide.evaluate((el) => (el as Element).remove());
+  await page.evaluate(() => (window as unknown as { endgameDemo?: { still?: (on: boolean) => void } }).endgameDemo?.still?.(false));
   return { paper, cuts, box: clip };
 }
 
