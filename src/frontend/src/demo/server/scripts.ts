@@ -987,9 +987,11 @@ defineScript("build", (world, run) => {
   const changes = Array.isArray(owner.changes) ? owner.changes.filter((c): c is string => typeof c === "string" && c.trim().length > 0) : [];
   const { planCarried, carried } = earlier;
   const s = new Script();
-  const eng = { key: `${projectPath}:engineer`, name: pick(["Arlo", "Juniper", "Felix", "Rosa"], projectPath), role: "Software engineer" };
-  const qa = { key: `${projectPath}:qa`, name: pick(["Bea", "Otto", "Nell", "Ivo"], projectPath), role: "QA engineer" };
-  const lead = { key: `${divisionPath}:lead`, name: pick(["Sol", "Maren", "Ezra"], divisionPath), role: "Division lead" };
+  // Names nobody in the organisation goes by (`EmployeeNames`, v17: every project's engineer was the same person's name).
+  const naming = takenNames(world, org, [`${projectPath}:engineer`, `${projectPath}:qa`, `${divisionPath}:lead`], run.run.id);
+  const eng = { key: `${projectPath}:engineer`, name: freshName(naming, projectPath, ["Arlo", "Juniper", "Felix", "Rosa"]), role: "Software engineer" };
+  const qa = { key: `${projectPath}:qa`, name: freshName(naming, projectPath, ["Bea", "Otto", "Nell", "Ivo"]), role: "QA engineer" };
+  const lead = { key: `${divisionPath}:lead`, name: freshName(naming, divisionPath, ["Sol", "Maren", "Ezra"]), role: "Division lead" };
   const before = (role: string, key: string) => {
     const e = employeeAt(world, projectPath, role);
     return e && e.scope === projectPath && !(e.id === uuidFor(`employee:${key}`) && hiredBy(world, e.id, run.run.id)) ? e : undefined;
@@ -1189,10 +1191,44 @@ function redLine(text: string) {
   return null;
 }
 
-function pick(names: string[], seed: string): string {
+/** The demo's pool of names for the people the factory hires (the real one is `EmployeeNames.Pool`). */
+export const NAME_POOL = [
+  "Arlo", "Juniper", "Felix", "Rosa", "Bea", "Otto", "Nell", "Ivo", "Sol", "Maren", "Ezra", "Priya", "Jonas", "Amara", "Leni", "Rafael", "Saoirse",
+  "Tariq", "Elin", "Bruno", "Yara", "Kofi", "Dario", "Hana", "Lucas", "Zofia", "Emeka", "Ilse", "Anouk", "Bilal", "Clio", "Desmond", "Esme",
+  "Farid", "Greta", "Hugo", "Isla", "Jasper", "Kaia", "Leon", "Mira", "Niko", "Orla", "Pavel", "Quinn", "Rhea", "Soren", "Talia", "Vera",
+] as const;
+
+/**
+ * Every name in use in the organisation — its people on the payroll and its open proposals — except the people this run
+ * itself hires (their keys) and proposes, so a script read again mid-run names them as it did the first time.
+ */
+export function takenNames(world: World, org: string, ownKeys: string[], runId: string | null = null): Set<string> {
+  const own = new Set(ownKeys.map((k) => uuidFor(`employee:${k}`)));
+  const inOrg = (scope: string) => scope === org || scope.startsWith(`${org}/`);
+  const taken = new Set<string>();
+  for (const e of world.employees) if (inOrg(e.scope) && e.status !== "released" && !own.has(e.id)) taken.add(e.name.trim().toLowerCase());
+  for (const h of world.hires) if (inOrg(h.scope) && h.status === "proposed" && (runId === null || h.raisedByRunId !== runId)) taken.add(h.name.trim().toLowerCase());
+  return taken;
+}
+
+/**
+ * A name nobody in `taken` goes by: the role's usual names first, from a place the seed picks (so the same world always gives
+ * the same name), then the rest of the pool, then a pool name with a number once every one is taken. The name given is added
+ * to `taken`.
+ */
+export function freshName(taken: Set<string>, seed: string, usual: readonly string[] = []): string {
   let h = 0;
   for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return names[h % names.length] ?? names[0] ?? "Ada";
+  const order = [...usual.map((_, i) => usual[(h + i) % usual.length] ?? ""), ...NAME_POOL.map((_, i) => NAME_POOL[(h + i) % NAME_POOL.length] ?? "")].filter((n) => n);
+  for (let round = 1; ; round++) {
+    for (const base of order) {
+      const name = round === 1 ? base : `${base} ${round}`;
+      if (!taken.has(name.toLowerCase())) {
+        taken.add(name.toLowerCase());
+        return name;
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
