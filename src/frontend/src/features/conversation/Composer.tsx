@@ -112,13 +112,31 @@ export function Composer(p: ComposerProps) {
   const caps = p.caps.kind === "loaded" ? p.caps.data : null;
   const limits = caps?.attachments ?? null;
 
-  // The box grows with what is typed, up to about eight lines (less in a phone's sheet), then scrolls.
+  // The box grows with what is typed, up to about eight lines or 40% of the pane, whichever is less (less still in a
+  // phone's sheet), always a whole number of lines; then it scrolls inside itself, its top edge fading while words are
+  // above it — so it never grows over the thread or shows a line sliced in half (conversation #27).
+  const [above, setAbove] = useState(false);
+  const [paneHigh, setPaneHigh] = useState(0);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [p.draft]);
+    const cap = boxCap(el, paneHigh || paneHeight(el));
+    el.style.height = `${Math.min(el.scrollHeight, cap)}px`;
+    setAbove(el.scrollTop > 1);
+  }, [p.draft, paneHigh]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const scrolled = () => setAbove(el.scrollTop > 1);
+    const resized = () => setPaneHigh(paneHeight(el));
+    el.addEventListener("scroll", scrolled, { passive: true });
+    window.addEventListener("resize", resized);
+    return () => {
+      el.removeEventListener("scroll", scrolled);
+      window.removeEventListener("resize", resized);
+    };
+  }, []);
 
   // One toolbar form for the pane's width, decided by the width alone — never by what is typed.
   useLayoutEffect(() => {
@@ -232,6 +250,11 @@ export function Composer(p: ComposerProps) {
   const sendWhy = canSend ? undefined : empty ? "Type a message first" : blocked ?? "Working out what it costs first";
   // While a reply is being written and nothing new is typed, the send button is the stop button, in the same place.
   const stopping = p.live && empty;
+  // Something typed or attached and Send still off: its reason is said under the box in a quiet line, as well as in its
+  // tooltip (assumption 60) — never on an empty composer, and only once the wait has lasted a moment, so a cost read in a
+  // blink never flickers a line in and out.
+  const something = typed.trim().length > 0 || p.files.files.some((f) => f.state !== "failed");
+  const waitWhy = useLasting(!canSend && !stopping && something && !imagesRefused ? (blocked ?? (p.estimate.kind === "loading" ? "Working out what it costs first" : null)) : null, 400);
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -439,7 +462,8 @@ export function Composer(p: ComposerProps) {
           aria-controls={open ? listId : undefined}
           aria-activedescendant={open && items.length > 0 ? `${listId}-${highlighted}` : undefined}
           aria-describedby={`${p.inputId}-cost`}
-          className={cn("block min-h-8 w-full min-w-0 resize-none touch:min-h-touch bg-transparent p-0 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0", p.inSheet ? "max-h-composer-sheet" : "max-h-composer")}
+          data-scrolled={above || undefined}
+          className={cn("block min-h-8 w-full min-w-0 resize-none touch:min-h-touch bg-transparent p-0 text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0", p.inSheet ? "max-h-composer-sheet" : "max-h-composer", above && "fade-t")}
         />
         </div>
         {/* In a phone's sheet the tools start a little further in, under the box's words, so the cost line's ring has its
@@ -546,11 +570,17 @@ export function Composer(p: ComposerProps) {
         </div>
         </div>
       </div>
-      {(imagesRefused || (triedEarly && p.files.uploading)) && (
+      {imagesRefused || (triedEarly && p.files.uploading) ? (
         <p role="alert" className={cn("flex items-start gap-1.5 px-1 text-xs", imagesRefused ? "text-attention-text" : "text-ink-muted")}>
           {imagesRefused && <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />}
           {blocked}
         </p>
+      ) : (
+        waitWhy && (
+          <p data-send-why="" className="px-1 text-xs text-ink-muted" aria-live="polite">
+            {waitWhy}
+          </p>
+        )
       )}
       {/*
         The cost is never cut: it may take two lines (conversation 12). On a window with little height it shows while the
@@ -567,7 +597,8 @@ export function Composer(p: ComposerProps) {
         {/* The composer's whole width, never balanced into a narrow two-line block (conversation #26), and never cut; where
             it must wrap, no "0.5." is left alone on the last line (`pretty`). */}
         <span className="min-w-0 flex-1 [text-wrap:pretty]">
-          {p.estimate.kind === "loading" && "Working out what a message costs…"}
+          {/* Said once: while Send waits on the cost, the line above already says so. */}
+          {p.estimate.kind === "loading" && !waitWhy && "Working out what a message costs…"}
           {costShort}
           {filesCounted && " Files counted."}
           {p.estimate.kind === "failed" && `What a message costs could not be worked out: ${p.estimate.reason} Its cost is still held before each step and shown with the reply.`}
@@ -575,6 +606,39 @@ export function Composer(p: ComposerProps) {
       </p>
     </form>
   );
+}
+
+/** The most of the pane the box may take before it scrolls: 40% (conversation #27). */
+const BOX_SHARE = 0.4;
+/** The most lines it shows before it scrolls. */
+const BOX_LINES = 8;
+
+/** The height of the pane the composer sits in: its section, or the window where it stands alone. */
+function paneHeight(el: HTMLElement): number {
+  return el.closest("section")?.getBoundingClientRect().height || window.innerHeight;
+}
+
+/**
+ * The box's tallest: eight lines, 40% of the pane, or its own token's cap (less in a phone's sheet), whichever is least —
+ * rounded down to whole lines so the last line shown is never cut, and never under two lines.
+ */
+function boxCap(el: HTMLTextAreaElement, pane: number): number {
+  const style = getComputedStyle(el);
+  const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5 || 24;
+  const token = parseFloat(style.maxHeight);
+  const most = Math.min(BOX_LINES * line, pane * BOX_SHARE, Number.isFinite(token) ? token : Infinity);
+  return Math.max(2, Math.floor(most / line)) * line;
+}
+
+/** `value` once it has stood for `ms`; null at once when it goes. */
+function useLasting<T>(value: T | null, ms: number): T | null {
+  const [shown, setShown] = useState<T | null>(null);
+  useEffect(() => {
+    if (value === null) return;
+    const timer = window.setTimeout(() => setShown(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return value === null ? null : shown === value ? shown : null;
 }
 
 /**

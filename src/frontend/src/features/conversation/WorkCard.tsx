@@ -746,8 +746,8 @@ function Researchers({ researchers, stacked, paused, toggle }: { researchers: Re
 /**
  * How finished work ended, in one treatment on every card: the sentence, then what to do next at natural width — open
  * the app it built or changed, read the verdict — and the whole run, always as the same link (conversation 38, 49).
- * Work that did not pass says which part failed in a titled callout, the reason in ink (conversation 36); work that was
- * cancelled says so once (conversation 39g); either can be tried again. Its cost is the meter's, above.
+ * Work that did not pass says which part failed in a titled callout in ink, its tag the card's only red (conversation 36,
+ * #14); work that was cancelled says so once (conversation 39g); either can be tried again. Its cost is the meter's, above.
  */
 function Outcome({ work, runId, status, research }: { work: WorkView; runId: string; status: RunStatus | null; research: boolean }) {
   const run = useGetRunQuery(runId).data;
@@ -799,10 +799,12 @@ function Outcome({ work, runId, status, research }: { work: WorkView; runId: str
           </div>
         </div>
       ) : failed ? (
-        <div role="note" data-failure="" className="flex gap-2.5 rounded-xs border border-attention-line bg-attention-wash px-3 py-2.5">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-attention-text" />
+        // The card's one red is its status tag: the callout under it says which part and why in ink, on the quiet ground,
+        // so a failed card never carries two reds (conversation #14).
+        <div role="note" data-failure="" className="flex gap-2.5 rounded-xs border bg-ground px-3 py-2.5">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted" />
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-sm font-semibold text-attention-text">{failedPart ? `Part ${failedAt + 1} of ${work.parts.length} did not pass: ${failedPart.label}` : research ? "The research did not finish" : "It stopped before it finished"}</p>
+            <p className="text-sm font-semibold text-ink">{failedPart ? `Part ${failedAt + 1} of ${work.parts.length} did not pass: ${failedPart.label}` : research ? "The research did not finish" : "It stopped before it finished"}</p>
             {outcome && <p className="text-sm text-ink-body">{outcome}</p>}
           </div>
         </div>

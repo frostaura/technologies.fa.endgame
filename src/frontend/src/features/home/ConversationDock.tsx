@@ -880,12 +880,13 @@ function OwnBubble({ who, text, attachments, at = null, sending = false, unsent 
     // A long link or word breaks anywhere rather than widening the bubble past the pane (conversation 15).
     <div className={cn("flex max-w-bubble flex-col gap-1.5 self-end", BREAKS)} data-own-message="">
       <Sender name={who} mine at={at} />
-      <SentAttachments files={attachments} />
+      {/* The words first, then what went with them in one compact row (conversation #30). */}
       {text && (
         <p data-unsent={unsent || undefined} className={cn("self-end whitespace-pre-line rounded-md rounded-br-xs bg-primary px-4 py-2.5 text-primary-ink", (sending || unsent) && "opacity-70")}>
           <Linked text={text} />
         </p>
       )}
+      <SentAttachments files={attachments} />
       {children}
     </div>
   );

@@ -143,6 +143,8 @@ export const masks = {
   "fade-y": "linear-gradient(to bottom, transparent 0, #000 1rem, #000 calc(100% - 1rem), transparent 100%)",
   /** A sheet with more below what shows: its last visible lines fade into its foot, so the cut reads as "scroll on". */
   "fade-b": "linear-gradient(to bottom, #000 0, #000 calc(100% - 3rem), rgb(0 0 0 / 0.15) 100%)",
+  /** A text box scrolled down: its first visible line fades into its top edge, so a line cut there reads as "more above". */
+  "fade-t": "linear-gradient(to bottom, rgb(0 0 0 / 0.1) 0, #000 1.5rem, #000 100%)",
 } as const;
 
 export const surfaces = {
@@ -286,8 +288,6 @@ export const layout = {
     chip: "11rem",
     /** A chip waiting in the composer: each one's least width (`min-w-chip-draft`), small enough that two sit side by side in the docked pane. */
     "chip-draft": "6.5rem",
-    /** A picture sent in the thread, at its own shape, at its widest. */
-    sent: "15rem",
   },
   /** Named heights: a bottom sheet's tallest, the docked conversation, the composer and its menus. */
   height: {
@@ -305,8 +305,6 @@ export const layout = {
     composer: "12rem",
     /** In a phone's sheet the box stops sooner, so the thread keeps most of a small screen. */
     "composer-sheet": "min(12rem, 22dvh)",
-    /** A thumbnail of an attached image. */
-    thumb: "4.5rem",
     /** The panel of what it can use, and the "/" and "@" menus, at their tallest. */
     popover: "min(28rem, 50dvh)",
     /** The same, as a sheet rising from the composer on a phone or a tablet. */
@@ -314,6 +312,8 @@ export const layout = {
   },
   /** How far below the top a sticky panel sits: under the shell's header. */
   chrome: "var(--shell-chrome, 0px)",
+  /** A picture's square thumbnail under a sent message (`size-thumb`): small, so the words lead and three files take one short row (conversation #30). */
+  thumb: "3.5rem",
   /** The smallest comfortable touch target. */
   touch: "44px",
   /** The clear band above and below a 32px control (a switch) that makes it a touch target without drawing it larger. */

@@ -208,6 +208,32 @@ describe("the composer", () => {
     await waitFor(() => expect(stub.calls.find((c) => c.path === "/api/conversations" && c.method === "POST")?.body).toMatchObject({ message: "Read this", attachmentIds: ["f1"] }));
   });
 
+  it("says why Send is off in a quiet line once something is typed, never on an empty composer (assumption 60)", async () => {
+    stub = stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/tree": json(TREE),
+      "GET /api/conversations": json({ scope: "acme", conversationId: null, employeeId: null, messages: [], turns: [] }),
+      "GET /api/conversations/capabilities": json(CAPS),
+      // The cost is still being worked out, and stays so.
+      "POST /api/conversations/estimate": () => new Promise<Response>(() => undefined),
+    });
+    renderWithStore(<ConversationDock tree={TREE} selection={ORG} />);
+    const input = (await screen.findByLabelText("Message Acme")) as HTMLTextAreaElement;
+    // Empty: Send is off and says why only in its tooltip.
+    await act(async () => new Promise((r) => setTimeout(r, 450)));
+    expect(document.querySelector("[data-send-why]")).toBeNull();
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).title).toBe("Type a message first");
+    fireEvent.change(input, { target: { value: "How is it going?" } });
+    // A moment later — never a flicker for a cost read in a blink — the reason is said under the box, and in the tooltip.
+    expect(document.querySelector("[data-send-why]")).toBeNull();
+    await waitFor(() => expect(document.querySelector("[data-send-why]")?.textContent).toBe("Working out what it costs first"));
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).title).toBe("Working out what it costs first");
+    // Said once: the cost line does not say it again.
+    expect(screen.getByTestId("message-estimate").textContent).not.toContain("Working out");
+    fireEvent.change(input, { target: { value: "" } });
+    expect(document.querySelector("[data-send-why]")).toBeNull();
+  });
+
   it("sends a message that was not sent again IN PLACE: one bubble, its notice gone, never a copy below (conversation 23)", async () => {
     let tries = 0;
     stub = stubApi({

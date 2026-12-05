@@ -127,11 +127,16 @@ function chipFor(href: string): { icon: IconName; kind: string } | null {
   return CHIPS.find((c) => c.pattern.test(href)) ?? null;
 }
 
+/** Punctuation that belongs to the word before it: after a chip it stays on the chip's line, never alone on the next. */
+const TRAILING = /^[.,;:!?)\]”’…]+/;
+
 function inline(nodes: Inline[]): ReactNode {
+  // The punctuation a chip took onto its own line, taken off the front of the text after it.
+  const taken = new Map<number, number>();
   return nodes.map((n, i) => {
     switch (n.kind) {
       case "text":
-        return <Fragment key={i}>{n.text}</Fragment>;
+        return <Fragment key={i}>{taken.has(i) ? n.text.slice(taken.get(i)) : n.text}</Fragment>;
       case "break":
         return <br key={i} />;
       case "strong":
@@ -175,7 +180,10 @@ function inline(nodes: Inline[]): ReactNode {
             </Link>
           );
         }
-        return (
+        const next = nodes[i + 1];
+        const stop = next?.kind === "text" ? (TRAILING.exec(next.text)?.[0] ?? "") : "";
+        if (stop) taken.set(i + 1, stop.length);
+        const link = (
           <Link
             key={i}
             href={n.href}
@@ -186,6 +194,15 @@ function inline(nodes: Inline[]): ReactNode {
             <Icon name={chip.icon} className="mr-1 inline size-3.5 align-text-bottom" />
             {inline(n.children)}
           </Link>
+        );
+        // "[Shift Rota]." keeps its full stop: the chip and the punctuation after it are one unbreakable run (conversation #18).
+        return stop ? (
+          <span key={i} className="whitespace-nowrap" data-chip-run="">
+            {link}
+            {stop}
+          </span>
+        ) : (
+          link
         );
       }
     }
