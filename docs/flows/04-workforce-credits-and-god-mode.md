@@ -265,6 +265,26 @@ Shared vocabulary used below:
 - **Reachable from:** UI. No MCP tool.
 - **Covered by tests:** `WorkforceEdits.test.tsx` ("reassigns keeping the manager…"); `WorkforceTests.Reassignment_carries_memory_release_archives_it_and_a_rehire_restores_it`.
 
+### EMP-12 Share a project's employee with its whole division
+- **Who:** Admin at the employee's project and at its division.
+- **Level:** Core
+- **Learn first:** EMP-02.
+- **What you learn:** each project gets its own engineer by default; to have one engineer work across a division, move that engineer up to the division, and the factory stops hiring a new one for each project there.
+- **Starts at:** `/employees/<id>` of an employee who works at a project. Press "Share with <Division>".
+- **Needs:** Admin. The employee works at a project (not at an app, a division or the organisation), is not released and is not a contractor.
+- **Steps:**
+  1. A card opens under the button: "Share <Name> with <Division>?" — "<Name> moves up to <Division> and works on every project in it. Projects there that need its role (<Role>) are given <Name> instead of a hire of their own. Its memory and its manager stay with it; Reassign moves it back."
+  2. Press "Share with <Division>", or "Cancel". The record reloads.
+  3. "Works at" reads "<Division> and everything beneath it", and the org chart shows it at the division.
+- **You know it worked when:** "Works at" names the division, and a new project there that enters its build is given this person (its hire reads covered) rather than a proposal of its own.
+- **Variations and refusals:**
+  - "Could not share it: <reason> Nothing was changed." (the same refusals as EMP-02: not an Admin at the division, a contractor, released).
+  - An employee already at a division, the organisation or an app has no "Share with" button; Reassign (EMP-02) moves anyone anywhere.
+  - The project's open proposal for that role, if any, is withdrawn the next time the need is raised: "<Name> already does this work here."
+- **Where:** `EmployeeView.tsx` (the "share" panel). `POST /api/employees/{id}/reassign { scope: <division>, reportsTo }`; `HireService.CoveringAsync`.
+- **Reachable from:** UI; API.
+- **Covered by tests:** `WorkforceEdits.test.tsx` ("shares a project's employee with its division…", "offers sharing only to an employee of a project"); `SharedEngineerTests`.
+
 ### EMP-03 Change or remove an employee's monthly budget
 - **Who:** Admin or Owner.
 - **Level:** Core
