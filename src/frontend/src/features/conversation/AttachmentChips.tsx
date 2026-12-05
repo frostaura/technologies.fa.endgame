@@ -125,23 +125,25 @@ function Thumb({ preview, kind, uploading, failed, name }: { preview: string | n
   );
 }
 
-/** The files a message carried, in the thread: one wrapping row, pictures at their own shape, the rest as chips; each opens. */
+/**
+ * The files a message carried, in the thread, under its words (conversation #30): one compact wrapping row — every
+ * picture a small square thumbnail, every other file a one-line chip with its name and size — at the message's edge.
+ * Each opens when pressed: a picture large in the pane, a file in a new tab. Three files take one short row on a phone,
+ * never a stack of full-width cards above the words.
+ */
 export function SentAttachments({ files, align = "end" }: { files: ConversationAttachment[]; align?: "start" | "end" }) {
   if (files.length === 0) return null;
   const images = files.filter((f) => f.kind === "image");
   const others = files.filter((f) => f.kind !== "image");
-  // One compact block the width of one picture (conversation 21): a single picture at its own shape; several, square
-  // thumbnails two across; then the files as one even list, every row the block's width — never a ragged stack.
-  const grid = images.length > 1;
   return (
-    <ul data-sent-attachments="" aria-label="Files sent" className={cn("grid w-sent max-w-full gap-1.5", grid ? "grid-cols-2" : "grid-cols-1", align === "end" ? "self-end" : "self-start")}>
+    <ul data-sent-attachments="" aria-label="Files sent" className={cn("flex max-w-full flex-wrap items-center gap-1.5 touch:gap-y-0", align === "end" ? "self-end justify-end" : "self-start justify-start")}>
       {images.map((f) => (
-        <li key={f.id} className="min-w-0">
-          <SentImage file={f} square={grid} />
+        <li key={f.id} className="shrink-0">
+          <SentImage file={f} />
         </li>
       ))}
       {others.map((f) => (
-        <li key={f.id} className="col-span-full min-w-0">
+        <li key={f.id} className="min-w-0 max-w-full">
           <SentFile file={f} />
         </li>
       ))}
@@ -150,10 +152,10 @@ export function SentAttachments({ files, align = "end" }: { files: ConversationA
 }
 
 /**
- * A picture sent in the thread: a framed thumbnail up to 240 px wide at its own shape, so what the reply talks about can
- * be seen (real-stack 13); pressed, it opens large in the pane ({@link Lightbox}).
+ * A picture sent in the thread: a small framed square, so what the reply talks about can be recognised without the
+ * picture taking the thread over (real-stack 13, conversation #30); pressed, it opens large in the pane ({@link Lightbox}).
  */
-function SentImage({ file, square = false }: { file: ConversationAttachment; square?: boolean }) {
+function SentImage({ file }: { file: ConversationAttachment }) {
   const { url, failed } = useAttachmentUrl(file.id);
   // The thumbnail it opened from, while the picture is open large: the lightbox is laid over the pane that holds it.
   const [from, setFrom] = useState<HTMLElement | null>(null);
@@ -172,15 +174,19 @@ function SentImage({ file, square = false }: { file: ConversationAttachment; squ
         aria-label={`See ${file.name} larger`}
         title={file.name}
         data-sent-image=""
-        className={cn("flex w-full items-center justify-center overflow-hidden rounded-xs border border-border-strong bg-ground text-ink-muted shadow-card hover:border-primary", square ? "aspect-square" : "min-w-thumb", !url && !square && "h-thumb")}
+        className="flex size-thumb items-center justify-center overflow-hidden rounded-xs border border-border-strong bg-ground text-ink-muted hover:border-primary"
       >
-        {url ? <img src={url} alt={file.name} className={square ? "size-full object-cover" : "max-h-48 w-full object-contain"} /> : failed ? <TriangleAlert aria-hidden className="size-4" /> : <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
+        {url ? <img src={url} alt={file.name} className="size-full object-cover" /> : failed ? <TriangleAlert aria-hidden className="size-4" /> : <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
       </a>
       {from && url && <Lightbox url={url} name={file.name} from={from} onClose={() => setFrom(null)} />}
     </>
   );
 }
 
+/**
+ * A file sent in the thread: one line, its name (stem cut, extension kept) and its size or pages; pressed, it opens. On
+ * touch the press is a thumb's height while the chip drawn inside it stays 32 px, so the row stays compact.
+ */
 function SentFile({ file }: { file: ConversationAttachment }) {
   const [problem, setProblem] = useState<string | null>(null);
   const detail = file.kind === "pdf" && file.pages ? `PDF, ${file.pages} ${file.pages === 1 ? "page" : "pages"}` : file.kind === "pdf" ? "PDF" : formatBytes(file.bytes);
@@ -188,14 +194,16 @@ function SentFile({ file }: { file: ConversationAttachment }) {
     <button
       type="button"
       onClick={() => void openAttachment(file.id).then(setProblem)}
-      className="flex h-thumb w-full items-center gap-2 rounded-xs border bg-surface pl-2 pr-3 text-left text-sm text-ink hover:bg-ground"
+      data-sent-file=""
+      className="group/file flex max-w-full items-center rounded-full text-left touch:min-h-touch"
       title={problem ?? `Open ${file.name}`}
+      aria-description={problem ?? undefined}
     >
-      <FileText aria-hidden className="size-4 shrink-0 text-primary" />
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+      <span className={cn("flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full border bg-surface pl-2.5 pr-3 text-sm text-ink group-hover/file:bg-ground", problem && "border-attention-line")}>
+        <FileText aria-hidden className="size-4 shrink-0 text-primary" />
         {/* Its stem cut, its extension kept, tight against it, as in the tray (conversation 39 of round five). */}
         <span className="min-w-0 max-w-chip truncate font-medium">{middleName(file.name)}</span>
-        <span className={cn("text-xs", problem ? "text-attention-text" : "text-ink-muted")}>{problem ?? detail}</span>
+        <span className={cn("shrink-0 whitespace-nowrap text-xs", problem ? "text-attention-text" : "text-ink-muted")}>{problem ? "Could not open" : detail}</span>
       </span>
     </button>
   );

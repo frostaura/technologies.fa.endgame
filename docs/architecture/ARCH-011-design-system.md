@@ -190,7 +190,7 @@ withdrawn, declined** are grey everywhere; a withdrawn, declined or accepted hir
 
 - no figure-sized text outside `Stat`; a `Stat` value is never `truncate`d;
 - no `toFixed`/`toLocaleString` for a figure outside `lib/format.ts`;
-- `border-dashed` only in the drop-zone allowlist; chips and tags never wrap; tags never `uppercase`;
+- `border-dashed` only in the drop-zone allowlist; chips and tags never wrap (the one exception: a chip inside a conversation reply too long for a whole line takes a designed two-line form, `data-chip-wrap`, ARCH-012 conversation #19); tags never `uppercase`;
 - the status tones are exactly the five; the budget pause, approvals and cancellations are never `bad`; no shield;
 - every status tag comes from the one status vocabulary (`components/ui/status.test.ts`): no page draws `Badge`, gives
   `StatusTag` words, or hand-builds a `{ label, tone }` pair;

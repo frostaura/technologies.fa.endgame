@@ -132,7 +132,9 @@ test.describe("the work card", () => {
     await open(page, "talk-plan-approval", 1512, 1400);
     const card = page.locator("[data-work-card]").first();
     await card.scrollIntoViewIfNeeded();
-    await expect(card.getByText("Waiting for you")).toHaveCount(1);
+    await expect(card.getByText("Waiting for you", { exact: true })).toHaveCount(1);
+    // The wait is timed from when the question was asked, never from the page's opening (conversation #9).
+    await expect(card.locator("[data-timing]")).toContainText(/waiting for you 1 min/);
     await expect(card.getByText("Needs you")).toHaveCount(0);
     await expect(card.locator("[data-open-part]")).toHaveCount(0);
     await expect(card.locator("[data-card-approval=in-card]")).toBeVisible();
