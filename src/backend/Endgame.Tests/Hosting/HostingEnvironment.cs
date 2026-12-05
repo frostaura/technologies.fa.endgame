@@ -51,6 +51,9 @@ public sealed class HostingEnvironment : IAsyncLifetime
     /// <summary>The ledger app: public, no outbound allow-list, its own database.</summary>
     public Guid LedgerApp { get; } = Guid.NewGuid();
 
+    /// <summary>Dock's pause before starting a crashed app again, in this environment.</summary>
+    public const int AutoRestartDelaySeconds = 4;
+
     public string NotesBuild { get; private set; } = "";
 
     public TimeSpan BuildTime { get; private set; }
@@ -112,6 +115,8 @@ public sealed class HostingEnvironment : IAsyncLifetime
             "-p", $"127.0.0.1:{dockPort}:8080",
             "-e", $"{HostingConventions.ServiceTokenVariable}={Token}",
             "-e", $"Dock__ResourcePrefix={DockerCli.Prefix}",
+            // A crashed app is started again by Dock after this pause (v17): short, so a test sees it without a visit.
+            "-e", $"Dock__AutoRestartDelaySeconds={AutoRestartDelaySeconds}",
             "-e", $"Dock__Instance={DockerCli.Prefix.TrimEnd('-')}",
             "-e", $"Dock__SubnetPool={SubnetPool}",
             "-e", $"Dock__WorkspaceImageRepository={DockerCli.SharedPrefix}workspace",

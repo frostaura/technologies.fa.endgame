@@ -108,6 +108,7 @@ public sealed class AppService(
             }
 
             await StartContainerAsync(appId, runtime, name, cancellationToken);
+            runtime.Started();
             var status = await StatusAsync(appId, cancellationToken);
             if (previousCommit != commit)
             {
@@ -247,11 +248,47 @@ public sealed class AppService(
             await networks.ConnectPeersAsync(names.AppNetwork(appId), NetworkPeers.Edge | NetworkPeers.Postgres | NetworkPeers.Egress, cancellationToken);
             if (container.State?.Running != true)
             {
+                // Crashed again after the hour's automatic restarts: it stays down until someone starts it (v17).
+                if (runtime.KeptDown)
+                {
+                    throw new DockProblem(StatusCodes.Status409Conflict, DockProblemCodes.CrashLoop, "The app keeps crashing, so it stays down until someone starts it.");
+                }
+
                 await StartContainerAsync(appId, runtime, name, cancellationToken);
                 _ = reports.StatusAsync(appId, AppRuntimeState.Running, CancellationToken.None);
             }
 
             return await StatusAsync(appId, cancellationToken);
+        }
+        finally
+        {
+            runtime.Lifecycle.Release();
+        }
+    }
+
+    /// <summary>
+    /// The automatic restart after a crash (v17): under the same per-app lock as a wake, and only while the app is still down
+    /// from a crash — if a visit already woke it, or someone stopped, retired or restarted it meanwhile, nothing is done, so
+    /// Dock's restart and Edge's wake never both start it. True when it started it.
+    /// </summary>
+    public async Task<bool> RestartAfterCrashAsync(Guid appId, CancellationToken cancellationToken)
+    {
+        var runtime = registry.For(appId);
+        await runtime.Lifecycle.WaitAsync(cancellationToken);
+        try
+        {
+            var name = names.AppContainer(appId);
+            var container = await TryInspectAsync(name, cancellationToken);
+            if (container is null || runtime.KeptDown || !IsCrash(container.State, runtime, time.GetUtcNow()))
+            {
+                return false;
+            }
+
+            await networks.ConnectPeersAsync(names.AppNetwork(appId), NetworkPeers.Edge | NetworkPeers.Postgres | NetworkPeers.Egress, cancellationToken);
+            await StartContainerAsync(appId, runtime, name, cancellationToken);
+            logger.LogInformation("App {AppId} started again after its crash.", appId);
+            _ = reports.StatusAsync(appId, AppRuntimeState.Running, CancellationToken.None);
+            return true;
         }
         finally
         {

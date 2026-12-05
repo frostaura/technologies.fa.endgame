@@ -10,12 +10,17 @@ namespace Endgame.Dock.Apps;
 
 /// <summary>
 /// Watches the Engine's event stream for app containers exiting (ARCH-005, "fail fast on a crash")
-/// and reports a crash the moment it happens. An exit Dock asked for is not a crash.
+/// and reports a crash the moment it happens. An exit Dock asked for is not a crash. A crashed app is
+/// started again once after <see cref="DockOptions.AutoRestartDelaySeconds"/>, at most
+/// <see cref="DockOptions.AutoRestartsPerHour"/> times in any rolling hour; past that it stays down until
+/// someone starts it, and the control plane tells its owner (v17, assumptions entry 49).
 /// </summary>
 public sealed class CrashWatcher(
     DockerClient docker,
     AppRuntimeRegistry registry,
     PlatformReports reports,
+    AppService apps,
+    IOptions<DockOptions> options,
     ResourceNames names,
     TimeProvider time,
     ILogger<CrashWatcher> logger) : BackgroundService
@@ -53,6 +58,22 @@ public sealed class CrashWatcher(
         }
     }
 
+    private async Task RestartLaterAsync(Guid appId, TimeSpan delay, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await CrashRestarts.AfterAsync(apps, appId, delay, time, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            // No room, or the Engine refused: the app stays down as before, and the next visit tries again.
+            logger.LogWarning("The automatic restart of app {AppId} failed: {Message}", appId, e.Message);
+        }
+    }
+
     private async Task OnDieAsync(Message message, CancellationToken cancellationToken)
     {
         try
@@ -82,12 +103,38 @@ public sealed class CrashWatcher(
             }
 
             logger.LogWarning("App {AppId} crashed (exit {Code}, out of memory: {Oom}).", appId, container.State?.ExitCode, container.State?.OOMKilled);
-            await reports.CrashedAsync(new AppStateReport(appId, AppRuntimeState.Crashed, (int)(container.State?.ExitCode ?? -1), container.State?.OOMKilled == true, time.GetUtcNow()), cancellationToken);
+            var o = options.Value;
+            var restart = runtime.DecideRestart(time.GetUtcNow(), Math.Max(0, o.AutoRestartsPerHour), Math.Max(0, o.AutoRestartDelaySeconds));
+            await reports.CrashedAsync(new AppStateReport(appId, AppRuntimeState.Crashed, (int)(container.State?.ExitCode ?? -1), container.State?.OOMKilled == true, time.GetUtcNow()), restart, cancellationToken);
+            if (restart.Scheduled)
+            {
+                _ = RestartLaterAsync(appId, TimeSpan.FromSeconds(restart.InSeconds), cancellationToken);
+            }
+            else
+            {
+                logger.LogWarning("App {AppId} crashed again after {Count} automatic restarts this hour; it stays down until someone starts it.", appId, restart.Count);
+            }
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "Handling an exit event failed.");
         }
+    }
+}
+
+/// <summary>The bounded automatic restart, decided by <see cref="CrashWatcher"/>; idempotent against a wake (<see cref="AppService.RestartAfterCrashAsync"/>).</summary>
+public static class CrashRestarts
+{
+    /// <summary>For the watcher, and for tests that drive a crash without an Engine.</summary>
+    public static async Task<bool> AfterAsync(AppService apps, Guid appId, TimeSpan delay, TimeProvider time, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(apps);
+        if (delay > TimeSpan.Zero)
+        {
+            await Task.Delay(delay, time, cancellationToken);
+        }
+
+        return await apps.RestartAfterCrashAsync(appId, cancellationToken);
     }
 }
 

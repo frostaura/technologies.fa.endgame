@@ -262,6 +262,9 @@ public static class DockProblemCodes
     /// <summary>Starting the app would exceed the memory budget of the machine.</summary>
     public const string Capacity = "capacity";
 
+    /// <summary>The app crashed again after its automatic restarts for the hour were used up: it stays down until someone starts it.</summary>
+    public const string CrashLoop = "crash_loop";
+
     /// <summary>The build of the app failed; the problem's detail carries the log's tail.</summary>
     public const string BuildFailed = "build_failed";
 

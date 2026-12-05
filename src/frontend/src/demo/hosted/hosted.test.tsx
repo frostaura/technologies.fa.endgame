@@ -99,7 +99,7 @@ describe("the Edge's pages are the platform's own", () => {
 
   it("carries every UnavailablePage title and message, and its words for the ways onward", () => {
     const copy = [...unavailablePage.matchAll(/(Unavailable\.(\w+)|_) => \("([^"]+)",\s*"([^"]+)"\)/g)];
-    expect(copy).toHaveLength(9);
+    expect(copy).toHaveLength(10);
     for (const m of copy) {
       const reason = (m[2] ?? "Temporary") as Unavailable;
       expect(UNAVAILABLE_COPY[reason]).toEqual({ title: m[3], message: m[4] });
@@ -107,7 +107,7 @@ describe("the Edge's pages are the platform's own", () => {
   });
 
   it("names every way onward with UnavailablePage's own words", () => {
-    for (const words of [ONWARD.tryAgain, ONWARD.goToEndgame, ONWARD.signInAsSomeoneElse, ONWARD.yourApp, ONWARD.retriesItself, ONWARD.topUp, ONWARD.raiseBudget, ONWARD.openIt]) {
+    for (const words of [ONWARD.tryAgain, ONWARD.goToEndgame, ONWARD.signInAsSomeoneElse, ONWARD.yourApp, ONWARD.retriesItself, ONWARD.topUp, ONWARD.raiseBudget, ONWARD.openIt, ONWARD.startIt]) {
       expect(unavailablePage).toContain(`"${words}"`);
     }
     // Typographic apostrophes everywhere (real-stack 58).

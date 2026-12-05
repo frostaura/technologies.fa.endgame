@@ -27,6 +27,7 @@ public sealed class DockBackend(IHttpClientFactory http, IOptions<EdgeOptions> o
             {
                 DockProblemCodes.NotPublished => WakeStart.NotPublished,
                 DockProblemCodes.Capacity => WakeStart.NoCapacity,
+                DockProblemCodes.CrashLoop => WakeStart.KeptDown,
                 _ => WakeStart.Unreachable,
             };
         }

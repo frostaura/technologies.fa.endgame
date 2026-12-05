@@ -34,6 +34,7 @@
     -->
     <Compile Include="../Endgame.Dock/Policy/*.cs" Link="Hosting/DockPolicy/%(Filename)%(Extension)" />
     <Compile Include="../Endgame.Dock/Repositories/FilePaging.cs" Link="Hosting/DockPolicy/FilePaging.cs" />
+    <Compile Include="../Endgame.Dock/Apps/AppRuntimeRegistry.cs" Link="Hosting/DockPolicy/AppRuntimeRegistry.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The app the hosting integration tests build inside a container: never compiled here. -->

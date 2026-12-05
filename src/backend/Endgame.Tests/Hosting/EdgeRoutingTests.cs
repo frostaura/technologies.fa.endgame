@@ -380,12 +380,20 @@ public sealed class UnavailablePageTests
     }
 
     [Fact]
-    public void The_crash_page_says_what_is_true_the_owner_is_told_and_the_next_visit_starts_it_again()
+    public void The_crash_page_says_what_is_true_the_owner_is_told_and_it_starts_again_by_itself()
     {
-        // Edge keeps a crashed app down for a short pause and the next visit wakes it; nothing restarts it sooner (D69, HOST-05).
+        // v17 (assumptions entry 49): Dock starts a crashed app again by itself after half a minute, or the next visit after
+        // Edge's pause does, whichever is first — up to three times an hour; past that it stays down until its owner starts it.
         var (_, message) = UnavailablePage.Copy(Unavailable.Crashed);
-        Assert.Equal("Something went wrong inside it, and its owner has been told. Please try again in a minute: the next visit starts it again.", message);
-        Assert.DoesNotContain("shortly", message, StringComparison.Ordinal);
+        Assert.Equal("Something went wrong inside it, and its owner has been told. It starts again by itself within a minute; please try again then.", message);
+        Assert.Equal(15, UnavailablePage.RetryAfter(Unavailable.Crashed));
+
+        var (title, down) = UnavailablePage.Copy(Unavailable.KeptDown);
+        Assert.Equal("This app has stopped", title);
+        Assert.Equal("It stopped working several times in the last hour, so it stays off until its owner starts it again. Its owner has been told.", down);
+        // Trying again does not help until someone acts, so the page does not ask the browser to.
+        Assert.Null(UnavailablePage.RetryAfter(Unavailable.KeptDown));
+        Assert.Equal(Unavailable.KeptDown, Endgame.Edge.Routing.AppGate.ReasonFor(Endgame.Edge.Runtime.WakeOutcome.KeptDown));
     }
 
     [Fact]

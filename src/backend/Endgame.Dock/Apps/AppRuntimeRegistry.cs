@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Endgame.Hosting.Contracts;
 
 namespace Endgame.Dock.Apps;
 
@@ -16,6 +17,49 @@ public sealed class AppRuntime
 
     /// <summary>Memory in use at the last sample, while running.</summary>
     public long LastMemoryBytes;
+
+    private readonly Queue<DateTimeOffset> restarts = new();
+    private bool keptDown;
+
+    /// <summary>The automatic restarts used up and the app crashed again: no restart and no wake until someone starts it.</summary>
+    public bool KeptDown
+    {
+        get { lock (restarts) { return keptDown; } }
+    }
+
+    /// <summary>
+    /// A crash: whether Dock starts the app again by itself. A restart counts when it is decided, whether Dock's own timer or a
+    /// visit gets there first, so a crash loop is capped however it is woken. Past the cap the app is kept down.
+    /// </summary>
+    public CrashRestart DecideRestart(DateTimeOffset now, int perHour, int delaySeconds)
+    {
+        lock (restarts)
+        {
+            while (restarts.Count > 0 && now - restarts.Peek() >= TimeSpan.FromHours(1))
+            {
+                restarts.Dequeue();
+            }
+
+            if (keptDown || restarts.Count >= perHour)
+            {
+                keptDown = true;
+                return new CrashRestart(false, restarts.Count, perHour, 0);
+            }
+
+            restarts.Enqueue(now);
+            return new CrashRestart(true, restarts.Count, perHour, delaySeconds);
+        }
+    }
+
+    /// <summary>Someone started it (a publish, a restore, a build): the count starts again and it may be woken.</summary>
+    public void Started()
+    {
+        lock (restarts)
+        {
+            restarts.Clear();
+            keptDown = false;
+        }
+    }
 }
 
 public sealed class AppRuntimeRegistry

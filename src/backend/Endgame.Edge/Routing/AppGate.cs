@@ -243,6 +243,7 @@ public sealed class AppGate(AppRegistry registry, IAppBackend backend, AccessGat
     public static Unavailable ReasonFor(WakeOutcome outcome) => outcome switch
     {
         WakeOutcome.Crashed => Unavailable.Crashed,
+        WakeOutcome.KeptDown => Unavailable.KeptDown,
         WakeOutcome.NoCapacity => Unavailable.Busy,
         WakeOutcome.NotPublished => Unavailable.NotReady,
         WakeOutcome.TimedOut => Unavailable.Slow,

@@ -10,7 +10,7 @@
       "kind": "demo",
       "highlight": {
         "text": "Something went wrong inside it, and its owner has been told.",
-        "note": "“This app has stopped for a moment” (503, Retry-After 15): no wake is tried for 15 seconds."
+        "note": "“This app has stopped for a moment” (503, Retry-After 15): Dock starts it again by itself after 30 seconds, up to three times an hour."
       }
     },
     {
@@ -19,7 +19,7 @@
       "goto": "/notifications",
       "highlight": {
         "text": "Shift Rota stopped working",
-        "note": "Dock reported it failed: a person is told, at most once a minute per app."
+        "note": "Dock reported it failed and that it starts it again: a person is told, at most once a minute per app."
       }
     },
     {

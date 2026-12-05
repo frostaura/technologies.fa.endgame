@@ -44,14 +44,14 @@ public sealed class PlatformReports(IHttpClientFactory http, IOptions<DockOption
         SendAsync(options.Value.ControlPlaneUrl, $"/internal/apps/{appId:D}/published", new PublishedReport(commit), cancellationToken);
 
     /// <summary>The control plane's view of the app moved: running, sleeping, stopped or failed.</summary>
-    public Task StatusAsync(Guid appId, string status, CancellationToken cancellationToken) =>
-        SendAsync(options.Value.ControlPlaneUrl, $"/internal/apps/{appId:D}/state", new ControlPlaneAppState(status), cancellationToken);
+    public Task StatusAsync(Guid appId, string status, CancellationToken cancellationToken, CrashRestart? restart = null) =>
+        SendAsync(options.Value.ControlPlaneUrl, $"/internal/apps/{appId:D}/state", new ControlPlaneAppState(status, restart), cancellationToken);
 
-    /// <summary>The app crashed: Edge first, so visitors get the page at once, then the control plane.</summary>
-    public Task CrashedAsync(AppStateReport report, CancellationToken cancellationToken) =>
+    /// <summary>The app crashed: Edge first, so visitors get the page at once, then the control plane, told what Dock does about it.</summary>
+    public Task CrashedAsync(AppStateReport report, CrashRestart restart, CancellationToken cancellationToken) =>
         Task.WhenAll(
             SendAsync(options.Value.EdgeControlUrl, $"/internal/apps/{report.AppId:D}/state", report, cancellationToken),
-            StatusAsync(report.AppId, ControlPlaneAppState.Failed, cancellationToken));
+            StatusAsync(report.AppId, ControlPlaneAppState.Failed, cancellationToken, restart));
 
     private async Task SendAsync<T>(string baseUrl, string path, T body, CancellationToken cancellationToken)
     {

@@ -38,7 +38,8 @@ public sealed record RaiseApprovalRequest(Guid RunId, string? Title, string? Det
 
 public sealed record PublishedRequest(string? Version);
 
-public sealed record AppStateRequest(string? Status);
+/// <param name="Restart">With <c>failed</c>, from Dock: what it does about the crash (an automatic restart, or none left this hour).</param>
+public sealed record AppStateRequest(string? Status, Endgame.Hosting.Contracts.CrashRestart? Restart = null);
 
 public sealed record AppTokenResult(string Token);
 
@@ -224,10 +225,9 @@ internal static class InternalEndpoints
             var node = await tree.AppStateAsync(scope, request.Status ?? "", ct);
             if (request.Status == NodeStatuses.Failed)
             {
-                // A crash needs a person: once per app per minute of reports.
-                await notifications.RaiseAsync(scope, NotificationKinds.AppCrashed, $"{scope.Node.Name} stopped working",
-                    "It crashed and visitors see an unavailable page. Its last good version can be restored from its history.",
-                    new NotificationSubject("app", id), $"crash:{id:N}:{clock.GetUtcNow():yyyyMMddHHmm}", ct);
+                // A crash needs a person: once per app per minute of reports, saying what Dock does about it (v17).
+                var (title, body, key) = CrashNotice(scope.Node.Name, request.Restart, id, clock.GetUtcNow());
+                await notifications.RaiseAsync(scope, NotificationKinds.AppCrashed, title, body, new NotificationSubject("app", id), key, ct);
             }
             else if (request.Status is NodeStatuses.Running or NodeStatuses.Sleeping)
             {
@@ -298,5 +298,31 @@ internal static class InternalEndpoints
         group.MapPost("/ideas/{id:guid}/verdict", async (Guid id, JsonObject verdict, IdeaService ideas, CancellationToken ct) =>
             Results.Ok(await ideas.RecordVerdictAsync(id, verdict, ct)))
         .WithName("RecordVerdict").WithSummary("The Runner reports research's verdict document (outcome build | change | do-not-build, headline, summary, existing, gap, demand, wouldChange, method).").Produces<IdeaView>();
+    }
+
+    /// <summary>
+    /// A crash notice in words, by what Dock does about it: started again by itself shortly (one of the hour's few), or — the
+    /// hour's restarts used up — kept down until someone starts it (v17, assumptions entry 49). An older Dock says nothing of
+    /// a restart: the notice then says what is true without one.
+    /// </summary>
+    internal static (string Title, string Body, string Key) CrashNotice(string app, Endgame.Hosting.Contracts.CrashRestart? restart, Guid id, DateTimeOffset now)
+    {
+        var minute = $"crash:{id:N}:{now:yyyyMMddHHmm}";
+        if (restart is null)
+        {
+            return ($"{app} stopped working", "It crashed and visitors see an unavailable page. Its last good version can be restored from its history.", minute);
+        }
+
+        if (restart.Scheduled)
+        {
+            var times = restart.PerHour == 1 ? "once an hour" : $"up to {restart.PerHour} times an hour";
+            return ($"{app} stopped working",
+                $"It crashed, and Endgame starts it again by itself in about {restart.InSeconds} seconds ({times}; this is restart {restart.Count} of {restart.PerHour}). Visitors see an unavailable page until then. If it keeps crashing, restore its last good version from its history.",
+                minute);
+        }
+
+        return ($"{app} keeps crashing and stays down",
+            $"It crashed again after Endgame had started it {(restart.Count == 1 ? "once" : $"{restart.Count} times")} in the last hour, so Endgame has stopped starting it. It stays down, and visitors see an unavailable page, until you rebuild it or restore its last good version from its history.",
+            $"crash-loop:{id:N}:{now:yyyyMMddHH}");
     }
 }

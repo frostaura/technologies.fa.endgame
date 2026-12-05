@@ -42,10 +42,17 @@ slowdown; each holds 40 to 55 MB idle. A stopped app holds no memory.
   restart of the host every app is asleep at once.
 - **Every wake rejoins the app's peers to its network** (edge, database, egress proxy; idempotent): a redeployed edge is
   a new container on no app network, and on the acceptance stack every app answered 503 until this was done.
-- **Fail fast on a crash.** Dock watches for the container exiting; Edge serves a proper
-  unavailable page instead of waiting out a timeout, keeps the app down for its crash pause (15 s), and the
-  next visit after it starts the app again. Nothing restarts a crashed app without a visit, and the page says
-  exactly that: its owner has been told; try again in a minute.
+- **Fail fast on a crash, and come back by itself — a bounded number of times.** Dock watches for the container
+  exiting; Edge serves a proper unavailable page instead of waiting out a timeout and keeps the app down for its
+  crash pause (15 s). Dock starts the app again once after `Dock:AutoRestartDelaySeconds` (30 s), at most
+  `Dock:AutoRestartsPerHour` (3) times in any rolling hour; a visit after Edge's pause may get there first. Both go
+  through the app's one lifecycle lock, and Dock's restart does nothing if the app is no longer down from a crash
+  (woken, stopped, retired or restarted meanwhile), so they never both start it. A restart counts when it is
+  decided, whoever starts the app, so a crash loop is capped however it is woken. Past the cap the app is *kept
+  down*: Dock refuses a wake (`crash_loop`), Edge shows "This app has stopped" with its owner's way to start it, and
+  only a start (a publish, a restore, "Rebuild and restart") clears it. Every crash report tells the control plane
+  what Dock does about it (`ControlPlaneAppState.Restart`), so the owner's notice says the restart is coming — or,
+  past the cap, "<App> keeps crashing and stays down". The count is Dock's memory: a restarted Dock starts it again.
 - **An app has its address before its first version.** It is in the routing table from the moment it is created
   or placed (the control plane tells Edge at once); Edge answers "This app isn’t ready yet" — to whoever may
   open it, and to a signed-out visitor before any sign-in, since signing in cannot help yet and the page names

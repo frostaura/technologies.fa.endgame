@@ -6,8 +6,14 @@ namespace Endgame.Edge.Pages;
 /// <summary>Why the edge is answering instead of the app.</summary>
 public enum Unavailable
 {
-    /// <summary>The app stopped working: kept down for a short pause, then started again by the next visit; its owner is told.</summary>
+    /// <summary>
+    /// The app stopped working: kept down for a short pause, then started again — by Dock on its own after half a minute, or by
+    /// the next visit, whichever comes first; its owner is told.
+    /// </summary>
     Crashed,
+
+    /// <summary>It crashed again after the hour's automatic restarts: it stays down until its owner starts it (v17); its owner is told.</summary>
+    KeptDown,
 
     /// <summary>The organisation's credits reached the overdraft limit.</summary>
     Paused,
@@ -52,6 +58,7 @@ public sealed record PageLinks(string Assets, string Here, string? Console, bool
 /// (CLAUDE.md rule 12 — no containers, servers or networks). Who sees each, and what helps them:
 /// <list type="bullet">
 /// <item>Crashed, busy, slow, temporary — anyone admitted. Trying again is what helps; a slow wake tries again by itself after its <c>Retry-After</c>.</item>
+/// <item>Kept down — anyone admitted. Trying again does not help until its owner starts it; for its owner, the app's page in Endgame.</item>
 /// <item>Paused, budget spent — anyone, before the access check. Trying again (once it is restored); for its owner, the place in Endgame that restores it.</item>
 /// <item>Not ready — whoever may open it, and a signed-out visitor too, before any sign-in (signing in cannot help yet); never someone signed in and refused. Trying again; for its owner, the app's page in Endgame.</item>
 /// <item>Forbidden — someone signed in as the wrong person: signing in as someone else; a member, also back to Endgame.</item>
@@ -84,7 +91,9 @@ public static class UnavailablePage
     public static (string Title, string Message) Copy(Unavailable reason) => reason switch
     {
         Unavailable.Crashed => ("This app has stopped for a moment",
-            "Something went wrong inside it, and its owner has been told. Please try again in a minute: the next visit starts it again."),
+            "Something went wrong inside it, and its owner has been told. It starts again by itself within a minute; please try again then."),
+        Unavailable.KeptDown => ("This app has stopped",
+            "It stopped working several times in the last hour, so it stays off until its owner starts it again. Its owner has been told."),
         // "lost — it": a no-break space before the dash keeps it off the start of a line.
         Unavailable.Paused => ("This app is paused",
             "Its organisation has used up its credits. Nothing has been lost — it will be back as soon as they are topped up."),
@@ -144,6 +153,7 @@ public static class UnavailablePage
         Unavailable.Paused when links.Console is { } console => (YourApp, "Top up the credits in Endgame", console + "/credits"),
         Unavailable.BudgetSpent when links.Console is { } console && links.AppId is { } app => (YourApp, "Raise its budget in Endgame", $"{console}/apps/{app:D}"),
         Unavailable.NotReady when links.Console is { } console && links.AppId is { } app => (YourApp, "Open it in Endgame", $"{console}/apps/{app:D}"),
+        Unavailable.KeptDown when links.Console is { } console && links.AppId is { } app => (YourApp, "Start it again in Endgame", $"{console}/apps/{app:D}"),
         _ => null,
     };
 

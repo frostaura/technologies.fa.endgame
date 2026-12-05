@@ -935,7 +935,8 @@ The identity pages sit at `{app address}_endgame/auth/sign-in`, `sign-up`, `sign
 - **Variations and refusals** (each a 503 page):
   - Timed out: **"This app is taking longer than usual"**, "It is still starting. Please try again in a few seconds." (Retry-After 3). It says "This page tries again by itself in a few seconds." and does so (a refresh after 3 seconds).
   - No room on the host: **"This app could not start just now"**, "Endgame is very busy at the moment. Please try again in a minute."
-  - Crashed: **"This app has stopped for a moment"**, "Something went wrong inside it, and its owner has been told. Please try again in a minute: the next visit starts it again."
+  - Crashed: **"This app has stopped for a moment"**, "Something went wrong inside it, and its owner has been told. It starts again by itself within a minute; please try again then."
+  - Crashed again after the hour's automatic restarts: **"This app has stopped"**, "It stopped working several times in the last hour, so it stays off until its owner starts it again. Its owner has been told." (HOST-05).
   - The app fails mid-request: the crashed page, or **"This app is temporarily unavailable"**.
   - Every one of these pages offers **"Try again"**: a plain link to the same address.
 - **Where:** `AppGate.cs`, `Runtime/AppRuntime.cs`, `UnavailablePage.cs`.
