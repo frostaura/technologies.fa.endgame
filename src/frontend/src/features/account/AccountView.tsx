@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { TAP } from "@/lib/touch";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Icon } from "@/components/Icon";
@@ -6,8 +6,10 @@ import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmCard } from "@/components/ui/confirm";
+import { Field, Input, StillNeeded } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
-import { formatNumber, plural } from "@/lib/format";
+import { formatDate, formatNumber, plural, timeAgo } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
 import { SECTION, TITLE } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
@@ -18,8 +20,8 @@ import { paths } from "@/lib/router";
 import { organisationsOf, useActiveOrganisation } from "@/lib/useActiveOrganisation";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/useViewport";
-import { useGetMeQuery, usePasskeyRegisterCompleteMutation, usePasskeyRegisterOptionsMutation } from "@/store/api";
-import type { Me, Membership } from "@/store/types";
+import { useGetMeQuery, useGetMyPasskeysQuery, usePasskeyRegisterCompleteMutation, usePasskeyRegisterOptionsMutation, useRemoveMyPasskeyMutation, useRenameMyPasskeyMutation } from "@/store/api";
+import type { Me, Membership, Passkey, PasskeyKind } from "@/store/types";
 import { describePasskeyError, passkeysSupported, registrationJson, toCreationOptions } from "../auth/webauthn";
 import { AppShell } from "../shell/AppShell";
 import { OrganisationSwitcher } from "./OrganisationSwitcher";
@@ -167,18 +169,144 @@ function savedPasskey(total: number): string {
   return total === 2 ? "The new passkey is saved. Either one signs you in now." : "The new passkey is saved. Any of them signs you in now.";
 }
 
-/**
- * How many passkeys the account holds, said as a count, never as the heading of a list (console-desktop 43): the
- * control plane keeps only each passkey's public half and a count is all it serves, so the page names where they live
- * rather than promising a list it cannot show.
- */
+/** How many passkeys the account holds, above the list of them. */
 function passkeyLine(total: number): string {
   if (total === 0) return "No passkey is registered to this account yet.";
-  const which = total === 1 ? "it" : total === 2 ? "either one" : "any of them";
-  return `${plural(total, "passkey")} ${total === 1 ? "is" : "are"} registered to this account. Each lives on the device or in the password manager it was made with, and ${which} can sign you in.`;
+  const which = total === 1 ? "It signs" : total === 2 ? "Either one signs" : "Any of them signs";
+  return `${plural(total, "passkey")} ${total === 1 ? "is" : "are"} registered to this account. ${which} you in.`;
 }
 
-/** Your passkeys: how many, and adding another on this device (ID-08). */
+/** Where a passkey lives, in words (`PasskeyService.KindOf`). */
+const KIND_WORDS: Record<PasskeyKind, string> = {
+  synced: "Synced by a password manager to your other devices",
+  device: "Kept on one device only",
+  "security-key": "A security key you plug in or tap",
+  phone: "On a phone, used by scanning a code",
+  unknown: "Where it lives was not reported",
+};
+
+/** What a passkey is called until you name it. */
+const KIND_NAME: Record<PasskeyKind, string> = {
+  synced: "Synced passkey",
+  device: "Device passkey",
+  "security-key": "Security key",
+  phone: "Phone passkey",
+  unknown: "Passkey",
+};
+
+/** Why the last passkey's Remove is off. */
+export const LAST_PASSKEY = "Your only passkey: add another before you remove this one, or you could not sign in.";
+
+/** The longest name a passkey takes (`PasskeyService.MaxNameLength`). */
+const MAX_NAME = 60;
+
+/** One passkey: its name, where it lives, when it was made and last used, and renaming or removing it. */
+function PasskeyRow({ passkey, only }: { passkey: Passkey; only: boolean }) {
+  const [rename, renaming] = useRenameMyPasskeyMutation();
+  const [remove, removing] = useRemoveMyPasskeyMutation();
+  const [open, setOpen] = useState<"rename" | "remove" | null>(null);
+  const [name, setName] = useState(passkey.name ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const whyId = useId();
+  const nameId = useId();
+  const shown = passkey.name ?? KIND_NAME[passkey.kind];
+  const trimmed = name.trim();
+  const needs = trimmed.length === 0 ? "Give it a name first." : trimmed.length > MAX_NAME ? `A name is at most ${MAX_NAME} characters.` : trimmed === (passkey.name ?? "") ? "Change the name first." : null;
+  const busy = renaming.isLoading || removing.isLoading;
+  const act = async (work: () => Promise<unknown>, what: string) => {
+    setError(null);
+    try {
+      await work();
+      setOpen(null);
+    } catch (e) {
+      setError(`Could not ${what}: ${describeError(e as never)}`);
+    }
+  };
+  return (
+    <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="break-words font-medium text-ink">{shown}</span>
+          <span className="text-sm text-ink-body">{KIND_WORDS[passkey.kind]}</span>
+          <span className="text-sm text-ink-muted">
+            Added {formatDate(passkey.createdAt)} · {passkey.lastUsedAt ? `last signed you in ${timeAgo(passkey.lastUsedAt)}` : "has not signed you in yet"}
+          </span>
+        </div>
+        <span className="flex shrink-0 flex-wrap gap-2 max-sm:w-full">
+          <Button variant="secondary" size="sm" aria-expanded={open === "rename"} disabled={busy} onClick={() => { setError(null); setName(passkey.name ?? ""); setOpen((x) => (x === "rename" ? null : "rename")); }} className="max-sm:flex-1">
+            Rename
+          </Button>
+          <Button variant="danger-outline" size="sm" aria-expanded={open === "remove"} disabled={busy || only} aria-describedby={only ? whyId : undefined} onClick={() => { setError(null); setOpen((x) => (x === "remove" ? null : "remove")); }} className="max-sm:flex-1">
+            Remove
+          </Button>
+        </span>
+      </div>
+      {only && <StillNeeded id={whyId} why={LAST_PASSKEY} />}
+      {open === "rename" && (
+        <ConfirmCard
+          label={`Rename ${shown}`}
+          question={`Rename ${shown}`}
+          confirm="Save the name"
+          cancel="Cancel"
+          destructive={false}
+          busy={busy}
+          needs={needs}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act(() => rename({ id: passkey.id, name: trimmed }).unwrap(), "rename it");
+          }}
+          onCancel={() => setOpen(null)}
+        >
+          <Field id={nameId} label="Name" hint="Something that tells you which device or password manager holds it, such as “Work laptop”.">
+            <Input id={nameId} value={name} maxLength={MAX_NAME + 20} onChange={(e) => setName(e.target.value)} aria-describedby={`${nameId}-hint`} />
+          </Field>
+        </ConfirmCard>
+      )}
+      {open === "remove" && (
+        <ConfirmCard
+          label={`Confirm removing ${shown}`}
+          question={`Remove ${shown}?`}
+          detail="It stops signing you in to Endgame at once. The passkey itself stays on its device or in its password manager until you delete it there."
+          confirm="Yes, remove it"
+          cancel="Keep it"
+          busy={busy}
+          onConfirm={() => void act(() => remove({ id: passkey.id }).unwrap(), "remove it")}
+          onCancel={() => setOpen(null)}
+        />
+      )}
+      {error && (
+        <p role="alert" className="rounded-xs bg-attention-tint px-4 py-3 text-sm text-attention-text">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** Every passkey on the account (console-desktop #27), or why they could not be read. */
+function PasskeyList({ total }: { total: number }) {
+  const list = useGetMyPasskeysQuery(undefined);
+  const view = viewOf(list);
+  if (view.kind === "loading")
+    return (
+      <Loading label="Loading your passkeys" className="flex flex-col gap-3">
+        {Array.from({ length: Math.max(1, total) }, (_, i) => (
+          <Skeleton key={i} className="h-14 rounded-xs" />
+        ))}
+      </Loading>
+    );
+  if (view.kind === "failed") return <Failed title="Your passkeys could not be listed" reason={view.reason} status={view.status} back={false} onRetry={() => void list.refetch()} />;
+  if (view.data.length === 0) return null;
+  return (
+    <ul aria-label="Your passkeys" className="flex flex-col divide-y">
+      {view.data.map((p) => (
+        <PasskeyRow key={p.id} passkey={p} only={view.data.length === 1} />
+      ))}
+    </ul>
+  );
+}
+
+/** Your passkeys: each one, renaming and removing it, and adding another on this device (ID-08, console-desktop #27). */
 function Passkeys({ me }: { me: Me }) {
   const [options] = usePasskeyRegisterOptionsMutation();
   const [complete] = usePasskeyRegisterCompleteMutation();
@@ -215,6 +343,7 @@ function Passkeys({ me }: { me: Me }) {
         <Icon name="secrets" className="mt-0.5 size-5 shrink-0 text-ink" />
         <div className="flex min-w-0 flex-1 flex-col gap-4">
         <p className="text-ink">{passkeyLine(me.passkeys)}</p>
+        {me.passkeys > 0 && <PasskeyList total={me.passkeys} />}
         <p className="max-w-prose text-ink-body">Add one from each phone and computer you use, so losing one never locks you out. A passkey in your phone&rsquo;s or browser&rsquo;s password manager comes with you to your other devices too.</p>
         {!supported && (
           <p role="alert" className="rounded-xs bg-attention-tint px-4 py-3 text-sm text-attention-text">

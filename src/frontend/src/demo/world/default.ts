@@ -59,7 +59,17 @@ export function defaultWorld(scenario = "default", persona = "owner"): World {
     entered: [],
     device: [PEOPLE.owner.id, PEOPLE.admin.id, PEOPLE.builder.id, PEOPLE.viewer.id, PEOPLE.divisionAdmin.id, PEOPLE.operator.id, PEOPLE.twoOrganisations.id],
     users: [
-      { ...PEOPLE.owner, passkeys: 2, isOperator: false, invitation: null },
+      {
+        ...PEOPLE.owner,
+        passkeys: 2,
+        // Two, so the account page lists both (console-desktop #27): the phone's password manager, used this morning, and the laptop.
+        passkeyList: [
+          { id: "cGFzc2tleTpvd25lcjpwaG9uZQ", name: "Mara's phone", kind: "synced", createdAt: a(34 * day), lastUsedAt: a(95) },
+          { id: "cGFzc2tleTpvd25lcjpsYXB0b3A", name: null, kind: "device", createdAt: a(61 * day), lastUsedAt: a(9 * day) },
+        ],
+        isOperator: false,
+        invitation: null,
+      },
       { ...PEOPLE.admin, passkeys: 1, isOperator: false, invitation: null },
       { ...PEOPLE.builder, passkeys: 1, isOperator: false, invitation: null },
       { ...PEOPLE.viewer, passkeys: 1, isOperator: false, invitation: null },

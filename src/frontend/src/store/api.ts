@@ -53,6 +53,7 @@ import type {
   Me,
   OperatorAction,
   OrganisationRef,
+  Passkey,
   Run,
   SecretList,
   SystemStatus,
@@ -143,6 +144,7 @@ export const api = createApi({
   baseQuery: checkedQuery,
   tagTypes: [
     "Me",
+    "Passkeys",
     "Tree",
     "Idea",
     "Run",
@@ -177,7 +179,17 @@ export const api = createApi({
     }),
     passkeyRegisterComplete: build.mutation<Me, { credential: Record<string, unknown> }>({
       query: (body) => ({ url: "auth/passkey/register/complete", method: "POST", body }),
-      invalidatesTags: ["Me", "Tree", "Credits"],
+      invalidatesTags: ["Me", "Passkeys", "Tree", "Credits"],
+    }),
+    getMyPasskeys: build.query<Passkey[], undefined>({ query: () => "me/passkeys", providesTags: ["Passkeys"], extraOptions: guarded(g.passkeysGuard, "your passkeys") }),
+    renameMyPasskey: build.mutation<Passkey, { id: string; name: string }>({
+      query: ({ id, name }) => ({ url: `me/passkeys/${encodeURIComponent(id)}`, method: "PATCH", body: { name } }),
+      extraOptions: guarded(g.passkeyGuard, "the passkey"),
+      invalidatesTags: ["Passkeys"],
+    }),
+    removeMyPasskey: build.mutation<null, { id: string }>({
+      query: ({ id }) => ({ url: `me/passkeys/${encodeURIComponent(id)}`, method: "DELETE" }),
+      invalidatesTags: ["Passkeys", "Me"],
     }),
     passkeyLoginOptions: build.mutation<{ publicKey: Record<string, unknown> }, undefined>({
       query: () => ({ url: "auth/passkey/login/options", method: "POST", body: {} }),
@@ -973,6 +985,9 @@ export const api = createApi({
 
 export const {
   useGetMeQuery,
+  useGetMyPasskeysQuery,
+  useRenameMyPasskeyMutation,
+  useRemoveMyPasskeyMutation,
   useGetAuthOptionsQuery,
   usePasskeyRegisterOptionsMutation,
   usePasskeyRegisterCompleteMutation,

@@ -35,12 +35,26 @@ import type {
  * the shapes its endpoints answer with, so a handler mostly reads and filters (ARCH-009).
  */
 
+/** One passkey of a demo account (`PasskeyView`). */
+export interface DemoPasskey {
+  id: string;
+  name: string | null;
+  kind: "synced" | "device" | "security-key" | "phone" | "unknown";
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export interface DemoUser {
   id: string;
   displayName: string;
   email: string;
   /** How many passkeys "this device" holds for them; 0 means they have never registered. */
   passkeys: number;
+  /**
+   * Each passkey, as `GET me/passkeys` lists it (console-desktop #27). Left out, `passkeysOf` makes one plain row per counted
+   * passkey; once one is added, renamed or removed the list is kept here and `passkeys` follows its length.
+   */
+  passkeyList?: DemoPasskey[];
   isOperator: boolean;
   /** An open invitation: the one-time code (demo only — the real one is stored hashed). */
   invitation: { code: string; expiresAt: string } | null;

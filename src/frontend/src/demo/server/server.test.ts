@@ -57,6 +57,23 @@ describe("the control plane's rules", () => {
     expect(outage(w, "GET", "tree")).toBeNull();
   });
 
+  // Console-desktop #27: the owner's two passkeys are listed, named, removed — and the last one is kept.
+  it("lists, renames and removes the owner's passkeys, and refuses the last one", async () => {
+    const w = as("owner");
+    const listed = (await call(w, "GET", "me/passkeys")).body as { id: string; name: string | null; kind: string; lastUsedAt: string | null }[];
+    expect(listed.map((p) => [p.name, p.kind])).toEqual([["Mara's phone", "synced"], [null, "device"]]);
+    const [phone, laptop] = listed;
+    const renamed = await call(w, "PATCH", `me/passkeys/${laptop?.id}`, { name: " Work laptop " });
+    expect((renamed.body as { name: string }).name).toBe("Work laptop");
+    expect((await call(w, "PATCH", `me/passkeys/${laptop?.id}`, { name: "" })).status).toBe(400);
+    expect((await call(w, "DELETE", `me/passkeys/${phone?.id}`)).status).toBe(204);
+    expect(((await call(w, "GET", "me")).body as { passkeys: number }).passkeys).toBe(1);
+    const last = await call(w, "DELETE", `me/passkeys/${laptop?.id}`);
+    expect(last.status).toBe(409);
+    expect(detail(last)).toBe("It is the only way you sign in to Endgame. Add another passkey first, then remove this one.");
+    expect((await call(w, "DELETE", "me/passkeys/nope")).status).toBe(404);
+  });
+
   it("answers a signed-out caller with 401", async () => {
     const r = await call(as("signed-out"), "GET", "me");
     expect(r.status).toBe(401);

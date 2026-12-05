@@ -33,6 +33,20 @@ export interface Me {
   memberships: Membership[];
 }
 
+/** Where a passkey lives, from what its authenticator reported (`PasskeyService.KindOf`). */
+export type PasskeyKind = "synced" | "device" | "security-key" | "phone" | "unknown";
+
+/** One of your passkeys (`GET /api/me/passkeys`, console-desktop #27). `id` is the credential id, base64url. */
+export interface Passkey {
+  id: string;
+  /** The name you gave it; null until you give one. */
+  name: string | null;
+  kind: PasskeyKind;
+  createdAt: string;
+  /** When it last signed you in; null before its first sign-in. */
+  lastUsedAt: string | null;
+}
+
 export interface OrganisationRef {
   id: string;
   slug: string;
