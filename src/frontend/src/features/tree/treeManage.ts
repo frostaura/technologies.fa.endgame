@@ -57,6 +57,31 @@ export function flatten(tree: Tree | undefined): ManagedNode[] {
   return out;
 }
 
+/**
+ * A project that is one app of its own name (every project the factory builds): the outline draws it as ONE row, so a
+ * tree of six such projects reads six names, not twelve (real-stack R8 #36). The app is still managed on its own: the
+ * project's "What is in it" leads to it, and choosing it keeps the merged row marked.
+ */
+export function mergedApp(nodes: ManagedNode[], project: ManagedNode): ManagedNode | null {
+  if (project.level !== "project") return null;
+  const apps = nodes.filter((n) => n.parent === project.scope);
+  const only = apps.length === 1 ? apps[0] : undefined;
+  return only && only.name.trim().toLowerCase() === project.name.trim().toLowerCase() && only.archived === project.archived ? only : null;
+}
+
+/** The outline's rows: every node, less each app folded into its project's row (see {@link mergedApp}). */
+export function outlineRows(nodes: ManagedNode[]): { node: ManagedNode; app: ManagedNode | null }[] {
+  const folded = new Set<string>();
+  const rows: { node: ManagedNode; app: ManagedNode | null }[] = [];
+  for (const n of nodes) {
+    if (folded.has(n.scope)) continue;
+    const app = mergedApp(nodes, n);
+    if (app) folded.add(app.scope);
+    rows.push({ node: n, app });
+  }
+  return rows;
+}
+
 export const LEVEL_NAME: Record<ScopeLevel, string> = { organisation: "Organisation", division: "Division", project: "Project", app: "App" };
 
 /** The level a new node at this one would be: a division under the organisation, and so on. */

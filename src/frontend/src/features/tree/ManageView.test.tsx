@@ -97,7 +97,7 @@ describe("the tree as places to manage", () => {
 
 describe("ManageView", () => {
   it("shows a skeleton, then the outline with the archived drawn as archived", async () => {
-    stub({ "GET /api/tree": "pending" });
+    stub({ "GET /api/me": "pending", "GET /api/tree": "pending" });
     renderWithStore(<ManageView />);
     expect((await screen.findByText("Loading the organisation")).closest("[data-state]")?.getAttribute("data-state")).toBe("loading");
     cleanup();
@@ -105,6 +105,29 @@ describe("ManageView", () => {
     renderWithStore(<ManageView />);
     const outline = await screen.findByRole("navigation", { name: "Every part of the organisation" });
     expect(within(outline).getByRole("button", { name: /Old things/ }).textContent).toContain("Archived");
+  });
+
+  it("draws the organisation's name at once while its tree is read, the rows under it as skeletons (real-stack R8 #2)", async () => {
+    stub({ "GET /api/tree": "pending" });
+    renderWithStore(<ManageView />);
+    const outline = await screen.findByRole("navigation", { name: "Every part of the organisation" });
+    expect(outline.closest("[data-state]")?.getAttribute("data-state")).toBe("summary-first");
+    expect(outline.textContent).toContain("Acme");
+    expect(within(outline).getByRole("status").getAttribute("data-state")).toBe("loading");
+  });
+
+  it("folds a project's one same-named app into the project's row, and names an app's place with what it is (real-stack R8 #36)", async () => {
+    const same = { ...TREE, divisions: TREE.divisions.map((d) => ({ ...d, projects: d.projects.map((p) => ({ ...p, apps: p.apps.map((a) => ({ ...a, name: "Ledger" })) })) })) };
+    window.history.replaceState(null, "", "/tree?scope=acme/tools/ledger/web");
+    stub({ "GET /api/tree": json(same) });
+    renderWithStore(<ManageView />);
+    const outline = await screen.findByRole("navigation", { name: "Every part of the organisation" });
+    const ledgers = within(outline).getAllByRole("button", { name: /^Ledger/ });
+    expect(ledgers).toHaveLength(1);
+    expect(ledgers[0]?.textContent).toContain("Project and app");
+    // Its app chosen, the one row stays marked, and the panel says "App in the Ledger project", never "App in Ledger".
+    expect(ledgers[0]?.getAttribute("aria-current")).toBe("true");
+    expect((await screen.findByRole("region", { name: "App: Ledger" })).textContent).toContain("App in the Ledger project");
   });
 
   it("indents each level on a guide, says which row is the app, and names the part chosen in the trail (console-desktop 12, real-stack 52)", async () => {
