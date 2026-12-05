@@ -149,6 +149,21 @@ public static class Workforce
         return Guid.TryParse(Json.Str(recorded, "employeeId"), out var id) ? id : null;
     }
 
+    /// <summary>The live division lead working at <paramref name="division"/> (a path), or null when there is none or it cannot be read.</summary>
+    public static async Task<Guid?> DivisionLeadAsync(RunContext run, string division, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        try
+        {
+            var staff = await run.ControlPlane.EmployeesAsync(division, cancellationToken);
+            return staff.FirstOrDefault(e => e.Kind == "employee" && e.Status != "released" && e.Scope == division && string.Equals(e.Role, "Division lead", StringComparison.OrdinalIgnoreCase))?.Id;
+        }
+        catch (ServiceProblemException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The organisation's standing security reviewer (created with every organisation), or null if it cannot be read.</summary>
     public static async Task<Guid?> StandingReviewerAsync(RunContext run, CancellationToken cancellationToken)
     {

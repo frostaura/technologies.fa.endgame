@@ -46,4 +46,18 @@ public sealed partial class WorkflowTests
         Assert.Equal("Ines", cp.Hires["stage:build:frostaura/technologies/recipe-box-for-families"]["name"]!.GetValue<string>());
         Assert.Equal("Marek", cp.Hires["stage:evaluate:frostaura/technologies/recipe-box-for-families"]["name"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task A_new_project_in_a_division_that_has_a_lead_reports_to_that_lead()
+    {
+        // Real #9: one project's engineers nested under Sol and another's did not — only a build that made the division
+        // hired its lead and pointed its people at them. Every project's people now report to the division's lead.
+        var (cp, ws, dock) = BuildRun();
+        var sol = Guid.NewGuid();
+        cp.Hires["division:frostaura/technologies"] = new JsonObject { ["employeeId"] = sol.ToString(), ["name"] = "Sol", ["role"] = "Division lead", ["scope"] = "frostaura/technologies", ["status"] = "accepted" };
+
+        await RunBuildAsync(cp, new Factory().Model(), ws, dock);
+        Assert.Equal(sol.ToString(), cp.Hires["stage:build:frostaura/technologies/recipe-box-for-families"]["reportsTo"]!.GetValue<string>());
+        Assert.Equal(sol.ToString(), cp.Hires["stage:evaluate:frostaura/technologies/recipe-box-for-families"]["reportsTo"]!.GetValue<string>());
+    }
 }
