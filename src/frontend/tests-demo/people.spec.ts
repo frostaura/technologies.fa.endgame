@@ -206,10 +206,15 @@ test.describe("the people pages on a phone", () => {
 test.describe("the people pages on a portrait tablet", () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true });
 
-  test("on a portrait tablet, what each role may do is the page's width, two across", async ({ page }) => {
+  test("on a portrait tablet, inviting and what each role may do are two cards side by side under the people (real-stack 42)", async ({ page }) => {
     await open(page, "default", "/people?scope=northwind");
-    const terms = await page.locator("section[aria-labelledby='roles-title'] dt").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(new Set(terms).size).toBe(2);
+    const invite = await page.getByRole("heading", { name: "Invite someone" }).boundingBox();
+    const roles = await page.locator("#roles-title").boundingBox();
+    const people = await page.getByRole("list", { name: "People", exact: true }).boundingBox();
+    if (!invite || !roles || !people) throw new Error("not drawn");
+    expect(Math.abs(invite.y - roles.y)).toBeLessThanOrEqual(4);
+    expect(roles.x).toBeGreaterThan(invite.x + 100);
+    expect(invite.y).toBeGreaterThan(people.y + people.height);
   });
 });
 
@@ -429,5 +434,40 @@ test.describe("round eight: the people pages (console-desktop 7, real-stack 7)",
     expect(boxes.length).toBe(3);
     expect(new Set(boxes.map((b) => b.x)).size).toBe(1);
     expect(new Set(boxes.map((b) => b.w)).size).toBe(1);
+  });
+});
+
+/** v17: People on a phone and on a very wide screen (console-small 28 and 29, real-stack 42). */
+test.describe("v17: People's layout", () => {
+  test("at 320 each Remove stands beside its person's name, and names and addresses stay whole (console-small 28)", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await open(page, "quiet", "/people?scope=northwind");
+    const row = page.locator("li[data-member='ada@northwind.example']");
+    const remove = await row.getByRole("button", { name: "Remove Ada Lovelace" }).boundingBox();
+    const name = await row.getByText("Ada Lovelace", { exact: true }).boundingBox();
+    const role = await row.getByLabel("Role for Ada Lovelace").boundingBox();
+    if (!remove || !name || !role) throw new Error("the row is not drawn");
+    // On the name's line, at the card's right, above the role — never under "Since".
+    expect(remove.y).toBeLessThanOrEqual(name.y + 4);
+    expect(remove.y + remove.height).toBeLessThanOrEqual(role.y + 1);
+    // The address on one line: never broken mid-word beside the button.
+    const email = row.getByText("ada@northwind.example", { exact: true });
+    expect(await email.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))).toBe(1);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("at 2560 the people and the place they are shown at are one block, and inviting sits beside them (real-stack 42)", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await open(page, "quiet", "/people?scope=northwind");
+    const picker = await page.getByLabel("Show people at").boundingBox();
+    const table = await page.getByRole("list", { name: "People", exact: true }).boundingBox();
+    if (!picker || !table) throw new Error("no picker or table");
+    // Directly over the table, on its left edge — not floating at the far right of the title.
+    expect(table.y - (picker.y + picker.height)).toBeLessThan(80);
+    expect(Math.abs(picker.x - table.x)).toBeLessThan(40);
+    // The invitation and the roles are one column beside the page, not a third island between them.
+    const side = page.getByRole("complementary", { name: "Beside this page" });
+    await expect(side.getByRole("heading", { name: "Invite someone" })).toBeVisible();
+    await expect(side.getByRole("heading", { name: "What each role may do" })).toBeVisible();
   });
 });
