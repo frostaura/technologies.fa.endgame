@@ -214,7 +214,7 @@ describe("what happens next", () => {
     const iris = { pieces: 15, withinPercent: 40, under: 8, over: 1, largestMissPercent: 70, typicalGapPercent: -41, typically: "under", enoughToSay: true };
     stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, available: 500, estimates: month, research: { employeeId: "e9", name: "Iris", estimates: iris } }) });
     renderWithStore(<StartView />);
-    expect(await screen.findByText("across 15 pieces of Iris’ work")).toBeTruthy();
+    expect(await screen.findByText("across 15 pieces of Iris’s work")).toBeTruthy();
     expect(screen.queryByText(/scored so far/)).toBeNull();
   });
 
