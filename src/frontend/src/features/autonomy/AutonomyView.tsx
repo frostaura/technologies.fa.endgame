@@ -244,7 +244,19 @@ function Switch({ label, on, disabled, describedBy, onChange }: { label: string;
   );
 }
 
+/** A stage with nothing of its own to show: no rule in any list, none set here, no checkpoint of its own. */
+function quietStage(rule: RuleSet | null, scope: string): boolean {
+  return !rule || (rule.deny.length === 0 && rule.ask.length === 0 && rule.allow.length === 0 && rule.setAtPath !== scope && rule.checkpoints.length === 0);
+}
+
 function RuleSets({ autonomy, tree, admin }: { autonomy: Autonomy; tree: Tree | undefined; admin: boolean }) {
+  // The stage an Admin chose to set rules for from the one line of empty stages: it gets a row of its own, its form open.
+  const [adding, setAdding] = useState<string | null>(null);
+  // A stage whose rules were just removed here keeps its row for this visit, so it never vanishes from under the press.
+  const [kept, setKept] = useState<readonly string[]>([]);
+  const ruleOf = (stage: string) => autonomy.ruleSets.find((r) => r.stage === stage) ?? null;
+  const quiet = autonomy.stages.filter((s) => quietStage(ruleOf(s), autonomy.scope) && s !== adding && !kept.includes(s));
+  const shown = autonomy.stages.filter((s) => !quiet.includes(s));
   return (
     <section aria-labelledby="rules-title" className={cn("flex flex-col gap-3", RISE, stagger(3))}>
       <div className="flex flex-col gap-1">
@@ -255,9 +267,24 @@ function RuleSets({ autonomy, tree, admin }: { autonomy: Autonomy; tree: Tree | 
       </div>
       <Fold title="The stages" summary={`${plural(autonomy.stages.length, "stage")}, ${formatNumber(autonomy.ruleSets.length)} with rules of their own`}>
         <Table label="Rules for each stage" columns={admin ? [...MATRIX, MATRIX_ACTION] : MATRIX}>
-          {autonomy.stages.map((stage) => (
-            <StageRules key={stage} stage={stage} rule={autonomy.ruleSets.find((r) => r.stage === stage) ?? null} scope={autonomy.scope} tree={tree} admin={admin} />
+          {shown.map((stage) => (
+            <StageRules key={stage} stage={stage} rule={ruleOf(stage)} scope={autonomy.scope} tree={tree} admin={admin} opened={stage === adding} onClosed={() => setAdding(null)} onRemoved={() => setKept((k) => [...k, stage])} />
           ))}
+          {/* The stages with no rules of their own are one line, never a row each of "No rules set" and three dashes (real-stack 44). */}
+          {quiet.length > 0 && (
+            <li data-quiet-stages="" className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3.5 text-sm text-ink-body max-sm:px-4">
+              <span>{shown.length === 0 ? "No stage has rules of its own yet" : "No rules of their own"}{admin ? ". Set some for:" : `: ${listStages(quiet)}.`}</span>
+              {admin && (
+                <span className="flex flex-wrap gap-2">
+                  {quiet.map((stage) => (
+                    <Button key={stage} size="sm" variant="secondary" aria-label={`Set rules for ${stageLabel(stage)}`} onClick={() => setAdding(stage)}>
+                      {stageLabel(stage)}
+                    </Button>
+                  ))}
+                </span>
+              )}
+            </li>
+          )}
         </Table>
       </Fold>
     </section>
@@ -304,9 +331,20 @@ function RuleCell({ rules, mode }: { rules: string[]; mode: "normal" | "technica
   );
 }
 
-function StageRules({ stage, rule, scope, tree, admin }: { stage: string; rule: RuleSet | null; scope: string; tree: Tree | undefined; admin: boolean }) {
+/** "Research, Planning and Security review". */
+function listStages(stages: string[]): string {
+  const names = stages.map(stageLabel);
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+function StageRules({ stage, rule, scope, tree, admin, opened = false, onClosed, onRemoved }: { stage: string; rule: RuleSet | null; scope: string; tree: Tree | undefined; admin: boolean; opened?: boolean; onClosed?: () => void; onRemoved?: () => void }) {
   const mode = useAppSelector((s) => s.ui.mode);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(opened);
+  // Closing the form of a stage opened from the line of empty stages, with nothing saved, puts it back on that line.
+  const setEditing = (on: boolean) => {
+    setEditingState(on);
+    if (!on) onClosed?.();
+  };
   const [draft, setDraft] = useState<Record<ListName, string[]>>({ deny: rule?.deny ?? [], ask: rule?.ask ?? [], allow: rule?.allow ?? [] });
   const [save, saveState] = useSetRuleSetMutation();
   const [clear, clearState] = useClearRuleSetMutation();
@@ -323,9 +361,10 @@ function StageRules({ stage, rule, scope, tree, admin }: { stage: string; rule: 
 
   const submit = async () => {
     setError(null);
-    setEditing(false);
+    setEditingState(false);
     try {
       await save({ scope, stage, ...draft, checkpoints: rule?.checkpoints ?? [] }).unwrap();
+      // Saved, the stage keeps its row (its rules are set here now); a refusal keeps it too, with what went wrong under it.
     } catch (e) {
       setError(`The rules were not saved: ${describeError(e as never)} They are as they were.`);
     }
@@ -335,6 +374,7 @@ function StageRules({ stage, rule, scope, tree, admin }: { stage: string; rule: 
     setError(null);
     try {
       await clear({ scope, stage }).unwrap();
+      onRemoved?.();
     } catch (e) {
       setError(`Not removed: ${describeError(e as never)}`);
     }

@@ -44,7 +44,9 @@ describe("AutonomyView", () => {
     const all = document.querySelector('[data-stage="all"]') as HTMLElement;
     expect(within(all).getByText("Run commands and tests, limited")).toBeTruthy();
     expect(document.body.textContent).not.toContain("rm -rf");
-    expect(within(document.querySelector('[data-stage="research"]') as HTMLElement).getByText("No rules set for this stage")).toBeTruthy();
+    // A stage with no rules of its own is not a row of dashes: the empty stages are one line (real-stack 44).
+    expect(document.querySelector('[data-stage="research"]')).toBeNull();
+    expect((document.querySelector("[data-quiet-stages]") as HTMLElement).textContent).toContain("Research");
   });
 
   it("lists two rules for one tool on one line, so a stage never says the same words twice", async () => {
@@ -82,7 +84,8 @@ describe("AutonomyView", () => {
     renderWithStore(<AutonomyView />);
     const research = () => document.querySelector('[data-stage="research"]') as HTMLElement;
     await screen.findByRole("radiogroup", { name: "How it works" });
-    fireEvent.click(within(research()).getByRole("button", { name: "Set rules here" }));
+    // From the line of empty stages: the stage gets its row, its form open.
+    fireEvent.click(within(document.querySelector("[data-quiet-stages]") as HTMLElement).getByRole("button", { name: "Set rules for Research" }));
     fireEvent.change(within(research()).getByLabelText("Add to May not"), { target: { value: "edit_file" } });
     fireEvent.click(within(research()).getAllByRole("button", { name: "Add" })[0] as HTMLElement);
     fireEvent.click(within(research()).getByRole("button", { name: "Save for Tools" }));
@@ -105,6 +108,8 @@ describe("AutonomyView", () => {
     expect(why?.textContent).toMatch(/An Admin or the Owner sets them/);
     for (const radio of screen.getAllByRole("radio")) expect(radio.getAttribute("aria-describedby")).toBe(why?.id);
     expect(screen.queryByRole("button", { name: "Set rules here" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Set rules for / })).toBeNull();
+    expect((document.querySelector("[data-quiet-stages]") as HTMLElement).textContent).toMatch(/No rules of their own: .*Research/);
   });
 
   it("decides who may change by the role at this level, as the server resolves it", async () => {
