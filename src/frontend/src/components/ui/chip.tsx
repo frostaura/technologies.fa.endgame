@@ -78,7 +78,10 @@ export function PersonChip({
     </>
   );
   // Beside a status the chip gives way (its words cut, whole in the tooltip), so the pair never runs past its column.
-  const look = cn(CHIP, "h-8 pl-1 pr-3", onSelect && "touch:h-auto touch:min-h-touch", status && "shrink", className);
+  // The avatar's own round end stands for the left padding, and the words keep as much of the row as they can (small 4:
+  // "Kasper · Software engin…" was cut by 2 px at 320 while the card had the room): a tighter gap and right end than a
+  // plain chip's, so a name and role fit whole wherever they nearly did.
+  const look = cn(CHIP, "h-8 gap-1.5 pl-1 pr-2.5", onSelect && "touch:h-auto touch:min-h-touch", status && "shrink", className);
   const chip = !onSelect ? (
     <span title={title ?? whole} className={look}>
       {body}

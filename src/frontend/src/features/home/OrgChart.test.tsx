@@ -299,7 +299,7 @@ describe("scopeSummary (console-desktop 4)", () => {
   });
 
   it("says a project, and an employee by their role", () => {
-    expect(scopeSummary(tree, { scope: "acme/tools/ledger", kind: "project", trail: ["Acme", "Tools", "Ledger"] })).toMatchObject({ kind: "Project in Tools", name: "Ledger" });
+    expect(scopeSummary(tree, { scope: "acme/tools/ledger", kind: "project", trail: ["Acme", "Tools", "Ledger"] })).toMatchObject({ kind: "Project in the Tools division", name: "Ledger" });
     expect(scopeSummary(tree, { scope: "acme/tools", kind: "employee", trail: ["Acme", "Tools", "Kit"], employeeId: "w1" })).toMatchObject({ kind: "Employee in Tools", name: "Kit", line: "Engineer", figures: [] });
   });
 });

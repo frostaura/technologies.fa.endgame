@@ -59,8 +59,19 @@ afterEach(() => {
 });
 
 describe("HomeView", () => {
-  it("shows skeletons while the tree loads", () => {
+  it("draws the banner with the organisation's name while the tree loads, only its figures and the chart as skeletons (real-stack R8 #2)", async () => {
     stub("pending");
+    renderWithStore(<HomeView />);
+    const banner = await screen.findByRole("region", { name: "Organisation" });
+    expect(banner.dataset.state).toBe("summary-first");
+    expect(within(banner).getByRole("heading", { level: 1 }).textContent).toBe("Acme");
+    expect(within(banner).getByRole("link", { name: "New idea" })).toBeTruthy();
+    expect(within(banner).getByRole("status").dataset.state).toBe("loading");
+    expect(screen.queryByRole("region", { name: "Organisation chart" })).toBeNull();
+  });
+
+  it("shows skeletons while neither the organisation nor its tree is known", () => {
+    stub("pending", { "GET /api/me": "pending" });
     renderWithStore(<HomeView />);
     // The page's own skeleton: the shell holds the pane's column beside it with a skeleton of its own (conversation #42).
     const loading = within(screen.getByRole("main")).getByRole("status", { name: "" });
@@ -224,7 +235,7 @@ describe("HomeView", () => {
     await screen.findByRole("region", { name: "Organisation chart" });
     expect(screen.getByRole("heading", { name: "Talking to Acme" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Tools/ }));
     expect(screen.getByRole("heading", { name: "Talking to Tools" })).toBeTruthy();
     const crumbs = screen.getByRole("navigation", { name: "Where you are" });
     expect(crumbs.textContent).toBe("Acme/Tools");
@@ -344,7 +355,7 @@ describe("HomeView", () => {
     const manage = await screen.findByRole("navigation", { name: "Manage" });
     expect(within(manage).getByRole("link", { name: "Secrets for Acme" }).getAttribute("href")).toBe("/secrets?scope=acme");
     expect(within(manage).getByRole("link", { name: "Operator access" }).getAttribute("href")).toBe("/operator-access");
-    fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Tools/ }));
     expect(within(manage).getByRole("link", { name: "Secrets for Tools" }).getAttribute("href")).toBe("/secrets?scope=acme%2Ftools");
   });
 
@@ -400,7 +411,7 @@ describe("HomeView", () => {
     expect(within(banner).getByRole("heading", { level: 1 }).textContent).toBe("Tools");
     expect(within(banner).queryByRole("button", { name: /Acme/ })).toBeNull();
     expect(api.calls.some((c) => c.path === "/api/conversations?scope=acme")).toBe(false);
-    fireEvent.click(screen.getByRole("tab", { name: "Who works on what" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Who works on what" }));
     await waitFor(() => expect(api.calls.some((c) => c.path === "/api/ontology?scope=acme%2Ftools&view=org-chart")).toBe(true));
     expect(api.calls.some((c) => c.path.startsWith("/api/ontology?scope=acme&"))).toBe(false);
   });
@@ -417,7 +428,7 @@ describe("HomeView", () => {
     renderWithStore(<HomeView />);
     const manage = await screen.findByRole("navigation", { name: "Manage" });
     expect(within(manage).getByRole("link", { name: "People" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Tools/ }));
     await waitFor(() => expect(within(manage).queryByRole("link", { name: "People" })).toBeNull());
     expect(within(manage).queryByRole("link", { name: /Secrets/ })).toBeNull();
   });

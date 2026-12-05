@@ -49,6 +49,7 @@ export function Disclosure({
   children,
   className,
   titleOnce = false,
+  tile,
 }: {
   title: string;
   summary?: ReactNode;
@@ -57,6 +58,12 @@ export function Disclosure({
   tone?: "plain" | "attention";
   children: ReactNode;
   className?: string;
+  /**
+   * A row among the org chart's division rows (desktop 12, small 2): the mark in the same tile slot as theirs, their padding,
+   * the chevron beside the title where the row is wide (never a screen's width from its label), and on a phone in the same
+   * trailing touch column as their chevrons, so its title and chevron line up with theirs.
+   */
+  tile?: ReactNode;
   /**
    * Open, the title is said once: when what it holds starts with a heading of the same words (a
    * section's own "Dashboard" under the row "Dashboard"), that heading is not drawn and the row
@@ -82,7 +89,30 @@ export function Disclosure({
   // ONE fold (ARCH-011): always a card that fills its column. Its header row is the same open or closed — the
   // title, the line about it while closed, a chevron at the right — and what it holds opens inside the same
   // card under a rule. A card that what it holds draws for itself is flattened into it: never a card in a card.
-  const toggle = (
+  const toggle = tile ? (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={bodyId}
+      onClick={() => setOpen((x) => !x)}
+      data-fold-tile=""
+      className="flex min-h-touch w-full items-center gap-3.5 px-5 py-4 text-left hover:bg-ground max-sm:gap-3 max-sm:px-4 max-sm:py-3"
+    >
+      <span aria-hidden className="flex shrink-0">
+        {tile}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 break-words font-display text-base font-semibold text-ink">{title}</span>
+          <ChevronDown aria-hidden data-fold-chevron="" className={cn("size-5 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none max-sm:hidden", open && "rotate-180")} />
+        </span>
+        {summary && !open && <span className="text-sm text-ink-muted">{summary}</span>}
+      </span>
+      <span aria-hidden className="flex min-w-touch shrink-0 items-center justify-center sm:hidden">
+        <ChevronDown data-fold-chevron="" className={cn("size-5 text-ink-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+      </span>
+    </button>
+  ) : (
     <button
       type="button"
       aria-expanded={open}

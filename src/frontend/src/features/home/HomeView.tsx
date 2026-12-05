@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
-import { capitalise } from "@/lib/format";
+import { capitalise, formatNumber } from "@/lib/format";
 import { useViewport } from "@/lib/useViewport";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Icon } from "@/components/Icon";
@@ -15,10 +15,10 @@ import { Stat, StatRow } from "@/components/ui/stat";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { RISE, stagger } from "@/lib/motion";
 import { viewOf } from "@/lib/queryState";
-import { covers, roleInTree } from "@/lib/roles";
+import { covers, roleInTree, roleRank } from "@/lib/roles";
 import { canStartIdeas } from "./startRole";
 import { paths } from "@/lib/router";
-import { useActiveTree } from "@/lib/useActiveOrganisation";
+import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { useGetEmployeeQuery, useGetIdeaQuery, useGetMeQuery } from "@/store/api";
@@ -31,7 +31,7 @@ import { ConversationDock } from "./ConversationDock";
 import { AddDivision, OrgChart } from "./OrgChart";
 import { QuickLinks, type QuickLink } from "./QuickLinks";
 import { needLines, waitingAt } from "./needsYouModel";
-import { employeeFigures, organisationSelection, scopedTree, scopeSummary, sharedNames, workerActivity, workerLabel } from "./treeModel";
+import { activeWork, employeeFigures, organisationSelection, scopedTree, scopeSummary, sharedNames, workerActivity, workerLabel } from "./treeModel";
 
 /** The two graphs load when their tab is first chosen: the org chart opens without them. */
 const OntologyView = lazy(() => import("./OntologyView").then((x) => ({ default: x.OntologyView })));
@@ -66,6 +66,7 @@ function selectable(tree: Tree, scope: string): boolean {
 export function HomeView() {
   // An operator in God mode reads the organisation they entered (OP-04); anyone else reads their own.
   const me = useGetMeQuery(undefined);
+  const active = useActiveOrganisation();
   const query = useActiveTree({ pollingInterval: TREE_POLL_MS, skipPollingIfUnfocused: true });
   const view = viewOf(query);
   const dispatch = useAppDispatch();
@@ -112,7 +113,9 @@ export function HomeView() {
             : undefined
       }
     >
-      {view.kind === "loading" && <HomeSkeleton />}
+      {/* Who the organisation is is known before its tree (real-stack R8 #2: seconds on a full-page shimmer): its banner is
+          drawn at once with its name, and only the figures and the chart wait. */}
+      {view.kind === "loading" && (active.organisation ? <SummaryFirst organisation={active.organisation} canStart={startsFromMemberships(me.data, active.organisation.slug)} /> : <HomeSkeleton />)}
       {view.kind === "failed" && <Failed title="The organisation could not be loaded" reason={view.reason} status={view.status} onRetry={() => void query.refetch()} />}
       {view.kind === "loaded" && (
         <>
@@ -152,7 +155,6 @@ function crumbsFor(tree: Tree | null, selection: Selection | null, select: (s: S
   });
 }
 
-/** A figure's share of the phone's six-column row: three across, then two (console-small 5), never one left alone. */
 /** The banner's figures as the house row: on a phone two or four in pairs, three or five as 3 + 2, never one alone; wider, one level line. */
 const figureColumns = (n: number): 2 | 3 | 4 => (n <= 2 ? 2 : n === 4 ? 4 : 3);
 
@@ -181,15 +183,20 @@ function Organisation({
   const employee = useGetEmployeeQuery(at.employeeId ?? "", { skip: at.kind !== "employee" || !at.employeeId }).data;
   const figures = at.kind === "employee" ? (employee ? employeeFigures(employee) : []) : summary.figures;
   const shared = sharedNames(tree);
+  const atWork = activeWork(tree).filter((w) => !w.waiting).length;
+  const phone = useViewport() === "phone";
   // A Viewer everywhere cannot start an idea: "New idea" is not offered to lead to a refusal (console-small 11).
   const starts = canStartIdeas(tree);
+  // The banner and what waits paint first; the chart, the heaviest part of the page, follows in the next render rather than
+  // holding them back (real-stack R8 #2).
+  const chartTree = useDeferredValue<Tree | null>(tree, null);
   return (
     <>
       {/* The banner: white, the level's name as the title, its figures beside it where the page has the room, its people as chips. */}
-      <section aria-label="Organisation" data-scope-kind={at.kind} className={cn("flex flex-col gap-5 rounded-lg border bg-surface px-6 py-6 shadow-card max-sm:gap-4 max-sm:px-5 max-sm:py-5 sm:px-8", RISE)}>
+      <section aria-label="Organisation" data-scope-kind={at.kind} className={cn(BANNER, RISE)}>
         {/* The card's header row: the level's name, and "New idea" at its right on every width — never a row of its own, never
             adrift beyond the figures (desktop 1). */}
-        <div data-org-head="" className="flex items-start justify-between gap-x-6 gap-y-3">
+        <div data-org-head="" className={BANNER_HEAD}>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             {/* What it is, and — below the top — the way back up beside it, so the banner's actions stay one button. */}
             <span className="flex flex-wrap items-center gap-x-1">
@@ -228,8 +235,17 @@ function Organisation({
                 "sm:grid sm:auto-cols-fr sm:grid-flow-col sm:gap-x-6",
               )}>
               {figures.map((f) => (
-                <Stat key={f.label} plain label={f.label === "spent this month" ? <SpentLabel /> : capitalise(f.label)} value={f.value} caption={f.caption && capitalise(f.caption)} />
+                <Stat
+                  key={f.label}
+                  plain
+                  label={f.label === "spent this month" ? <SpentLabel /> : capitalise(f.label)}
+                  value={f.value}
+                  caption={f.caption && capitalise(f.caption)}
+                />
               ))}
+              {/* The organisation's five figures on a phone's thirds were 3 + 2, a hole under "Apps" (final review small 1): a
+                  phone gives the sixth cell to who is at work now — what a wider banner says with the dots on its people. */}
+              {phone && atOrganisation && figures.length === 5 && <Stat plain label="Working" value={formatNumber(atWork)} />}
             </StatRow>
           </div>
         )}
@@ -296,8 +312,10 @@ function Organisation({
             ))}
           </ol>
         </section>
+      ) : chartTree ? (
+        <ChartViews tree={chartTree} selection={at} scoped={!isRootSelected} onSelect={onSelect} />
       ) : (
-        <ChartViews tree={tree} selection={at} scoped={!isRootSelected} onSelect={onSelect} />
+        <ChartSkeleton />
       )}
     </>
   );
@@ -572,6 +590,65 @@ function FirstRun() {
     >
       <p>Everything you make lives under it. Endgame researches the idea first, tells you plainly whether it is worth building, then builds and runs it.</p>
     </Welcome>
+  );
+}
+
+/** The banner's card, and its header row: one look for the banner drawn from the tree and the one drawn before it. */
+const BANNER = "flex flex-col gap-5 rounded-lg border bg-surface px-6 py-6 shadow-card max-sm:gap-4 max-sm:px-5 max-sm:py-5 sm:px-8";
+const BANNER_HEAD = "flex items-start justify-between gap-x-6 gap-y-3";
+
+/** Whether someone may start an idea, from their memberships alone (before the tree says it): a Builder or above anywhere here. */
+function startsFromMemberships(me: { memberships: { organisationSlug: string; role: Parameters<typeof roleRank>[0] }[] } | undefined, slug: string): boolean {
+  return !!me?.memberships.some((m) => m.organisationSlug === slug && roleRank(m.role) >= roleRank("builder"));
+}
+
+/**
+ * Home while its tree is read, once the organisation is known: the banner with its name (and "New idea" for whoever may
+ * start one), its figures and the chart as skeletons in their own places — never a page of shimmer (real-stack R8 #2).
+ */
+function SummaryFirst({ organisation, canStart }: { organisation: { name: string }; canStart: boolean }) {
+  return (
+    <>
+      <section aria-label="Organisation" data-state="summary-first" className={BANNER}>
+        <div data-org-head="" className={BANNER_HEAD}>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="text-eyebrow font-semibold uppercase text-ink-muted">Organisation</span>
+            <h1 className={cn(TITLE, "break-words")}>{organisation.name}</h1>
+          </div>
+          {canStart && (
+            <Link href={paths.start()} data-new-idea="" className={cn(buttonVariants(), "shrink-0")}>
+              New idea
+            </Link>
+          )}
+        </div>
+        <Loading label={`Counting what is in ${organisation.name}`} className="grid grid-cols-3 gap-3 sm:grid-cols-5 sm:gap-6">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-8 w-12" />
+            </span>
+          ))}
+        </Loading>
+      </section>
+      <ChartSkeleton />
+    </>
+  );
+}
+
+/** The chart's place while it is drawn: its tabs' row and two divisions' worth of cards. */
+function ChartSkeleton() {
+  return (
+    <Loading label="Drawing the organisation chart" className="flex flex-col gap-4">
+      <Skeleton className="h-12 w-full max-w-md rounded-xs" />
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        {[0, 1].map((i) => (
+          <div key={i} className="flex flex-col gap-4">
+            <Skeleton className="h-20 rounded-md" />
+            <Skeleton className="ml-wire h-40 rounded-md" />
+          </div>
+        ))}
+      </div>
+    </Loading>
   );
 }
 

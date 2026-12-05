@@ -268,12 +268,16 @@ export function orgFigures(counts: OrgCounts, monthCredits: number): { value: st
 }
 
 /**
- * "Kit · Engineer", or just the name when the name is the role (a standing hire named for its job). A contractor has no
- * name of its own (the runner names it after its step): it is its role, "Demand researcher · contractor" (D51).
+ * "Kit · Engineer": every employee chip is "name · role". A standing hire named for its job has no name of its own, so its
+ * second half says what it is — "Security reviewer · Built in" — rather than the role alone breaking the pattern
+ * beside "Wren · Market researcher" (small 7, real-stack 7). A contractor has no name of its own either (the runner names it
+ * after its step): it is its role, "Demand researcher · contractor" (D51).
  */
+export const STANDING_ROLE = "Built in";
+
 export function workerLabel(w: { name: string; role: string; kind?: Worker["kind"] }): string {
   if (isContractor(w)) return `${capitalise(w.role.trim() || "Contractor")} · contractor`;
-  return w.name.trim().toLowerCase() === w.role.trim().toLowerCase() ? w.name : `${w.name} · ${w.role}`;
+  return w.name.trim().toLowerCase() === w.role.trim().toLowerCase() ? `${w.name} · ${STANDING_ROLE}` : `${w.name} · ${w.role}`;
 }
 
 function isContractor(w: { name: string; kind?: Worker["kind"] }): boolean {
@@ -349,10 +353,10 @@ export function scopeSummary(tree: Tree, selection: Selection | null): ScopeSumm
     const place = selection.trail[selection.trail.length - 2] ?? org.name;
     return { kind: `Employee in ${place}`, name: w?.name ?? selection.trail[selection.trail.length - 1] ?? "", figures: [], line: w ? [w.role, w.activity ? activityLine(w.name, w.activity) : null].filter(Boolean).join(" · ") || null : null };
   }
-  if (a && p) return { kind: `App in ${p.name}`, name: a.name, line: null, figures: [{ ...(a.visitsToday !== null ? count(a.visitsToday, "visit", "visits") : { value: "—", label: "visits" }), caption: "today" }, month(shown.of(a))] };
+  if (a && p) return { kind: `App in the ${p.name} project`, name: a.name, line: null, figures: [{ ...(a.visitsToday !== null ? count(a.visitsToday, "visit", "visits") : { value: "—", label: "visits" }), caption: "today" }, month(shown.of(a))] };
   if (p && d) {
     const people = employeesIn([p.workers, ...p.apps.map((x) => x.workers)]);
-    return { kind: `Project in ${d.name}`, name: p.name, line: null, figures: [count(p.apps.length, "app", "apps"), count(people, "employee", "employees"), month(shown.of(p))] };
+    return { kind: `Project in the ${d.name} division`, name: p.name, line: null, figures: [count(p.apps.length, "app", "apps"), count(people, "employee", "employees"), month(shown.of(p))] };
   }
   if (d) {
     const apps = d.projects.reduce((n, x) => n + x.apps.length, 0);
