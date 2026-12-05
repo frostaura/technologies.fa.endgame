@@ -931,8 +931,10 @@ export const endgameDemo = {
    * frame: nothing is written over the console.
    */
   async highlight(args: Target & { note?: string; marker?: number; region?: boolean; none?: string }) {
-    // The ring of the step before names what that step showed; it goes while this one is found.
+    // The ring of the step before names what that step showed; it goes while this one is found — and the room made under
+    // a page for it with it, so the next ring finds the page as it is (TALK-01 step 7: the pane left scrolled into it).
     clearSpotlight();
+    clearRoom();
     const mine = ++moment;
     // A sheet the step before opened to show what it rang (a phone's More, for the mode) is closed
     // again, as a person would, before this step looks at the page (SHL-01 step 2: it stayed over the heading).
