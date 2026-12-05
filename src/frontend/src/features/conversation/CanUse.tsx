@@ -7,6 +7,7 @@ import { timeAgo } from "@/lib/format";
 import { plainOrNull } from "@/lib/plain";
 import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { LINK } from "@/components/ui/layout";
 import { useAppSelector } from "@/store";
 import type { ConversationCapabilities, MessageNarrowing } from "@/store/types";
 import { serviceLabel, tierLabel, toolLabel } from "../workforce/workforceModel";
@@ -45,7 +46,7 @@ export function CanUse({ caps, who, narrow, onNarrow, scope }: { caps: Conversat
                 {search.setAtPath && (
                   <>
                     {" · "}
-                    <Link href={paths.autonomy(scope)} className="font-semibold text-primary-link hover:text-primary-hover">
+                    <Link href={paths.autonomy(scope)} className={LINK}>
                       set by the autonomy rules
                     </Link>
                   </>
@@ -90,7 +91,7 @@ export function CanUse({ caps, who, narrow, onNarrow, scope }: { caps: Conversat
             about={
               <>
                 No AI assistant has a key to this organisation.{" "}
-                <Link href={paths.assistants()} className="font-semibold text-primary-link hover:text-primary-hover">
+                <Link href={paths.assistants()} className={LINK}>
                   Give one access
                 </Link>
               </>

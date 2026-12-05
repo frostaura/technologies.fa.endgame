@@ -13,6 +13,7 @@ import { formatCredits, formatNumber, plural } from "@/lib/format";
 import { paths } from "@/lib/router";
 import { TAP } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+import { LINK } from "@/components/ui/layout";
 import { useAppSelector } from "@/store";
 import { useGetAppQuery, useGetMeQuery, useGetRunQuery } from "@/store/api";
 import type { RunStatus, Tree } from "@/store/types";
@@ -156,7 +157,7 @@ function CardReceipt({ receipt, me }: { receipt: Receipt; me: string | null }) {
 /** "See the whole run": one link, the same on every card, running or finished (conversation 38, 49). */
 function WholeRun({ runId }: { runId: string }) {
   return (
-    <Link href={paths.run(runId)} className={cn("flex items-center gap-0.5 rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+    <Link href={paths.run(runId)} className={cn(LINK, "flex items-center gap-0.5 rounded-xs text-sm", TAP)}>
       {/* It opens in this tab: no new-tab arrow (conversation 25). */}
       See the whole run
     </Link>
@@ -166,7 +167,7 @@ function WholeRun({ runId }: { runId: string }) {
 /** Show or hide the plan of finished work: always at the right of the plan's own header row. */
 function PlanToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} aria-expanded={open} data-plan-toggle="" className={cn("flex shrink-0 items-center gap-1 rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover", TAP)}>
+    <button type="button" onClick={onToggle} aria-expanded={open} data-plan-toggle="" className={cn(LINK, "flex shrink-0 items-center gap-1 rounded-xs text-sm", TAP)}>
       {open ? "Hide" : "Show"}
       <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
     </button>
@@ -487,7 +488,7 @@ function Title({ title, asked }: { title: string; asked: string | null }) {
         {title}
       </h3>
       {asked && (
-        <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className="self-start rounded-xs text-xs font-semibold text-primary-link hover:text-primary-hover touch:-my-2.5 touch:min-h-touch">
+        <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className={cn(LINK, "self-start rounded-xs text-xs touch:-my-2.5 touch:min-h-touch")}>
           {all ? "Hide what was asked" : "Show what was asked"}
         </button>
       )}
@@ -609,7 +610,7 @@ function PartBody({ part, technical, accepted, ended }: { part: WorkPart; techni
       {sentence && <p className="text-xs text-ink-muted">{sentence}</p>}
       {technical && part.tools.actions.length > 0 && (
         <>
-          <button type="button" onClick={() => setActions((a) => !a)} aria-expanded={actions} className="self-start rounded-xs text-xs font-semibold text-primary-link hover:text-primary-hover">
+          <button type="button" onClick={() => setActions((a) => !a)} aria-expanded={actions} className={cn(LINK, "self-start rounded-xs text-xs")}>
             {actions ? "Hide each action" : `Each action (${part.tools.total})`}
           </button>
           {actions && (

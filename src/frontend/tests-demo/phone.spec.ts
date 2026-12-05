@@ -655,6 +655,26 @@ test.describe("round nine: where you are, on a phone", () => {
   });
 });
 
+// The final review's T5, re-checked in v17: every page opened from More — People, Hiring, Secrets, Autonomy and Manage — lights
+// More and never Home, at every level of the tree, on the phone's bar and on the rail of a phone on its side.
+for (const [width, height] of [[375, 812], [1000, 480]] as const) {
+  test.describe(`T5: a page from More never lights Home (${width} × ${height})`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    test("People, Hiring, Secrets, Autonomy and Manage light More at the organisation, a division, a project and an app", async ({ page }) => {
+      const scopes = ["northwind", "northwind%2Ftechnologies", "northwind%2Ftechnologies%2Fcourt-booking", "northwind%2Ftechnologies%2Fcourt-booking%2Fweb"];
+      for (const route of ["/people", "/hires", "/secrets", "/autonomy", "/tree"]) {
+        for (const scope of scopes) {
+          await open(page, "quiet", `${route}?scope=${scope}`);
+          const where = `${route} at ${decodeURIComponent(scope)}`;
+          await expect(page.locator("[data-nav=more]"), where).toBeVisible();
+          expect(await page.locator("[data-nav=more]").getAttribute("aria-current"), where).toBe("page");
+          expect(await page.locator("[data-nav=home]").getAttribute("aria-current"), where).toBeNull();
+        }
+      }
+    });
+  });
+}
+
 // The founder on an iPad on its side: at the organisation the header read "Endgame" with no way into the tree, and before
 // that its sheet listed only "Northwind" and "Whole organisation". At the top of the tree the header names the organisation
 // and opens every division, project and app, and choosing one goes there.

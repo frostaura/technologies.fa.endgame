@@ -89,7 +89,7 @@ function CreditsBody({ credits, organisation, isAdmin, branch }: { credits: Cred
           className="max-w-prose"
           title={NEVER_TOPPED_UP}
           action={
-            <Button size="sm" variant="quiet" onClick={() => document.getElementById("asking-for-more")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            <Button size="sm" variant="quiet" onClick={showAsking}>
               Ask for a top-up
             </Button>
           }
@@ -514,6 +514,8 @@ function OverdraftAside({ credits, organisation, role }: { credits: Credits; org
         <span className="text-sm text-ink-muted">You are warned at zero and again halfway to the limit.</span>
       </section>
       </Fold>
+      {/* Folded on a phone like its two siblings, never the one section always open among folded ones (real-stack 30). */}
+      <Fold title="Asking for more" summary="FrostAura adds credits when you ask">
       <section id="asking-for-more" className="flex scroll-mt-6 flex-col gap-2.5">
         <h2 className={SECTION}>Asking for more</h2>
         <p className="text-ink-body">There is no card on file: FrostAura adds credits by hand when you ask.</p>
@@ -521,8 +523,17 @@ function OverdraftAside({ credits, organisation, role }: { credits: Credits; org
           <TopUpRequests organisation={organisation} isOwner={isOwner} isAdmin={isAdmin} />
         </ErrorBoundary>
       </section>
+      </Fold>
     </>
   );
+}
+
+/** Brings "Asking for more" into view, opening its fold on a phone first (it is folded there like its siblings). */
+function showAsking() {
+  const section = document.getElementById("asking-for-more");
+  if (!section) return;
+  section.dispatchEvent(new CustomEvent("endgame:reveal", { bubbles: true }));
+  requestAnimationFrame(() => requestAnimationFrame(() => section.scrollIntoView({ behavior: "smooth", block: "start" })));
 }
 
 /**

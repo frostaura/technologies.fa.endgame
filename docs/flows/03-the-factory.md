@@ -941,7 +941,7 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
   1. The heading reads "How much {name} does on its own", with "Set once for the organisation, narrowed for a division, project or app. The credit budget is the limit that is always on."
   2. Pick a level under **"Level"**: indented, each named with what it is ("Technologies (division)", "Court booking (project)", "Court booking (app)"). Where two places share a name the heading says which ("How much the Court booking app does on its own").
   3. Each value says "Set here", "Inherited from {name}", "Not set anywhere: auto-mode by default" or "Not set anywhere: off".
-  4. "Rules for each stage" is one table with the columns "Stage", "May not", "Asks you first" and "May do": a row per stage ("Every stage", "Research", "Planning", "Building", "Checking the work", "Security review", "The conversation"), with where the stage's rules were set under its name. Where its column is narrow the rows become a list of cards, each list named beside its rules. A tool with several rules in a list is one line ("Run commands and tests, limited"); technical mode lists each rule beneath it as the harness reads it. A list with nothing in it shows "—"; a stage with no rules at all reads "No rules set for this stage" under its name, with "—" in each of its three lists. An Admin sees one action at the end of each row: **"Change"** where rules are set at this level, **"Set rules here"** where they are not.
+  4. "Rules for each stage" is one table with the columns "Stage", "May not", "Asks you first" and "May do": a row per stage ("Every stage", "Research", "Planning", "Building", "Checking the work", "Security review", "The conversation"), with where the stage's rules were set under its name. Where its column is narrow the rows become a list of cards, each list named beside its rules. A tool with several rules in a list is one line ("Run commands and tests, limited"); technical mode lists each rule beneath it as the harness reads it. A list with nothing in it shows "—". The stages with no rules of their own — none in any list, none set at this level — are not rows: they are one line at the table's foot, "No rules of their own: Research, Planning and …" (for an Admin, "No rules of their own. Set some for:" and a button per stage, each opening that stage's row with its form open; "No stage has rules of its own yet" when none has). An Admin sees one action at the end of each row: **"Change"** where rules are set at this level, **"Set rules here"** where they are not.
   5. The side panel: "One rule, used everywhere", and "What never changes": "The credit budget is always on.", "No one may make an app public but a person.", "Nothing is built over a red line.", "Repairing its own mistake is never billed."
 - **You know it worked when:** the origin labels show.
 - **Variations and refusals:** non-admins see "You can read these. An Admin or the Owner sets them." and disabled controls. Loading and failure: "The autonomy settings could not be loaded".
@@ -1007,7 +1007,7 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 - **Level:** Advanced. **Learn first:** AUTO-01.
 - **What you learn:** a stage's own rules add to those for every stage, and the nearest level's rules win.
 - **Steps:**
-  1. Press **"Set rules here"**, or **"Change"** if rules are already set here — the row's one action, at its end. Its editor opens across the row, under it.
+  1. Press **"Set rules here"**, or **"Change"** if rules are already set here — the row's one action, at its end. Its editor opens across the row, under it. A stage with no rules of its own has no row: press its name on the line "No rules of their own. Set some for:" at the table's foot, and its row appears with the editor open.
   2. In each of the lists **"May not"**, **"Asks you first"** and **"May do"**:
      - in normal mode, pick a tool from **"Choose…"** and press **"Add"**;
      - in technical mode, type `tool` or `tool(pattern)` (each list's placeholder is an example: "run(rm -rf *)", "run(npm install*)", "edit_file") and press **"Add"** or Enter;
@@ -1031,7 +1031,7 @@ Each of these happens inside one build run "Build: {title}" and is followed on i
 - **What you learn:** removing rules lets the inherited ones apply again.
 - **Steps:**
   1. Press **"Change"** on the stage's row, then **"Remove here"** at the end of the form's buttons. There is no confirmation.
-  2. The row shows the inherited rules or "No rules set for this stage".
+  2. The row shows the inherited rules or "No rules set for this stage"; it stays a row until you leave the page, then joins the line of stages with no rules of their own.
 - **You know it worked when:** "Set here" disappears.
 - **Variations and refusals:** refused: "Not removed: …"; 404 if nothing is set.
 - **Where:** `DELETE /api/autonomy/rule-sets`.

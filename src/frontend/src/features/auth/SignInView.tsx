@@ -105,16 +105,38 @@ export function SignInView() {
   };
 
   return (
-    // One composed page on the house look: the sign-in card, and from md up what Endgame does beside it. From lg the
-    // screen is two panes of equal width, the whole height — what Endgame does on white at the left, the card centred on
-    // the ground at the right — so a wide screen is used, never a small block in a vast canvas (console-desktop 38,
-    // real-stack 5); on a phone the card alone, centred. Black on white, one accent. The safe-area insets sit on the
-    // outer box and the 16 px gutter inside each pane, so neither overrides the other (real-stack 59).
+    // One composed page on the house look, in ONE order at every width (real-stack 46): what Endgame does first — at the left
+    // on white from md, above the card on a phone — then the sign-in card. From md the screen is two panes of equal width, the
+    // whole height, so a wide screen is used, never a small block in a vast canvas (console-desktop 38, real-stack 5). On a
+    // phone a short pitch — the headline and one line — stands above the card, so it never floats on its own (real-stack 47).
+    // From 1600 each half holds its content against the seam between them and the pitch grows with the room: a larger
+    // headline and the four points two across, never small type in large empty halves (real-stack 7 #40, real-stack 46).
+    // Black on white, one accent. The safe-area insets sit on the outer box and the 16 px gutter inside each pane, so neither
+    // overrides the other (real-stack 59).
     <div className="flex min-h-screen bg-ground pl-safe-l pr-safe-r">
-      <div className="grid w-full grid-cols-1 md:grid-cols-2">
-      {/* From 1600 each half holds its content against the seam between them, so a wide window reads as one composition
-          rather than two small islands a screen apart (real-stack 7 #40). */}
-      <div className="flex items-center justify-center px-4 py-10 sm:px-8 lg:order-2 lg:px-12 3xl:justify-start 3xl:px-20">
+      <div className="grid w-full grid-cols-1 content-start md:grid-cols-2 md:content-stretch">
+      <aside aria-label="What Endgame does" className="flex items-center justify-center px-4 pt-10 sm:px-8 md:border-r md:bg-surface md:py-10 lg:px-16 3xl:justify-end 3xl:px-20">
+        <div className="flex w-full max-w-lg flex-col gap-3 md:gap-7 3xl:max-w-3xl">
+        <div className="flex flex-col gap-2">
+          <h2 className="font-display text-2xl font-bold leading-snug [text-wrap:balance] tracking-tight text-ink 3xl:text-4xl 3xl:leading-tight">One place to run every product you own</h2>
+          <p className="text-pretty text-ink-body 3xl:text-lg">Research, build, host and run each of your apps on the same services, for one predictable bill.</p>
+        </div>
+        <ul className="flex flex-col gap-6 max-md:hidden 3xl:grid 3xl:grid-cols-2 3xl:gap-x-12 3xl:gap-y-9">
+          {LEADS.map((lead, i) => (
+            <li key={lead.title} className={cn("flex gap-4", RISE, stagger(i + 1))}>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xs border bg-surface text-primary">
+                <Icon name={lead.icon} />
+              </span>
+              <div className="flex flex-col gap-1">
+                <span className="font-display text-lg font-semibold 3xl:text-xl">{lead.title}</span>
+                <span className="text-pretty text-ink-body 3xl:text-lg">{lead.text}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        </div>
+      </aside>
+      <div className="flex items-start justify-center px-4 pb-10 pt-6 sm:px-8 md:items-center md:py-10 lg:px-12 3xl:justify-start 3xl:px-20">
       <div className="flex w-full max-w-lg flex-col gap-8 rounded-lg border bg-surface px-6 py-8 shadow-card sm:px-10 sm:py-10 3xl:max-w-xl">
         <div className="flex items-center gap-2.5">
           <img src="/brand/endgame-mark.svg" alt="" width={40} height={40} className="size-10" />
@@ -221,24 +243,6 @@ export function SignInView() {
       </div>
       </div>
 
-      <aside aria-label="What Endgame does" className="flex items-center justify-center px-8 py-10 max-md:hidden lg:order-1 lg:border-r lg:bg-surface lg:px-16 3xl:justify-end 3xl:px-20">
-        <div className="flex w-full max-w-lg flex-col gap-7 3xl:max-w-xl">
-        <h2 className="font-display text-2xl font-bold leading-10 [text-wrap:balance] tracking-tight text-ink">One place to run every product you own</h2>
-        <ul className="flex flex-col gap-6">
-          {LEADS.map((lead, i) => (
-            <li key={lead.title} className={cn("flex gap-4", RISE, stagger(i + 1))}>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xs border bg-surface text-primary">
-                <Icon name={lead.icon} />
-              </span>
-              <div className="flex flex-col gap-1">
-                <span className="font-display text-lg font-semibold">{lead.title}</span>
-                <span className="text-pretty text-ink-body">{lead.text}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-        </div>
-      </aside>
       </div>
     </div>
   );

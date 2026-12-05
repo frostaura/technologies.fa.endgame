@@ -79,7 +79,8 @@ export function NotificationFeed({
           {view.stale && <Stale reason={view.stale.reason} />}
           {!head && (
             // Inset as a row is, its button pulled out as each row's "Mark read" is, so the two end on one edge (desktop 23).
-            <div data-feed-head="" className="flex flex-wrap items-center justify-between gap-2 pr-4 sm:pr-5">
+            // On the widest page column it ends where the rows' "Mark read" ends (desktop 22).
+            <div data-feed-head="" className="flex flex-wrap items-center justify-between gap-2 pr-4 sm:pr-5 page-split:max-w-notice-head">
               <span className="text-ink-body">{view.data.unread === 0 ? "Nothing unread." : `${view.data.unread} unread`}</span>
               {view.data.unread > 0 && (
                 <Button size="sm" variant="quiet" className="-mr-2" onClick={() => void readAll()} disabled={all.isLoading}>
@@ -216,7 +217,7 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
       {/* One grid of two columns, every part placed: the title and its time on the first row; the line and the technical
           line under it; the tags and "Mark read" last. Where the page is wide, the tags, the time and "Mark read" are one
           group at the end of the title's row. */}
-      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3 page-wide:grid-cols-measure-end page-split:grid-cols-grow-end">
+      <div className="grid min-w-0 grid-cols-grow-end items-start gap-x-3 page-wide:grid-cols-measure-end page-split:max-w-notice page-split:grid-cols-grow-end">
         {href === null ? (
           // A notice about nothing it could open (no subject the console has a page for): on the feed itself its title is
           // words, not a link back to the page it is on, which did nothing when pressed (the controls sweep).
@@ -306,9 +307,10 @@ export function BellIcon({ unread }: { unread: number | null }) {
     <span className="relative flex">
       <Icon name="notifications" className="size-5" />
       {unread !== null && unread > 0 && (
-        // A small count on the bell's top-right corner, cut from the bell by a ring of the bar's own white: it marks the bell
-        // without covering half of it or floating above it (real-stack r4 2, console-small 6).
-        <span aria-hidden data-bell-count="" className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-attention-text px-1 text-xs font-semibold leading-none text-primary-ink ring-2 ring-surface">
+        // A small count off the bell's top-right corner — its left edge where the glyph's right edge is, growing rightward with
+        // more digits — ringed in the bar's own white: it marks the bell without covering any of the glyph or floating above it
+        // (real-stack r4 2, console-small 6, real 12).
+        <span aria-hidden data-bell-count="" className="absolute left-4 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-attention-text px-1 text-xs font-semibold leading-none text-primary-ink ring-2 ring-surface">
           {unread > 99 ? "99+" : unread}
         </span>
       )}

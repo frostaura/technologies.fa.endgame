@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
-import { capitalise } from "@/lib/format";
+import { capitalise, possessive } from "@/lib/format";
 import { useViewport } from "@/lib/useViewport";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Icon } from "@/components/Icon";
@@ -318,7 +318,7 @@ function ManageLinks({ tree, selection, home }: { tree: Tree; selection: Selecti
   const ownerOfOrganisation = (tree.organisation ? roleInTree(tree, tree.organisation.slug) : undefined) ?? tree.viewerRole;
   const links: QuickLink[] = [
     ...(selection.kind === "employee" && selection.employeeId
-      ? [{ key: "employee", href: paths.employee(selection.employeeId), icon: "employee" as const, label: `${selection.trail[selection.trail.length - 1]}’s record and memory` }]
+      ? [{ key: "employee", href: paths.employee(selection.employeeId), icon: "employee" as const, label: `${possessive(selection.trail[selection.trail.length - 1] ?? "")} record and memory` }]
       : []),
     { key: "manage", href: paths.manage(node.scope), icon: "organisation", label: "Manage" },
     { key: "hiring", href: paths.hires(node.scope), icon: "contractors", label: "Hiring" },

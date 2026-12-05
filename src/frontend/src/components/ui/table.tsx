@@ -35,6 +35,12 @@ export interface Column {
    * "When" repeated on every card (console-small 7 #31). The header row still names it.
    */
   bare?: boolean;
+  /**
+   * In the card form, this (action) cell stands on the card's first line, at the right of its title, rather than ending the
+   * card under every other cell: a row's one control beside the name it acts on, so a list of cards never grows a column of
+   * buttons down its right edge (console-small 28). The table form is unchanged.
+   */
+  cardTop?: boolean;
 }
 
 const TRACK: Record<ColumnKind, string> = tableTracks;
@@ -102,7 +108,7 @@ export function Cell({ col, primary = false, className, children }: { col: strin
   return (
     // Tabular figures are for figures and dates: in words, Inter's tabular forms widen the hyphen ("top - up",
     // console-desktop 5 #28), so a cell of words sets its figures as words do.
-    <div data-kind={kind} data-primary={primary || undefined} data-bare={column?.bare || undefined} className={cn("tbl-cell min-w-0 break-words hyphens-manual", (kind === "grow" || kind === "status") && "normal-nums", className)}>
+    <div data-kind={kind} data-primary={primary || undefined} data-bare={column?.bare || undefined} data-card-top={column?.cardTop || undefined} className={cn("tbl-cell min-w-0 break-words hyphens-manual", (kind === "grow" || kind === "status") && "normal-nums", className)}>
       {labelled && <span className="tbl-cell-label text-sm text-ink-muted">{column?.header}</span>}
       <div className="tbl-value min-w-0">
         {empty ? (

@@ -535,14 +535,25 @@ test("at 320 a notice's time is on its tags' line, so its title keeps the width 
   expect(title?.width ?? 0).toBeGreaterThan(220);
 });
 
-test("the System page says what each part does, four across where the page has the room (desktop 29)", async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await open(page, "status-unhealthy", "/system");
-  const parts = page.getByRole("list", { name: "Parts" }).locator("li");
-  await expect(parts).toHaveCount(8);
-  await expect(parts.first()).toContainText("Down");
-  const tops = new Set(await parts.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top))));
-  expect(tops.size).toBe(2);
+test("the System page says what each part does, in one shape and balanced columns at every width (desktop 29, real-stack 40)", async ({ page }) => {
+  for (const [width, columns] of [[768, 1], [1280, 2], [1920, 3], [2560, 3]] as const) {
+    await page.setViewportSize({ width, height: 1080 });
+    await open(page, "status-unhealthy", "/system");
+    const parts = page.getByRole("list", { name: "Parts" }).locator("li");
+    await expect(parts).toHaveCount(8);
+    await expect(parts.first()).toContainText("Down");
+    const boxes = await parts.evaluateAll((els) => els.map((e) => {
+      const r = e.getBoundingClientRect();
+      const tag = (e.lastElementChild as HTMLElement).getBoundingClientRect();
+      const words = (e.firstElementChild as HTMLElement).getBoundingClientRect();
+      return { left: Math.round(r.left), width: Math.round(r.width), tagBeside: tag.left >= words.right - 1 && Math.abs(tag.top + tag.height / 2 - (words.top + words.height / 2)) < 12 };
+    }));
+    // Every part is its words with its tag beside them, never stacked under them on one width and not the next.
+    expect(boxes.every((b) => b.tagBeside), `${width}: a tag left its words' line`).toBe(true);
+    // The columns are equal, and no part runs across the card as an orphan row.
+    expect(new Set(boxes.map((b) => b.left)).size, `${width}: columns`).toBeLessThanOrEqual(columns);
+    expect(new Set(boxes.map((b) => b.width)).size, `${width}: one width`).toBe(1);
+  }
 });
 
 for (const [width, height] of [

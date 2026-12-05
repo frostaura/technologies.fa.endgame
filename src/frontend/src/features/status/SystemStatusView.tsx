@@ -55,11 +55,13 @@ function LoadedState({ status, stale }: { status: SystemStatus; stale: { reason:
     <div className="flex flex-col gap-4">
       {/* The verdict on the whole system: white, its state said by the icon and one tag, never by the card's fill. */}
       <Card data-state={allHealthy ? "healthy" : "unhealthy"}>
-        <CardHeader className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+        {/* On a phone the tag stands above the headline, beside the icon, and the headline has the card's width — never squeezed
+            beside a tag into a word a line (real 38), as the plain page does. */}
+        <CardHeader data-verdict-head="" className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
           {allHealthy ? <CheckCircle2 aria-hidden className="size-6 text-success" /> : <AlertTriangle aria-hidden className="size-6 text-attention-text" />}
-          <CardTitle className="text-lg">{allHealthy ? "All services healthy" : summariseUnhealthy(unhealthy.length, status.services.length)}</CardTitle>
+          <CardTitle className="text-lg max-sm:order-last max-sm:basis-full">{allHealthy ? "All services healthy" : summariseUnhealthy(unhealthy.length, status.services.length)}</CardTitle>
           <StatusTag tag={systemStatus(allHealthy, true)} />
-          <p className="text-sm text-ink-muted sm:ml-auto">Checked at {formatTime(status.checkedAt)}</p>
+          <p className="text-sm text-ink-muted max-sm:order-last max-sm:basis-full sm:ml-auto">Checked at {formatTime(status.checkedAt)}</p>
         </CardHeader>
         {stale && (
           <CardContent>

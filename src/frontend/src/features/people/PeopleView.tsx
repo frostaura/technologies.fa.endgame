@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { Lock, UserMinus } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -14,7 +14,6 @@ import { describeError, viewOf } from "@/lib/queryState";
 import { ROLE_MAY, ROLE_NAME, ROLES, covers, effectiveRole, roleRank } from "@/lib/roles";
 import { navigate, paths, useLocation } from "@/lib/router";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
-import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { useChangeRoleMutation, useGetMeQuery, useGetMembersQuery, useRemoveMemberMutation } from "@/store/api";
 import { inviteMember, reissueInvitation } from "@/store/sensitive";
@@ -51,29 +50,40 @@ export function PeopleView() {
   const here = scopeName(tree.data, scope);
   // A removal — done or refused — is said here, after the person left the list, where it stays readable.
   const [outcome, setOutcome] = useState<{ done: boolean; text: string } | null>(null);
+  // Whether the rows can yet say which roles may be changed here: your own grant and the tree are both read.
+  const waiting = me.isLoading || tree.isLoading;
 
   return (
     // The trail from the scope (the shell names every level down to it, each its own place): never a level as bare words.
+    // Two parts, never three islands (real-stack 42): the people, with the place they are shown at directly over their table;
+    // and beside them (under them on a phone or a tablet) inviting someone and what each role may do, one column of cards.
     <AppShell scope={scope.includes("/") ? scope : undefined} crumbs={[...(org && !scope.includes("/") ? [{ label: org.name, href: paths.home() }] : []), { label: "People" }]} aside={
-        <Fold title="What each role may do" summary="Owner, Admin, Builder and Viewer">
-          <RolesAside />
-        </Fold>
+        <>
+          {admin && scope && (
+            <ErrorBoundary name="Inviting">
+              <Invite scope={scope} tree={tree.data} viewerIsOwner={role === "owner"} />
+            </ErrorBoundary>
+          )}
+          <Fold title="What each role may do" summary="Owner, Admin, Builder and Viewer">
+            <RolesAside />
+          </Fold>
+        </>
       }
     >
       <PageHeader
         className={RISE}
         title={`People in ${placeName(tree.data, scope)}`}
         lead="Everyone with a role here, and where each grant was set. A grant holds for everything beneath where it is set."
-        actions={<ScopePicker tree={tree.data} scope={scope} />}
       />
 
       {!active.isLoading && !scope ? (
         <Empty icon="organisation" title="There is no one to show until your organisation is named" />
       ) : (
-        // The people across the page; from 1600 the invitation form sits beside them.
-        <div className="grid grid-cols-1 items-start gap-6 3xl:grid-cols-[minmax(0,1fr)_26rem]">
-          <div className="flex min-w-0 flex-col gap-6">
-            {view.kind === "loading" && (
+        <div className="flex min-w-0 flex-col gap-6">
+            <ScopePicker tree={tree.data} scope={scope} />
+            {/* Until who you are and the tree are known, a row cannot tell a role you may change from one you may not: the rows
+                wait with the list, so none draws an empty "Role" and then pops a selector into it (console-small 29). */}
+            {(view.kind === "loading" || (view.kind === "loaded" && waiting)) && (
               <Loading label="Loading the people" className="flex flex-col gap-2">
                 <Skeleton className="h-16 rounded-sm" />
                 <Skeleton className="h-16 rounded-sm" />
@@ -82,7 +92,7 @@ export function PeopleView() {
             {outcome && !outcome.done && <Alert state="failed" title={outcome.text} />}
             {outcome?.done && <Alert state="done" title={outcome.text} />}
             {view.kind === "failed" && <Failed title={view.status === 403 ? "You cannot see the people here" : "The people could not be loaded"} reason={view.reason} status={view.status} onRetry={() => void query.refetch()} />}
-            {view.kind === "loaded" && (
+            {view.kind === "loaded" && !waiting && (
               <>
                 {view.stale && <Stale reason={view.stale.reason} />}
                 {view.data.length === 0 ? (
@@ -105,12 +115,6 @@ export function PeopleView() {
                 )}
               </>
             )}
-          </div>
-          {admin && (
-            <ErrorBoundary name="Inviting">
-              <Invite scope={scope} tree={tree.data} viewerIsOwner={role === "owner"} />
-            </ErrorBoundary>
-          )}
         </div>
       )}
     </AppShell>
@@ -133,7 +137,9 @@ const COLUMNS: Record<"member" | "invitation", Column[]> = {
     { key: "role", header: "Role", kind: "text", track: ROLE },
     { key: "where", header: "Set at", kind: "text", track: WHERE },
     { key: "since", header: "Since", kind: "date", track: SINCE },
-    { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION },
+    // In the card form Remove stands on the card's first line, beside the name, never in a column down the cards' right edge
+    // under "Since" (console-small 28).
+    { key: "action", header: "Action", kind: "action", hideHeader: true, track: ACTION, cardTop: true },
   ],
   invitation: [
     { key: "person", header: "Person", kind: "grow" },
@@ -330,8 +336,11 @@ function MemberRow({
       <Cell col="action">
         {/* It stays while its confirmation is open, so the card's pointer has the control it belongs to (console-desktop 27). */}
         {variant === "member" && editable && !inherited && (
+          // In the table its word; on a card, beside the name, its mark alone (named in its label and tooltip), so the name and
+          // address keep the card's width rather than breaking mid-word beside a word-wide button (console-small 28).
           <Button size="sm" variant="danger-outline" aria-label={`Remove ${member.displayName}`} title={`Remove ${member.displayName}`} aria-expanded={confirm} disabled={removing.isLoading} onClick={() => setConfirm((x) => !x)}>
-            Remove
+            <UserMinus aria-hidden className="tbl-card-only size-4" />
+            <span className="tbl-wide-only">Remove</span>
           </Button>
         )}
         {variant === "invitation" && editable && !inherited && !renewed && (
@@ -357,9 +366,6 @@ function pendingLine(expiresAt: string | null): string {
     ? `No passkey yet, and their code expired on ${formatDate(expiresAt)}: send a new one`
     : `No passkey yet: their code works until ${formatDate(expiresAt)}`;
 }
-
-/** A part of the invitation form that takes the form's whole width while the form is two across. */
-const WIDE = "md:col-span-2 3xl:col-span-1";
 
 function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | undefined; viewerIsOwner: boolean }) {
   const dispatch = useAppDispatch();
@@ -392,7 +398,8 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
   };
 
   return (
-    <section aria-labelledby={`${ids.email}-title`} className="flex flex-col gap-4 rounded-md border bg-surface p-5 shadow-card max-sm:p-4">
+    // A card of the side column (the panel draws its edge), one field a line: beside the people, or under them two across.
+    <section aria-labelledby={`${ids.email}-title`} className="flex flex-col gap-4">
       <h2 id={`${ids.email}-title`} className={SECTION}>
         Invite someone
       </h2>
@@ -413,14 +420,14 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
           {problem}
         </p>
       )}
-      <form onSubmit={(e) => void submit(e)} noValidate className="grid grid-cols-1 gap-3 md:grid-cols-2 3xl:grid-cols-1">
+      <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3">
         <Field id={ids.email} label="E-mail address" problem={invalid ? "That does not look like an e-mail address." : null}>
           <Input id={ids.email} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={invalid} aria-describedby={invalid ? `${ids.email}-problem` : undefined} />
         </Field>
         <Field id={ids.name} label="Their name" hint="Optional. Shown to everyone in the organisation.">
           <Input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} aria-describedby={`${ids.name}-hint`} />
         </Field>
-        <div className={cn(WIDE, "grid grid-cols-1 gap-3 sm:grid-cols-2 3xl:grid-cols-1")}>
+        <div className="flex flex-col gap-3">
           <Field id={ids.role} label="Role">
             <Select id={ids.role} value={role} onChange={(e) => setRole(e.target.value as MemberRole)}>
               {GRANTABLE.filter((r) => viewerIsOwner || r !== "admin").map((r) => (
@@ -444,9 +451,9 @@ function Invite({ scope, tree, viewerIsOwner }: { scope: string; tree: Tree | un
             </Select>
           </Field>
         </div>
-        <p className={cn(WIDE, "text-sm text-ink-body")}>{ROLE_MAY[role]}</p>
-        <p className={cn(WIDE, "text-sm text-ink-muted")}>Someone new gets a one-time code to make their passkey with. It works for {INVITATION_DAYS} days; a new one can be sent from their row.</p>
-        <div className={cn(WIDE, "flex flex-wrap items-center gap-x-4 gap-y-2")}>
+        <p className="text-sm text-ink-body">{ROLE_MAY[role]}</p>
+        <p className="text-sm text-ink-muted">Someone new gets a one-time code to make their passkey with. It works for {INVITATION_DAYS} days; a new one can be sent from their row.</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="submit" disabled={!!needs || sending} aria-describedby={needs ? `${ids.email}-needs` : undefined}>
             {sending ? "Inviting…" : "Invite"}
           </Button>
@@ -463,10 +470,10 @@ function RolesAside() {
       <h2 id="roles-title" className={SIDE_TITLE}>
         What each role may do
       </h2>
-      {/* Under the page on a tablet the card is the page's width: the four roles two across (console-small 17). */}
-      <dl className="flex flex-col divide-y md:max-lg:grid md:max-lg:grid-cols-2 md:max-lg:gap-x-8 md:max-lg:gap-y-4 md:max-lg:divide-y-0">
+      {/* Under the page on a tablet the card is half the page's width, beside the invitation: one role a line. */}
+      <dl className="flex flex-col divide-y">
         {[...ROLES].reverse().map((r) => (
-          <div key={r} className="flex flex-col gap-0.5 py-3 first:pt-0 md:max-lg:py-0">
+          <div key={r} className="flex flex-col gap-0.5 py-3 first:pt-0">
             <dt className="font-semibold">{ROLE_NAME[r]}</dt>
             <dd className="m-0 text-ink-body">{ROLE_MAY[r]}</dd>
           </div>

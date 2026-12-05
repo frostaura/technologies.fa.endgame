@@ -383,7 +383,8 @@ test.describe("round eight: the shared layer, measured (console-desktop 7, conso
     // People's "Invite", disabled until an address is typed: the same rule on another page. (Manage's "Save the name" was
     // this check's subject until it became enabled once its field holds a name, as ARCH-011's one rule says.)
     await open(page, "quiet", "/people?scope=northwind");
-    const save = await look(page.getByRole("main").getByRole("button", { name: "Invite", exact: true }));
+    // The invitation is a card of the side column beside the people (real-stack 42).
+    const save = await look(page.getByRole("complementary", { name: "Beside this page" }).getByRole("button", { name: "Invite", exact: true }));
     expect(save.disabled).toBe(true);
     expect(luminance(save.text)).toBeCloseTo(luminance(off.text), 2);
     // Filled in, the primary is the solid accent within a frame or two — never a pale accent that reads as disabled.

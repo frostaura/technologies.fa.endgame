@@ -71,12 +71,44 @@ export function plainPart(key: string): string {
   return PLAIN_PART[key] ?? "Another part";
 }
 
-/** Where a part sits: four to a row where the page is wide (a span of 3 of 12), the last row's parts sharing its width evenly; two to a row below that, an odd last one across both. */
-export function partSpan(index: number, count: number): string {
-  const left = count % 4 || 4;
-  const wide = index < count - left ? "page-wide:col-span-3" : ({ 1: "page-wide:col-span-12", 2: "page-wide:col-span-6", 3: "page-wide:col-span-4", 4: "page-wide:col-span-3" } as const)[left as 1 | 2 | 3 | 4];
-  const medium = count % 2 === 1 && index === count - 1 ? "page-medium:col-span-2" : "";
-  return cn(wide, medium);
+/**
+ * Where a part sits, as literal classes (Tailwind reads them from this file): one column on a narrow page, two from
+ * `page-medium`, three from `page-split` — and at every width the same row shape, its words then its tag on one line. The
+ * parts run DOWN the columns, which share them as evenly as they can (seven on two columns are 4 + 3, on three 3 + 2 + 2),
+ * so a short last column is the only unevenness: never an orphan row across the card, never a 4 + 3 grid whose tags stack
+ * under their words on one width and not the next (real-stack 40).
+ */
+const COL: Record<2 | 3, readonly string[]> = {
+  2: ["page-medium:col-start-1", "page-medium:col-start-2"],
+  3: ["page-split:col-start-1", "page-split:col-start-2", "page-split:col-start-3"],
+};
+const ROW: Record<2 | 3, readonly string[]> = {
+  2: ["page-medium:row-start-1", "page-medium:row-start-2", "page-medium:row-start-3", "page-medium:row-start-4", "page-medium:row-start-5", "page-medium:row-start-6"],
+  3: ["page-split:row-start-1", "page-split:row-start-2", "page-split:row-start-3", "page-split:row-start-4", "page-split:row-start-5", "page-split:row-start-6"],
+};
+
+/** The column and row (from 0) of part `index` of `count`, the parts running down `columns` balanced columns. */
+export function partCell(index: number, count: number, columns: number): { column: number; row: number } {
+  const base = Math.floor(count / columns);
+  const extra = count % columns;
+  let start = 0;
+  for (let column = 0; column < columns; column++) {
+    const size = base + (column < extra ? 1 : 0);
+    if (index < start + size) return { column, row: index - start };
+    start += size;
+  }
+  return { column: columns - 1, row: index - start };
+}
+
+export function partPlace(index: number, count: number): string {
+  // More parts than the named rows hold: they flow in the grid's own order, still one shape each.
+  if (count > ROW[2].length * 2) return "";
+  return cn(
+    ...([2, 3] as const).map((columns) => {
+      const { column, row } = partCell(index, count, columns);
+      return cn(COL[columns][column], ROW[columns][row]);
+    }),
+  );
 }
 
 /**

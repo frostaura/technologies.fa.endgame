@@ -583,16 +583,26 @@ describe("one menu, in the top layer (ARCH-011)", () => {
   });
 });
 
-describe("two link styles (ARCH-011)", () => {
+describe("one link look (ARCH-011)", () => {
   it("keeps a link in a sentence the sentence's height, and gives a link standing alone a thumb's", async () => {
     const { LINK, ACTION_LINK, LINK_ALONE } = await import("./components/ui/layout");
     expect(LINK).not.toMatch(/min-h|inline-flex/);
     expect(LINK).toContain("underline");
     expect(ACTION_LINK).toContain("touch:min-h-touch");
-    expect(ACTION_LINK).toContain("no-underline");
+    // One look (console-small 25): a link standing alone is underlined as a link in a sentence is; only its touch height differs.
+    expect(ACTION_LINK.startsWith(LINK)).toBe(true);
+    expect(ACTION_LINK).not.toContain("no-underline");
     expect(LINK_ALONE).toBe(ACTION_LINK);
     const config = readFileSync(join(root, "tailwind.config.ts"), "utf8");
     expect(config).toContain('"a[data-in-text]"');
+  });
+
+  it("draws no link by hand: the link colour on words is the token's alone (console-small 25)", () => {
+    // The tokens, the quiet button, the trail's steps (navigation, their own look), and colour on what is not a link's words
+    // (an icon, a row's hover, a graph's labels).
+    const allowed = new Set(["src/components/ui/layout.ts", "src/components/ui/button.tsx", "src/features/shell/AppShell.tsx", "src/features/home/OntologyView.tsx", "src/features/verdict/VerdictView.tsx", "src/features/runs/RunView.tsx"]);
+    const offenders = sources().filter((s) => !allowed.has(s.file) && /\btext-primary-link\b/.test(s.text)).map((s) => s.file);
+    expect(offenders).toEqual([]);
   });
 });
 

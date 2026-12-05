@@ -281,7 +281,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
           <Icon name="research" className="text-ink" />
           {decision.runId ? "The work that followed" : "The verdict and what was decided"}
         </span>
-        <span className="text-primary-link group-hover:text-primary-hover">{decision.runId ? "Watch it" : "Open it"}</span>
+        <span className={cn(LINK, "group-hover:text-primary-hover")}>{decision.runId ? "Watch it" : "Open it"}</span>
       </Link>
     ) : researchEnded && run.ideaId ? (
       <Link href={paths.idea(run.ideaId)} className="group flex flex-wrap items-center justify-between gap-3 font-semibold text-ink touch:min-h-touch">
@@ -289,7 +289,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
           <Icon name="research" className="text-ink" />
           {status === "finished" ? "The verdict is ready" : "See the idea"}
         </span>
-        <span className="text-primary-link group-hover:text-primary-hover">{status === "finished" ? "Read it" : "Open it"}</span>
+        <span className={cn(LINK, "group-hover:text-primary-hover")}>{status === "finished" ? "Read it" : "Open it"}</span>
       </Link>
     ) : null;
 
@@ -477,7 +477,7 @@ function Request({ text }: { text: string }) {
         {text}
       </p>
       {(cut || whole) && (
-        <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className="rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch">
+        <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className={cn(LINK, "rounded-xs text-sm touch:min-h-touch")}>
           {whole ? "Show less" : "Show all of it"}
         </button>
       )}
@@ -1274,14 +1274,14 @@ function StepRow({ item }: { item: TimelineStep }) {
             <p className={cn("min-w-0 whitespace-pre-line break-words text-ink-body", UNDER, !whole && long && "line-clamp-3")}>{item.raw ? detail : plainMarkdown(detail)}</p>
           ))}
         {long && (
-          <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className={cn("self-start rounded-xs text-sm font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch", UNDER)}>
+          <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className={cn(LINK, "self-start rounded-xs text-sm touch:min-h-touch", UNDER)}>
             {whole ? "Show less" : "Show all of it"}
           </button>
         )}
         {/* Technical mode: the event as recorded, a press away on the line itself rather than a fold under every line (real-stack 47). */}
         {item.raw && item.raw !== "{}" && (
           <>
-            <button type="button" aria-expanded={raw} onClick={() => setRaw((x) => !x)} className={cn("self-start rounded-xs font-mono text-xs text-primary-link hover:text-primary-hover touch:min-h-touch", UNDER)}>
+            <button type="button" aria-expanded={raw} onClick={() => setRaw((x) => !x)} className={cn(LINK, "self-start rounded-xs font-mono text-xs touch:min-h-touch", UNDER)}>
               {raw ? "Hide the event" : `Event #${item.seq}${item.pairedSeq ? ` and #${item.pairedSeq}` : ""}`}
             </button>
             {raw && <pre className={cn("max-h-96 min-w-0 overflow-auto rounded-xs bg-ground p-3 font-mono text-xs", UNDER)}>{item.raw}</pre>}
@@ -1337,7 +1337,7 @@ function GroupRow({ group }: { group: TimelineGroup }) {
           <StatusTag tag={status} />
           {group.searches > 0 && <span className="text-ink-muted">{plural(group.searches, "search", "searches")}</span>}
           {steps > 0 ? (
-            <span className="text-primary-link">{open ? "Hide its steps" : `Show its ${plural(steps, "step")}`}</span>
+            <span className={LINK}>{open ? "Hide its steps" : `Show its ${plural(steps, "step")}`}</span>
           ) : (
             group.status === "working" && <span className="text-ink-muted">Starting…</span>
           )}
@@ -1415,7 +1415,7 @@ function PartTasks({ tasks }: { tasks: { task: DerivedTask; role: string }[] }) 
         {notes.length > 0 && (
           <>
             {" "}
-            <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className="rounded-xs font-semibold text-primary-link hover:text-primary-hover touch:min-h-touch">
+            <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className={cn(LINK, "rounded-xs touch:min-h-touch")}>
               {open ? "Hide what they found" : notes.length === 1 ? "What it found" : `What each found (${formatNumber(notes.length)})`}
             </button>
           </>

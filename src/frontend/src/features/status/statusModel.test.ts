@@ -39,15 +39,15 @@ describe("the services, what is wrong first (console-desktop 41)", () => {
   });
 });
 
-describe("the parts' grid leaves no empty cell (real-stack 7 #39)", () => {
-  it("lets the last row of four share its width evenly", async () => {
-    const { partSpan } = await import("./statusModel");
-    // Seven parts: a row of four (3 of 12 each), then three sharing the row (4 of 12 each); the seventh spans both on two columns.
-    expect([0, 1, 2, 3].map((i) => partSpan(i, 7))).toEqual(Array(4).fill("page-wide:col-span-3"));
-    expect([4, 5].map((i) => partSpan(i, 7))).toEqual(["page-wide:col-span-4", "page-wide:col-span-4"]);
-    expect(partSpan(6, 7)).toBe("page-wide:col-span-4 page-medium:col-span-2");
-    expect(partSpan(7, 8)).toBe("page-wide:col-span-3");
-    expect(partSpan(4, 5)).toBe("page-wide:col-span-12 page-medium:col-span-2");
+describe("the parts' grid keeps one shape at every width (real-stack 7 #39, real-stack 40)", () => {
+  it("runs the parts down balanced columns", async () => {
+    const { partCell, partPlace } = await import("./statusModel");
+    // Seven parts run down two columns as 4 + 3, and down three as 3 + 2 + 2: never an orphan row across the card (real-stack 40).
+    expect([0, 1, 2, 3, 4, 5, 6].map((i) => partCell(i, 7, 2).column)).toEqual([0, 0, 0, 0, 1, 1, 1]);
+    expect([0, 1, 2, 3, 4, 5, 6].map((i) => partCell(i, 7, 3).column)).toEqual([0, 0, 0, 1, 1, 2, 2]);
+    expect(partCell(5, 7, 3)).toEqual({ column: 2, row: 0 });
+    expect(partPlace(4, 8)).toBe("page-medium:col-start-2 page-medium:row-start-1 page-split:col-start-2 page-split:row-start-2");
+    expect(partPlace(0, 20)).toBe("");
   });
 });
 

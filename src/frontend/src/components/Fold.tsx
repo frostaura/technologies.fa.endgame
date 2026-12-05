@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, ty
 import { ChevronDown } from "lucide-react";
 import { useViewport, type Viewport } from "@/lib/useViewport";
 import { cn } from "@/lib/utils";
+import { LINK } from "@/components/ui/layout";
 
 /**
  * A section a phone folds away: its title and a line about it, one tap to open. On a tablet or a
@@ -198,7 +199,7 @@ function useClamp(text: string) {
 
 function MoreOrLess({ id, whole, onToggle, more }: { id: string; whole: boolean; onToggle: () => void; more: string }) {
   return (
-    <button type="button" aria-controls={id} aria-expanded={whole} onClick={onToggle} className="min-h-touch self-start rounded-xs text-sm font-semibold text-primary-link sm:hidden">
+    <button type="button" aria-controls={id} aria-expanded={whole} onClick={onToggle} className={cn(LINK, "min-h-touch self-start rounded-xs text-sm sm:hidden")}>
       {whole ? "Show less" : more}
     </button>
   );

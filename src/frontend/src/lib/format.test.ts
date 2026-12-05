@@ -49,9 +49,10 @@ describe("share (D16)", () => {
 });
 
 describe("possessive", () => {
-  it("adds an apostrophe and s, or only the apostrophe after an s", () => {
+  it("adds an apostrophe and s, after an s too: one rule (real-stack 32)", () => {
     expect(possessive("Acme")).toBe("Acme’s");
-    expect(possessive("Harbour Tutors")).toBe("Harbour Tutors’");
+    expect(possessive("Iris")).toBe("Iris’s");
+    expect(possessive("Harbour Tutors")).toBe("Harbour Tutors’s");
   });
 });
 

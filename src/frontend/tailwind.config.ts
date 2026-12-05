@@ -139,6 +139,11 @@ const config: Config = {
           [`.tbl-frame[data-at="${at}"] [data-kind="figure"] + [data-kind]:not([data-kind="figure"]):not([data-kind="action"])`]: { paddingLeft: theme("spacing.6") },
           // Words standing where a field's words start (a role not changed here, beside rows whose role is a select).
           [`.tbl-frame[data-at="${at}"] [data-field-text]`]: { paddingInline: theme("spacing.3") },
+          // A card-top action is an ordinary column again in the table form.
+          [`.tbl-frame[data-at="${at}"] .tbl-row > .tbl-cell`]: { gridColumn: "auto", gridRow: "auto" },
+          // What a row draws only as a table, and only as a card (a card-top action's word, and its icon).
+          [`.tbl-frame[data-at="${at}"] .tbl-wide-only`]: { display: "inline" },
+          [`.tbl-frame[data-at="${at}"] .tbl-card-only`]: { display: "none" },
         },
       });
       addComponents({
@@ -150,6 +155,13 @@ const config: Config = {
         ".tbl-cell[data-primary], .tbl-cell[data-bare]": { display: "block" },
         // In a card, what ends the row ends the card at its right, never in the column of labels (real-stack 7 #31).
         ".tbl-cell[data-kind='action']": { display: "flex", justifyContent: "flex-end" },
+        // A card whose action stands on its first line (`cardTop`): the title and the action share that line, every other cell
+        // runs the card's width under them.
+        ".tbl-row:has(> [data-card-top])": { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto" },
+        ".tbl-row:has(> [data-card-top]) > .tbl-cell": { gridColumn: "1 / -1" },
+        ".tbl-row:has(> [data-card-top]) > [data-primary]": { gridColumn: "1", gridRow: "1" },
+        ".tbl-row:has(> [data-card-top]) > [data-card-top]": { gridColumn: "2", gridRow: "1", alignSelf: "start" },
+        ".tbl-wide-only": { display: "none" },
         // A select in a cell keeps a field's width in the card form rather than stretching across the card.
         ".tbl-cell [data-select]": { maxWidth: theme("maxWidth.xs") },
         ...wide("narrow"),
