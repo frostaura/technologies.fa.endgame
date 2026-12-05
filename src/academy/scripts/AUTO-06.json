@@ -39,8 +39,8 @@
         }
       ],
       "highlight": {
-        "text": "No rules set for this stage",
-        "note": "The inherited rules apply again."
+        "selector": "li[data-stage='build']",
+        "note": "The inherited rules apply again: Building now shows the rules set at Northwind."
       }
     }
   ]
