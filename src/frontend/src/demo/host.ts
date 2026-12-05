@@ -2,7 +2,7 @@ import { api, installTransport } from "@/store/api";
 import { makeStore, type AppStore } from "@/store";
 import { navigate } from "@/lib/router";
 import { createControlPlane } from "./server";
-import { clock, seek, setClock, tick } from "./server/engine";
+import { clock, jump, seek, setClock, tick } from "./server/engine";
 import { answerApproval } from "./server/routes/work";
 import { WORLD_VERSION, type World } from "./server/world";
 import { PERSONAS, buildWorld, resolveRoute, type Persona, type Scenario } from "./world/scenarios";
@@ -145,21 +145,43 @@ function begin(scenario: string, persona: string, fresh: boolean) {
   session = { scenario, persona: built.persona.name, scenarios: built.scenarios, personaInfo: built.persona };
   if (!restored) {
     const target = [...built.scenarios].reverse().find((s) => s.seek !== undefined)?.seek;
-    if (target !== undefined) seekTo(target);
+    if (target !== undefined) seekTo(target, OPENED_AGO_MS);
   }
   save();
 }
 
-export function seekTo(target: string | number) {
-  if (typeof target === "number") {
-    // Script milliseconds: every live run moves forward by that much, in steps so approvals stop them.
-    const was = { ...clock };
-    Object.assign(clock, { playing: true, speed: 1 });
-    for (let left = target; left > 0; left -= 250) tick(world, Math.min(250, left));
-    Object.assign(clock, was);
-  } else {
-    seek(world, target, (w, id) => answerApproval(w, id, "approve", w.users.find((u) => u.id === w.sessionUserId)?.displayName ?? "demo"));
-  }
+/**
+ * A scenario opens on its moment as it was found: reached a minute and a half before the page opened, so a card waiting
+ * there reads a wait of minutes, as the conversation scenarios' stories end (`scenarios.talk.ts`).
+ */
+const OPENED_AGO_MS = 90_000;
+/** An Academy step's jump lands a moment ago: what it shows happened as the learner moved on. */
+const JUST_NOW_MS = 1_000;
+
+/**
+ * Jump to a named moment, or by script milliseconds. The jump keeps its own clock (`jump`): each event it makes is dated at
+ * its script time, laid down so the moment jumped to fell `ago` before now, so work and waits are timed from when they
+ * happened in the story, never from the page's opening.
+ */
+export function seekTo(target: string | number, ago = JUST_NOW_MS) {
+  jump(
+    world,
+    (j) => {
+      if (typeof target === "number") {
+        // Script milliseconds: every live run moves forward by that much, in steps so approvals stop them.
+        const was = { ...clock };
+        Object.assign(clock, { playing: true, speed: 1 });
+        for (let left = target; left > 0; left -= 250) {
+          tick(world, Math.min(250, left));
+          j.pass(Math.min(250, left));
+        }
+        Object.assign(clock, was);
+      } else {
+        seek(world, target, (w, id) => answerApproval(w, id, "approve", w.users.find((u) => u.id === w.sessionUserId)?.displayName ?? "demo"), j);
+      }
+    },
+    ago,
+  );
   changed(["Tree", "Run", "Idea", "App", "Credits", "Notifications", "Employee", "Tasks", "Versions"]);
 }
 
