@@ -1,11 +1,14 @@
 import type { EmailStep } from "../content/scripts.ts";
 import { ScrollPane } from "./ScrollPane.tsx";
+import { FitZoom } from "./FitZoom.tsx";
+import { zoomMost } from "./geometry.ts";
 
-/** An e-mail as it arrives in the reader's inbox. */
-export function EmailCard({ step }: { step: EmailStep }) {
+/** An e-mail as it arrives in the reader's inbox, drawn as large as the frame has room for: a short one fills it, never a card over an empty frame (academy #17). */
+export function EmailCard({ step, scale = 1 }: { step: EmailStep; /** The console's scale in the frame. */ scale?: number }) {
   return (
     <ScrollPane className="bg-ground" testId="email">
-    <div className="flex items-start justify-center p-4 sm:p-6">
+    <div className="flex min-h-full flex-col justify-center p-4 sm:p-6">
+      <FitZoom watch={step} most={zoomMost(scale, 1.5)} className="flex justify-center">
       <article className="w-full max-w-read animate-rise rounded-md border bg-surface shadow-card">
         <header className="border-b px-5 py-4">
           <p className="font-display text-lg font-semibold text-ink">{step.subject}</p>
@@ -18,6 +21,7 @@ export function EmailCard({ step }: { step: EmailStep }) {
           {step.body.map((p, i) => <p key={i} className={/^[A-Z0-9]{6,}$/.test(p) ? "font-mono text-lg font-semibold tracking-widest text-ink" : ""}>{p}</p>)}
         </div>
       </article>
+      </FitZoom>
     </div>
     </ScrollPane>
   );

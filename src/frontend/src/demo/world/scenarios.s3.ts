@@ -7,7 +7,7 @@ import { spentBelow, uuidFor, type World } from "../server/world";
 /**
  * Scenarios for the factory and the conversation (docs/flows/03-the-factory.md and the TALK flows
  * of 02): research that did not finish, a run waiting for budget or for its start, a budget that
- * runs out mid-way, a change of a built app playing live, stage rules that ask and refuse, ideas
+ * runs out mid-way, a build that waits for budget once its plan is estimated, a change of a built app playing live, stage rules that ask and refuse, ideas
  * suggested from the portfolio, and a paused employee. Each edits the default world; `host.ts`
  * imports this file after `scenarios.ts` has made its registry.
  */
@@ -120,6 +120,25 @@ defineScenario({
   },
   route: "/runs/{run}",
   featured: TIDES,
+});
+
+defineScenario({
+  name: "s3-build-waiting-for-budget",
+  title: "A build waiting for budget: its plan is estimated at more than Learning has left",
+  apply: (w) => {
+    only(w, IDS.runBuildReadingList);
+    // The starting estimate fits what is left, so the build starts and plans; refined from the plan's size it no longer
+    // does, so building waits for budget before any part begins (BLD-05, RUN-09).
+    const r = run(w, IDS.runBuildReadingList);
+    if (r?.playback) {
+      r.playback.params = { ...r.playback.params, startEstimate: 20, planEstimate: 60 };
+      r.run.estimateCredits = 20;
+    }
+    capLearning(w, 30);
+  },
+  route: "/runs/{run}",
+  seek: "build:plan",
+  featured: READING,
 });
 
 defineScenario({

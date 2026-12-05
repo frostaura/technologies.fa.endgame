@@ -413,6 +413,15 @@ function balance(w: World, credits: number) {
   if (o) o.balance = credits;
 }
 
+/**
+ * Northwind as an organisation FrostAura has never topped up (`CreditsView.NeverToppedUp`, D63): no top-up on record and
+ * nothing to spend, so the credits page and home lead with the note that asks for one (CRED-01 step 1).
+ */
+function neverToppedUp(w: World) {
+  balance(w, 0);
+  w.topUps = w.topUps.filter((t) => t.organisation !== ORG);
+}
+
 /** Five top-up requests from Northwind already wait for FrostAura. */
 function topUpsWaiting(w: World) {
   quiet(w);
@@ -589,6 +598,7 @@ const SCENARIOS_S4: [Scenario, ...string[]][] = [
   [{ name: "s4-memory-as-written", title: "Kasper's memory as the Runner wrote it: one lesson sent back four times", apply: memoryAsWritten, route: "/employees/{employee}", featured: FEATURED }],
   [{ name: "s4-credits-at-zero", title: "The balance at exactly zero", apply: (w) => balance(w, 0), route: "/credits", featured: FEATURED }],
   [{ name: "s4-below-zero", title: "Below zero, inside the overdraft", apply: (w) => balance(w, -120), route: "/credits", featured: FEATURED }],
+  [{ name: "s4-never-topped-up", title: "An organisation FrostAura has never topped up", apply: neverToppedUp, route: "/credits", featured: FEATURED }],
   [{ name: "s4-top-ups-waiting", title: "Five top-up requests already waiting", apply: topUpsWaiting, route: "/credits", featured: FEATURED }],
   [{ name: "s4-operator-log", title: "Northwind's operator log, with every kind of entry", apply: operatorLog, route: "/operator-access", featured: FEATURED }],
   [{ name: "s4-operator-log-empty", title: "Nobody from FrostAura has entered Northwind", apply: operatorLogEmpty, route: "/operator-access", featured: FEATURED }],

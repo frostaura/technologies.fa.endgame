@@ -50,8 +50,8 @@
         }
       ],
       "highlight": {
-        "text": "Research started",
-        "note": "Research starts once the idea is clear of FrostAura's red lines — one quick check, with no web search. One that plainly crosses a line stops there instead (VERD-10)."
+        "text": "Checked the idea against FrostAura's red lines",
+        "note": "First one quick check against FrostAura's red lines, with no web search. One that plainly crosses a line stops there (VERD-10); this one is clear, so research begins."
       }
     },
     {

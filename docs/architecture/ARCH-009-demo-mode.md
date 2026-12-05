@@ -130,7 +130,7 @@ and what `{idea}`, `{run}`, `{app}`, `{employee}` and `{hire}` in a route stand 
 | `s4-employee-record`, `s4-employee-working`, `s4-employee-team`, `s4-employee-at-cap` | Kasper with his tasks; at work on a live run; with Mina reporting to him; at his monthly cap, told so | |
 | `s4-employee-long-record` | Kasper after a long season: sixty things remembered and forty pieces of work in every state, with long titles (the real stack's busiest record) | |
 | `s4-idle-sweep`, `s4-released-with-memory`, `s4-memory-to-tidy` | Ruth idle under checkpoints and Ivo let go by the sweep; Tomas let go with his memory; Kasper's memory with a note learned twice and one removed | |
-| `s4-credits-at-zero`, `s4-below-zero`, `s4-top-ups-waiting` | The balance at 0, at −120, and five top-up requests already waiting | |
+| `s4-never-topped-up`, `s4-credits-at-zero`, `s4-below-zero`, `s4-top-ups-waiting` | Northwind never topped up (no top-up on record, nothing to spend: CRED-01 step 1's note), the balance at 0, at −120, and five top-up requests already waiting | |
 | `s4-operator-log`, `s4-operator-log-empty` | Northwind's operator log with every kind of entry, and with none | |
 | `app-private`, `app-public`, `app-shared-empty` | Court booking private, public, or shared with nobody yet (`scenarios.s5.ts`) | |
 | `app-long-history`, `app-not-published` | Court booking with more versions than a page shows; Tutor Match with nothing published, nothing run (so it can be deleted) | |
@@ -141,7 +141,7 @@ and what `{idea}`, `{run}`, `{app}`, `{employee}` and `{hire}` in a route stand 
 | `no-secrets` | No secret set anywhere in Northwind | |
 | `s3-research-failed`, `s3-research-cancelled` | The tide board's research ends with no verdict, or was cancelled: "Try again" on the idea and the run (`scenarios.s3.ts`) | |
 | `s3-checkpoints`, `s3-start-checkpoint` | Northwind in checkpoints mode, so a verdict waits for you; Learning asking "Start this work?" before research begins | |
-| `s3-waiting-for-budget`, `s3-checkpoints-waiting-for-budget`, `s3-budget-runs-out` | Learning with 5 credits left, so research waits for budget; the same in checkpoints mode, which waits too; 1.4 left with the reading list's build estimated within it, so it starts and stops part-way for budget | |
+| `s3-waiting-for-budget`, `s3-checkpoints-waiting-for-budget`, `s3-build-waiting-for-budget`, `s3-budget-runs-out` | Learning with 5 credits left, so research waits for budget; the same in checkpoints mode, which waits too; 30 left with the reading list's build starting at 20 and its plan re-estimated at 60, so it waits for budget after its re-estimate (BLD-05); 1.4 left with the reading list's build estimated within it, so it starts and stops part-way for budget | |
 | `s3-change-running`, `s3-change-failed` | A change to Court booking playing from its estimate; one whose check of what worked before still fails after its repairs | |
 | `verdict-dropped`, `verdict-overruled`, `verdict-decided`, `verdict-researching` | A verdict you dropped; one you overruled; one you chose to build; an idea still being researched — on its own page (`scenarios.verdicts.ts`) | |
 | `verdict-long`, `verdict-long-red-line`, `suggestions-long` | Real-sized research: a 200-character idea, a two-line headline, a summary in paragraphs, 21 products, 41 sources with very long addresses, 14 signals and four earlier overrules; the same over a red line, its reasoning written three times; five long suggestions, one reusing a thing twice, three taken or set aside | |
@@ -177,7 +177,7 @@ own words, or none), with the server's eight services in `StatusOptions.Probes` 
 
 ### Named moments (`clock { seek }`)
 
-`research:started`, `research:strand-existing|gap|demand`, `research:judging`, `research:verdict`,
+`research:screened`, `research:started`, `research:strand-existing|gap|demand`, `research:judging`, `research:verdict`,
 `research:decided`, `research:finished`, `research:failed`, `research:budget-stopped`,
 `research:waiting-for-budget`, `research:waiting-to-start`; `build:placed`, `build:hired`,
 `build:plan`, `build:waiting-on-plan`, `build:waiting-for-budget`, `build:carried`, `build:part-1…n`,

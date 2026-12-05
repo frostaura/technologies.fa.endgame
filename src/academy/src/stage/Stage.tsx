@@ -250,7 +250,13 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
   const retried = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!usesFrame || media !== "demo" || !drawn) return;
+    if (!usesFrame || !drawn) return;
+    // A step drawn over the console (an e-mail, a request): the step before's ring and number come off the console under
+    // it, so a "5" never stands registered behind step 6 (frame F22), nor greets the learner who takes the console over.
+    if (media !== "demo") {
+      if (played.current) setRequest({ key: `clear:${stepId}:${run}`, ops: [{ op: "highlight", args: {}, catchUp: false }] });
+      return;
+    }
     const redrawn = lastDrawn.current !== undefined && lastDrawn.current !== drawn;
     if (redrawn) played.current = 0;
     lastDrawn.current = drawn;
@@ -355,10 +361,10 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           <DemoFrame key={`${attempt}:${fit.device}`} request={request} interactive={interactive} onState={setFrameState} onTry={onTry} name={`Live demo console: ${flow.title}`} fit={fit} onRoute={setRoute} onBusy={setBusy} onPlayed={onPlayed} />
         </div>
       )}
-      {step?.kind === "terminal" && <Terminal key={`${active}-${run}`} step={step} />}
-      {step?.kind === "request" && <RequestPanel step={step} wide={fit.device === "desk"} />}
-      {step?.kind === "email" && <EmailCard step={step} />}
-      {step?.kind === "code" && <CodePanel key={`${active}-${run}`} step={step} />}
+      {step?.kind === "terminal" && <Terminal key={`${active}-${run}`} step={step} scale={fit.scale} />}
+      {step?.kind === "request" && <RequestPanel step={step} wide={fit.device === "desk"} scale={fit.scale} />}
+      {step?.kind === "email" && <EmailCard step={step} scale={fit.scale} />}
+      {step?.kind === "code" && <CodePanel key={`${active}-${run}`} step={step} scale={fit.scale} />}
       {shot && (media === "image" || (media === "demo" && unavailable)) && (
         <figure className="absolute inset-0 bg-surface">
           <img src={`./shots/${shot.file}`} alt={shot.alt} className="h-full w-full object-cover object-top" />
@@ -396,14 +402,14 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     </Sheet>
   );
   /**
-   * Beside the column, the bar under a laptop's console takes the height the frame leaves, so the
-   * frame-and-bar and the column end on one line (academy #7) — and the caption uses that height:
-   * as many lines as it holds, never cut at two with room to spare (frame #25, academy #4).
+   * Beside the column, the caption under a laptop's console may use the height the frame leaves: as
+   * many lines as that holds, never cut at two with room to spare (frame #25, academy #4). The bar is
+   * as tall as its words, never stretched round one line (academy #21: 165 px for one line at 2560).
    */
   const barRef = useRef<HTMLDivElement>(null);
   const [captionLines, setCaptionLines] = useState(2);
   useLayoutEffect(() => {
-    const el = barRef.current;
+    const el = barRef.current?.parentElement;
     if (!el || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       const line = parseFloat(getComputedStyle(captionRef.current ?? el).lineHeight) || 20;
@@ -445,7 +451,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
     const bar = (
       <div
         ref={barRef}
-        className={`flex min-w-0 items-center gap-3 rounded-md border bg-surface px-3 ${grows ? "h-full min-h-bar py-2" : "h-bar"} ${interactive ? "border-primary bg-primary-tint" : ""}`}
+        className={`flex min-w-0 items-center gap-3 rounded-md border bg-surface px-3 ${grows ? "min-h-bar py-2" : "h-bar"} ${interactive ? "border-primary bg-primary-tint" : ""}`}
         data-testid="caption-strip"
         data-arrangement="bar"
         data-print="hide"
@@ -506,6 +512,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
 
   // The caption: under the frame on one fixed height (two lines; three where the frame leaves room
   // at 2000 and wider), its words balanced; or, beside a phone's console, a card in the column next to it.
+  // Over the steps listed beside the frame (a tablet), the card is not headed "Step n" as well: the list under it already
+  // outlines that step (academy #25). Its number stays on its words, as the ring's does; a branch is still named.
+  const headed = !!branch || !railed;
   const stripSize = beside
     ? "w-full"
     : phoneWords
@@ -529,7 +538,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
         </div>
       ) : (
         <>
-          {beside && (
+          {beside && headed && (
             // Beside the frame: the step's number and what is playing on one line, the close at its end, the words under them at the card's full width.
             <div className="flex min-w-0 items-center gap-2.5" data-testid="caption-head">
               {markerDot}
@@ -539,7 +548,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
           )}
           <div className={`flex min-w-0 ${beside ? "items-start gap-3" : "flex-1 items-center gap-3"}`}>
             {!beside && leave}
-            {!beside && markerDot}
+            {(!beside || !headed) && markerDot}
             <div className="min-w-0 flex-1">
               <p
                 className={`text-balance leading-snug text-ink ${beside ? "text-base" : "text-sm 4xl:text-base"} ${beside ? "" : phoneWords ? "line-clamp-2" : "line-clamp-2 4xl:line-clamp-3"}`}
@@ -576,7 +585,7 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       ref={root}
       className={
         big
-          ? "fixed inset-0 z-50 flex flex-col gap-2 bg-surface px-3 pb-safe-b pt-2"
+          ? "fixed inset-0 z-50 flex flex-col gap-2 overscroll-contain bg-surface px-3 pb-safe-b pt-safe-t"
           : `flex min-h-0 flex-col gap-2.5 ${fill ? "h-full" : ""} ${full ? "bg-surface p-4" : ""}`
       }
       data-testid="stage"
@@ -603,8 +612,9 @@ export function Stage({ flow, script, active, run, interactive, onTry, onBack, b
       )}
       <div className={beside ? `flex min-h-0 gap-6 ${fill ? "flex-1" : ""}` : "contents"}>
         {/* The larger console: the frame at its own height with its caption right under it — no band between
-            them (academy #15) — and the controls at the foot of the sheet. */}
-        <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside && !big ? "min-h-0 flex-1" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill || big ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
+            them (academy #15) — and the controls at the foot of the sheet; the height the frame leaves is shared
+            above it and above the controls, never one dead band under the caption (frame F20). */}
+        <div ref={slot} className={`relative min-w-0 ${beside ? "shrink-0" : ""} ${fill && !beside && !big ? "min-h-0 flex-1" : ""} ${big && !beside ? "mt-auto" : ""}`} style={fit ? (beside ? { width: `${fit.width}px`, height: `${fit.height}px` } : !fill || big ? { height: `${fit.height}px` } : undefined) : undefined} data-testid="stage-media">
           {frame}
           {elsewhere && fit && (
             // A laptop's control the phone's console does not have: the frame says so over the console,

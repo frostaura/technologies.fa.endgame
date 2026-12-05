@@ -26,7 +26,9 @@ export function openingOutOfOrder(events: RunEvent[]): string | null {
   if (started < 0) return null;
   if (estimate >= 0 && estimate > started) return "“Work started” comes before “Estimated the cost”";
   for (const e of [...asks, ...answers]) if (events.indexOf(e) > started) return `“Work started” comes before ${e.type === "approval.requested" ? "“Asked for your approval”" : "“You answered”"}`;
-  const budget = events.findIndex((e) => e.type === "run.paused" && e.payload.reason === "estimate_over_budget");
+  // The start's own wait for budget; a build that waits once its plan is re-estimated (BLD-05, RUN-09) has started by then.
+  const planned = events.findIndex((e) => e.type === "estimate.made" && e.payload.stage === "plan");
+  const budget = events.findIndex((e, i) => e.type === "run.paused" && e.payload.reason === "estimate_over_budget" && (planned < 0 || i < planned));
   if (budget > started) return "“Work started” comes before “Waiting for budget”";
   return null;
 }

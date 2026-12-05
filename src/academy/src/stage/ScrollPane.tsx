@@ -22,7 +22,7 @@ export function ScrollPane({ children, className = "", label, testId }: { childr
   }, [measure]);
   return (
     <div className="absolute inset-0">
-      <div ref={ref} onScroll={measure} className={`h-full overflow-auto overscroll-contain ${className}`} aria-label={label} data-testid={testId} tabIndex={0}>
+      <div ref={ref} onScroll={measure} className={`h-full overflow-auto overscroll-contain ${className}`} aria-label={label} data-testid={testId} data-scroll-pane="" tabIndex={0}>
         {children}
       </div>
       {more && (

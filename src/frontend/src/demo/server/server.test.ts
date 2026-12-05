@@ -507,6 +507,12 @@ describe("the second round of server fields (BE-3)", () => {
     expect(page.paused.note).toMatch(/^Paused: a monthly budget above it is spent/);
   });
 
+  it("Northwind, never topped up, says so on its credits (CRED-01 step 1)", async () => {
+    const w = as("owner", "s4-never-topped-up");
+    const credits = (await call(w, "GET", `credits?scope=${ORG}`)).body as { neverToppedUp: boolean };
+    expect(credits.neverToppedUp).toBe(true);
+  });
+
   it("a new organisation is told it has no credits, and its credits say it was never topped up", async () => {
     const w = as("first-run");
     const made = (await call(w, "POST", "organisations", { name: "Harbour Tutors", slug: "harbour-tutors" })).body as { balance?: number; creditsNote?: string; slug?: string };

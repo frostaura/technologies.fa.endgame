@@ -23,7 +23,7 @@ const play = (w: World, ms: number) => {
 
 describe("the factory's scenarios", () => {
   it("registers every one", () => {
-    for (const name of ["s3-research-failed", "s3-research-cancelled", "s3-checkpoints", "s3-start-checkpoint", "s3-waiting-for-budget", "s3-checkpoints-waiting-for-budget", "s3-budget-runs-out", "s3-change-running", "s3-change-failed", "s3-stage-rules", "s3-suggestions", "s3-employee-paused"])
+    for (const name of ["s3-research-failed", "s3-research-cancelled", "s3-checkpoints", "s3-start-checkpoint", "s3-waiting-for-budget", "s3-checkpoints-waiting-for-budget", "s3-build-waiting-for-budget", "s3-budget-runs-out", "s3-change-running", "s3-change-failed", "s3-stage-rules", "s3-suggestions", "s3-employee-paused"])
       expect(scenarioNamed(name), name).toBeDefined();
   });
 
@@ -49,6 +49,18 @@ describe("the factory's scenarios", () => {
     expect(run(w, IDS.runResearchTides)?.run.status).toBe("paused");
     expect(said(w, IDS.runResearchTides, "Waiting for budget")).toMatch(/^This work is estimated at 12 credits, more than the 5 left in its budget/);
     expect(w.approvals.filter((a) => a.runId === IDS.runResearchTides)).toHaveLength(0);
+  });
+
+  it("a build whose plan is estimated at more than is left waits for budget after its re-estimate, before any part (BLD-05)", () => {
+    const w = world("s3-build-waiting-for-budget");
+    play(w, 4000);
+    const r = run(w, IDS.runBuildReadingList);
+    expect(r?.run.status).toBe("paused");
+    const types = r?.events.map((e) => (e.type === "estimate.made" ? `estimate:${String(e.payload.stage)}` : e.payload.title === "Waiting for budget" ? "waiting" : e.type)) ?? [];
+    expect(types.indexOf("estimate:plan")).toBeGreaterThan(-1);
+    expect(types.indexOf("waiting")).toBeGreaterThan(types.indexOf("estimate:plan"));
+    expect(said(w, IDS.runBuildReadingList, "Waiting for budget")).toMatch(/^The plan is estimated at 60 credits, more than the [\d.]+ left, so building has not started/);
+    expect(r?.events.some((e) => e.type === "task.started" || (e.type === "message" && e.payload.kind === "agent.start" && String(e.payload.agent).startsWith("builder-")))).toBe(false);
   });
 
   it("stops a build when the budget runs out part-way, keeping what was finished", () => {

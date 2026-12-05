@@ -2,14 +2,14 @@
   "$schema": "../schema/step-script.schema.json",
   "flow": "BLD-05",
   "persona": "viewer",
-  "scenario": "build-plan",
+  "scenario": "s3-build-waiting-for-budget",
   "start": "/runs/{run}",
   "steps": [
     {
       "step": 1,
       "kind": "demo",
       "clock": {
-        "seek": "build:part-1"
+        "seek": "build:waiting-for-budget"
       },
       "act": [
         {
@@ -20,17 +20,12 @@
       ],
       "highlight": {
         "text": "Estimated the cost again, from the plan",
-        "note": "Once the plan’s size is known the estimate is refined."
+        "note": "Once the plan’s size is known the estimate is refined: here from 20 credits to 60."
       }
     },
     {
       "step": 2,
       "kind": "demo",
-      "goto": "/runs/{run}",
-      "scenario": "s3-waiting-for-budget",
-      "clock": {
-        "seek": 2000
-      },
       "act": [
         {
           "wait": {
@@ -40,7 +35,7 @@
       ],
       "highlight": {
         "text": "Endgame · Waiting for budget",
-        "note": "Over budget, a run pauses (RUN-09) — in auto-mode and under checkpoints alike. Shown here on the tide board’s research, waiting for Learning’s budget: a build waits the same way."
+        "note": "Over budget, the run pauses (RUN-09) — in auto-mode and under checkpoints alike: the plan’s 60 credits are more than Learning has left, so no part is built."
       }
     }
   ]

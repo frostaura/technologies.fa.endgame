@@ -5,7 +5,7 @@ import { currentAddress } from "@/lib/router";
 import { breakpoints } from "@/lib/tokens";
 import { currentViewport } from "@/lib/useViewport";
 import { clearSpotlight, clipFor, coveringLayer, forgetSteps, hideCursor, moveCursor, pageRect, ringState, showSpotlight, subjectOf } from "./overlay";
-import { snapScroll, type Box } from "./placement";
+import { REST_ABOVE, snapScroll, type Box } from "./placement";
 import { PERSONAS, SCENARIOS, resolveRoute } from "./world/scenarios";
 
 /**
@@ -475,6 +475,49 @@ export function unfoldAround(el: Element): boolean {
 }
 
 /**
+ * Room added under the end of a page (or a scroll area) so that what a step rings there can still be brought up into the
+ * view's upper part, with the page's end under it, rather than left at the console's foot (frame #8, F8: VERD-01 step 1
+ * and PPL-03 step 5 rang the last thing on their page, at 85 % of the console's height). Blank, the page's own ground,
+ * and taken away again with the screen it was made for (a new screen, a reset, the next step's actions).
+ */
+const ROOM = "data-demo-room";
+
+function makeRoom(box: Element, by: number, near?: Element) {
+  const doc = box.ownerDocument;
+  // Under the page's own content (its `main`), never after the whole layout: the docked pane and the rail beside it are
+  // stuck within the row that holds the page, and room added after that row let them scroll up off the frame's foot.
+  const holder = box === doc.scrollingElement || box === doc.documentElement ? (near?.closest("main") ?? doc.body) : box;
+  let room = [...holder.children].find((c) => c.hasAttribute(ROOM)) as HTMLElement | undefined;
+  if (!room) {
+    room = doc.createElement("div");
+    room.setAttribute(ROOM, "");
+    room.setAttribute("data-demo-chrome", "");
+    room.setAttribute("aria-hidden", "true");
+    room.style.pointerEvents = "none";
+    room.style.flexShrink = "0";
+    holder.appendChild(room);
+  }
+  room.style.height = `${Math.ceil((parseFloat(room.style.height) || 0) + by)}px`;
+}
+
+function clearRoom() {
+  for (const doc of documents()) for (const r of doc.querySelectorAll(`[${ROOM}]`)) r.remove();
+}
+
+/**
+ * How far to scroll to bring a subject at the end of what scrolls into the view's upper part, where `by` (what
+ * `snapScroll` asked) is more than is left to scroll (`left`): only as far as `REST_ABOVE` of the view, and the room
+ * that takes is made under the end. Returns the scroll to make.
+ */
+function withRoom(box: Element, by: number, left: number, subjectTop: number, view: { top: number; bottom: number }, near?: Element): number {
+  if (by <= left + 1) return by;
+  const rest = subjectTop - (view.top + REST_ABOVE * (view.bottom - view.top));
+  const want = Math.max(left, Math.min(by, rest));
+  if (want > left + 1) makeRoom(box, want - left, near);
+  return want;
+}
+
+/**
  * Brings what a step shows into view in the demo's own page — and in an Edge page's frame, for a
  * control inside one — and never further out. `scrollIntoView` would also scroll the academy's page
  * around the embedded demo (they share an origin), which moves the learner off the step. A subject
@@ -503,7 +546,10 @@ function reveal(el: Element, smooth: boolean, subject: Element = el, want?: Box)
       const view = { left: b.left, right: b.right, top: stickyTop(box, el), bottom: b.top + box.clientTop + box.clientHeight };
       const s = box4(shown.getBoundingClientRect());
       const n = box4(el.getBoundingClientRect());
-      const by = Math.max(-box.scrollTop, Math.min(snapScroll(s, n, view, 16), box.scrollHeight - box.clientHeight - box.scrollTop));
+      const asked = snapScroll(s, n, view, 16);
+      // At the end of the area, room is made under it so the subject still comes up (`withRoom`).
+      const left = box.scrollHeight - box.clientHeight - box.scrollTop;
+      const by = Math.max(-box.scrollTop, asked > left + 1 && view.bottom - view.top >= 360 ? withRoom(box, asked, left, s.top, view) : Math.min(asked, left));
       if (by) {
         box.scrollBy({ top: by, behavior });
         moved += by;
@@ -533,7 +579,12 @@ function reveal(el: Element, smooth: boolean, subject: Element = el, want?: Box)
   // behind it is left where it is, so a step about the pane never scrolls the page under it.
   // A tab of the phone's bottom bar is always in view: the page under it is left where it is (NOTE-05 step 1 rang the
   // bell's tab and scrolled the notices to their foot, so the row that had just lost "New" went out of view).
-  if (by && !inFixedLayer(el) && !el.closest("[data-bottom-nav]")) win.scrollBy({ top: by, behavior });
+  if (by && !inFixedLayer(el) && !el.closest("[data-bottom-nav]")) {
+    const page = el.ownerDocument.scrollingElement;
+    // In the demo's page, and in a hosted app's own page inside it alike.
+    if (by > 0 && page) by = withRoom(page, by, page.scrollHeight - win.innerHeight - page.scrollTop, s.top, bars, el);
+    win.scrollBy({ top: by, behavior });
+  }
   const frame = win.frameElement;
   if (frame && win !== window) reveal(frame, smooth);
 }
@@ -863,6 +914,7 @@ export const endgameDemo = {
   /** Resolves once the new screen has been drawn, so what a step then acts on is that screen's. */
   async goto(args: { route?: string; persona?: string; scenario?: string }) {
     newScreen();
+    clearRoom();
     holdAnswers(false);
     clearSpotlight();
     forgetSteps();
@@ -879,8 +931,10 @@ export const endgameDemo = {
    * frame: nothing is written over the console.
    */
   async highlight(args: Target & { note?: string; marker?: number; region?: boolean; none?: string }) {
-    // The ring of the step before names what that step showed; it goes while this one is found.
+    // The ring of the step before names what that step showed; it goes while this one is found — and the room made under
+    // a page for it with it, so the next ring finds the page as it is (TALK-01 step 7: the pane left scrolled into it).
     clearSpotlight();
+    clearRoom();
     const mine = ++moment;
     // A sheet the step before opened to show what it rang (a phone's More, for the mode) is closed
     // again, as a person would, before this step looks at the page (SHL-01 step 2: it stayed over the heading).
@@ -958,9 +1012,10 @@ export const endgameDemo = {
   },
   async act(actions: Action[], instant = false, marker?: number) {
     // A step's actions change the screen: the step before's ring and note never stand over the new
-    // state, and answers the step before held go first.
+    // state, and answers the step before held go first; room made under the page for the step before goes with it.
     holdAnswers(false);
     clearSpotlight();
+    clearRoom();
     await closeRingedSheet();
     // Played for the learner, with its number: the ring is there at once, round where the actions
     // play (the form a name is typed into, the button pressed), and the motion plays inside it — the
@@ -1053,6 +1108,7 @@ export const endgameDemo = {
   settled,
   reset() {
     newScreen();
+    clearRoom();
     holdAnswers(false);
     clearSpotlight();
     forgetSteps();
