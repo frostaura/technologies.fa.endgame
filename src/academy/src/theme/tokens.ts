@@ -198,6 +198,8 @@ export const academy = {
     "safe-l": "env(safe-area-inset-left, 0px)",
     "safe-r": "env(safe-area-inset-right, 0px)",
     "safe-b": "calc(0.5rem + env(safe-area-inset-bottom, 0px))",
+    /** The notch's inset under a sheet over the whole screen (the larger console), with its own half-rem of room. */
+    "safe-t": "calc(0.5rem + env(safe-area-inset-top, 0px))",
     /** The home indicator's inset alone: under a bar whose own height already holds its padding. */
     "safe-0": "env(safe-area-inset-bottom, 0px)",
     "sheet-b": "calc(1.5rem + env(safe-area-inset-bottom, 0px))",

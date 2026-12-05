@@ -186,3 +186,11 @@ export function chooseConsole(space: { width: number; height: number; caption: n
 export function shortAddress(address: string): string {
   return address.replace(/([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "$1…");
 }
+
+/**
+ * The most a pane is enlarged in a frame drawn at `scale` (the console's own scale in it): in step with the console, so a
+ * request beside a 1.25 × console at 2560 is not left at the size it has beside a 0.86 × one at 1280 (ORG-03, academy #17).
+ */
+export function zoomMost(scale: number, base: number): number {
+  return Math.min(1.8, Math.max(1, base * Math.max(1, scale / 0.86)));
+}

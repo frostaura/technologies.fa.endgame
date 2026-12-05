@@ -413,11 +413,12 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     setFinishedHere(true);
     const el = finishRef.current;
     if (!el) return;
-    scrolling.current = true;
-    const col = colRef.current;
-    if (desk && col) col.scrollTo({ top: Math.max(0, col.scrollTop + el.getBoundingClientRect().top - col.getBoundingClientRect().top - 16), behavior: reduced ? "auto" : "smooth" });
-    else window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 80), behavior: reduced ? "auto" : "smooth" });
-    window.setTimeout(() => (scrolling.current = false), reduced ? 50 : 900);
+    // Beside the console the column is brought to the celebration once it is drawn (below); elsewhere the page is.
+    if (!desk) {
+      scrolling.current = true;
+      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 80), behavior: reduced ? "auto" : "smooth" });
+      window.setTimeout(() => (scrolling.current = false), reduced ? 50 : 900);
+    }
     el.focus({ preventScroll: true });
   };
 
@@ -445,19 +446,30 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
     progressStore.setDone(f.id, done);
     if (!done) return;
     setFinishedHere(true);
-    // Beside the console the celebration is in the column's finish card: the column is brought to it,
-    // never left below the column's fade where it went unseen (academy #15).
-    const col = colRef.current;
-    window.setTimeout(() => {
-      const el = finishRef.current;
-      if (desk && col && el) {
-        scrolling.current = true;
-        col.scrollTo({ top: Math.max(0, col.scrollTop + el.getBoundingClientRect().top - col.getBoundingClientRect().top - 16), behavior: reduced ? "auto" : "smooth" });
-        window.setTimeout(() => (scrolling.current = false), reduced ? 50 : 900);
-      }
-      nextRef.current?.focus({ preventScroll: true });
-    }, 0);
+    // Beside the console the celebration is in the column's finish card: the column is brought to it once it is drawn (below).
+    window.setTimeout(() => nextRef.current?.focus({ preventScroll: true }), 0);
   };
+  // Finished here, beside the console: once "Done" and any milestone are drawn, the column is brought to them — the whole
+  // card where it fits above the fade at the column's foot, else the celebration itself, from its top. Scrolled to as
+  // "Finish" was pressed, before the card had grown by them, the milestone was left half under "More below" (academy #15).
+  const celebrating = desk && finishedHere && !!progress.flows[f.id]?.done;
+  useEffect(() => {
+    const col = colRef.current;
+    const card = finishRef.current;
+    if (!celebrating || !col || !card) return;
+    const frame = requestAnimationFrame(() => {
+      const done = card.querySelector<HTMLElement>('[data-testid="flow-done"]') ?? card;
+      const c = col.getBoundingClientRect();
+      // The column's foot is faded over its last 32 px (`side-more-gutter`): what must be read ends above it.
+      const view = c.height - 32 - 24;
+      const k = card.getBoundingClientRect();
+      const shown = k.height <= view ? k : done.getBoundingClientRect();
+      scrolling.current = true;
+      col.scrollTo({ top: Math.max(0, col.scrollTop + shown.top - c.top - 16), behavior: reduced ? "auto" : "smooth" });
+      window.setTimeout(() => (scrolling.current = false), reduced ? 50 : 900);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [celebrating, reduced]);
   const prereqs = f.learnFirst.flatMap((p) => flowById(p) ?? []);
   const mine = progress.flows[f.id];
   // Done is said wherever the flow is done; the milestone moment is for finishing it on this visit.
@@ -910,8 +922,10 @@ function FlowView({ flow: f, initialStep }: { flow: Flow; initialStep: number | 
             ))}
           </nav>
         )}
-        {/* On a phone the title takes two lines whatever its length, so the console is one size on every flow. */}
-        <div className="mb-3">{title(mode === "tablet" ? "line-clamp-2 h-title-tablet text-title-sm" : `line-clamp-2 h-title-phone leading-snug ${f.title.length > 56 ? "text-lg" : "text-xl"}`)}</div>
+        {/* On a phone the title keeps two lines' room whatever its length, so the console is one size on every flow; a
+            one-line title sits at the foot of that room, on the frame, so the room is under the path and never a band
+            between the title and the console (frame F23). */}
+        <div className={`mb-3 flex items-end ${mode === "tablet" ? "h-title-tablet" : "h-title-phone"}`}>{title(mode === "tablet" ? "line-clamp-2 w-full text-title-sm" : `line-clamp-2 w-full leading-snug ${f.title.length > 56 ? "text-lg" : "text-xl"}`)}</div>
         {stage}
       </div>
       <div className={`${ui.container} pb-10`}>
@@ -1087,7 +1101,7 @@ function Finish({ flow: f, entry, celebrate, fresh, next, sectionRef, controls, 
             // A milestone is a real moment: its own badge, rising in, with what it took.
             <ul className="mt-5 space-y-2" aria-label="Milestones earned" data-testid="milestone-earned">
               {earnedNow.map((m) => (
-                <li key={m.id} className="flex animate-rise items-center gap-4 rounded-md border border-success bg-success-tint p-3">
+                <li key={m.id} className={`flex animate-rise rounded-md border border-success bg-success-tint p-3 ${small ? "flex-col items-start gap-2" : "items-center gap-4"}`}>
                   <Medal earned emblem={m.id} label={`${m.title}: earned`} />
                   <span className="min-w-0">
                     <span className={`block ${ui.eyebrow} text-success-text`}>Milestone earned</span>
@@ -1187,7 +1201,7 @@ function Variations({ flow: f, branches, playing, onShow }: { flow: Flow; branch
           <span className="font-display text-lg font-semibold text-ink">What else can happen</span>
           <span className="text-sm text-ink-muted group-open:hidden">Refusals, limits and other branches</span>
         </summary>
-        <div className="border-t px-5 pb-5 pt-2 text-sm [&>p:first-child]:first-letter:uppercase">
+        <div className="border-t px-5 pb-5 pt-2 text-sm">
           {branches.length > 0 && onShow && (
             <div className="mb-4 mt-3" data-print="hide">
               <p className="text-eyebrow font-semibold uppercase text-ink-muted">Watch it in the live console</p>
@@ -1209,7 +1223,8 @@ function Variations({ flow: f, branches, playing, onShow }: { flow: Flow; branch
               </ul>
             </div>
           )}
-          <Blocks blocks={f.variations} self={f.id} />
+          {/* Its first words begin a sentence, whatever the flow document's line starts with ("the same refusals…": academy #26). */}
+          <Blocks blocks={f.variations.map((b, i) => (i === 0 && b.kind === "para" ? { ...b, text: sentence(b.text) } : b))} self={f.id} />
           {f.extras.map((x) => (
             <div key={x.label} className="mt-4 rounded-md bg-attention-wash p-4">
               <p className="text-eyebrow font-semibold uppercase text-attention-text">{x.label}</p>
