@@ -98,8 +98,11 @@ test.describe("autonomy", () => {
   test("one stage-by-rule table, each stage one row, no rule said twice", async ({ page }) => {
     await open(page, "default", "/autonomy?scope=northwind");
     const table = page.getByRole("list", { name: "Rules for each stage" });
+    // Northwind sets rules for every stage and for Building: those two are rows, and the five with none of their own are one
+    // line under them, never a row each of dashes (real-stack 44).
     const stages = table.locator(":scope > li[data-stage]");
-    await expect(stages).toHaveCount(7);
+    await expect(stages).toHaveCount(2);
+    await expect(table.locator(":scope > li[data-quiet-stages]")).toContainText("Research");
     const lefts = new Set<number>();
     for (const stage of await stages.all()) lefts.add(Math.round((await stage.locator("h3").boundingBox())?.x ?? 0));
     expect(lefts.size, "the stages' names are not in one column").toBe(1);
@@ -437,10 +440,9 @@ test.describe("round four", () => {
     // Round nine: the line under the title holds the tags, the time and "Mark read" (desktop 22).
     expect((mark?.y ?? 0) + (mark?.height ?? 0) / 2 - ((time?.y ?? 0) + (time?.height ?? 0) / 2), "Mark read is not on the time's line").toBeLessThanOrEqual(12);
     expect(time?.y ?? 0, "the time is not under the title").toBeGreaterThan((title?.y ?? 0) + (title?.height ?? 0) - 1);
-    // Round eight: where the page column is this wide, the title takes the row and "Mark read" ends at its edge, never 780 px
-    // short of its card (desktop 7).
-    const edge = await row.boundingBox();
-    expect((edge?.x ?? 0) + (edge?.width ?? 0) - ((mark?.x ?? 0) + (mark?.width ?? 0)), "Mark read stops short of the row").toBeLessThan(48);
+    // v17: where the page column is this wide, the row's words, tags, time and "Mark read" are held to one width (the notice
+    // token) rather than "Mark read" standing 1,200 px from the words at the card's edge (desktop 22, the final desktop review).
+    expect((mark?.x ?? 0) + (mark?.width ?? 0) - (title?.x ?? 0), "Mark read is far from its words").toBeLessThan(820);
   });
 
   test("God mode: no figure's caption is cut, and a phone's card actions are a grid (console-desktop 38, console-small 46)", async ({ page }) => {
@@ -519,4 +521,59 @@ test.describe("round eight: credits (console-desktop 7)", () => {
     });
   }
 
+});
+
+/** v17: the page lane's layout findings (real-stack 30, 46, 47, 12; console-desktop 7, 22). */
+test.describe("v17: pages", () => {
+  test("on a phone, Asking for more is folded like its siblings, and the top-up note opens it (real-stack 30)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, "default", "/credits");
+    const fold = page.getByRole("button", { name: /^Asking for more/ });
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("button", { name: /^If you run out/ })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("sign-in reads in one order at every width: what Endgame does first, then the card; on a phone a short pitch over it (real-stack 46, 47)", async ({ page }) => {
+    for (const [width, height] of [[375, 812], [768, 1024], [1280, 800], [2560, 1300]] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page, "fresh-install", undefined, "signed-out");
+      const pitch = await page.getByRole("complementary", { name: "What Endgame does" }).getByRole("heading").first().boundingBox();
+      const card = await page.getByRole("heading", { name: "Sign in" }).locator("xpath=ancestor::div[contains(@class,'shadow-card')][1]").boundingBox();
+      if (!pitch || !card) throw new Error(`${width}: no pitch or card`);
+      if (width < 768) expect(pitch.y + pitch.height, `${width}: the pitch is above the card`).toBeLessThanOrEqual(card.y);
+      else expect(pitch.x + pitch.width, `${width}: the pitch is left of the card`).toBeLessThanOrEqual(card.x);
+    }
+  });
+
+  test("at 2560 a notice's Mark read stays near its words (console-desktop 22)", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await open(page, "default", "/notifications");
+    const row = page.locator("li[data-notification][data-read='false']").first();
+    const title = await row.locator("a, span").first().boundingBox();
+    const mark = await row.getByRole("button", { name: "Mark read" }).boundingBox();
+    if (!title || !mark) throw new Error("no notice");
+    expect(mark.x + mark.width - title.x).toBeLessThan(820);
+  });
+
+  test("at 2560 the System answer spreads its figures across the card (console-desktop 7)", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await open(page, "status-unhealthy", "/system");
+    const card = await page.getByRole("region", { name: "Whether Endgame is working" }).boundingBox();
+    const figure = await page.getByText("Not answering", { exact: true }).first().boundingBox();
+    if (!card || !figure) throw new Error("no card");
+    expect(figure.x - card.x).toBeGreaterThan(card.width / 2);
+  });
+
+  test("the unread count sits off the bell's glyph, at every width (real-stack 12)", async ({ page }) => {
+    for (const [width, height] of [[375, 812], [768, 1024], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page, "default");
+      const count = page.locator("[data-bell-count]:visible").first();
+      const glyph = await count.locator("xpath=preceding-sibling::*[1]").boundingBox();
+      const badge = await count.boundingBox();
+      if (!glyph || !badge) throw new Error(`${width}: no bell`);
+      // The glyph is drawn inside its box with ~2 px of air at each side: the count starts where the drawing ends.
+      expect(badge.x, `${width}: the count covers the bell`).toBeGreaterThanOrEqual(glyph.x + glyph.width - 4);
+    }
+  });
 });
