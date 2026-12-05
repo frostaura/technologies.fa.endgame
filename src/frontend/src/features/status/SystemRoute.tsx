@@ -12,7 +12,7 @@ import { useGetSystemStatusQuery, type SystemStatus } from "@/store/api";
 import { modeSet } from "@/store/uiSlice";
 import { AppShell } from "../shell/AppShell";
 import { SystemStatusView } from "./SystemStatusView";
-import { asAnswered, partSpan, plainPart, POLL_INTERVAL_MS, toViewState, unhealthyFirst } from "./statusModel";
+import { asAnswered, partPlace, plainPart, POLL_INTERVAL_MS, toViewState, unhealthyFirst } from "./statusModel";
 
 /**
  * The System page. Technical mode lists every service by name; normal mode never names infrastructure (CLAUDE.md
@@ -70,6 +70,9 @@ function PlainAnswer({ status: read, stale }: { status: SystemStatus; stale: boo
             {working ? "Healthy" : "Needs attention"}
           </Badge>
         </div>
+        {/* Where the page is wide, what it means at the left and the figures at the right of the card, so the answer uses the
+            card's width rather than "7 of 8 / 1" sitting in its left third (desktop 7). */}
+        <div className="grid grid-cols-1 gap-6 page-wide:grid-cols-2 page-wide:items-end page-wide:gap-10">
         <p className="max-w-prose text-ink-body">
           {working
             ? "Every part answered the last check. Work, apps and the conversation run as usual."
@@ -83,12 +86,13 @@ function PlainAnswer({ status: read, stale }: { status: SystemStatus; stale: boo
         <div className="flex flex-col gap-3">
           {/* With nothing listed there is nothing to count: no pair of dashes that reads as a page not finished (small 32). */}
           {total > 0 && (
-            <StatRow cols={2} className="max-w-xl">
+            <StatRow cols={2}>
               <Stat plain label="Parts answering" value={`${formatNumber(answering)} of ${formatNumber(total)}`} />
               <Stat plain label="Not answering" value={formatNumber(total - answering)} tone={total - answering > 0 ? "bad" : "ink"} />
             </StatRow>
           )}
           <Updated at={status.checkedAt} verb="Checked" className="text-sm text-ink-muted" />
+        </div>
         </div>
       </section>
       {total > 0 && (
@@ -98,12 +102,12 @@ function PlainAnswer({ status: read, stale }: { status: SystemStatus; stale: boo
           <h2 id="parts-title" className={SECTION}>
             What each part does for you
           </h2>
-          <ul aria-label="Parts" className="grid grid-cols-1 gap-x-8 page-medium:grid-cols-2 page-wide:grid-cols-12">
+          <ul aria-label="Parts" className="grid grid-cols-1 gap-x-10 page-medium:grid-cols-2 page-split:grid-cols-3">
             {unhealthyFirst(status.services).map((s, i, all) => (
-              // Four across, a part's tag sits above its words, so the tags of a row stand on one line however its labels wrap
-              // (desktop 26) and a label never wraps to three lines beside one (desktop 41). The
-              // last row shares the width evenly, so seven parts never leave an empty cell (real-stack 39).
-              <li key={s.key} data-part={s.key} className={cn("flex min-w-0 items-center justify-between gap-3 border-t py-3 page-wide:flex-col-reverse page-wide:items-start page-wide:justify-end page-wide:gap-2", partSpan(i, all.length))}>
+              // One shape at every width — its words, then its tag at the end of the same line — in columns the parts run down,
+              // shared as evenly as they can be (real-stack 39, real-stack 40); never three columns so narrow a label wraps
+              // beside its tag (desktop 41).
+              <li key={s.key} data-part={s.key} className={cn("flex min-w-0 items-center justify-between gap-3 border-t py-3", partPlace(i, all.length))}>
                 <span className="min-w-0 text-ink-body">{plainPart(s.key)}</span>
                 <Badge tone={s.state === "healthy" ? "good" : "bad"} className="shrink-0">
                   {s.state === "healthy" ? "Working" : "Not answering"}
