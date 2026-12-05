@@ -1,4 +1,4 @@
-import type { BadgeTone } from "@/components/ui/badge";
+import { planStatus, type Tag } from "@/components/ui/status";
 import { answerWord, EXPIRED, type DerivedPlan } from "./runModel";
 import { PART_START } from "./timeline";
 
@@ -31,9 +31,8 @@ export function stoppedAfterParts(plan: DerivedPlan, sections: readonly { key: s
  * The plan's own state: agreed, or proposed while the work waits on it — and once the work has ended without it being agreed,
  * no longer "Proposed" (a declined plan read as still waiting beside "Declined by you", desktop 2).
  */
-export function planState(plan: Pick<DerivedPlan, "accepted">, terminal: boolean): { label: string; tone: BadgeTone } {
-  if (plan.accepted) return { label: "Agreed", tone: "good" };
-  return terminal ? { label: "Not agreed", tone: "neutral" } : { label: "Proposed", tone: "info" };
+export function planState(plan: Pick<DerivedPlan, "accepted">, terminal: boolean): Tag {
+  return planStatus(plan.accepted, terminal);
 }
 
 /**

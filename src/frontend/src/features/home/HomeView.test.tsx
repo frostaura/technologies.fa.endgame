@@ -184,7 +184,7 @@ describe("HomeView", () => {
     const chart = await screen.findByRole("region", { name: "Organisation chart" });
     expect(within(chart).getByText("Tools")).toBeTruthy();
     const ledger = within(chart).getByRole("article", { name: "Ledger" });
-    expect(within(ledger).getByText("Healthy")).toBeTruthy();
+    expect(within(ledger).queryByText("Healthy")).toBeNull();
     expect(within(ledger).getByText("Asleep")).toBeTruthy();
     expect(within(ledger).getByText("Public")).toBeTruthy();
     expect(within(ledger).getByRole("link", { name: /Ledger web/ }).getAttribute("href")).toBe("/apps/a1");

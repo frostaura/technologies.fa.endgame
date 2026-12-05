@@ -9,7 +9,6 @@ import { Chip as ChipView, ChipRow, PersonChip } from "@/components/ui/chip";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { ACTION_LINK } from "@/components/ui/layout";
 import { treeSpendShown } from "@/lib/spend";
-import { Badge } from "@/components/ui/badge";
 import { useShowAll } from "@/components/ui/page";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCredits, formatNumber, headlineCredits, percent, plural, timeAgo } from "@/lib/format";
@@ -24,6 +23,7 @@ import type { Selection } from "@/store/uiSlice";
 import { isArchived } from "../tree/treeManage";
 import { balancedCount, placeInColumns, stack, useMasonry } from "./masonry";
 import { activityLine, appChips, appNote, contractorsLabel, progressLine, saysSame, sharedNames, splitWorkers, stageChip, type Chip, workerLabel } from "./treeModel";
+import { employeeStatus, nodeStatus, says, StatusTag } from "@/components/ui/status";
 
 /** The names more than one person here goes by: their chips say where they work. */
 const SharedNames = createContext<ReadonlySet<string>>(new Set());
@@ -272,7 +272,7 @@ function DivisionColumn({
           </span>
         </button>
         <div className="relative z-10 flex shrink-0 items-center gap-1">
-          {archived && <Badge tone="neutral">Archived</Badge>}
+          {archived && <StatusTag tag={nodeStatus(true)} />}
           {division.role !== null && (
             // A phone says Manage with its mark, so the name keeps the row's width.
             <Link href={manage(scope)} aria-label={`Manage ${division.name}`} title="Manage" className={buttonVariants({ variant: "quiet", size: phone ? "icon" : "sm" })}>
@@ -374,13 +374,13 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
   const unique = [...new Map(workers.map((w) => [w.id, w])).values()];
   const { employees, contractors } = splitWorkers(unique);
   // A paused project whose apps all say "Paused" on their own tiles says it there, not twice in one card (console-desktop 8).
-  const allPaused = project.apps.length > 0 && project.apps.every((a) => appChips(a).some((c) => c.label === "Paused"));
+  const allPaused = project.apps.length > 0 && project.apps.every((a) => appChips(a).some((c) => says(c, "paused")));
   const showStage = (project.stage !== "live" || project.apps.length === 0) && !(project.stage === "paused" && allPaused);
   // A project that is one app of the same name: the app's row is the project's body, its name and spend said once.
   const only = project.apps.length === 1 ? project.apps[0] : undefined;
   const merged = !!only && only.name.trim().toLowerCase() === project.name.trim().toLowerCase() && only.spend.monthCredits === project.spend.monthCredits;
   const stage = stageChip(project.stage);
-  const tag = archived ? <Badge tone="neutral">Archived</Badge> : showStage ? <Badge tone={stage.tone}>{stage.label}</Badge> : null;
+  const tag = archived ? <StatusTag tag={nodeStatus(true)} /> : showStage ? <StatusTag tag={stage} /> : null;
   // One reason, said once at the project (console-desktop 59): when an app inside says the same thing ("Paused: …"), the
   // fuller of the two wordings stands for both, and the app's tile does not repeat it.
   const ownNote = project.note ?? project.notBuilt?.note ?? null;
@@ -472,10 +472,10 @@ function ProjectCard({ project, scope, trail, selection, onSelect, manage }: { p
 function AppRow({ app, merged, saidAbove, projectNote = null }: { app: TreeApp; merged: boolean; saidAbove: boolean; projectNote?: string | null }) {
   const spent = useContext(SpendShown);
   const archived = isArchived(app);
-  const chips: Chip[] = archived ? [{ label: "Archived", tone: "neutral" }] : appChips(app);
+  const chips: Chip[] = archived ? [nodeStatus(true)] : appChips(app);
   const unmeasured = app.visitsToday === null && !app.lastVisitAt;
   // Never built: its tag says so ("Not built yet"), and there is nothing to open (console-desktop 10).
-  const unbuilt = !archived && chips.some((c) => c.label.startsWith("Not built"));
+  const unbuilt = !archived && (!!app.notBuilt || chips.some((c) => says(c, "idle", "Not built yet")));
   // Why it is paused is said once: by its project, when the project says it (console-desktop 59).
   const note = projectNote ?? (archived || saidAbove ? null : appNote(app));
   return (
@@ -492,9 +492,7 @@ function AppRow({ app, merged, saidAbove, projectNote = null }: { app: TreeApp; 
       {/* Its tags on one line, the rest folded into "+n": never a column of one tag a row (console-desktop 2). */}
       <ChipRow line>
         {chips.map((c) => (
-          <Badge key={c.label} tone={c.tone}>
-            {c.label}
-          </Badge>
+          <StatusTag key={c.label} tag={c} />
         ))}
       </ChipRow>
       {note && <p className="text-sm text-ink-body">{note}</p>}
@@ -587,8 +585,8 @@ function WorkerChip({ worker, place, selected, onSelect }: { worker: Worker; pla
   const status =
     worker.status === "paused" || worker.idle ? (
       <>
-        {worker.status === "paused" && <Badge tone="warn">Paused</Badge>}
-        {worker.idle && <Badge tone="neutral">Nothing to do</Badge>}
+        {worker.status === "paused" && <StatusTag tag={employeeStatus("paused")} />}
+        {worker.idle && <StatusTag tag={employeeStatus("idle")} />}
       </>
     ) : undefined;
   return (

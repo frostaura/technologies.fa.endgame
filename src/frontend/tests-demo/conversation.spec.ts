@@ -583,7 +583,7 @@ test.describe("round seven", () => {
     await expect(look.locator("[data-status-chip]")).toHaveText("Needs a look");
     for (const card of await page.locator("[data-work-card]").all()) await expect(card.locator("[data-plan-track]")).toHaveCount(1);
     await look.getByRole("button", { name: "Show" }).click();
-    await expect(look.getByText("Did not succeed")).toHaveCount(0);
+    await expect(look.getByText("Did not pass")).toHaveCount(0);
   });
 
   test("ended work says its cost in words, never a bar a few percent full (conversation 8)", async ({ page }) => {
@@ -868,7 +868,7 @@ test.describe("round eight", () => {
     await page.locator("[data-approval-actions]").getByRole("button", { name: "Decline" }).click();
     const card = page.locator("[data-work-card]").last();
     await expect(card.locator("[data-result=declined]")).toBeVisible({ timeout: 15_000 });
-    await expect(card.locator("[data-status-chip]")).toHaveText("Declined");
+    await expect(card.locator("[data-status-chip]")).toHaveText("Declined by you");
     await expect(card.locator("[data-failure]")).toHaveCount(0);
     await expect(card.getByText("Not now, the waitlist can wait.", { exact: false })).toHaveCount(1);
     await expect(card.getByText(/Worked 0/)).toHaveCount(0);

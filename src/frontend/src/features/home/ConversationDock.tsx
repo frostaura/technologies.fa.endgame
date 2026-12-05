@@ -6,7 +6,6 @@ import { Link } from "@/components/Link";
 import { markdownToPlain } from "@/lib/markdown";
 import { Skeleton } from "@/components/states";
 import { Popover } from "@/components/ui/popover";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { describeError, viewOf } from "@/lib/queryState";
 import { navigate, paths, useLocation } from "@/lib/router";
@@ -42,6 +41,7 @@ import { ReplyText } from "../conversation/ReplyText";
 import { plainWords } from "../conversation/replyModel";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { deriveWork } from "../conversation/workModel";
+import { runStatus, StatusTag } from "@/components/ui/status";
 
 const LEVEL: Record<Selection["kind"], string> = { organisation: "Organisation", division: "Division", project: "Project", app: "App", employee: "Employee" };
 const LEVELS: Exclude<Selection["kind"], "employee">[] = ["organisation", "division", "project", "app"];
@@ -531,7 +531,8 @@ function FullWidthOutline({ asked }: { asked: { text: string; at: string | null 
 function StartedRow({ runId, title }: { runId: string; title: string }) {
   const run = useGetRunQuery(runId).data;
   const status = run?.status ?? null;
-  const tag = status === "finished" ? { tone: "good" as const, word: "Finished" } : status === "failed" ? { tone: "bad" as const, word: "Did not succeed" } : status === "cancelled" ? { tone: "neutral" as const, word: "Cancelled" } : status === "waiting" ? { tone: "warn" as const, word: "Waiting for you" } : { tone: "info" as const, word: "Working" };
+  // Not loaded yet, it is said as working: it was just started from here.
+  const tag = runStatus(status ?? "running");
   const name = run?.title ? shortRunName(run.title).replace(/^(Build|Research|Change|Conversation|Task): /, "") : title;
   return (
     <li>
@@ -541,9 +542,7 @@ function StartedRow({ runId, title }: { runId: string; title: string }) {
         className="flex min-h-touch w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-ground"
       >
         <span className="line-clamp-2 min-w-0 flex-1 text-sm text-ink">{sentenceCase(name)}</span>
-        <Badge tone={tag.tone} className="shrink-0">
-          {tag.word}
-        </Badge>
+        <StatusTag tag={tag} className="shrink-0" />
       </button>
     </li>
   );

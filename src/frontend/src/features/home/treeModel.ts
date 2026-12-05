@@ -1,44 +1,25 @@
-import type { BadgeTone } from "@/components/ui/badge";
-import type { IconName } from "@/components/iconNames";
+import { accessTag, alwaysOnTag, appHealth, appStatus, says, stageStatus, type Tag } from "@/components/ui/status";
 import { capitalise, formatNumber, plural } from "@/lib/format";
 import { treeSpendShown } from "@/lib/spend";
-import type { AppAccess, AppHealth, AppRunning, EmployeeDetail, ProjectStage, Tree, TreeApp, Worker } from "@/store/types";
+import type { AppHealth, AppRunning, EmployeeDetail, ProjectStage, Tree, TreeApp, Worker } from "@/store/types";
 import type { Selection } from "@/store/uiSlice";
 
-export interface Chip {
-  label: string;
-  tone: BadgeTone;
-  icon?: IconName;
-}
-
-export function healthChip(health: AppHealth): Chip {
-  switch (health) {
-    case "healthy":
-      return { label: "Healthy", tone: "good", icon: "health" };
-    case "degraded":
-      return { label: "Struggling", tone: "warn", icon: "health" };
-    case "paused":
-      return { label: "Paused", tone: "warn", icon: "asleep" };
-    case "down":
-      return { label: "Down", tone: "bad", icon: "health" };
-    default:
-      return { label: "Health unknown", tone: "neutral", icon: "health" };
-  }
-}
+/** A tag on the chart: always from the status vocabulary (`components/ui/status`). */
+export type Chip = Tag;
 
 /**
- * An app's chips on the chart. One the tree reports as starting with nothing ever measured has never been built (a
- * draft, or its first build under way): it is "Not built yet", not "Waking" and "Health unknown" (D30).
+ * An app's tags on the chart: its one status, "Always on" when it never sleeps, and who can open it. One the tree reports as
+ * starting with nothing ever measured has never been built (a draft, or its first build under way): it is "Not built yet",
+ * not "Starting" (D30). Its build stopped before anything was published (D81): "Stopped", with the reason said beside it
+ * (`notBuilt.note`). Paused for budget or the overdraft, it serves nobody: "Live" beside it would be untrue (D66); a crashed
+ * app is also not running, and stays "Down".
  */
 export function appChips(app: Pick<TreeApp, "health" | "running" | "access" | "sharedWith" | "visitsToday" | "lastVisitAt"> & Partial<Pick<TreeApp, "paused" | "notBuilt" | "status">>): Chip[] {
-  // Its build stopped before anything was published (D81): "Not built", with the reason said beside it (`notBuilt.note`).
-  if (app.notBuilt) return [{ label: "Not built", tone: "neutral", icon: "build" }];
+  if (app.notBuilt) return [appStatus({ health: app.health, running: app.running, notBuilt: true })];
   const neverBuilt = app.status ? app.status === "draft" || app.status === "building" : app.running === "starting" && app.health === "unknown" && app.visitsToday === null && app.lastVisitAt === null;
-  if (neverBuilt) return [{ label: "Not built yet", tone: "neutral", icon: "build" }];
-  // Paused for budget or the overdraft, it serves nobody: "Healthy" beside it would be untrue (D66). A crashed app is
-  // also not running, and stays "Down".
-  if (isPaused(app)) return [runningChip("paused"), accessChip(app.access, app.sharedWith)];
-  return [healthChip(app.health), runningChip(app.running), accessChip(app.access, app.sharedWith)];
+  if (neverBuilt) return [appStatus({ health: app.health, running: app.running, neverBuilt: true })];
+  const tag = appStatus({ health: app.health, running: app.running, paused: isPaused(app) });
+  return [tag, ...(says(tag, "live") && app.running === "always-on" ? [alwaysOnTag()] : []), accessTag(app.access, app.sharedWith)];
 }
 
 /** Paused behind Edge's holding page: the control plane says so (`health: paused`, `paused`); an older one only by `running`. */
@@ -46,9 +27,9 @@ function isPaused(app: { health: AppHealth; running: AppRunning; paused?: unknow
   return app.health === "paused" || !!app.paused || (app.running === "paused" && app.health !== "down" && app.health !== "unknown");
 }
 
-/** An app's health as its page says it: paused outranks whatever it measured before it was paused (D66). */
-export function appHealthChip(health: AppHealth, running: AppRunning, paused?: unknown): Chip {
-  return isPaused({ health, running, paused }) ? runningChip("paused") : healthChip(health);
+/** An app's health as its page's figure says it: paused outranks whatever it measured before it was paused (D66). */
+export function appHealthTag(health: AppHealth, running: AppRunning, paused?: unknown): Chip | null {
+  return appHealth(health, isPaused({ health, running, paused }));
 }
 
 /** The line under an app on the chart: why it is paused, or why it was never built — the control plane's own words. */
@@ -67,49 +48,9 @@ export function saysSame(a: string | null, b: string | null): boolean {
   return a.trim() === b.trim() || (x !== null && x === head(b));
 }
 
-export function runningChip(running: AppRunning): Chip {
-  switch (running) {
-    case "always-on":
-      return { label: "Always on", tone: "info", icon: "always-on" };
-    case "awake":
-      return { label: "Awake", tone: "info", icon: "always-on" };
-    case "asleep":
-      return { label: "Asleep", tone: "neutral", icon: "asleep" };
-    case "starting":
-      return { label: "Waking", tone: "info", icon: "always-on" };
-    default:
-      return { label: "Paused", tone: "warn", icon: "asleep" };
-  }
-}
-
-export function accessChip(access: AppAccess, sharedWith: number): Chip {
-  if (access === "public") return { label: "Public", tone: "info", icon: "public" };
-  if (access === "shared") return { label: sharedWith > 0 ? `Shared with ${sharedWith}` : "Shared", tone: "info", icon: "employee" };
-  return { label: "Private", tone: "neutral", icon: "private" };
-}
-
-const STAGE_LABEL: Record<ProjectStage, string> = {
-  idea: "Idea",
-  researching: "Researching",
-  verdict: "Idea · paused at verdict",
-  planning: "Planning",
-  building: "Building",
-  evaluating: "Checking",
-  reviewing: "Security review",
-  publishing: "Publishing",
-  live: "Live",
-  paused: "Paused",
-  dropped: "Dropped",
-  "not-built": "Not built",
-};
-
+/** A project's stage on the chart, in the status vocabulary. */
 export function stageChip(stage: ProjectStage): Chip {
-  const label = STAGE_LABEL[stage];
-  if (stage === "verdict") return { label, tone: "warn", icon: "verdict" };
-  if (stage === "live") return { label, tone: "good", icon: "publish" };
-  if (stage === "paused" || stage === "dropped" || stage === "not-built") return { label, tone: "neutral" };
-  if (stage === "researching" || stage === "idea") return { label, tone: "info", icon: "research" };
-  return { label, tone: "info", icon: "build" };
+  return stageStatus(stage);
 }
 
 export interface OrgCounts {

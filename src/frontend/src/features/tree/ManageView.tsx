@@ -3,7 +3,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { TITLE } from "@/components/ui/page";
 import { RISE } from "@/lib/motion";
@@ -23,6 +22,7 @@ import { ContextPanel } from "./ContextPanel";
 import { ArchiveNode, CreateChild, DeleteNode, RenameNode } from "./NodeControls";
 import { LEVEL_NAME, childLevel, flatten, may, nodeAt, whoMay, type ManagedNode } from "./treeManage";
 import { appHolds } from "../apps/appModel";
+import { nodeStatus, StatusTag } from "@/components/ui/status";
 
 /**
  * The outline's levels, 24 px apart (console-desktop 12): each row's padding, and the guide drawn under each ancestor's
@@ -154,7 +154,7 @@ function Outline({ nodes, selected, onSelect }: { nodes: ManagedNode[]; selected
               <span className="min-w-0 flex-1 break-words">{n.name}</span>
               {/* An app usually shares its project's name: the row says which of the two it is (console-desktop 12, real-stack 52). */}
               {n.level === "app" && !n.archived && <span className="shrink-0 pt-0.5 text-xs text-ink-muted">App</span>}
-              {n.archived && <Badge tone="neutral">Archived</Badge>}
+              {n.archived && <StatusTag tag={nodeStatus(true)} />}
               <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted sm:hidden" />
             </button>
           </li>
@@ -203,7 +203,7 @@ function NodePanel({
                 {LEVEL_NAME[node.level]}
                 {parentName ? ` in ${parentName}` : ""}
               </span>
-              {node.archived ? <Badge tone="neutral">Archived</Badge> : <Badge tone="good">Active</Badge>}
+              <StatusTag tag={nodeStatus(node.archived)} />
             </span>
             <h2 className="break-words font-display text-2xl font-semibold">{node.name}</h2>
             {/* Where people open an app, never the slug path it is filed under (real-stack 8 #35); a division or a project is not
@@ -258,7 +258,7 @@ function NodePanel({
                         <button type="button" onClick={() => onSelect(c.scope)} className={cn("flex min-h-touch w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-ground", c.archived && "text-ink-muted")}>
                           <Icon name={ICON[c.level]} className="size-4 shrink-0 text-ink-muted" />
                           <span className="min-w-0 flex-1 break-words">{c.name}</span>
-                          {c.archived && <Badge tone="neutral">Archived</Badge>}
+                          {c.archived && <StatusTag tag={nodeStatus(true)} />}
                           <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
                         </button>
                       </li>

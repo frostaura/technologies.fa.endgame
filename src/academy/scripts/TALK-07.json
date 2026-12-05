@@ -60,8 +60,8 @@
       "step": 3,
       "kind": "demo",
       "highlight": {
-        "text": "Approval needed",
-        "note": "The home strip gains an “Approval needed” card too."
+        "selector": "[data-need='approval'] [data-state='waiting']",
+        "note": "The home strip gains a “Waiting for you” card for the approval too."
       }
     },
     {

@@ -7,7 +7,6 @@ import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { SECTION, SIDE_TITLE, TITLE, useShowAll } from "@/components/ui/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { Field, Input, Select, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
@@ -51,10 +50,10 @@ import { useAppDispatch } from "@/store";
 import { JobFields } from "./JobFields";
 import { GROWING } from "./layout";
 import { foldRepeats, isEngineering, memoryBody, memoryGist, memoryTitle, splitMemory } from "./memoryText";
+import { employeeStatus, idleFlag, StatusTag } from "@/components/ui/status";
 import {
   MEMORY_KIND,
   MEMORY_KINDS,
-  STATUS,
   acceptedLine,
   costLine,
   costNote,
@@ -142,7 +141,7 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
   const released = employee.status === "released";
   const contractor = employee.kind === "contractor";
   // A contractor is not let go: it finishes its brief, or a person stops it (EMP-07).
-  const status = contractor && released ? { label: "Finished", tone: STATUS.released.tone } : STATUS[employee.status];
+  const status = employeeStatus(employee.status, contractor);
   const kindWord = contractor ? "Contractor" : "Employee";
   const actions = useActions(employee, tree, can.admin);
   const judged = trackRecord.work.accepted + trackRecord.work.sentBack > 0;
@@ -167,8 +166,8 @@ function EmployeeBody({ detail, tree }: { detail: EmployeeDetail; tree: Tree | u
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className={cn(TITLE, "break-words")}>{employee.name}</h1>
-              <Badge tone={status.tone}>{status.label}</Badge>
-              {employee.idle.flagged && !released && <Badge tone="warn">Nothing to do for {plural(employee.idle.afterDays, "day")}</Badge>}
+              <StatusTag tag={status} />
+              {employee.idle.flagged && !released && <StatusTag tag={idleFlag(plural(employee.idle.afterDays, "day"))} />}
             </div>
             {/* Each fact whole on a line: "Hired 45 / days ago" broke mid-phrase on a phone (console-small 7 #25). */}
             <span className="text-ink-body">
@@ -874,7 +873,7 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
                         </span>
                       )}
                       <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-body">
-                        <Badge tone={s.tone}>{s.label}</Badge>
+                        <StatusTag tag={s} />
                         <span className="whitespace-nowrap">{r.when}</span>
                       </span>
                       {/* What it cost on a line of its own at the right, on every row alike: never beside the date on a short row and
@@ -906,7 +905,7 @@ function RecentWork({ employee, runs: worked, led }: { employee: Employee; runs:
                       )}
                     </Cell>
                     <Cell col="status">
-                      <Badge tone={s.tone}>{s.label}</Badge>
+                      <StatusTag tag={s} />
                     </Cell>
                     <Cell col="when">
                       <span className="text-sm text-ink-body">{r.when}</span>

@@ -81,7 +81,7 @@ describe("AssistantsView", () => {
     expect(within(laptop).getByText(/Last used/)).toBeTruthy();
     expect(within(laptop).getByText("Active")).toBeTruthy();
     expect(within(list.querySelector('[data-token="t2"]') as HTMLElement).getByText("Never used")).toBeTruthy();
-    expect(within(list.querySelector('[data-token="t2"]') as HTMLElement).getByText("Revoked")).toBeTruthy();
+    expect(within(list.querySelector('[data-token="t2"]') as HTMLElement).getByText("Stopped")).toBeTruthy();
   });
 
   it("gives the two kinds of address: the organisation's and each app's", async () => {
@@ -150,7 +150,7 @@ describe("AssistantsView", () => {
     const row = (await screen.findByRole("list", { name: "Keys" })).querySelector('[data-token="t1"]') as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: "Revoke" }));
     fireEvent.click(within(row).getByRole("button", { name: "Revoke it" }));
-    await waitFor(() => expect(within(row).getByText("Revoked")).toBeTruthy());
+    await waitFor(() => expect(within(row).getByText("Stopped")).toBeTruthy());
     expect(await within(row).findByText(/The key still works: Already revoked elsewhere/)).toBeTruthy();
     await waitFor(() => expect(within(row).getByText("Active")).toBeTruthy());
   });

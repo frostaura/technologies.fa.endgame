@@ -335,9 +335,9 @@ for (const size of [{ width: 375, height: 812 }, { width: 1512, height: 900 }] a
       // On a phone the remedy comes first; on a desktop "Open the app" sits in the title row, the remedy right under it (desktop 14).
       if (size.width < 640) expect(r && o && r.y < o.y, `${scenario}: the remedy is not above "Open the app"`).toBe(true);
       else await expect(page.locator("[data-app-title-row]").getByRole("link", { name: "Open the app" })).toBeVisible();
-      // Its current version is not "Live now" while the app is down or paused (console-small 31).
+      // Its current version is not "Live" while the app is down or paused (console-small 31).
       await openFolds(page);
-      await expect(page.getByRole("list", { name: "Versions" }).getByText("Live now")).toHaveCount(0);
+      await expect(page.getByRole("list", { name: "Versions" }).getByText("Live", { exact: true })).toHaveCount(0);
       await expect(page.getByRole("list", { name: "Versions" }).getByText("Current version")).toHaveCount(1);
     }
   });

@@ -1,6 +1,5 @@
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { ACTION_LINK } from "@/components/ui/layout";
 import { SECTION, TITLE } from "@/components/ui/page";
@@ -14,6 +13,7 @@ import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useGetOperatorOrganisationsQuery, useGetOperatorTopUpRequestsQuery } from "@/store/api";
 import { STANDING } from "./operatorModel";
+import { StatusTag } from "@/components/ui/status";
 
 /**
  * Home for a FrostAura operator with no organisation of their own (ORG-17): what God mode is for, the way
@@ -126,7 +126,7 @@ function OrganisationsTable({ view, onRetry }: { view: ViewState<OperatorOrganis
             <span className="break-words font-semibold">{o.name}</span>
           </Cell>
           <Cell col="standing">
-            <Badge tone={STANDING[o.standing].tone}>{STANDING[o.standing].label}</Badge>
+            <StatusTag tag={STANDING[o.standing]} />
           </Cell>
           <Cell col="balance">
             <span className={cn("whitespace-nowrap tabular-nums", o.balance < 0 && "text-attention-text")}>{formatNumber(o.balance)}</span>

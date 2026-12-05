@@ -162,7 +162,7 @@
           "step": 1,
           "kind": "demo",
           "highlight": {
-            "text": "Live now",
+            "text": "Live",
             "note": "A Viewer reads the history; a Builder brings a version back."
           }
         }

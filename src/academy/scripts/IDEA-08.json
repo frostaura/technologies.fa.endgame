@@ -52,13 +52,13 @@
         },
         {
           "wait": {
-            "text": "Research in progress"
+            "text": "Researching"
           }
         }
       ],
       "highlight": {
-        "text": "Research in progress",
-        "note": "You land on the new idea’s page: “Research in progress”, researched like any other."
+        "text": "Researching",
+        "note": "You land on the new idea’s page: “Researching”, researched like any other."
       }
     }
   ]

@@ -3,6 +3,7 @@ import { firstSentence, plainOrNull } from "@/lib/plain";
 import type { RunEvent } from "@/store/types";
 import { deriveRun, num, planItemLabel, str, type DerivedApproval, type DerivedRun, type Mode, type TaskStatus } from "../runs/runModel";
 import { outcomeOf } from "../runs/timeline";
+import { partStatus, tagText, type Tag } from "@/components/ui/status";
 
 /**
  * A run's log, read for the work card in the conversation (ARCH-012): the plan as parts with a
@@ -428,28 +429,15 @@ export function deriveWork(events: readonly RunEvent[], mode: Mode = "normal"): 
 }
 
 /** What a part's state is called, in normal mode's words. */
+/** A part's tag in the one status vocabulary (ARCH-011): a part not begun is "Not started", never "Waiting" — on a card that waits for YOU it is not waiting on anyone (conversation 7). */
+export function partTag(state: PartState, repairs: number): Tag {
+  const outcome = ({ waiting: "to-do", working: "working", checking: "checking", repair: "sent-back", passed: "passed", carried: "carried", "needs-look": "needs-look", failed: "failed", stopped: "stopped" } as const)[state];
+  return partStatus(outcome, state === "repair" ? repairs : 0);
+}
+
+/** A part's state in words: its tag's. */
 export function partStateLabel(state: PartState, repairs: number): string {
-  switch (state) {
-    case "waiting":
-      // Not "Waiting": on a card that waits for YOU, a part that has not begun is not waiting on anyone (conversation 7).
-      return "Not started";
-    case "working":
-      return "Working on it now";
-    case "checking":
-      return "Being checked";
-    case "repair":
-      return `Sent back for repair (round ${Math.max(1, repairs)})`;
-    case "passed":
-      return "Passed";
-    case "carried":
-      return "Done before";
-    case "needs-look":
-      return "Needs a look";
-    case "failed":
-      return "Did not pass";
-    case "stopped":
-      return "Stopped part-way";
-  }
+  return tagText(partTag(state, repairs));
 }
 
 export const TASK_ROLE_LABEL: Record<TaskRole, string> = { build: "Build", check: "Check", repair: "Repair", review: "Security review", other: "Task" };

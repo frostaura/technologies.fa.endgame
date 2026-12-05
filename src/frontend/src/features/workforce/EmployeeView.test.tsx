@@ -131,10 +131,10 @@ describe("EmployeeView", () => {
     expect(record.textContent).toContain("This month’s cost includes the contractors it briefs; 1.3 of it is its own.");
     const led = await screen.findByRole("list", { name: "Work it led" });
     expect(within(led).getByRole("link", { name: "Research: A club gear log" }).getAttribute("href")).toBe("/runs/r2");
-    expect(led.textContent).toContain("Did not succeed");
+    expect(led.textContent).toContain("Did not pass");
     // One status vocabulary (real-stack 51): a cancelled or failed piece of work never reads "Finished".
     const cancelled = within(led).getByRole("link", { name: "Research: A lift-sharing board" }).closest("li") as HTMLElement;
-    expect(cancelled.textContent).toContain("Cancelled");
+    expect(cancelled.textContent).toContain("Stopped");
     expect(led.textContent).not.toContain("Finished");
     // One table: its header names the columns once, with no Credits column where the work is not split into tasks.
     expect(Array.from((led.parentElement as HTMLElement).querySelectorAll("[aria-hidden] > span")).map((h) => h.textContent)).toEqual(["Work", "Status", "When"]);
@@ -225,7 +225,7 @@ describe("EmployeeView", () => {
     // The same shape on every row: the figure is the row's own line, never inside the status-and-date line.
     for (const row of rows) expect(row.querySelector(":scope > [data-credits]")?.textContent).toMatch(/credits/);
     const waiting = rows[2] as HTMLElement;
-    expect(waiting.textContent).toContain("Waiting to start");
+    expect(waiting.textContent).toContain("Not started");
     expect(waiting.textContent).toMatch(/Added 21 hours ago/);
     expect(waiting.textContent).not.toMatch(/Started/);
   });
@@ -318,7 +318,7 @@ describe("EmployeeView", () => {
     const work = await screen.findByRole("list", { name: "Tasks" });
     expect(within(work).getAllByRole("listitem")).toHaveLength(10);
     // A cancelled piece of work says so, and never "Finished".
-    expect(work.textContent).toContain("Cancelled");
+    expect(work.textContent).toContain("Stopped");
     expect(work.textContent).not.toContain("Finished");
     fireEvent.click(screen.getByRole("button", { name: "Show all 40 pieces of work" }));
     expect(within(work).getAllByRole("listitem")).toHaveLength(40);

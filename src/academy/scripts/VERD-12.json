@@ -9,7 +9,7 @@
       "step": 1,
       "kind": "demo",
       "highlight": {
-        "text": "Research did not finish",
+        "text": "Did not pass",
         "note": "No verdict was recorded and nothing will be built; the trace shows where it stopped."
       }
     },

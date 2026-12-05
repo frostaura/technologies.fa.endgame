@@ -58,7 +58,7 @@ describe("SystemStatusView", () => {
     expect(await screen.findByText("All services healthy")).toBeTruthy();
     const list = screen.getByRole("list", { name: "Services" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(list).getAllByText("Healthy")).toHaveLength(2);
+    expect(within(list).getAllByText("Live")).toHaveLength(2);
     expect(screen.getByText("Engine 29.9.3 reachable.")).toBeTruthy();
     // The time is the console's one format: 24-hour, en-GB, never "7:00:00 PM".
     expect(screen.getByText(/^Checked at \d{2}:\d{2}:\d{2}$/)).toBeTruthy();
@@ -70,7 +70,7 @@ describe("SystemStatusView", () => {
     expect(await screen.findByText("1 of 2 services unhealthy")).toBeTruthy();
     const runner = document.querySelector('[data-service="runner"]') as HTMLElement;
     expect(runner.dataset.state).toBe("unhealthy");
-    expect(within(runner).getByText("Unhealthy")).toBeTruthy();
+    expect(within(runner).getByText("Down")).toBeTruthy();
     expect(within(runner).getByText("No answer within 2000 ms.")).toBeTruthy();
   });
 

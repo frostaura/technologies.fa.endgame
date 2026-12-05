@@ -360,9 +360,9 @@ describe("VerdictView", () => {
   it("shows cancelled research in the neutral tone, never the failure's red", async () => {
     stub(json(ideaFixture({ status: "failed", verdict: null, tryAgain: { runId: "r1", what: "research", why: "cancelled" } })));
     renderWithStore(<VerdictView ideaId="i1" />);
-    const tag = await screen.findByText("Research cancelled");
+    const tag = await screen.findByText("Stopped");
     expect(tag.closest("span[class*='bg-quiet']")).toBeTruthy();
-    expect(screen.queryByText("Research did not finish")).toBeNull();
+    expect(screen.queryByText("Did not pass")).toBeNull();
     // The page itself raises no alert (the docked conversation beside it is not this test's concern).
     expect(within(tag.closest("main") as HTMLElement).queryByRole("alert")).toBeNull();
   });

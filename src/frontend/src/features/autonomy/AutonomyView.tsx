@@ -1,7 +1,6 @@
 import { useState, useId } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CHIP } from "@/components/ui/chip";
 import { Input, Select } from "@/components/ui/field";
@@ -23,6 +22,7 @@ import { AppShell } from "../shell/AppShell";
 import { KNOWN_TOOLS, scopeName, toolLabel } from "../workforce/workforceModel";
 import { placeName, placeOptions } from "@/lib/places";
 import { groupRules } from "./autonomyModel";
+import { setHere, StatusTag } from "@/components/ui/status";
 
 const CHECKPOINTS: { key: "start" | "plan" | "hire"; label: string; detail: string }[] = [
   { key: "start", label: "Before work starts", detail: "Wait for your word once the estimate is known." },
@@ -47,7 +47,7 @@ function stageLabel(stage: string): string {
 /** Where a value came from, said plainly: set here, inherited from a level above, or not set anywhere. */
 function Origin({ setAtPath, scope, tree, fallback }: { setAtPath: string | null; scope: string; tree: Tree | undefined; fallback: string }) {
   if (!setAtPath) return <span className="text-sm text-ink-muted">{fallback}</span>;
-  if (setAtPath === scope) return <Badge tone="info">Set here</Badge>;
+  if (setAtPath === scope) return <StatusTag tag={setHere()} />;
   return <span className="text-sm text-ink-muted">Inherited from {scopeName(tree, setAtPath)}</span>;
 }
 

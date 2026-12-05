@@ -113,12 +113,12 @@
       "act": [
         {
           "wait": {
-            "text": "Verdict waiting"
+            "selector": "[data-need='verdict']"
           }
         }
       ],
       "highlight": {
-        "text": "Verdict waiting",
+        "selector": "[data-need='verdict'] [data-state='waiting']",
         "note": "When research ends, the verdict waits for you on the home strip."
       }
     }

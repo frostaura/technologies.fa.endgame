@@ -3,7 +3,6 @@ import { TAP } from "@/lib/touch";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatNumber, plural, timeAgo } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
@@ -15,6 +14,7 @@ import { useGetIdeaQuery, useGetNotificationsQuery, useMarkAllReadMutation, useM
 import type { NotificationItem } from "@/store/types";
 import { byDay, isRecovered, isRefusal, needsYouNow, notificationHref, notificationLines, noticeOrder, noticeTime, PHONE_PAGE, phoneShown, recoveredLine, refusalTitle, settledLabel } from "./notificationModel";
 import { NOTIFICATIONS_POLL_MS } from "./useUnread";
+import { noticeKind, noticeStatus, StatusTag } from "@/components/ui/status";
 
 /** The feed of what needs the person, newest first: each links to what it is about, and can be marked read. */
 export function NotificationFeed({
@@ -176,6 +176,8 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
   const settled = settledLabel(item);
   // An app that stopped and has recovered: the control plane settled it and says when (real-stack 7).
   const recovered = isRecovered(item);
+  // An app working again is live; one still waiting on the reader says so; an answered notice is done, a closed one expired.
+  const noticeState = noticeStatus({ recovered, waiting: needsYouNow(item), resolved: item.resolved, closed: settled === "Closed" });
   const back = recoveredLine(item);
   // The bell's list opens the whole feed for a notice with nothing of its own to open; the feed itself has nowhere to send it.
   const target = notificationHref(item);
@@ -249,9 +251,8 @@ function Row({ organisation, item, onNavigate, compact = false }: { organisation
         <div className={compact ? "col-span-2 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5" : "contents page-wide:col-start-2 page-wide:row-span-2 page-wide:row-start-1 page-wide:flex page-wide:items-start page-wide:gap-x-3 page-split:contents"}>
           <span className={cn("col-start-1 row-start-4 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center", compact ? "mr-auto mt-0 max-w-full [&>*]:shrink-0" : "page-wide:mt-0.5 page-wide:w-64 page-wide:shrink-0 page-wide:flex-nowrap page-wide:self-start page-split:mt-1.5 page-split:w-auto page-split:flex-wrap page-split:self-center")}>
             {/* What kind of notice it is, in one tone on every row (desktop 45); an urgent one still open says so in a tag of its own. */}
-            <Badge tone={refused ? "bad" : "neutral"}>{lines.kind}</Badge>
-            {recovered ? <Badge tone="good">Working again</Badge> : needsYouNow(item) && <Badge tone="warn">Needs you</Badge>}
-            {item.resolved && !recovered && <Badge tone={settled === "Closed" ? "neutral" : "good"}>{settled}</Badge>}
+            <StatusTag tag={noticeKind(lines.kind, refused)} />
+            {noticeState && <StatusTag tag={noticeState} />}
             {/* Narrower than a wide row, the time is on this line, after the tags: a column of its own beside the title squeezed
                 the title to five lines at 320 (console-small 36). */}
             {!compact && (

@@ -63,7 +63,7 @@ describe("a long run", () => {
     await screen.findByRole("heading", { name: /^Build: A sign-up sheet/ });
     // The first hundred events say "started"; the run itself says it failed. Until the log has caught up, the run is believed.
     replay(100);
-    expect(screen.getByText("Did not succeed")).toBeTruthy();
+    expect(screen.getAllByText("Did not pass").length).toBeGreaterThan(0);
     expect(screen.queryByText("Working")).toBeNull();
     expect(screen.queryByText("Live")).toBeNull();
     expect(screen.getByText("Reading what the work did")).toBeTruthy();

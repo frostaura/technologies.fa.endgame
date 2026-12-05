@@ -7,8 +7,8 @@ import { Fold } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Bar, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Alert, StatusTag } from "@/components/ui/alert";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/alert";
+import { decisionTag, researchStatus, StatusTag, verdictKind } from "@/components/ui/status";
 import { stillNeeded, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
 import { evenTwoColumns, stack, useActingInside, useMasonry } from "@/features/home/masonry";
@@ -167,13 +167,7 @@ function NoVerdictYet({ idea }: { idea: Idea }) {
   return (
     <section className={cn("flex flex-col items-start gap-4 rounded-lg border bg-surface px-6 py-7 shadow-card sm:px-8", RISE)} role={failed && !cancelled && !budget ? "alert" : "status"}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        {cancelled ? (
-          <StatusTag state="cancelled">Research cancelled</StatusTag>
-        ) : budget ? (
-          <StatusTag state="paused-by-budget">Research did not finish</StatusTag>
-        ) : (
-          <Badge tone={failed ? "bad" : "info"}>{failed ? "Research did not finish" : "Research in progress"}</Badge>
-        )}
+        <StatusTag tag={researchStatus(cancelled ? "cancelled" : budget ? "budget" : failed ? "failed" : "running")} />
         <ResearchLine idea={idea} />
       </div>
       <h1 className={cn(TITLE, "max-w-prose")}>{failed ? "No verdict could be reached." : "The verdict is being worked out."}</h1>
@@ -451,7 +445,6 @@ function methodFacts(idea: Idea): string | undefined {
  * web search at all, that said once and plainly, so what it already knew is never shown as counted evidence.
  */
 function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
-  const stamp: BadgeTone = verdict.outcome === "build" ? "good" : verdict.outcome === "change" ? "info" : "bad";
   const short = verdict.summary ? shortSummary(verdict.summary) : null;
   const [open, setOpen] = useState(false);
   // A phone keeps the lines to three, so the decision is on the first screen; cut, they open in place too.
@@ -476,9 +469,7 @@ function Hero({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
           keeps a reading measure. */}
       <div className="flex min-w-0 flex-col gap-3 [&>p]:max-w-prose">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <Badge tone={stamp}>
-            Verdict · {OUTCOME[verdict.outcome].toLowerCase()}
-          </Badge>
+          <StatusTag tag={verdictKind(verdict.outcome, `Verdict · ${OUTCOME[verdict.outcome].toLowerCase()}`)} />
           <ResearchLine idea={idea} />
         </div>
         <h1 className={cn(TITLE, "[text-wrap:pretty]")}>{verdict.headline}</h1>
@@ -618,12 +609,6 @@ function Evidence({ title, id, index, children }: { title: string; id?: string; 
   );
 }
 
-const DECIDED_TAG: Record<DecisionChoice, { label: string; tone: BadgeTone }> = {
-  build: { label: "Built", tone: "good" },
-  change: { label: "Researched again", tone: "info" },
-  overrule: { label: "Overruled", tone: "warn" },
-  drop: { label: "Dropped", tone: "neutral" },
-};
 
 /** The decision in the side panel: a card that stays in view while the evidence scrolls past. */
 function DecisionCard({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
@@ -646,10 +631,9 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
 
   if (idea.decision) {
     const d = idea.decision;
-    const tag = DECIDED_TAG[d.choice];
     return (
       <div role="status" data-decision={d.choice} className="flex flex-col items-start gap-2">
-        <Badge tone={tag.tone}>{tag.label}</Badge>
+        <StatusTag tag={decisionTag(d.choice)} />
         <p className="font-semibold">
           {decidedSentence(d)} on {formatDate(d.at)}.
         </p>

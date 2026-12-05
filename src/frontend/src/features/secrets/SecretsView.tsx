@@ -3,7 +3,6 @@ import { ConfirmCard } from "@/components/ui/confirm";
 import { TAP } from "@/lib/touch";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, StillNeeded, stillNeeded } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
@@ -20,6 +19,7 @@ import { secretNameProblem, setSecret } from "@/store/sensitive";
 import type { SecretList, SecretName, Tree } from "@/store/types";
 import { AppShell, type Crumb } from "../shell/AppShell";
 import { namesFor } from "../home/treeModel";
+import { setHere as setHereTag, StatusTag } from "@/components/ui/status";
 
 /**
  * The secrets that apply at one scope of the tree: their names, the level that set each, and those
@@ -191,7 +191,7 @@ function SecretRow({ secret, scope, nameOf, notice, onNotice }: { secret: Secret
           </code>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
             {setHere ? (
-              <Badge tone="info">Set here</Badge>
+              <StatusTag tag={setHereTag()} />
             ) : (
               <span>
                 Inherited from{" "}

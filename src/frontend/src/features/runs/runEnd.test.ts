@@ -13,9 +13,9 @@ describe("how work's end is said (round six)", () => {
   });
 
   it("never leaves a plan reading Proposed once the work has ended without it (desktop 2)", () => {
-    expect(planState(plan([], false), false)).toEqual({ label: "Proposed", tone: "info" });
-    expect(planState(plan([], false), true)).toEqual({ label: "Not agreed", tone: "neutral" });
-    expect(planState(plan([], true), true)).toEqual({ label: "Agreed", tone: "good" });
+    expect(planState(plan([], false), false)).toMatchObject({ label: "Waiting for you", tone: "warn" });
+    expect(planState(plan([], false), true)).toMatchObject({ label: "Stopped", tone: "neutral" });
+    expect(planState(plan([], true), true)).toMatchObject({ label: "Agreed", tone: "good" });
   });
 
   it("calls a conversation declined only when every answer it got was a decline (real-stack 4)", () => {

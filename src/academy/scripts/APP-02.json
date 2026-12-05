@@ -9,8 +9,8 @@
       "step": 1,
       "kind": "demo",
       "highlight": {
-        "text": "Healthy",
-        "note": "Health: a pulsing dot while it is healthy, and today's errors beneath."
+        "text": "Live",
+        "note": "Health: “Live” and a pulsing dot while it is healthy, and today's errors beneath."
       }
     },
     {

@@ -39,7 +39,7 @@ for (const width of [375, 768, 1024, 1512, 1920, 2560]) {
     // Two lines at most, never three.
     const lines = await h1.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
     expect(lines).toBeLessThanOrEqual(width < 640 ? 3 : 2);
-    await expect(page.getByText("Did not succeed").first()).toBeVisible();
+    await expect(page.getByText("Did not pass").first()).toBeVisible();
     await expect(page.getByText("Live", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Working", { exact: true })).toHaveCount(0);
     // One card says how it ended: never one inside another.
@@ -145,7 +145,7 @@ test("a run its budget stopped says why once, in the budget's own tag (desktop 3
   await open(page, "s3-budget-runs-out", 1512);
   await page.evaluate(() => (window as unknown as { endgameDemo: { clock: (a: { seek: number }) => Promise<void> } }).endgameDemo.clock({ seek: 120000 }));
   await expect(page.getByText("Stopped by its budget", { exact: true })).toBeVisible();
-  await expect(page.getByText("Did not succeed", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Did not pass", { exact: true })).toHaveCount(0);
   const ended = page.getByRole("region", { name: "How it ended" });
   await expect(ended.getByText(/credit budget ran out/)).toHaveCount(1);
 });

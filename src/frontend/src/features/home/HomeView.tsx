@@ -7,7 +7,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { PersonChip } from "@/components/ui/chip";
 import { ACTION_LINK } from "@/components/ui/layout";
 import { ContentGrid, TITLE, Welcome } from "@/components/ui/page";
@@ -32,6 +31,7 @@ import { AddDivision, OrgChart } from "./OrgChart";
 import { QuickLinks, type QuickLink } from "./QuickLinks";
 import { needLines, waitingAt } from "./needsYouModel";
 import { employeeFigures, organisationSelection, scopedTree, scopeSummary, sharedNames, workerActivity, workerLabel } from "./treeModel";
+import { needStatus, StatusTag } from "@/components/ui/status";
 
 /** The two graphs load when their tab is first chosen: the org chart opens without them. */
 const OntologyView = lazy(() => import("./OntologyView").then((x) => ({ default: x.OntologyView })));
@@ -335,17 +335,6 @@ function ManageLinks({ tree, selection, home }: { tree: Tree; selection: Selecti
   return <QuickLinks links={links} name={selection.trail[selection.trail.length - 1] ?? node.name} atTop={atTop} className={cn(RISE, stagger(1))} />;
 }
 
-/** One card style for everything that waits on you; what kind it is, its tag says (ARCH-011). */
-const NEED_STYLE: Record<NeedsYou["kind"], { badge: string; tone: BadgeTone }> = {
-  verdict: { badge: "Verdict waiting", tone: "warn" },
-  approval: { badge: "Approval needed", tone: "warn" },
-  hire: { badge: "Hire proposed", tone: "info" },
-  idle: { badge: "Nothing to do", tone: "neutral" },
-};
-
-/** A verdict research refused over a red line: not waiting for a call, so not marked as one. */
-const RED_LINE_STYLE = { badge: "Refused", tone: "bad" as const };
-
 function needHref(item: NeedsYou): string {
   switch (item.kind) {
     case "verdict":
@@ -453,7 +442,8 @@ function RefusableVerdictCard({ item, technical }: { item: Extract<NeedsYou, { k
 }
 
 function NeedCard({ item, technical, redLine }: { item: NeedsYou; technical: boolean; redLine: string | null }) {
-  const style = redLine ? RED_LINE_STYLE : NEED_STYLE[item.kind];
+  // Everything that waits on you is "Waiting for you"; a red line's refusal waits on nobody (ARCH-011).
+  const style = needStatus(item.kind, !!redLine);
   const lines = needLines(item, redLine);
   return (
     <Link
@@ -461,9 +451,7 @@ function NeedCard({ item, technical, redLine }: { item: NeedsYou; technical: boo
       data-need={item.kind}
       className="flex flex-col gap-1.5 rounded-md border bg-surface px-5 py-4 text-ink shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-raised motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
-      <Badge tone={style.tone} className="self-start">
-        {style.badge}
-      </Badge>
+      <StatusTag tag={style} className="self-start" />
       {/* Three lines before a headline is cut, so a long one is read whole on touch, where there is no tooltip (small 13). */}
       <span className="line-clamp-3 break-words text-base font-semibold" title={lines.headline}>{lines.headline}</span>
       <span className="line-clamp-2 break-words text-ink-body">{lines.line}</span>

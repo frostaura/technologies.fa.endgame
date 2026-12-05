@@ -89,7 +89,7 @@ describe("HireView", () => {
   it("shows a proposal the platform withdrew as closed, with why, and no decision to make", async () => {
     stub(json(hireFixture({ status: "declined", withdrawn: true, decision: { via: "platform", by: "Endgame", at: "2026-11-26T10:00:00Z", note: "The build it was for was cancelled before anything was built." } })));
     renderWithStore(<HireView hireId="h1" />);
-    expect(await screen.findByText("Withdrawn")).toBeTruthy();
+    expect(await screen.findByText("Stopped")).toBeTruthy();
     expect(screen.getByText(/This proposal was withdrawn on .*: nobody needs to answer it\./)).toBeTruthy();
     expect(screen.getByText("The build it was for was cancelled before anything was built.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Hire / })).toBeNull();
@@ -116,7 +116,7 @@ describe("HireView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, decline" }));
     expect(await screen.findByText(/Your decision was not recorded: Already decided/)).toBeTruthy();
-    expect(screen.getByText("Hire proposed")).toBeTruthy();
+    expect(screen.getByText("Waiting for you")).toBeTruthy();
   });
 
   it("says before a decline, and after it, when a recurring role can be proposed again (R5-3)", async () => {

@@ -8,8 +8,8 @@ import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Markdown } from "@/components/Markdown";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Alert, STATES, StatusTag } from "@/components/ui/alert";
+import { Alert, STATES } from "@/components/ui/alert";
+import { approvalsWaiting, partStatus, runStatus, StatusTag, type Tag } from "@/components/ui/status";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { SECTION, SideCard, TITLE, useShowAll } from "@/components/ui/page";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -41,25 +41,6 @@ import { TryAgain } from "./TryAgain";
 import { curlyQuotes, fullRequest, kindWord, shortRunName } from "./runHeading";
 import { hasMarkdown, plainMarkdown, underPart, withoutTryAgain } from "./runWords";
 import { hasLooseTasks, partOfTask, partTasks, taskPhrases, taskState } from "./runTasks";
-
-const STATUS: Record<RunStatus, { label: string; tone: BadgeTone }> = {
-  queued: { label: "Waiting to start", tone: "neutral" },
-  running: { label: "Working", tone: "info" },
-  // Waiting on an approval wears the approval's own tone (STATES), so the run's tag and the card's "Needs you" agree (small 18).
-  waiting: { label: "Waiting for you", tone: STATES["approval-asked"].tone as BadgeTone },
-  paused: { label: "Paused", tone: "warn" },
-  finished: { label: "Finished", tone: "good" },
-  failed: { label: "Did not succeed", tone: "bad" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
-};
-
-/** Work the owner declined at its start: not a failure, and said in the same neutral voice as a pause (D19). */
-const DECLINED = { label: "You declined to start this", tone: "neutral" as BadgeTone };
-/** A plan the owner declined: their own decision, never a red "did not succeed". */
-const PLAN_DECLINED = { label: "Declined by you", tone: "neutral" as BadgeTone };
-/** Work its budget stopped: held, as a budget pause is (ARCH-011), never the red a real failure wears. */
-const BUDGET_STOPPED = { label: "Stopped by its budget", tone: STATES["paused-by-budget"].tone as BadgeTone };
-
 
 /** The events that change a run's state: once one arrives after a control, the log is the status again. */
 const STATE_EVENTS = new Set(["run.paused", "run.resumed", "run.finished"]);
@@ -215,7 +196,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   // A conversation whose every ask was declined did not do what it was asked: its reply says so, and a green "Finished"
   // beside "…was not done" contradicted it (real-stack 4). It reads as the owner's own decision, never as a failure.
   const askDeclined = status === "finished" && askDeclinedEnd(run.kind, derived.approvals);
-  const badge = declined ? DECLINED : planDeclined || askDeclined ? PLAN_DECLINED : budgetStopped ? BUDGET_STOPPED : STATUS[status];
+  // Work the owner declined (at its start, its plan or every ask) is their own decision; work its budget stopped is held (ARCH-011).
+  const badge = runStatus(status, { declined: declined || planDeclined || askDeclined, budgetStopped });
   const kind = kindWord(run);
   const live = log.stream === "open" && (status === "running" || status === "queued");
   // The figure shown before the work began, and the plan's re-estimate beside it (R2-8); a log with no estimate yet
@@ -369,13 +351,18 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {/* Followed live: the breathing dot sits inside the status it belongs to, never loose beside it (desktop 6, small 17). */}
               {live ? (
-                <Badge tone={badge.tone} title={`${badge.label}, followed live`} className="gap-1.5">
-                  <span aria-hidden data-live="" className="size-1.5 shrink-0 animate-pulse rounded-full bg-current motion-reduce:animate-none" />
-                  <span className="truncate">{badge.label}</span>
-                  <span className="sr-only">, followed live</span>
-                </Badge>
+                <StatusTag
+                  tag={badge}
+                  title={`${badge.label}, followed live`}
+                  lead={
+                    <>
+                      <span aria-hidden data-live="" className="size-1.5 shrink-0 animate-pulse rounded-full bg-current motion-reduce:animate-none" />
+                      <span className="sr-only">Followed live: </span>
+                    </>
+                  }
+                />
               ) : (
-                <Badge tone={badge.tone}>{badge.label}</Badge>
+                <StatusTag tag={badge} />
               )}
               {kind && <span className="text-sm text-ink-muted">{kind}</span>}
               <StreamBadge stream={log.stream} status={status} />
@@ -691,9 +678,7 @@ function Approvals({ runId, approvals, planBelow = false, only }: { runId: strin
           className="fixed inset-x-0 top-0 z-30 flex min-h-touch items-center gap-3 border-b bg-surface px-4 pb-2 pt-safe-t text-left text-ink shadow-raised"
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1 pt-2">
-            <StatusTag state="approval-asked" className="self-start">
-              {pending.length === 1 ? "Waiting for your approval" : `${formatNumber(pending.length)} approvals wait for you`}
-            </StatusTag>
+            <StatusTag tag={approvalsWaiting(pending.length)} className="self-start" />
             <span className="truncate text-sm text-ink-body">{pending[0]?.question ?? ""}</span>
           </span>
           {/* A small filled button's face, so the bar reads as an action, not a bare word (small 37). */}
@@ -748,22 +733,19 @@ function planSummary(plan: DerivedPlan, stoppedAfter: string | null = null, term
   return plan.items.length > 0 ? `${state} · ${formatNumber(passed)} of ${plural(plan.items.length, "part")} done` : state;
 }
 
-/** A part that passed its check, said the same in the plan and in the step list. */
-const PASSED: { label: string; tone: BadgeTone } = { label: "Passed its check", tone: "good" };
-
 /** A part of the plan's state before its steps are read: passed, sent back, or still to do. */
-function itemState(item: PlanItem, terminal: boolean): { label: string; tone: BadgeTone } {
-  if (item.result === "passed") return PASSED;
-  if (item.result === "failed") return terminal ? { label: "Did not pass", tone: "bad" } : { label: "Sent back", tone: "warn" };
+function itemState(item: PlanItem, terminal: boolean): Tag {
+  if (item.result === "passed") return partStatus("passed");
+  if (item.result === "failed") return partStatus(terminal ? "failed" : "sent-back");
   // A part the work ended before reaching is not still to do.
-  return terminal ? { label: "Not reached", tone: "neutral" } : { label: "To do", tone: "neutral" };
+  return partStatus(terminal ? "not-reached" : "to-do");
 }
 
 /**
  * The plan as a contract: each item in the owner's words, with whether it passed its check, the tag in one place on every
  * item. The files, endpoints and test commands behind each item are technical detail, shown in technical mode.
  */
-function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter = null, states = null }: { plan: DerivedPlan; mode: Mode; publicOnlyNote: string | null; terminal: boolean; tasks: readonly DerivedTask[]; stoppedAfter?: string | null; states?: ReadonlyMap<string, { label: string; tone: BadgeTone }> | null }) {
+function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter = null, states = null }: { plan: DerivedPlan; mode: Mode; publicOnlyNote: string | null; terminal: boolean; tasks: readonly DerivedTask[]; stoppedAfter?: string | null; states?: ReadonlyMap<string, Tag> | null }) {
   const technical = mode === "technical";
   const passed = plan.items.filter((i) => i.result === "passed").length;
   // A change's last part re-checks what the app already did: those are not things the owner just asked for.
@@ -781,7 +763,7 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
           {plan.items.length > 0 && (
             <span className="text-sm text-ink-muted">{stoppedAfter ? `${formatNumber(passed)} of ${plural(plan.items.length, "part")} built · stopped at ${stoppedAfter.toLowerCase()}` : `${formatNumber(passed)} of ${plural(plan.items.length, "part")} done`}</span>
           )}
-          <Badge tone={planState(plan, terminal).tone}>{planState(plan, terminal).label}</Badge>
+          <StatusTag tag={planState(plan, terminal)} />
         </span>
       </div>
       {(technical ? plan.summary : plainOrNull(plan.summary)) && <p className="max-w-prose text-ink-body">{plan.summary}</p>}
@@ -814,7 +796,7 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
                 {/* The tag: always in the right-hand column on a wide card, always under the words on a narrow one. */}
                 <span className="col-start-2 flex items-start sm:col-start-3 sm:row-start-1 sm:justify-end">
                   {/* Marked when the part passed, so a lesson rings this tag and not a step-list row with the same words. */}
-                  <Badge tone={state.tone} data-plan-passed={state.label === PASSED.label || undefined}>{state.label}</Badge>
+                  <StatusTag tag={state} data-plan-passed={item.result === "passed" || undefined} />
                 </span>
                 {technical && item.detail && <p className="col-start-2 whitespace-pre-line break-words text-sm text-ink-body">{item.detail}</p>}
                 {technical && item.covers.length > 0 && <span className="col-start-2 text-sm text-ink-muted">Covers {item.covers.join(", ")}</span>}
@@ -834,7 +816,7 @@ function PlanPanel({ plan, mode, publicOnlyNote, terminal, tasks, stoppedAfter =
               </span>
               <span className="min-w-0 break-words font-medium">{stoppedAfter}</span>
               <span className="col-start-2 flex items-start sm:col-start-3 sm:row-start-1 sm:justify-end">
-                <Badge tone="bad">Did not pass</Badge>
+                <StatusTag tag={partStatus("failed")} />
               </span>
               <span className="col-start-2 break-words text-sm text-ink-body">Every part passed its check; the work stopped after them. How it ended says why.</span>
               </div>
@@ -883,7 +865,7 @@ interface Section {
   /** The part's own words. */
   label: string | null;
   items: TimelineItem[];
-  state: { label: string; tone: BadgeTone };
+  state: Tag;
   /** What the part was charged, and what its repairs used that was never billed. */
   credits: number;
   freeCredits: number;
@@ -904,7 +886,7 @@ function sectionsOf(items: TimelineItem[], plan: DerivedPlan, mode: Mode, tasks:
     if (!section) {
       const index = plan.items.findIndex((i) => i.id === key);
       const heading = key === PART_START ? "Getting ready" : key === PART_FINISH ? "Review and finish" : `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`;
-      section = { key, heading, label: index >= 0 ? (planItemLabel(plan, key, mode) ?? key) : null, items: [], state: { label: "Done", tone: "good" }, credits: partCredits.get(key)?.charged ?? 0, freeCredits: partCredits.get(key)?.free ?? 0, includes: false, first: item.at, last: item.at };
+      section = { key, heading, label: index >= 0 ? (planItemLabel(plan, key, mode) ?? key) : null, items: [], state: partStatus("passed"), credits: partCredits.get(key)?.charged ?? 0, freeCredits: partCredits.get(key)?.free ?? 0, includes: false, first: item.at, last: item.at };
       byKey.set(key, section);
       order.push(key);
     }
@@ -929,23 +911,21 @@ function sectionsOf(items: TimelineItem[], plan: DerivedPlan, mode: Mode, tasks:
     const item = plan.items.find((x) => x.id === s.key);
     const task = item ? tasks.find((t) => t.summary === item.text) : undefined;
     if (item) {
-      if (item.result === "passed") s.state = PASSED;
-      else if (item.result === "failed" && terminal) s.state = { label: "Did not pass", tone: "bad" };
-      else if (task?.status === "failed") s.state = { label: "Did not succeed", tone: "bad" };
+      if (item.result === "passed") s.state = partStatus("passed");
+      else if (item.result === "failed" && terminal) s.state = partStatus("failed");
+      else if (task?.status === "failed") s.state = partStatus("failed");
       else if (current && !terminal) s.state = underWayState(status);
-      else if (item.result === "failed") s.state = { label: "Sent back", tone: "warn" };
-      else s.state = current && terminal ? (declined || status === "cancelled" ? { label: "Ended", tone: "neutral" } : { label: "Stopped", tone: "bad" }) : { label: "Done", tone: "good" };
+      else if (item.result === "failed") s.state = partStatus("sent-back");
+      else s.state = current && terminal ? partStatus(declined || status === "cancelled" ? "stopped" : "failed") : partStatus("passed");
     } else if (current && !terminal) s.state = underWayState(status);
-    else if (current && status !== "finished") s.state = declined || status === "cancelled" ? { label: "Ended", tone: "neutral" } : { label: "Stopped", tone: "bad" };
+    else if (current && status !== "finished") s.state = partStatus(declined || status === "cancelled" ? "stopped" : "failed");
   });
   return withPartsBefore(sections, plan, mode);
 }
 
 /** The part the work is on, as its state: waiting for an answer is not working (small 37), and a pause is a pause. */
-function underWayState(status: RunStatus): { label: string; tone: BadgeTone } {
-  if (status === "paused") return { label: "Paused", tone: "warn" };
-  if (status === "waiting") return STATUS.waiting;
-  return { label: "Working", tone: "info" };
+function underWayState(status: RunStatus): Tag {
+  return partStatus(status === "paused" ? "paused" : status === "waiting" ? "waiting" : "working");
 }
 
 /**
@@ -960,7 +940,7 @@ function withPartsBefore(sections: Section[], plan: DerivedPlan, mode: Mode): Se
   const missing = plan.items.slice(0, reached).flatMap((item, index): Section[] =>
     sections.some((x) => x.key === item.id)
       ? []
-      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: item.result === "passed" ? { label: "Done in an earlier attempt", tone: "good" } : { label: "Not reached", tone: "neutral" }, credits: 0, freeCredits: 0, includes: false, first: "", last: "" }],
+      : [{ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: partStatus(item.result === "passed" ? "carried" : "not-reached"), credits: 0, freeCredits: 0, includes: false, first: "", last: "" }],
   );
   if (missing.length === 0) return sections;
   const out = [...sections];
@@ -985,7 +965,7 @@ function withPartsAhead(sections: Section[], plan: DerivedPlan, mode: Mode, term
   const ahead = plan.items
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => !sections.some((x) => x.key === item.id))
-    .map(({ item, index }): Section => ({ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: terminal ? { label: "Not reached", tone: "neutral" } : { label: "To do", tone: "neutral" }, credits: 0, freeCredits: 0, includes: false, first: "", last: "" }));
+    .map(({ item, index }): Section => ({ key: item.id, heading: `Part ${formatNumber(index + 1)} of ${formatNumber(plan.items.length)}`, label: planItemLabel(plan, item.id, mode) ?? item.id, items: [], state: partStatus(terminal ? "not-reached" : "to-do"), credits: 0, freeCredits: 0, includes: false, first: "", last: "" }));
   if (ahead.length === 0) return sections;
   const finish = sections.findIndex((x) => x.key === PART_FINISH);
   return finish < 0 ? [...sections, ...ahead] : [...sections.slice(0, finish), ...ahead, ...sections.slice(finish)];
@@ -1082,7 +1062,7 @@ function PartSection({ section, last, technical }: { section: Section; last: boo
           {section.label && <> {section.label}</>}
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
-          <Badge tone={section.state.tone}>{section.state.label}</Badge>
+          <StatusTag tag={section.state} />
           {!empty && <span>{plural(lines, "step")}</span>}
         </span>
         <MetaLine credits={credits} free={free} at={section.first || null} until={section.last} />
@@ -1163,9 +1143,7 @@ function IndexLine({ section }: { section: Section }) {
           </span>
         )}
       </span>
-      <Badge tone={section.state.tone} className="shrink-0">
-        {section.state.label}
-      </Badge>
+      <StatusTag tag={section.state} className="shrink-0" />
     </>
   );
 }
@@ -1327,11 +1305,11 @@ function StepIcon({ icon }: { icon: TimelineStep["icon"] }) {
   return <Icon name={icon} className="size-4" />;
 }
 
-const GROUP_STATUS: Record<TimelineGroup["status"], { label: string; tone: BadgeTone }> = {
-  working: { label: "Working", tone: "info" },
-  done: { label: "Done", tone: "good" },
-  stopped: { label: "Stopped", tone: "bad" },
-  failed: { label: "Did not pass", tone: "bad" },
+const GROUP_STATUS: Record<TimelineGroup["status"], Tag> = {
+  working: partStatus("working"),
+  done: partStatus("passed"),
+  stopped: partStatus("stopped"),
+  failed: partStatus("failed"),
 };
 
 /** A sub-agent's piece of the work: one line with its outcome, its own steps folded beneath. */
@@ -1340,7 +1318,7 @@ function GroupRow({ group }: { group: TimelineGroup }) {
   const free = group.freeCredits > 0 ? `${formatNumber(group.freeCredits)} not charged` : null;
   const words = useContext(PartWords);
   // A check that found the part not working did its job, but what it found is a send-back, never a green "Done".
-  const status = group.status === "done" && group.outcome && /^Found (it does not work|\d+ problems?)/.test(group.outcome) ? { label: "Sent back", tone: "warn" as BadgeTone } : GROUP_STATUS[group.status];
+  const status = group.status === "done" && group.outcome && /^Found (it does not work|\d+ problems?)/.test(group.outcome) ? partStatus("sent-back") : GROUP_STATUS[group.status];
   // Open while it works, folded once done, unless the person opened or folded it. A folded piece draws none of its steps; a
   // piece with no steps yet offers nothing to open (desktop 30, small 39).
   const [toggled, setToggled] = useState<boolean | null>(null);
@@ -1356,7 +1334,7 @@ function GroupRow({ group }: { group: TimelineGroup }) {
         {/* What it came back with, on a line of its own; then its tag, searches and steps on one line, as a part's row is. */}
         {group.outcome && <span className="min-w-0 break-words text-ink-body">{inPart(group.outcome, words)}</span>}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <Badge tone={status.tone}>{status.label}</Badge>
+          <StatusTag tag={status} />
           {group.searches > 0 && <span className="text-ink-muted">{plural(group.searches, "search", "searches")}</span>}
           {steps > 0 ? (
             <span className="text-primary-link">{open ? "Hide its steps" : `Show its ${plural(steps, "step")}`}</span>
@@ -1503,9 +1481,7 @@ function TaskRow({ task }: { task: DerivedTask }) {
           </span>
         )}
       </span>
-      <Badge tone={s.tone} className="shrink-0">
-        {s.label}
-      </Badge>
+      <StatusTag tag={s} className="shrink-0" />
     </>
   );
   const ROWCLASS = "flex w-full items-start gap-3 py-2 text-left touch:min-h-touch";

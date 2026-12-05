@@ -41,7 +41,7 @@
           "kind": "demo",
           "highlight": {
             "selector": "ul[aria-label='Apps in Stock Counter'] li",
-            "note": "Stock Counter's budget is spent: Paused, and Health unknown."
+            "note": "Stock Counter's budget is spent: Paused."
           }
         }
       ]

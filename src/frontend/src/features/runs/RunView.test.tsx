@@ -98,7 +98,7 @@ describe("RunView", () => {
     await screen.findByRole("heading", { name: "Researching Pager" });
     expect(screen.getByText("Waiting for the first step").closest("[data-state]")?.getAttribute("data-state")).toBe("loading");
     feed([["run.finished", { outcome: "succeeded" }]]);
-    expect(screen.getAllByText("Finished").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Done").length).toBeGreaterThan(0);
     expect(screen.queryByText("Waiting for the first step")).toBeNull();
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   });
@@ -110,11 +110,11 @@ describe("RunView", () => {
     expect(FakeEventSource.latest().url).toContain("/api/runs/r1/events?after=0");
     feed(SCRIPT);
 
-    expect(screen.getByText("Waiting for you")).toBeTruthy();
+    expect(screen.getAllByText("Waiting for you").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Argue against it first.").length).toBe(2);
     // One state per part: the plan's tag and the step list's say the same (final review D1).
-    expect(within(screen.getByRole("list", { name: "Parts of the plan" })).getByText("Passed its check")).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "Steps" })).getAllByText("Passed its check").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("list", { name: "Parts of the plan" })).getAllByText("Done").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("list", { name: "Steps" })).getAllByText("Done").length).toBeGreaterThan(0);
     // The steps are gathered under the part they are for; the part's heading names it once, its lines say what happened, never
     // "this part" (real-stack 14, real 16).
     const part = screen.getByRole("list", { name: "Steps: Part 1 of 1" });
@@ -122,7 +122,7 @@ describe("RunView", () => {
     expect(within(part).getByText(/^Checked — passed/)).toBeTruthy();
     expect(part.textContent).not.toMatch(/this part/);
     const tasks = screen.getByRole("list", { name: "Tasks" });
-    expect(within(tasks).getByText("In progress")).toBeTruthy();
+    expect(within(tasks).getAllByText("Working").length).toBeGreaterThan(0);
     // The spent tile and the part's own charged figure: the same 3, so the page adds up.
     expect(screen.getAllByText("3 credits")).toHaveLength(2);
     expect(screen.getByText("An action was refused by your rules")).toBeTruthy();

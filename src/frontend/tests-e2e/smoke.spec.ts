@@ -30,7 +30,7 @@ test("the console shows every service healthy, live from the control plane", asy
   const list = page.getByRole("list", { name: "Services" });
   for (const name of SERVICES) {
     const card = list.getByRole("listitem").filter({ hasText: name });
-    await expect(card.getByText("Healthy", { exact: true })).toBeVisible();
+    await expect(card.getByText("Live", { exact: true })).toBeVisible();
   }
 });
 

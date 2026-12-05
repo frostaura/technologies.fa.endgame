@@ -126,12 +126,12 @@ describe("an answered notice (D40)", () => {
     const list = await within(main).findByRole("list", { name: "Notifications" });
     const hire = list.querySelector('[data-notification="h1"]') as HTMLElement;
     expect(hire.getAttribute("data-resolved")).toBe("true");
-    expect(within(hire).getByText("Answered")).toBeTruthy();
+    expect(within(hire).getByText("Done")).toBeTruthy();
     expect(within(hire).queryByText("Unread")).toBeNull();
     expect(within(hire).queryByRole("button", { name: "Mark read" })).toBeNull();
     const open = list.querySelector('[data-notification="a1"]') as HTMLElement;
     expect(within(open).getByText("Unread")).toBeTruthy();
-    expect(within(open).queryByText("Answered")).toBeNull();
+    expect(within(open).queryByText("Done")).toBeNull();
   });
 
   it("reads as answered in the bell's popover too", async () => {
@@ -144,7 +144,7 @@ describe("an answered notice (D40)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Notifications, 1 unread" }));
     const panel = screen.getByRole("dialog", { name: "Notifications" });
     const hire = panel.querySelector('[data-notification="h1"]') as HTMLElement;
-    expect(within(hire).getByText("Answered")).toBeTruthy();
+    expect(within(hire).getByText("Done")).toBeTruthy();
     expect(within(hire).queryByRole("button", { name: "Mark read" })).toBeNull();
   });
 
@@ -159,8 +159,8 @@ describe("an answered notice (D40)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Notifications" }));
     const row = screen.getByRole("dialog", { name: "Notifications" }).querySelector('[data-notification="x2"]') as HTMLElement;
     expect(within(row).getByRole("link").textContent).toBe("No longer waiting: “Let this step search the web for kit list 1?” — the work ended before it was answered");
-    expect(within(row).getByText("Closed")).toBeTruthy();
-    expect(within(row).queryByText("Answered")).toBeNull();
+    expect(within(row).getByText("Expired")).toBeTruthy();
+    expect(within(row).queryByText("Done")).toBeNull();
     expect(within(row).queryByText("Unread")).toBeNull();
     expect(within(row).queryByRole("button", { name: "Mark read" })).toBeNull();
     // A long question is what is cut; why it stopped waiting is always said.
@@ -349,15 +349,15 @@ describe("one order in the bell and on the page (desktop 8, small 3, real-stack 
     expect(recoveredLine({ ...crash, resolvedAt: new Date(2026, 10, 23, 9, 30).toISOString() }, now)).toBe("Recovered on 23 November at 09:30");
     expect(recoveredLine({ ...crash, resolvedAt: null }, now)).toBeNull();
   });
-  it("tags a recovered app's notice Working again, says when, and never Answered", async () => {
+  it("tags a recovered app's notice Live, says when, and never Answered", async () => {
     stub(json({ organisation: "acme", unread: 0, notifications: [{ ...(feed[2] as NotificationItem), resolvedAt: new Date().toISOString() }] }));
     renderWithStore(<NotificationsView />);
     const row = await within(await screen.findByRole("main")).findByText("Pager stopped working, and has recovered");
     const li = row.closest("li") as HTMLElement;
-    expect(li.textContent).toContain("Working again");
+    expect(li.textContent).toContain("Live");
     expect(li.textContent).toMatch(/Recovered at \d\d:\d\d/);
-    expect(li.textContent).not.toContain("Answered");
-    expect(li.textContent).not.toContain("Needs you");
+    expect(li.textContent).not.toContain("Done");
+    expect(li.textContent).not.toContain("Waiting for you");
   });
   it("lists the bell's rows in the page's order", async () => {
     stub(json({ organisation: "acme", unread: 3, notifications: feed }));

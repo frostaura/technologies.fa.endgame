@@ -6,7 +6,6 @@ import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
-import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LINK_ALONE } from "@/components/ui/layout";
@@ -26,7 +25,7 @@ import { effectiveRole, roleRank } from "@/lib/roles";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
 import { useAppSelector } from "@/store";
 import { AppShell, type Crumb } from "../shell/AppShell";
-import { appHealthChip, namesFor, progressLine } from "../home/treeModel";
+import { appHealthTag, namesFor, progressLine } from "../home/treeModel";
 import { ItIsYours, TechnicalDetails, WhatItUses } from "./AppAside";
 import { AppItself, AppSpending, IdleMinutes, RebuildAndRestart } from "./AppManage";
 import { capNote, measurementLine, notOpenable, visitsNote } from "./appModel";
@@ -39,6 +38,7 @@ import { History } from "./History";
 import { Fold } from "@/components/Fold";
 import { TalkLauncher } from "../shell/talk";
 import { usePageConversation } from "../conversation/pageConversation";
+import { appUnpublished, says, shareStatus, StatusTag } from "@/components/ui/status";
 
 export function AppView({ appId }: { appId: string }) {
   const query = useGetAppQuery(appId, { pollingInterval: 20_000, skipPollingIfUnfocused: true });
@@ -147,7 +147,7 @@ function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
 }
 
 function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
-  const health = appHealthChip(app.health.state, app.running, app.paused);
+  const health = appHealthTag(app.health.state, app.running, app.paused);
   const { owner, builder, admin } = useAppRole(app);
   const nameOf = useNameOf();
   const budgets = useGetCascadeQuery({ scope: app.scope, kind: "budget" });
@@ -176,7 +176,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
   const building = tree.data?.divisions.flatMap((d) => d.projects.map((p) => ({ path: `${orgSlug}/${d.slug}/${p.slug}`, progress: p.progress }))).find((p) => p.path === project)?.progress ?? null;
   // Its health in its tag's tone: green, red, and amber for paused — never plain ink beside an amber banner (desktop 18).
   const healthValue: { value: string; tone: "ink" | "muted" | "good" | "warn" | "bad" } =
-    (!app.publishedAt && !app.notBuilt && health.label === "Healthy") || health.label === "Health unknown" ? { value: NO_VALUE, tone: "muted" } : { value: health.label, tone: health.tone === "good" ? "good" : health.tone === "bad" ? "bad" : health.tone === "warn" ? "warn" : "ink" };
+    !health || (!app.publishedAt && !app.notBuilt && says(health, "live")) ? { value: NO_VALUE, tone: "muted" } : { value: health.label, tone: health.tone === "good" ? "good" : health.tone === "bad" ? "bad" : health.tone === "warn" ? "warn" : "ink" };
   return (
     <>
       {/* The title row: the name and its address, and "Open the app" at the row's right, as a run's controls are — never a lone
@@ -227,7 +227,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
       {waiting && building ? (
         // Work under way on it: the same progress home shows, and the way to it, never only "Nothing is published yet" (small 13).
         <div data-testid="being-built" className="flex flex-col items-start gap-2 rounded-md border bg-surface px-5 py-4 text-ink-body shadow-card max-sm:-order-2 sm:flex-row sm:items-center sm:gap-x-3">
-          <Badge tone="info" className="shrink-0">Being built</Badge>
+          <StatusTag tag={appUnpublished(true)} className="shrink-0" />
           <span className="min-w-0 sm:flex-1">
             {progressLine(building)}. Its health, visits and response times show here once it is published.
           </span>
@@ -237,7 +237,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
         </div>
       ) : waiting ? (
         <p data-testid="not-published-yet" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-surface px-5 py-4 text-ink-body shadow-card max-sm:-order-2">
-          <Badge tone="neutral">Not published yet</Badge>
+          <StatusTag tag={appUnpublished(false)} />
           <span>
             Its health, visits and response times show here once a version is published. {app.cost.monthCredits > 0 ? `It has cost ${formatCredits(app.cost.monthCredits)} this month.` : "It has cost nothing this month."}
           </span>
@@ -633,7 +633,7 @@ function Sharing({ app }: { app: AppDetail }) {
                       <span title={share.email} className="max-w-full font-medium [overflow-wrap:anywhere] sm:truncate">
                         {share.email}
                       </span>
-                      <Badge tone={share.registered ? "good" : "neutral"}>{share.registered ? "Registered" : `Invited ${timeAgo(share.invitedAt)}`}</Badge>
+                      <StatusTag tag={shareStatus(share.registered, timeAgo(share.invitedAt))} />
                     </div>
                     <Button size="sm" variant="danger-outline" className="shrink-0" onClick={() => setConfirmRemove(share.email)} aria-label={`Stop sharing with ${share.email}`}>
                       Stop sharing

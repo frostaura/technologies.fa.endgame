@@ -5,7 +5,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Check, Copy } from "lucide-react";
 import { OneTime } from "@/components/OneTime";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, StillNeeded, stillNeeded } from "@/components/ui/field";
 import { formatDate } from "@/lib/format";
@@ -21,6 +20,7 @@ import { createToken } from "@/store/sensitive";
 import type { AccessToken, AccessTokenCreated, TokenRole, Tree } from "@/store/types";
 import { PageHeader, SECTION, SIDE_TITLE, useShowAll } from "@/components/ui/page";
 import { AppShell } from "../shell/AppShell";
+import { StatusTag, type Tag, tokenStatus } from "@/components/ui/status";
 
 const EXPIRY: { days: number | null; label: string }[] = [
   { days: 30, label: "In 30 days" },
@@ -124,10 +124,8 @@ function live(t: AccessToken): boolean {
   return !t.revokedAt && t.active;
 }
 
-function status(t: AccessToken): { label: string; tone: "good" | "neutral" } {
-  if (t.revokedAt) return { label: "Revoked", tone: "neutral" };
-  if (!t.active) return { label: "Expired", tone: "neutral" };
-  return { label: "Active", tone: "good" };
+function status(t: AccessToken): Tag {
+  return tokenStatus({ revoked: !!t.revokedAt, active: t.active });
 }
 
 /** When a key stops, as of now: a revoked key says when it was revoked, never an end it will not reach. */
@@ -160,7 +158,7 @@ function TokenRow({ token, technical, organisation }: { token: AccessToken; tech
         <div className="flex min-w-0 flex-col">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className={cn("min-w-0 break-words font-semibold", !live(token) && "font-medium text-ink-muted")}>{token.name}</span>
-            <Badge tone={s.tone}>{s.label}</Badge>
+            <StatusTag tag={s} />
           </span>
           <span className={cn("text-sm", live(token) ? "text-ink-body" : "text-ink-muted")}>
             {ROLE_NAME[token.role]} in {organisation} · made {formatDate(token.createdAt)}

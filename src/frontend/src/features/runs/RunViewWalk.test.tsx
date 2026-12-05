@@ -184,7 +184,7 @@ describe("RunView after the real-stack walk", () => {
     expect(screen.queryByText("See what research found")).toBeNull();
     expect(screen.getByText("See the idea")).toBeTruthy();
     expect(screen.getByText("Looked for existing products")).toBeTruthy();
-    expect(screen.getByText("Stopped")).toBeTruthy();
+    expect(screen.getAllByText("Stopped").length).toBeGreaterThan(0);
   });
 
   it("D15: a re-run's You row says the change that was asked for", async () => {
@@ -210,8 +210,8 @@ describe("RunView after the real-stack walk", () => {
       ["estimate.scored", { expectedCredits: 12, actualCredits: 0 }],
       ["run.finished", { outcome: "failed", summary: "The owner declined to start this work at its estimate." }],
     ]);
-    expect(screen.getByText("You declined to start this")).toBeTruthy();
-    expect(screen.queryByText("Did not succeed")).toBeNull();
+    expect(screen.getByText("Declined by you")).toBeTruthy();
+    expect(screen.queryByText("Did not pass")).toBeNull();
     expect(screen.queryByText("Against estimate")).toBeNull();
     expect(screen.getByText("You answered: declined")).toBeTruthy();
     expect(screen.getByText("Not this month")).toBeTruthy();
@@ -233,9 +233,9 @@ describe("RunView after the real-stack walk", () => {
       ["message", { from: "runner", title: "You declined", milestone: "finished", text: "You declined to start this work at its estimate, so nothing was done and nothing was charged." }],
       ["run.finished", { outcome: "cancelled", reason: "declined_at_start", summary: "Declined at the start checkpoint." }],
     ]);
-    expect(screen.getByText("You declined to start this")).toBeTruthy();
-    expect(screen.queryByText("Cancelled")).toBeNull();
-    expect(screen.queryByText("Did not succeed")).toBeNull();
+    expect(screen.getByText("Declined by you")).toBeTruthy();
+    expect(screen.queryByText("Stopped")).toBeNull();
+    expect(screen.queryByText("Did not pass")).toBeNull();
     expect(screen.queryByText("Against estimate")).toBeNull();
     expect(screen.getByText("You answered: declined")).toBeTruthy();
     expect(screen.getByText("Not this month")).toBeTruthy();

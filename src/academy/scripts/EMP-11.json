@@ -84,12 +84,12 @@
         },
         {
           "wait": {
-            "text": "Finished"
+            "text": "Done"
           }
         }
       ],
       "highlight": {
-        "text": "Finished",
+        "text": "Done",
         "note": "It makes no more calls, and it is gone from the contractors working now."
       }
     }

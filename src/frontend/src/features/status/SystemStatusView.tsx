@@ -1,6 +1,5 @@
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import { Failed } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page";
@@ -8,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useGetSystemStatusQuery, type ServiceHealth, type SystemStatus } from "@/store/api";
 import { formatTime } from "@/lib/format";
 import { POLL_INTERVAL_MS, formatLatency, toViewState, unhealthyFirst } from "./statusModel";
+import { StatusTag, systemStatus } from "@/components/ui/status";
 
 export function SystemStatusView() {
   const query = useGetSystemStatusQuery(undefined, { pollingInterval: POLL_INTERVAL_MS, skipPollingIfUnfocused: true });
@@ -58,7 +58,7 @@ function LoadedState({ status, stale }: { status: SystemStatus; stale: { reason:
         <CardHeader className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
           {allHealthy ? <CheckCircle2 aria-hidden className="size-6 text-success" /> : <AlertTriangle aria-hidden className="size-6 text-attention-text" />}
           <CardTitle className="text-lg">{allHealthy ? "All services healthy" : summariseUnhealthy(unhealthy.length, status.services.length)}</CardTitle>
-          <Badge tone={allHealthy ? "good" : "bad"}>{allHealthy ? "Healthy" : "Needs attention"}</Badge>
+          <StatusTag tag={systemStatus(allHealthy, true)} />
           <p className="text-sm text-ink-muted sm:ml-auto">Checked at {formatTime(status.checkedAt)}</p>
         </CardHeader>
         {stale && (
@@ -108,7 +108,7 @@ function ServiceCard({ service }: { service: ServiceHealth }) {
           {!(service.latencyMs === 0 && service.detail) && <p className="font-mono text-xs text-ink-muted">{formatLatency(service.latencyMs)}</p>}
         </div>
         {/* The one tag, as the verdict above draws it (real-stack 40): no dot of its own. */}
-        <Badge tone={healthy ? "good" : "bad"}>{healthy ? "Healthy" : "Unhealthy"}</Badge>
+        <StatusTag tag={systemStatus(healthy)} />
       </CardHeader>
       {service.detail && (
         <CardContent>

@@ -11,7 +11,7 @@
       "act": [
         {
           "click": {
-            "text": "Verdict waiting"
+            "selector": "[data-need='verdict']"
           }
         },
         {
@@ -22,7 +22,7 @@
       ],
       "highlight": {
         "selector": "h1",
-        "note": "A “Verdict waiting” card on the home strip (or the chart, or a notification) opens the idea’s own page."
+        "note": "The verdict’s card on the home strip, waiting for you (or the chart, or a notification), opens the idea’s own page."
       }
     },
     {
@@ -53,7 +53,7 @@
           "step": 1,
           "kind": "demo",
           "highlight": {
-            "text": "Research in progress",
+            "text": "Researching",
             "note": "The verdict is being worked out; “Watch the research” opens the run."
           }
         }

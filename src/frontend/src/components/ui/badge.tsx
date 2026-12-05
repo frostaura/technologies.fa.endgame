@@ -3,17 +3,10 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 /**
- * The status tag. The vocabulary is closed (ARCH-011): five tones, and every status the console
- * shows maps to one of them.
+ * The tag's look: five tones, one line. Pages never draw it — a status tag is `StatusTag` from `status.tsx`, the one status
+ * vocabulary (ARCH-011), which maps every status the console shows to one of eight states and its tone.
  *
- * - `neutral` — a fact with no judgement: private, asleep, archived, to do, declined by you, not published.
- * - `info` — under way or a plain setting: working, building, researching, awake, shared, set here.
- * - `good` — finished well: healthy, done, passed its check, live, hired, added.
- * - `warn` — waits on a person or is held: waiting for you, paused, sent back, struggling, below zero.
- * - `bad` — failed or refused: did not succeed, down, stopped, refused, at its limit.
- *
- * A tag is one line: it never wraps, and a label too long for its room is cut with the whole of it
- * in the tooltip.
+ * A tag is one line: it never wraps, and a label too long for its room is cut with the whole of it in the tooltip.
  */
 const badgeVariants = cva("inline-flex h-6 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold normal-case tracking-normal", {
   variants: {
