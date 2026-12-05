@@ -363,9 +363,10 @@ export const layout = {
     "step-wide": "2rem minmax(0, 1fr) 6.5rem 5.25rem",
     /** A run page from 1600: the steps, and the plan beside them. */
     "run-wide": "minmax(0, 1fr) minmax(0, 32rem)",
-    /** A numbered item with its tag: number | words, and on a wide card | tag. */
+    /** A numbered item with its tag: number | words, and on a wide card | tag — straight after the words' reading measure
+     *  (65ch, `max-w-prose`), never at the card's far edge (real-stack 22: 450 px from the words at 2560). */
     numbered: "1.75rem minmax(0, 1fr)",
-    "numbered-tagged": "1.75rem minmax(0, 1fr) auto",
+    "numbered-tagged": "1.75rem minmax(0, 65ch) auto",
     /** Cards that fill their row: as many 20rem cards as fit, stretched to the row's width; one on a phone. */
     "card-fill": "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
   },

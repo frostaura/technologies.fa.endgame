@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, ty
 import { ChevronDown } from "lucide-react";
 import { useViewport, type Viewport } from "@/lib/useViewport";
 import { cn } from "@/lib/utils";
+import { useWordClamp } from "@/lib/wordClamp";
 
 /**
  * A section a phone folds away: its title and a line about it, one tap to open. On a tablet or a
@@ -176,24 +177,15 @@ function words(s: string | null | undefined): string {
 }
 
 /**
- * Words a phone clamps to a few lines, with a control to read the rest: a heading that is a whole
- * request ("Build: a members' locker booking app for…"), or a long explanation above the buttons it
- * explains, never takes the screen. Wider screens show it whole.
+ * Words a phone clamps to a few lines, with a control to read the rest: a heading that is a whole request ("Build: a members'
+ * locker booking app for…"), or a long explanation above the buttons it explains, never takes the screen. Wider screens show
+ * it whole. The cut is at a word (`useWordClamp`), never mid-word or after a space (final review small #23).
  */
-function useClamp(text: string) {
-  const ref = useRef<HTMLElement>(null);
+function useClamp<T extends HTMLElement>(text: string, lines: number) {
   const [whole, setWhole] = useState(false);
-  const [cut, setCut] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [text]);
-  return { ref, whole, cut, toggle: () => setWhole((x) => !x) };
+  const phone = useViewport() === "phone";
+  const { ref, shown, cut } = useWordClamp<T>(text, lines, phone && !whole);
+  return { ref, shown, whole, cut, toggle: () => setWhole((x) => !x) };
 }
 
 function MoreOrLess({ id, whole, onToggle, more }: { id: string; whole: boolean; onToggle: () => void; more: string }) {
@@ -205,13 +197,13 @@ function MoreOrLess({ id, whole, onToggle, more }: { id: string; whole: boolean;
 }
 
 export function ClampedHeading({ children, className, id }: { children: string; className?: string; id?: string }) {
-  const { ref, whole, cut, toggle } = useClamp(children);
+  const { ref, shown, whole, cut, toggle } = useClamp<HTMLHeadingElement>(children, 2);
   const ownId = useId();
   const hid = id ?? ownId;
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
-      <h1 ref={ref as RefObject<HTMLHeadingElement>} id={hid} className={cn(className, !whole && "max-sm:line-clamp-2")}>
-        {children}
+      <h1 ref={ref} id={hid} title={cut ? children : undefined} className={className}>
+        {shown}
       </h1>
       {(cut || whole) && <MoreOrLess id={hid} whole={whole} onToggle={toggle} more="Show all of it" />}
     </div>
@@ -220,12 +212,12 @@ export function ClampedHeading({ children, className, id }: { children: string; 
 
 /** A paragraph a phone clamps to four lines. */
 export function ClampedText({ children, className }: { children: string; className?: string }) {
-  const { ref, whole, cut, toggle } = useClamp(children);
+  const { ref, shown, whole, cut, toggle } = useClamp<HTMLParagraphElement>(children, 4);
   const id = useId();
   return (
     <>
-      <p ref={ref as RefObject<HTMLParagraphElement>} id={id} className={cn(className, !whole && "max-sm:line-clamp-4")}>
-        {children}
+      <p ref={ref} id={id} className={className}>
+        {shown}
       </p>
       {(cut || whole) && <MoreOrLess id={id} whole={whole} onToggle={toggle} more="Read all of it" />}
     </>
