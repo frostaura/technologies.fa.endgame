@@ -224,8 +224,9 @@ function PasskeyRow({ passkey, only }: { passkey: Passkey; only: boolean }) {
   };
   return (
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
+      {/* The actions follow the words, never a screen's width away from them at 2560 (as the roles below: console-desktop 7 #45). */}
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-col gap-0.5 sm:max-w-xl sm:flex-1">
           <span className="break-words font-medium text-ink">{shown}</span>
           <span className="text-sm text-ink-body">{KIND_WORDS[passkey.kind]}</span>
           <span className="text-sm text-ink-muted">
