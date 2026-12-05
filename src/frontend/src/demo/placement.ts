@@ -120,6 +120,21 @@ export function keepInside(ring: Box, view: Box, line = 1, subject?: Box, room =
   };
 }
 
+/**
+ * A ring kept off the bars that stand over the page beside its subject (a form's sticky row of actions resting right
+ * under it): a side that would run onto a bar above or below the subject is drawn on the bar's edge instead, never
+ * nearer than the subject's own edge. A bar the ring does not reach, or one beside the subject rather than above or
+ * below it, leaves the ring as it is.
+ */
+export function keepOffBars(ring: Box, subject: Box, bars: Box[]): Box {
+  return bars.reduce<Box>((out, b) => {
+    if (b.right <= out.left || b.left >= out.right) return out;
+    if (b.top >= subject.bottom - 1 && out.bottom > b.top) return { ...out, bottom: Math.max(subject.bottom, b.top) };
+    if (b.bottom <= subject.top + 1 && out.top < b.bottom) return { ...out, top: Math.min(subject.top, b.bottom) };
+    return out;
+  }, ring);
+}
+
 /** The smallest box holding both. */
 export function union(a: Box, b: Box): Box {
   return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) };

@@ -1,4 +1,4 @@
-import { absorbNeighbours, carriedBy, carriedMarkerShows, chooseSubject, crossings, EDGE_MIN, EDGE_ROOM, fillsView, RING_LINE, RING_MIN, holds, intersect, keepInside, MARKER, markerAt, moveBox, overlap, ringBox, ringElement, ringInsets, seenParts, shownFraction, union, type Box, type Rung } from "./placement";
+import { absorbNeighbours, carriedBy, carriedMarkerShows, chooseSubject, crossings, EDGE_MIN, EDGE_ROOM, fillsView, RING_LINE, RING_MIN, holds, intersect, keepInside, keepOffBars, MARKER, markerAt, moveBox, overlap, ringBox, ringElement, ringInsets, seenParts, shownFraction, union, type Box, type Rung } from "./placement";
 
 /**
  * The academy's marks on the page: a spotlight ring around what a step is about, with the step's
@@ -198,6 +198,14 @@ function standsOver(el: Element, memo: Map<Element, boolean>): boolean {
   const answer = /sticky|fixed/.test((doc.defaultView ?? window).getComputedStyle(el).position) || (up !== null && standsOver(up, memo));
   memo.set(el, answer);
   return answer;
+}
+
+/** The fixed or sticky layer an element is drawn in (a bar, a sheet), itself included; null for the page itself. */
+function stuckLayer(el: Element): HTMLElement | null {
+  for (let p: Element | null = el; p && p !== p.ownerDocument.body && p !== p.ownerDocument.documentElement; p = p.parentElement) {
+    if (p instanceof (p.ownerDocument.defaultView ?? window).HTMLElement && /sticky|fixed/.test((p.ownerDocument.defaultView ?? window).getComputedStyle(p).position)) return p;
+  }
+  return null;
 }
 
 /** What the step's number keeps off, as it is seen: the page's words and controls cut to the screen they show in (`seenParts`). */
@@ -699,6 +707,18 @@ function place() {
     // (visual review 6, frame #1: ID-08 step 2 rang "Your passkeys" around the device's prompt).
     const modal = shownEl.closest<HTMLElement>(MODAL) ?? tracked.closest<HTMLElement>(MODAL);
     const content = modal ? contentBoxes().filter((c) => !c.el || modal.contains(c.el) || !hidden(c)) : contentBoxes();
+    // A bar standing over the page that what is ringed is not in (a form's sticky row of actions, resting right under an
+    // error on a phone) is not the subject's neighbour: its words are never taken in, and the ring's line keeps off it. Taking
+    // them in rang the error with "Research this idea" and drew the line across that bar (ORG-02 variation 2 step 1).
+    const layers = new Map<Element, HTMLElement | null>();
+    const barOf = (c: Content): HTMLElement | null => {
+      if (!c.el) return null;
+      if (!layers.has(c.el)) layers.set(c.el, stuckLayer(c.el));
+      const layer = layers.get(c.el) ?? null;
+      return layer && !layer.contains(shownEl) && !shownEl.contains(layer) && !layer.closest("[data-demo-chrome]") ? layer : null;
+    };
+    const pageContent = content.filter((c) => !barOf(c));
+    const barsBeside = [...new Set(content.map(barOf).filter((l): l is HTMLElement => l !== null))].map(boxOf).filter((b) => b.bottom - b.top < view.height / 3);
     // A subject that is not drawn as a card (a row of the layout, wider than what is in it) is ringed
     // round what it shows — its words and controls — not round the empty width of its box.
     if (!asRegion && !isCard(shownEl)) {
@@ -716,7 +736,7 @@ function place() {
       // taken in with it — the ring's line passes between them (final review A3: TALK-23 step 1 rang two icons).
       // (A field keeps its own button with it: "Name" and its "Save the name" are one row, its hint under both.)
       const self = shownEl.matches(CONTROL) && !shownEl.matches("input, select, textarea") ? shownEl : null;
-      const neighbours = self ? content.filter((c) => { const other = c.el?.closest(CONTROL); return !other || other === self || self.contains(other); }) : content;
+      const neighbours = self ? pageContent.filter((c) => { const other = c.el?.closest(CONTROL); return !other || other === self || self.contains(other); }) : pageContent;
       const grown = absorbNeighbours(subject, neighbours, view);
       if (inside(grown) || !inside(subject)) subject = grown;
     }
@@ -766,11 +786,12 @@ function place() {
     // it, a line set tight beside it) are taken in, so the line passes outside them.
     for (let pass = 0; pass < 3; pass++) {
       const ring0 = around;
-      const cut = crossed(ring0, content, clip).filter((c) => overlap(c, ring0) >= 0.5 * Math.max(1, (c.right - c.left) * (c.bottom - c.top)));
+      const cut = crossed(ring0, pageContent, clip).filter((c) => overlap(c, ring0) >= 0.5 * Math.max(1, (c.right - c.left) * (c.bottom - c.top)));
       if (!cut.length) break;
       subject = cut.reduce(union, subject);
       around = held(ringBox(subject, ringInsets(subject, content)));
     }
+    around = keepOffBars(around, subject, barsBeside);
     // A subject that shows whole is ringed whole: where its room around would run past the edge of
     // its scroll area (a card the width of a phone, a pane's last row), the ring is drawn inside that
     // edge, clear of it where the subject leaves room. One cut by the edge is left cut, and so shown

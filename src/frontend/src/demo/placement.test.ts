@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absorbNeighbours, carriedBy, carriedMarkerShows, chooseSubject, cornerDistance, crossings, EDGE_MIN, fillsView, holds, keepInside, markerAt, markerPlaces, MARKER, MARKER_GAP, overlap, moveBox, ringBox, ringElement, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, seenParts, shownFraction, snapScroll, type Box } from "./placement";
+import { absorbNeighbours, carriedBy, carriedMarkerShows, chooseSubject, cornerDistance, crossings, EDGE_MIN, fillsView, holds, keepInside, keepOffBars, markerAt, markerPlaces, MARKER, MARKER_GAP, overlap, moveBox, ringBox, ringElement, ringInsets, RING_CLEAR, RING_MIN, RING_PAD, seenParts, shownFraction, snapScroll, type Box } from "./placement";
 
 const view = { width: 1280, height: 800 };
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
@@ -30,6 +30,22 @@ describe("the ring", () => {
     const ring = ringBox(alsoAt, ringInsets(alsoAt, [address]));
     expect(ring.top).toBeGreaterThanOrEqual(address.bottom);
     expect(crossings(ring, [address], box(0, 0, 390, 640))).toEqual([]);
+  });
+});
+
+describe("a ring beside a bar that stands over the page", () => {
+  // ORG-02 variation 2 step 1 on a phone: the error, and the form's sticky "Research this idea" row resting right under it.
+  const error = box(16, 92, 374, 206);
+  const bar = box(16, 206, 374, 271);
+  it("ends on the bar's edge rather than run its line over the bar", () => {
+    expect(keepOffBars(box(3, 79, 387, 219), error, [bar])).toEqual(box(3, 79, 387, 206));
+  });
+  it("keeps off a bar above it the same way", () => {
+    expect(keepOffBars(box(3, 79, 387, 219), error, [box(0, 40, 390, 88)])).toEqual(box(3, 88, 387, 219));
+  });
+  it("is left as it is by a bar it does not reach, or one beside it", () => {
+    const ring = box(3, 79, 387, 219);
+    expect(keepOffBars(ring, error, [box(16, 260, 374, 320), box(400, 100, 500, 140)])).toEqual(ring);
   });
 });
 
