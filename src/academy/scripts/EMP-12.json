@@ -1,0 +1,53 @@
+{
+  "$schema": "../schema/step-script.schema.json",
+  "flow": "EMP-12",
+  "persona": "owner",
+  "scenario": "quiet",
+  "start": "/employees/{employee}",
+  "steps": [
+    {
+      "step": 1,
+      "kind": "demo",
+      "act": [
+        {
+          "wait": 1000
+        },
+        {
+          "click": {
+            "text": "Share with Technologies"
+          }
+        }
+      ],
+      "highlight": {
+        "text": "Share Kasper with Technologies?",
+        "note": "Kasper builds Court booking alone; shared, he works on every Technologies project."
+      }
+    },
+    {
+      "step": 2,
+      "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "selector": "[aria-label=\"Share with Technologies\"] button"
+          }
+        },
+        {
+          "wait": 1200
+        }
+      ],
+      "highlight": {
+        "text": "Technologies and everything beneath it",
+        "note": "Moved up: “Works at” names the division, and the chart follows."
+      }
+    },
+    {
+      "step": 3,
+      "kind": "demo",
+      "highlight": {
+        "text": "Technologies and everything beneath it",
+        "note": "A new Technologies project is now given Kasper instead of an engineer of its own."
+      }
+    }
+  ]
+}

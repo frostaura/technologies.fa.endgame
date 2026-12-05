@@ -190,13 +190,17 @@ ${body}
 // ---------------------------------------------------------------------------------------------
 
 /** Why the edge is answering instead of the app (`enum Unavailable`). */
-export type Unavailable = "Crashed" | "Paused" | "BudgetSpent" | "Busy" | "NotReady" | "Slow" | "Temporary" | "Forbidden" | "NoApp";
+export type Unavailable = "Crashed" | "KeptDown" | "Paused" | "BudgetSpent" | "Busy" | "NotReady" | "Slow" | "Temporary" | "Forbidden" | "NoApp";
 
 /** `UnavailablePage.Copy`: title and message for each reason. */
 export const UNAVAILABLE_COPY: Record<Unavailable, { title: string; message: string }> = {
   Crashed: {
     title: "This app has stopped for a moment",
-    message: "Something went wrong inside it, and its owner has been told. Please try again in a minute: the next visit starts it again.",
+    message: "Something went wrong inside it, and its owner has been told. It starts again by itself within a minute; please try again then.",
+  },
+  KeptDown: {
+    title: "This app has stopped",
+    message: "It stopped working several times in the last hour, so it stays off until its owner starts it again. Its owner has been told.",
   },
   // "lost — it": a no-break space before the dash keeps it off the start of a line.
   Paused: {
@@ -234,6 +238,7 @@ export const ONWARD = {
   topUp: "Top up the credits in Endgame",
   raiseBudget: "Raise its budget in Endgame",
   openIt: "Open it in Endgame",
+  startIt: "Start it again in Endgame",
 } as const;
 
 /** `PageLinks`: where a page may send the visitor next. */
@@ -280,6 +285,7 @@ export function pageNote(reason: Unavailable, links: PageLinks): { words: string
   if (reason === "Paused" && c !== null) return { words: ONWARD.yourApp, linkText: ONWARD.topUp, href: `${c}/credits` };
   if (reason === "BudgetSpent" && c !== null && links.appId) return { words: ONWARD.yourApp, linkText: ONWARD.raiseBudget, href: `${c}/apps/${links.appId}` };
   if (reason === "NotReady" && c !== null && links.appId) return { words: ONWARD.yourApp, linkText: ONWARD.openIt, href: `${c}/apps/${links.appId}` };
+  if (reason === "KeptDown" && c !== null && links.appId) return { words: ONWARD.yourApp, linkText: ONWARD.startIt, href: `${c}/apps/${links.appId}` };
   return null;
 }
 

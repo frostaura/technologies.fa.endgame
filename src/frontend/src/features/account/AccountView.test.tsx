@@ -18,8 +18,19 @@ const TWO = {
   ],
 };
 
+const PASSKEYS = [
+  { id: "cGhvbmU", name: "Work phone", kind: "synced", createdAt: "2026-10-01T09:00:00Z", lastUsedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() },
+  { id: "bGFwdG9w", name: null, kind: "device", createdAt: "2026-09-01T09:00:00Z", lastUsedAt: null },
+];
+
 function stub(me: unknown = TWO, extra = {}) {
-  return stubApi({ "GET /api/me": json(me), "GET /api/credits": json(CREDITS), "GET /api/notifications": json({ organisation: "acme", unread: 0, notifications: [] }), ...extra });
+  return stubApi({
+    "GET /api/me": json(me),
+    "GET /api/me/passkeys": json(PASSKEYS),
+    "GET /api/credits": json(CREDITS),
+    "GET /api/notifications": json({ organisation: "acme", unread: 0, notifications: [] }),
+    ...extra,
+  });
 }
 
 afterEach(() => {
@@ -40,10 +51,18 @@ describe("Your account", () => {
   it("lists the passkeys and every role held, in every organisation", async () => {
     stub();
     renderWithStore(<AccountView />);
-    // A count, never the heading of a list the page does not show (console-desktop 43).
+    // The count, then each passkey (console-desktop #27: the page counted two and listed none).
     const line = await screen.findByText(/2 passkeys are registered to this account/);
-    expect(line.textContent).toContain("either one can sign you in");
-    expect(line.textContent).not.toMatch(/passkeys can sign you in\.$/);
+    expect(line.textContent).toContain("Either one signs you in.");
+    const list = await screen.findByRole("list", { name: "Your passkeys" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain("Work phone");
+    expect(rows[0]?.textContent).toContain("Synced by a password manager to your other devices");
+    expect(rows[0]?.textContent).toMatch(/Added .*2026 · last signed you in 2 hours ago/);
+    expect(rows[1]?.textContent).toContain("Device passkey");
+    expect(rows[1]?.textContent).toContain("Kept on one device only");
+    expect(rows[1]?.textContent).toContain("has not signed you in yet");
     const roles = screen.getByRole("list", { name: "Your roles in each organisation" });
     expect(roles.textContent).toContain("Owner of the whole organisation");
     expect(roles.textContent).toContain("Builder of a division, labs");
@@ -51,6 +70,46 @@ describe("Your account", () => {
     // Each part is a settings row: what it is and why, then the part itself (console-desktop 45).
     expect(screen.getByRole("heading", { name: "Your passkeys" }).closest("section")?.textContent).toContain("there is no password to steal");
     expect(screen.getByRole("heading", { name: "Your roles" }).closest("section")?.textContent).toContain("A role holds where it was granted");
+  });
+
+  it("renames a passkey, and removes one after asking", async () => {
+    const api = stub(TWO, {
+      "PATCH /api/me/passkeys/bGFwdG9w": json({ ...PASSKEYS[1], name: "Home laptop" }),
+      "DELETE /api/me/passkeys/cGhvbmU": () => new Response(null, { status: 204 }),
+    });
+    renderWithStore(<AccountView />);
+    const list = await screen.findByRole("list", { name: "Your passkeys" });
+    const [, laptop] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
+    fireEvent.click(within(laptop).getByRole("button", { name: "Rename" }));
+    const save = within(laptop).getByRole("button", { name: "Save the name" }) as HTMLButtonElement;
+    // Nothing to save until it has a name: the confirm is off and says why.
+    expect(save.disabled).toBe(true);
+    expect(laptop.textContent).toContain("Give it a name first.");
+    fireEvent.change(within(laptop).getByLabelText("Name"), { target: { value: "  Home laptop " } });
+    fireEvent.click(within(laptop).getByRole("button", { name: "Save the name" }));
+    await waitFor(() => expect(api.calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Home laptop" }));
+
+    const [phone] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
+    fireEvent.click(within(phone).getByRole("button", { name: "Remove" }));
+    expect(within(phone).getByText("Remove Work phone?")).toBeTruthy();
+    fireEvent.click(within(phone).getByRole("button", { name: "Yes, remove it" }));
+    await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE" && c.path === "/api/me/passkeys/cGhvbmU")).toBe(true));
+  });
+
+  it("keeps the last passkey: its Remove is off and says why", async () => {
+    stub({ ...TWO, passkeys: 1 }, { "GET /api/me/passkeys": json([PASSKEYS[0]]) });
+    renderWithStore(<AccountView />);
+    const list = await screen.findByRole("list", { name: "Your passkeys" });
+    const remove = within(list).getByRole("button", { name: "Remove" }) as HTMLButtonElement;
+    expect(remove.disabled).toBe(true);
+    const why = document.getElementById(remove.getAttribute("aria-describedby") ?? "");
+    expect(why?.textContent).toBe("Your only passkey: add another before you remove this one, or you could not sign in.");
+  });
+
+  it("says plainly when the passkeys could not be listed", async () => {
+    stub(TWO, { "GET /api/me/passkeys": problem(500, "Down") });
+    renderWithStore(<AccountView />);
+    expect(await screen.findByText("Your passkeys could not be listed")).toBeTruthy();
   });
 
   it("adds another passkey with this device, and says when the device said no", async () => {

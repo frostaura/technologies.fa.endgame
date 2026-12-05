@@ -170,7 +170,7 @@ Checked against the screens again on 2026-11-25, when every flow here was script
 - **Learn first:** ID-02
 - **What you learn:** one account can hold several passkeys, so losing one device never locks you out.
 - **Steps:**
-  1. "Your passkeys" (its own row: why a passkey, on the left; how many you hold on the right — a count, since the control plane keeps only each passkey's public half) reads "<n> passkeys are registered to this account. Each lives on the device or in the password manager it was made with, and either one (any of them) can sign you in." and "Add one from each phone and computer you use, so losing one never locks you out."
+  1. "Your passkeys" (its own row: why a passkey, on the left; your passkeys on the right) reads "<n> passkeys are registered to this account. Either one (Any of them) signs you in." and lists each one (ID-12): its name, where it lives, when it was added and when it last signed you in. Under the list: "Add one from each phone and computer you use, so losing one never locks you out."
   2. Press **"Add another passkey"**; it reads "Waiting for your device…". Approve on the device.
   3. "The new passkey is saved. Either one signs you in now." (with three or more: "Any of them signs you in now.") The count goes up.
 - **You know it worked when:** the count is one higher and the saved message shows.
@@ -182,6 +182,28 @@ Checked against the screens again on 2026-11-25, when every flow here was script
 - **Where:** `features/account/AccountView.tsx`; `AuthEndpoints.cs` (the "add" kind).
 - **Reachable from:** UI; API.
 - **Covered by tests:** `AccountView.test.tsx` ("adds another passkey with this device…"); `tests-e2e/manage.spec.ts` ("shows your passkeys…").
+
+### ID-12 Rename or remove one of your passkeys
+- **Who:** any signed-in person
+- **Starts at:** "Your account" (`/account`), the list under "Your passkeys". Also `GET /api/me/passkeys`, `PATCH` and `DELETE /api/me/passkeys/{id}`.
+- **Needs:** signed in, with at least one passkey; two or more to remove one
+- **Level:** Core
+- **Learn first:** ID-08
+- **What you learn:** which passkey lives where, how to tell them apart, and that Endgame never lets you remove the last way you sign in.
+- **Steps:**
+  1. Each passkey is a row: its name — or, until you name it, "Synced passkey", "Device passkey", "Security key", "Phone passkey" or "Passkey" — then where it lives ("Synced by a password manager to your other devices", "Kept on one device only", "A security key you plug in or tap", "On a phone, used by scanning a code", or "Where it lives was not reported"), then "Added <date> · last signed you in <when>" ("has not signed you in yet" before its first sign-in). Newest first.
+  2. Press **"Rename"** on a row: "Rename <name>", a **Name** field ("Something that tells you which device or password manager holds it, such as “Work laptop”."), **"Save the name"** and "Cancel". Save is off until the name changes ("Give it a name first.", "Change the name first.", "A name is at most 60 characters."). Saved, the row shows the new name.
+  3. Press **"Remove"** on a row: "Remove <name>?" — "It stops signing you in to Endgame at once. The passkey itself stays on its device or in its password manager until you delete it there." — **"Yes, remove it"** and "Keep it". Removed, the row goes and the count drops by one.
+- **You know it worked when:** the row reads its new name, or is gone and the count is one lower.
+- **Variations and refusals:**
+  - Your only passkey: **"Remove"** is off, and under it: "Your only passkey: add another before you remove this one, or you could not sign in." The API refuses it too (409 `last_passkey`): "It is the only way you sign in to Endgame. Add another passkey first, then remove this one."
+  - A name that is empty or longer than 60 characters: 400, "A passkey's name is 1 to 60 characters."
+  - Another person's passkey, or one that does not exist: 404 — you only ever see and change your own.
+  - The list cannot be read: "Your passkeys could not be listed", with Try again.
+  - Where a passkey lives is what its authenticator reported when it was made: backup-eligible means synced; otherwise its transports (usb, nfc, ble: a security key; internal: this device; hybrid: a phone).
+- **Where:** `features/account/AccountView.tsx` (`PasskeyRow`, `PasskeyList`); `AuthEndpoints.cs` (`/me/passkeys`), `PasskeyService.cs`; last use in `user_passkey_uses`, written on each passkey sign-in and registration.
+- **Reachable from:** UI; API.
+- **Covered by tests:** `MyPasskeysTests.cs`; `AccountView.test.tsx` ("renames a passkey…", "keeps the last passkey…"); `demo/server/server.test.ts` ("lists, renames and removes the owner's passkeys…").
 
 ### ID-09 See who you are and every role you hold, and switch organisation
 - **Who:** any signed-in person
@@ -913,7 +935,8 @@ The identity pages sit at `{app address}_endgame/auth/sign-in`, `sign-up`, `sign
 - **Variations and refusals** (each a 503 page):
   - Timed out: **"This app is taking longer than usual"**, "It is still starting. Please try again in a few seconds." (Retry-After 3). It says "This page tries again by itself in a few seconds." and does so (a refresh after 3 seconds).
   - No room on the host: **"This app could not start just now"**, "Endgame is very busy at the moment. Please try again in a minute."
-  - Crashed: **"This app has stopped for a moment"**, "Something went wrong inside it, and its owner has been told. Please try again in a minute: the next visit starts it again."
+  - Crashed: **"This app has stopped for a moment"**, "Something went wrong inside it, and its owner has been told. It starts again by itself within a minute; please try again then."
+  - Crashed again after the hour's automatic restarts: **"This app has stopped"**, "It stopped working several times in the last hour, so it stays off until its owner starts it again. Its owner has been told." (HOST-05).
   - The app fails mid-request: the crashed page, or **"This app is temporarily unavailable"**.
   - Every one of these pages offers **"Try again"**: a plain link to the same address.
 - **Where:** `AppGate.cs`, `Runtime/AppRuntime.cs`, `UnavailablePage.cs`.

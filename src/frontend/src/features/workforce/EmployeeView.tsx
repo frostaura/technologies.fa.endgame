@@ -336,7 +336,7 @@ function JobRow({ label, children }: { label: string; children: ReactNode }) {
 // Actions
 // ---------------------------------------------------------------------------------------------
 
-type Panel = "edit" | "reassign" | "budget" | "release" | "cap" | "stop" | null;
+type Panel = "edit" | "share" | "reassign" | "budget" | "release" | "cap" | "stop" | null;
 
 /**
  * The actions on an employee, as one group in the header, and the panel the chosen one opens under the
@@ -363,6 +363,10 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
   const people = useGetEmployeesQuery({ scope: org }, { skip: !org || !admin || contractor });
   const managers = possibleManagers(people.data ?? [], employee.id);
   const labels = personLabels(managers, tree);
+  // A project's own employee can be shared with its whole division (v17 decision: one engineer per project by default; the
+  // owner shares one by moving it up). The division it would move up to, by name.
+  const segments = employee.scope.split("/");
+  const sharedWith = segments.length === 3 ? tree?.divisions.find((d) => d.slug === segments[1]) : undefined;
   const ids = {
     reassign: useId(),
     manager: useId(),
@@ -470,6 +474,11 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
       note={employee.standing !== null ? "A standing hire is never let go: every organisation keeps one." : null}
       noteId={ids.letGoWhy}
     >
+      {sharedWith && (
+        <Button variant={item} aria-expanded={open === "share"} onClick={() => toggle("share")} disabled={busy}>
+          Share with {sharedWith.name}
+        </Button>
+      )}
       <Button variant={item} aria-expanded={open === "reassign"} onClick={() => toggle("reassign")} disabled={busy}>
         Reassign
       </Button>
@@ -508,6 +517,30 @@ function useActions(employee: Employee, tree: Tree | undefined, admin: boolean):
   const panel = (
     <>
       {open === "edit" && <EditJob employee={employee} managers={managers} tree={tree} onDone={() => setOpen(null)} onError={setError} />}
+
+      {open === "share" && sharedWith && (
+        <ConfirmCard
+          label={`Share with ${sharedWith.name}`}
+          question={`Share ${employee.name} with ${sharedWith.name}?`}
+          detail={`${employee.name} moves up to ${sharedWith.name} and works on every project in it. Projects there that need its role (${employee.role}) are given ${employee.name} instead of a hire of their own. Its memory and its manager stay with it; Reassign moves it back.`}
+          confirm={`Share with ${sharedWith.name}`}
+          cancel="Cancel"
+          destructive={false}
+          busy={busy}
+          onConfirm={() =>
+            void run(
+              () =>
+                reassign({
+                  id: employee.id,
+                  scope: `${segments[0]}/${segments[1]}`,
+                  reportsTo: employee.reportsTo?.id ?? null,
+                }).unwrap(),
+              "share it",
+            )
+          }
+          onCancel={() => setOpen(null)}
+        />
+      )}
 
       {open === "reassign" && (
         <ConfirmCard

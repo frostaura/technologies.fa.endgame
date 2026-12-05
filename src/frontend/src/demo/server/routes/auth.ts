@@ -1,7 +1,35 @@
 import { me } from "../access";
-import { area, conflict, forbidden, invalid, isEmail, noContent, ok, problem, Refusal, str } from "../http";
+import { area, conflict, forbidden, invalid, isEmail, noContent, notFound, ok, problem, Refusal, str } from "../http";
 import { meView } from "../views";
-import { newId, uuidFor, type World } from "../world";
+import { newId, uuidFor, type DemoPasskey, type DemoUser, type World } from "../world";
+
+/** A demo account's passkeys (`PasskeyService.ListAsync`), newest first: its kept list, or one plain row per counted passkey. */
+export function passkeysOf(u: DemoUser): DemoPasskey[] {
+  if (!u.passkeyList) {
+    u.passkeyList = Array.from({ length: u.passkeys }, (_, i) => ({
+      id: b64(`passkey:${u.id}:${i}`),
+      name: null,
+      kind: i === 0 ? "synced" : "device",
+      createdAt: new Date(Date.UTC(2026, 9, 1 + i, 9)).toISOString(),
+      lastUsedAt: null,
+    }));
+  }
+  return [...u.passkeyList].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** A passkey the person just registered on "this device": synced, as a phone's or browser's password manager makes them. */
+function addPasskey(world: World, u: DemoUser) {
+  const list = passkeysOf(u);
+  const now = new Date().toISOString();
+  u.passkeyList = [...list, { id: b64(`passkey:${u.id}:${newId(world, "passkey")}`), name: null, kind: "synced", createdAt: now, lastUsedAt: now }];
+  u.passkeys = u.passkeyList.length;
+}
+
+function passkeyOf(u: DemoUser, id: string): DemoPasskey {
+  const p = passkeysOf(u).find((x) => x.id === id);
+  if (!p) throw notFound("The passkey");
+  return p;
+}
 
 /**
  * `AuthEndpoints.cs` (and `GET me`). Passkeys are simulated: the console's WebAuthn calls are
@@ -74,17 +102,19 @@ area("AuthEndpoints", {
     if (!id.endsWith(r.userId)) throw forbidden("The passkey was not created for this registration.");
     if (r.kind === "first") {
       if (world.users.length > 0) throw conflict("Someone has already registered first; ask them for an invitation.");
-      world.users.push({ id: r.userId, displayName: r.displayName, email: r.email, passkeys: 1, isOperator: false, invitation: null });
+      const first: DemoUser = { id: r.userId, displayName: r.displayName, email: r.email, passkeys: 0, passkeyList: [], isOperator: false, invitation: null };
+      world.users.push(first);
+      addPasskey(world, first);
     } else {
       const u = world.users.find((x) => x.id === r.userId);
       if (!u) throw new Refusal(problem(404, "not_found", "Not found", "The account was not found, or you cannot see it."));
-      u.passkeys += 1;
+      addPasskey(world, u);
       if (r.kind === "invitation") u.invitation = null;
     }
     if (!world.device.includes(r.userId)) world.device.push(r.userId);
     registering = null;
     world.sessionUserId = r.userId;
-    world.changed.push("Me", "Tree", "Credits", "Members");
+    world.changed.push("Me", "Passkeys", "Tree", "Credits", "Members");
     return ok(meView(world, me(world)));
   },
 
@@ -94,6 +124,9 @@ area("AuthEndpoints", {
     const id = credentialId(req.body);
     const u = world.users.find((x) => id.endsWith(x.id) && x.passkeys > 0);
     if (!u) throw new Refusal(problem(401, "passkey_rejected", "Sign-in failed", "That passkey could not be verified."));
+    // The device's passkey for this account: the newest one it made signed them in.
+    const used = passkeysOf(u)[0];
+    if (used) used.lastUsedAt = new Date().toISOString();
     world.sessionUserId = u.id;
     world.entered = [];
     world.changed.push("Me", "Tree", "Credits");
@@ -121,6 +154,29 @@ area("AuthEndpoints", {
   "POST auth/logout": (_req, { world }) => {
     world.sessionUserId = null;
     world.entered = [];
+    return noContent();
+  },
+
+  "GET me/passkeys": (_req, { world }) => ok(passkeysOf(me(world))),
+
+  "PATCH me/passkeys/{id}": (req, { world }) => {
+    const u = me(world);
+    const p = passkeyOf(u, req.params.id ?? "");
+    const name = (str(req.body, "name") ?? "").trim();
+    if (name.length === 0 || name.length > 60) throw invalid("A passkey's name is 1 to 60 characters.");
+    p.name = name;
+    world.changed.push("Passkeys");
+    return ok(p);
+  },
+
+  "DELETE me/passkeys/{id}": (req, { world }) => {
+    const u = me(world);
+    const p = passkeyOf(u, req.params.id ?? "");
+    if (passkeysOf(u).length <= 1)
+      throw new Refusal(problem(409, "last_passkey", "Your last passkey cannot be removed", "It is the only way you sign in to Endgame. Add another passkey first, then remove this one."));
+    u.passkeyList = passkeysOf(u).filter((x) => x.id !== p.id);
+    u.passkeys = u.passkeyList.length;
+    world.changed.push("Passkeys", "Me");
     return noContent();
   },
 

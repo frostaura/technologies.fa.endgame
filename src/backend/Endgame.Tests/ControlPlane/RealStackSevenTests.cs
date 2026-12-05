@@ -97,11 +97,11 @@ public sealed class RealStackSevenTests(PostgresServer postgres) : IAsyncLifetim
         var (seatsBuild, seatsHire) = await BuildRaisingTheoAsync(Seats, "Dive Seat Sheet", seatsApp);
         var (_, lostHire) = await BuildRaisingTheoAsync(Lost, "Dive Club Lost and Found", lostApp);
 
-        // Two cards that read the same were one card shown twice to a person: each names the place it is for.
-        Assert.Equal(["Hire Theo as Software engineer for Dive Club Lost and Found?", "Hire Theo as Software engineer for Dive Seat Sheet?"], await HireTitlesAsync());
+        // The same role waiting in two places names each place; and the second project's engineer is never another Theo (v17).
+        Assert.Equal(["Hire Nadia as Software engineer for Dive Club Lost and Found?", "Hire Theo as Software engineer for Dive Seat Sheet?"], await HireTitlesAsync());
         await app.Services.GetRequiredService<NotificationSweep>().RunOnceAsync(CancellationToken.None);
         Assert.Equal(
-            ["Hire Theo as Software engineer for Dive Club Lost and Found?", "Hire Theo as Software engineer for Dive Seat Sheet?"],
+            ["Hire Nadia as Software engineer for Dive Club Lost and Found?", "Hire Theo as Software engineer for Dive Seat Sheet?"],
             (await FeedAsync()).Where(n => n!["kind"]!.GetValue<string>() == "hire").Select(n => n!["title"]!.GetValue<string>()).Order(StringComparer.Ordinal));
 
         // Dive Seat Sheet is built, checked and published, and its build finishes: "entering its build" has passed.
@@ -116,12 +116,12 @@ public sealed class RealStackSevenTests(PostgresServer postgres) : IAsyncLifetim
 
         // The other waits, and alone it needs no place in its title.
         Assert.Equal("proposed", (await ControlPlaneApp.Ok(owner.GetAsync($"/api/hires/{lostHire}")))["status"]!.GetValue<string>());
-        Assert.Equal(["Hire Theo as Software engineer?"], await HireTitlesAsync());
+        Assert.Equal(["Hire Nadia as Software engineer?"], await HireTitlesAsync());
         var feed = await FeedAsync();
         var settled = feed.Single(n => n!["subject"]!["id"]!.GetValue<string>() == seatsHire)!;
         Assert.True(settled["resolved"]!.GetValue<bool>());
         Assert.Equal("Hiring Theo as Software engineer was withdrawn", settled["title"]!.GetValue<string>());
-        Assert.Equal("Hire Theo as Software engineer?", feed.Single(n => n!["subject"]!["id"]!.GetValue<string>() == lostHire)!["title"]!.GetValue<string>());
+        Assert.Equal("Hire Nadia as Software engineer?", feed.Single(n => n!["subject"]!["id"]!.GetValue<string>() == lostHire)!["title"]!.GetValue<string>());
     }
 
     [Fact]

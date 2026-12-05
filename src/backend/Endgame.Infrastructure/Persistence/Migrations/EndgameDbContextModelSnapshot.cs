@@ -2353,6 +2353,27 @@ namespace Endgame.Infrastructure.Persistence.Migrations
                     b.ToTable("operator_actions", (string)null);
                 });
 
+            modelBuilder.Entity("Endgame.Infrastructure.Persistence.Records.PasskeyUseRecord", b =>
+                {
+                    b.Property<byte[]>("CredentialId")
+                        .HasColumnType("bytea")
+                        .HasColumnName("credential_id");
+
+                    b.Property<DateTimeOffset>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("CredentialId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("user_passkey_uses", (string)null);
+                });
+
             modelBuilder.Entity("Endgame.Infrastructure.Persistence.Records.PlatformCostRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3881,6 +3902,15 @@ namespace Endgame.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OrganisationId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Endgame.Infrastructure.Persistence.Records.PasskeyUseRecord", b =>
+                {
+                    b.HasOne("Endgame.Infrastructure.Identity.EndgameUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

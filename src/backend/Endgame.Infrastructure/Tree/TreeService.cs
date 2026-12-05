@@ -232,11 +232,52 @@ public sealed class TreeService(
     }
 
     /// <summary>
-    /// Whether <see cref="DeleteAsync"/> would succeed now: the same delete, tried and always rolled back, so the console offers
-    /// Delete only when it can succeed and never confirms one the database then refuses (console-small 15). The database's own
-    /// restricting keys decide, exactly as they do for the delete itself.
+    /// Whether <see cref="DeleteAsync"/> would succeed now, so the console offers Delete only when it can succeed and never
+    /// confirms one the database then refuses (console-small 15): the same answer the batch read gives Manage, from the database's own restricting keys.
     /// </summary>
     public async Task<bool> DeletableAsync(ResolvedScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (scope.Level == NodeLevel.Organisation)
+        {
+            return await TrialDeletableAsync(scope, cancellationToken);
+        }
+
+        var id = scope.AppId ?? scope.ProjectId ?? scope.DivisionId!.Value;
+        return (await DeletableAsync(scope.OrganisationId, [(scope.Level, scope.DivisionId, scope.ProjectId, scope.AppId)], cancellationToken)).Contains(id);
+    }
+
+    /// <summary>
+    /// Which of an organisation's divisions, projects and apps <see cref="DeleteAsync"/> would delete now, so Manage and an app's
+    /// page read one answer (real-stack review 8, #34; console-small 8, #19). One read per level of what refers to each node
+    /// (<see cref="DeletionRule"/>), in place of a rolled-back trial delete per node on every <c>/api/tree</c> (v17): the answers
+    /// are the same, and the trial delete
+    /// still answers whenever the read could not be exact.
+    /// </summary>
+    public async Task<HashSet<Guid>> DeletableAsync(Guid organisationId, IReadOnlyList<(NodeLevel Level, Guid? DivisionId, Guid? ProjectId, Guid? AppId)> nodes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        if (nodes.Count == 0)
+        {
+            return [];
+        }
+
+        var rule = await DeletionRule.ForAsync(db, cancellationToken);
+        if (!rule.Exact || nodes.Any(n => n.Level == NodeLevel.Organisation))
+        {
+            return await TrialDeletableAsync(organisationId, nodes, cancellationToken);
+        }
+
+        session.UseOrganisation(organisationId);
+        return await rule.DeletableAsync(db, organisationId,
+            nodes.Where(n => n.Level == NodeLevel.Division).Select(n => n.DivisionId!.Value).ToList(),
+            nodes.Where(n => n.Level == NodeLevel.Project).Select(n => n.ProjectId!.Value).ToList(),
+            nodes.Where(n => n.Level == NodeLevel.App).Select(n => n.AppId!.Value).ToList(),
+            cancellationToken);
+    }
+
+    /// <summary>The trial delete of one node, always rolled back: the rule <see cref="DeletionRule"/> answers for, kept for an organisation and for parity.</summary>
+    internal async Task<bool> TrialDeletableAsync(ResolvedScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -256,12 +297,10 @@ public sealed class TreeService(
     }
 
     /// <summary>
-    /// Which of an organisation's divisions, projects and apps <see cref="DeleteAsync"/> would delete now — the same delete, each
-    /// tried under its own savepoint in one transaction that is always rolled back — so Manage and an app's page read one answer
-    /// (real-stack review 8, #34; console-small 8, #19: Delete was disabled on the app's page and enabled on Manage). A node with
-    /// anything beneath it is never tried: its children hold it.
+    /// The old rule, kept as the fallback and the parity reference: the same delete, each node tried under its own savepoint
+    /// in one transaction that is always rolled back.
     /// </summary>
-    public async Task<HashSet<Guid>> DeletableAsync(Guid organisationId, IReadOnlyList<(NodeLevel Level, Guid? DivisionId, Guid? ProjectId, Guid? AppId)> nodes, CancellationToken cancellationToken)
+    internal async Task<HashSet<Guid>> TrialDeletableAsync(Guid organisationId, IReadOnlyList<(NodeLevel Level, Guid? DivisionId, Guid? ProjectId, Guid? AppId)> nodes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         var deletable = new HashSet<Guid>();

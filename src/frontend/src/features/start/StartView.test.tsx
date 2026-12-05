@@ -208,6 +208,23 @@ describe("what happens next", () => {
     expect((screen.getByRole("button", { name: "Research this idea" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  // Real #45: "Only 1 piece of work scored so far" (the month, everyone) beside Iris's page counting 15 (all of hers).
+  it("shows the researcher's own estimate record, the one their page shows, not the month's", async () => {
+    const month = { pieces: 1, withinPercent: 0, under: 1, over: 0, largestMissPercent: 60, typicalGapPercent: null, typically: null, enoughToSay: false };
+    const iris = { pieces: 15, withinPercent: 40, under: 8, over: 1, largestMissPercent: 70, typicalGapPercent: -41, typically: "under", enoughToSay: true };
+    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, available: 500, estimates: month, research: { employeeId: "e9", name: "Iris", estimates: iris } }) });
+    renderWithStore(<StartView />);
+    expect(await screen.findByText("across 15 pieces of Iris’ work")).toBeTruthy();
+    expect(screen.queryByText(/scored so far/)).toBeNull();
+  });
+
+  it("says the month's figure is the month's before anyone researches here", async () => {
+    const month = { pieces: 1, withinPercent: 0, under: 1, over: 0, largestMissPercent: 60, typicalGapPercent: null, typically: null, enoughToSay: false };
+    stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, available: 500, estimates: month, research: null }) });
+    renderWithStore(<StartView />);
+    expect(await screen.findByText("only 1 piece of this month’s work scored so far")).toBeTruthy();
+  });
+
   it("says nothing about room when there is enough", async () => {
     stubApi({ "GET /api/me": json(ME), "GET /api/credits": json({ ...CREDITS, available: 500, heldCredits: 0 }), "POST /api/ideas/estimate": json({ credits: 12, basis: "" }) });
     renderWithStore(<StartView />);

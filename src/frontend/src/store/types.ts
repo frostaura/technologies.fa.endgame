@@ -33,6 +33,20 @@ export interface Me {
   memberships: Membership[];
 }
 
+/** Where a passkey lives, from what its authenticator reported (`PasskeyService.KindOf`). */
+export type PasskeyKind = "synced" | "device" | "security-key" | "phone" | "unknown";
+
+/** One of your passkeys (`GET /api/me/passkeys`, console-desktop #27). `id` is the credential id, base64url. */
+export interface Passkey {
+  id: string;
+  /** The name you gave it; null until you give one. */
+  name: string | null;
+  kind: PasskeyKind;
+  createdAt: string;
+  /** When it last signed you in; null before its first sign-in. */
+  lastUsedAt: string | null;
+}
+
 export interface OrganisationRef {
   id: string;
   slug: string;
@@ -719,6 +733,11 @@ export interface Credits {
   availableShown?: number;
   /** True while the organisation has never been topped up: it has no credits until FrostAura adds them (D63). */
   neverToppedUp?: boolean;
+  /**
+   * Who researches ideas here and how their estimates have scored, every piece: the figures their own page shows (real #45).
+   * Null while nobody researches here; absent from an older control plane.
+   */
+  research?: { employeeId: string; name: string; estimates: Estimates | null } | null;
   /** Where "this month" starts (the calendar month, UTC): spent, the budgets, the repairs and the estimates are read from it. */
   monthFrom?: string | null;
   /** The days the pace averages over: `monthsLeftAtPace` is the balance ÷ the daily average over them. */

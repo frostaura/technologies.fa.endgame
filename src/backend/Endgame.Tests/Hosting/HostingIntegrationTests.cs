@@ -407,8 +407,16 @@ public sealed class HostingIntegrationTests(HostingEnvironment env, ITestOutputH
         Assert.Contains("/_endgame/assets/endgame-mark.svg", html, StringComparison.Ordinal);
         Assert.DoesNotContain("container", html, StringComparison.OrdinalIgnoreCase);
 
-        // After the back-off the next visitor wakes it again.
-        await Task.Delay(TimeSpan.FromSeconds(5));
+        // Dock said what it does about it: one automatic restart, after its pause (v17).
+        var told = env.ControlPlane.States.Skip(reported).First(s => s.AppId == env.LedgerApp && s.Report.Status == ControlPlaneAppState.Failed).Report.Restart;
+        Assert.NotNull(told);
+        Assert.True(told.Scheduled);
+        Assert.Equal(HostingEnvironment.AutoRestartDelaySeconds, told.InSeconds);
+
+        // Nobody visits: Dock starts it again by itself, and says so.
+        await HostingEnvironment.WaitAsync("the automatic restart", async () =>
+            (await env.DockAsync<AppStatus>(HttpMethod.Get, $"/internal/apps/{env.LedgerApp:D}")).State == AppRuntimeState.Running, TimeSpan.FromSeconds(30));
+        await HostingEnvironment.WaitAsync("the running report", () => Task.FromResult(env.ControlPlane.States.Skip(reported).Any(s => s.AppId == env.LedgerApp && s.Report.Status == AppRuntimeState.Running)), TimeSpan.FromSeconds(10));
         using var recovered = await client.GetAsync("/acme/apps/ledger/web/api/notes");
         Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);
     }

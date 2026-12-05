@@ -147,9 +147,12 @@ public sealed class HireService(
             throw EndgameProblem.NotFound("The run in this organisation");
         }
 
-        // Validated as the employee it would become, so a proposal can always be accepted as it stands.
+        // Validated as the employee it would become, so a proposal can always be accepted as it stands. A hire the platform
+        // raises never takes a name somebody in the organisation already goes by, or one an open proposal holds (v17: every
+        // project's engineer was Theo); a name a person chose is theirs.
         var job = input.JobDescription ?? new JobDescriptionInput(null, null, null, null, null);
-        var draft = employees.NewEmployee(scope, input.Name ?? "", input.Role ?? "", job, input.ReportsTo);
+        var name = byUser is null ? EmployeeNames.Distinct(input.Name ?? "", await TakenNamesAsync(scope.OrganisationId, cancellationToken)) : input.Name ?? "";
+        var draft = employees.NewEmployee(scope, name, input.Role ?? "", job, input.ReportsTo);
         await employees.RequireManagerAsync(scope.OrganisationId, draft.Id, input.ReportsTo, cancellationToken);
         // A hire with a budget of its own never costs more than it (a recurring role's cost so far can be higher).
         var expected = Capped(asked, draft.MonthlyCreditLimit);
@@ -207,6 +210,15 @@ public sealed class HireService(
         }
 
         return new HireRaised(await GetAsync(scope.OrganisationId, proposal.Id, cancellationToken), true);
+    }
+
+    /// <summary>Every name in use in the organisation: its people on the payroll (contractors at work too) and its open proposals.</summary>
+    private async Task<List<string>> TakenNamesAsync(Guid organisationId, CancellationToken cancellationToken)
+    {
+        session.UseOrganisation(organisationId);
+        var people = await db.Employees.AsNoTracking().Where(e => e.OrganisationId == organisationId && e.Status != EmployeeStatuses.Released).Select(e => e.Name).ToListAsync(cancellationToken);
+        var proposed = await db.HireProposals.AsNoTracking().Where(h => h.OrganisationId == organisationId && h.Status == HireStatuses.Proposed).Select(h => h.Name).ToListAsync(cancellationToken);
+        return [.. people, .. proposed];
     }
 
     public async Task<HireView> GetAsync(Guid organisationId, Guid hireId, CancellationToken cancellationToken) =>
@@ -422,11 +434,28 @@ public sealed class HireService(
             .Where(e => (e.DivisionId == null || e.DivisionId == scope.DivisionId) && (e.ProjectId == null || e.ProjectId == scope.ProjectId) && (e.AppId == null || e.AppId == scope.AppId))
             .OrderBy(e => e.CreatedAt).ThenBy(e => e.Id)
             .ToListAsync(cancellationToken);
-        return candidates
-            .Where(e => string.Equals(e.Role.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(e => e.AppId is not null ? 3 : e.ProjectId is not null ? 2 : e.DivisionId is not null ? 1 : 0)
-            .FirstOrDefault();
+        return Nearest(candidates, wanted);
     }
+
+    /// <summary>
+    /// Of the live employees of an organisation, the one with <paramref name="role"/> whose place reaches <paramref name="scope"/>
+    /// (at it or above it), the nearest first, then the longest serving: the rule <see cref="CoveringAsync"/> applies, for a read
+    /// that already holds the employees.
+    /// </summary>
+    public static EmployeeRecord? Covering(IEnumerable<EmployeeRecord> employees, ResolvedScope scope, string role)
+    {
+        ArgumentNullException.ThrowIfNull(employees);
+        ArgumentNullException.ThrowIfNull(scope);
+        return Nearest(employees
+            .Where(e => e.OrganisationId == scope.OrganisationId && e.Kind == EmployeeKinds.Employee && e.Status != EmployeeStatuses.Released)
+            .Where(e => (e.DivisionId == null || e.DivisionId == scope.DivisionId) && (e.ProjectId == null || e.ProjectId == scope.ProjectId) && (e.AppId == null || e.AppId == scope.AppId))
+            .OrderBy(e => e.CreatedAt).ThenBy(e => e.Id), role.Trim());
+    }
+
+    private static EmployeeRecord? Nearest(IEnumerable<EmployeeRecord> candidates, string wanted) => candidates
+        .Where(e => string.Equals(e.Role.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(e => e.AppId is not null ? 3 : e.ProjectId is not null ? 2 : e.DivisionId is not null ? 1 : 0)
+        .FirstOrDefault();
 
     /// <summary>A need someone already covers: nothing is proposed, and an open proposal for the same need is withdrawn.</summary>
     private async Task<HireRaised> CoveredAsync(ResolvedScope scope, EmployeeRecord covering, string? needKey, CancellationToken cancellationToken)

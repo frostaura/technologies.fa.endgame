@@ -4,6 +4,7 @@ import type {
   AppPaused,
   LedRun,
   NotBuilt,
+  Passkey,
   RoleRevoked,
   CascadeValue,
   ChangeEstimate,
@@ -95,6 +96,12 @@ export const meGuard: Guard<Me> = obj<Me>({
     [],
   ),
 });
+
+export const passkeysGuard: Guard<Passkey[]> = arr(
+  obj<Passkey>({ id: s, name: ns, kind: withDefault(oneOf(["synced", "device", "security-key", "phone", "unknown"] as const), "unknown"), createdAt: s, lastUsedAt: ns }),
+);
+
+export const passkeyGuard: Guard<Passkey> = obj<Passkey>({ id: s, name: ns, kind: withDefault(oneOf(["synced", "device", "security-key", "phone", "unknown"] as const), "unknown"), createdAt: s, lastUsedAt: ns });
 
 const spend = obj<{ monthCredits: number }>({ monthCredits: num });
 
@@ -226,6 +233,7 @@ export const creditsGuard: Guard<Credits> = obj<Credits>({
   available: withDefault(num, 0),
   availableShown: optional(num),
   neverToppedUp: withDefault(bool, false),
+  research: optional(nullable(obj<NonNullable<Credits["research"]>>({ employeeId: s, name: s, estimates: nullable(estimates) }))),
 });
 
 export const estimateGuard: Guard<IdeaEstimate> = obj<IdeaEstimate>({ credits: num, basis: s });

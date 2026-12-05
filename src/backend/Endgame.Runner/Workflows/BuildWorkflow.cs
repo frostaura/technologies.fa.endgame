@@ -486,6 +486,12 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
                 run.Options.PlanTaskType, ["read_file", "list_files", "search", "notes", "remember"], credits.GetValueOrDefault("lead", 100m),
                 "A new division was created for this work, and every division has someone answerable for it."), cancellationToken);
         }
+        else
+        {
+            // An existing division's lead: the new project's people report to them as the first project's do, so "Who works
+            // on what" nests every project's engineers the same way under their lead (real #9).
+            lead = await Workforce.DivisionLeadAsync(run, division, cancellationToken);
+        }
 
         // Names nobody in the organisation already has, so two projects never each have a Theo.
         var names = await Workforce.NamesForHiresAsync(run, "staff:names", 2, cancellationToken);

@@ -1,0 +1,65 @@
+{
+  "$schema": "../schema/step-script.schema.json",
+  "flow": "ID-12",
+  "persona": "owner",
+  "scenario": "account",
+  "start": "/account",
+  "steps": [
+    {
+      "step": 1,
+      "kind": "demo",
+      "highlight": {
+        "selector": "ul[aria-label=\"Your passkeys\"] > li:nth-child(2)",
+        "note": "The laptop's passkey has no name yet: it reads as where it lives."
+      }
+    },
+    {
+      "step": 2,
+      "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "selector": "ul[aria-label=\"Your passkeys\"] > li:nth-child(2) button[aria-expanded]"
+          }
+        },
+        {
+          "type": {
+            "into": {
+              "selector": "ul[aria-label=\"Your passkeys\"] input"
+            },
+            "text": "Work laptop"
+          }
+        }
+      ],
+      "highlight": {
+        "text": "Save the name",
+        "note": "Name it after the device or password manager that holds it."
+      }
+    },
+    {
+      "step": 3,
+      "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "text": "Save the name"
+          }
+        },
+        {
+          "wait": {
+            "text": "Work laptop"
+          }
+        },
+        {
+          "click": {
+            "selector": "ul[aria-label=\"Your passkeys\"] > li:nth-child(1) button[aria-expanded]:last-of-type"
+          }
+        }
+      ],
+      "highlight": {
+        "text": "Yes, remove it",
+        "note": "Removing one stops it signing you in at once."
+      }
+    }
+  ]
+}

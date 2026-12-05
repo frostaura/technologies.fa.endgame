@@ -9,6 +9,9 @@ public enum WakeStart
     NotPublished,
     NoCapacity,
     Unreachable,
+
+    /// <summary>Dock refused: the app crashed again after the hour's automatic restarts and stays down until someone starts it.</summary>
+    KeptDown,
 }
 
 /// <summary>Everything the wake and sleep logic needs from outside: Dock, and the app itself.</summary>

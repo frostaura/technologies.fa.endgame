@@ -4,14 +4,14 @@ Everything a person, an operator, an app's end user, an AI assistant or the host
 
 **Read from the code, not from the other docs.** On 2026-11-25 five readers each took one area and read the screens, the endpoints, the assistant tools, the edge, the app kit and the Makefile end to end. Where a flow could not be settled from code it says *not verified from code*. Nothing was run to produce it, so a flow's steps are what the code does, not a recording of a session.
 
-**334 flows** in five files:
+**336 flows** in five files:
 
 | File | Covers | Flows |
 | --- | --- | --- |
-| [Identity and access](01-identity-and-access.md) | Signing in, people and roles, AI-assistant keys and MCP, opening apps as a member or end user, the shell. | 49 |
+| [Identity and access](01-identity-and-access.md) | Signing in, people and roles, AI-assistant keys and MCP, opening apps as a member or end user, the shell. | 50 |
 | [The organisation, home and conversations](02-organisation-home-and-conversations.md) | The home screen, the tree of divisions, projects and apps, the two graph views, conversations, notifications, system status. | 82 |
 | [The factory](03-the-factory.md) | From an idea to a running app: ideas, research and the verdict, runs, plan, build, check, review, publish, autonomy and rule sets, changing an app. | 62 |
-| [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) | Hiring, employees and contractors, employee memory, credits, budgets and the overdraft, the operator's screens. | 46 |
+| [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) | Hiring, employees and contractors, employee memory, credits, budgets and the overdraft, the operator's screens. | 47 |
 | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) | The app page, asking about an app, versions and export, sharing, secrets, what a hosted app can use, sleep and wake, running the platform. | 95 |
 
 ## How to read a flow
@@ -131,13 +131,14 @@ What every person needs on day one: signing in, reading the home screen, startin
 | HOST-01 | A sleeping app wakes on a visit | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | HOST-06 | Reach an app at either of its two addresses | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 
-### Core — 147 flows, 137 with a screen
+### Core — 149 flows, 139 with a screen
 
 Running an organisation day to day: people, hiring, credits, the app page, secrets, notifications, autonomy.
 
 | Flow | What | Reached by | Area |
 | --- | --- | --- | --- |
 | ID-08 | Add another passkey to your own account | Screen | [Identity and access](01-identity-and-access.md) |
+| ID-12 | Rename or remove one of your passkeys | Screen | [Identity and access](01-identity-and-access.md) |
 | ID-10 | Read the operator access log | Screen | [Identity and access](01-identity-and-access.md) |
 | PPL-01 | See the people at a level, and what each role may do | Screen | [Identity and access](01-identity-and-access.md) |
 | PPL-02 | Switch the level being viewed | Screen | [Identity and access](01-identity-and-access.md) |
@@ -236,6 +237,7 @@ Running an organisation day to day: people, hiring, credits, the app page, secre
 | HIRE-06 | A hire made automatically in auto-mode | Automatic | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
 | HIRE-09 | Ask for a new hire of your own choosing | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
 | EMP-01 | Read an employee's record | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
+| EMP-12 | Share a project's employee with its whole division | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
 | EMP-03 | Change or remove an employee's monthly budget | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
 | EMP-04 | Pause and resume an employee | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
 | EMP-05 | Let an employee go | Screen | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) |
@@ -425,7 +427,7 @@ Flows that do not exist yet or are purely automatic.
 
 | Reached by | Flows |
 | --- | --- |
-| Screen | 259 |
+| Screen | 261 |
 | API or assistant only | 24 |
 | Command line | 30 |
 | Automatic | 19 |

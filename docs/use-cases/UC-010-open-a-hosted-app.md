@@ -52,7 +52,11 @@ saying why not.
 
 - **A1 — Crash.** Dock sees the app's process exit unasked and reports it to Edge and the control
   plane at once. Every waiting and later request gets "This app has stopped for a moment" (503)
-  until the back-off passes; then the next request wakes it again.
+  until the back-off passes. Dock starts it again by itself after 30 seconds, or the next request after
+  the back-off does, whichever is first — at most three times in any hour.
+- **A1a — Crash loop.** It crashes again after the hour's three restarts: Dock keeps it down and refuses
+  wakes, every request gets "This app has stopped" (503, no Retry-After), and the owner is told it keeps
+  crashing. A publish, a restore or "Rebuild and restart" starts it and clears the count.
 - **A2 — No room.** Dock refuses the wake because awake apps' measured memory would exceed the
   budget; the visitor gets "could not start just now".
 - **A3 — Slow start.** The app is not healthy within the wake timeout: "taking longer than usual".

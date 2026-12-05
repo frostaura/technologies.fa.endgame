@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Endgame.Domain.Runs;
+using Endgame.Domain.Workforce;
 using Endgame.Harness;
 using Endgame.Harness.Kernel;
 using Endgame.Harness.Model;
@@ -57,7 +58,7 @@ public sealed class SuggestWorkflow : IWorkflow
 
         var max = Math.Clamp(Json.Int(context, "maxSuggestions") ?? 5, 1, 5);
         var researcher = await Workforce.HireAsync(run, new Need(
-            "stage", $"stage:research:{scope}", scope, "Iris", "Market researcher",
+            "stage", $"stage:research:{scope}", scope, "Iris", StageRoles.Researcher,
             "Research product ideas before anything is built: who already does it, what gap is left, and whether people would pay. Argue the case against first.",
             run.Options.ResearchTaskType, ["notes", "remember"], run.Options.MonthlyCredits.GetValueOrDefault("researcher", 400m),
             "Ideas are being suggested from this part of the organisation, and that is research."), cancellationToken);

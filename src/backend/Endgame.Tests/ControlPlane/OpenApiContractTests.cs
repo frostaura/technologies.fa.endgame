@@ -48,6 +48,7 @@ public sealed class OpenApiContractTests(PostgresServer postgres)
         ("get", "/api/employees/{id}/memory/changes"), ("post", "/api/employees/{id}/reviews"),
         ("get", "/api/hires"), ("post", "/api/hires"), ("get", "/api/hires/{id}"), ("patch", "/api/hires/{id}"), ("post", "/api/hires/{id}/accept"), ("post", "/api/hires/{id}/decline"),
         ("get", "/api/ontology"),
+        ("get", "/api/me/passkeys"), ("patch", "/api/me/passkeys/{id}"), ("delete", "/api/me/passkeys/{id}"),
     ];
 
     [Fact]

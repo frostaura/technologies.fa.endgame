@@ -424,7 +424,22 @@ export function creditsView(world: World, scope: string): Credits {
     // `CreditText.SumShown`: the balance and the overdraft each as the console shows them, then summed (real-stack 8 #45).
     availableShown: roundShown(balance) + roundShown(limit),
     neverToppedUp: neverToppedUp(world, org),
+    research: researchRecord(world, scope),
   };
+}
+
+/**
+ * `ReadModels.ResearchRecordAsync`: the market researcher whose place reaches the scope (the nearest), with every estimate they
+ * were scored for — the figures their own page shows, so New idea counts the same pieces (real #45). Null while nobody researches.
+ */
+export function researchRecord(world: World, scope: string): Credits["research"] {
+  const reaching = world.employees
+    .filter((e) => e.kind === "employee" && e.status !== "released" && e.role === "Market researcher" && (scope === e.scope || scope.startsWith(`${e.scope}/`)))
+    .sort((a, b) => b.scope.split("/").length - a.scope.split("/").length);
+  const r = reaching[0];
+  if (!r) return null;
+  const estimates = world.trackRecords.find((t) => t.employeeId === r.id)?.estimates ?? null;
+  return { employeeId: r.id, name: r.name, estimates: estimates && estimates.pieces > 0 ? asScored(estimates) : null };
 }
 
 /**

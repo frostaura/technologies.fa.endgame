@@ -88,6 +88,28 @@ describe("an employee's whole job", () => {
     await waitFor(() => expect(api.calls.find((c) => c.path.endsWith("/reassign"))?.body).toEqual({ scope: "acme/labs", reportsTo: "e2" }));
   });
 
+  // v17: one engineer per project by default; the owner shares one by moving it up to the division.
+  it("shares a project's employee with its division by moving it up, keeping its manager", async () => {
+    const api = stub({
+      "GET /api/employees/e1": json(employeeDetailFixture({ scope: "acme/tools/bookings", reportsTo: { id: "e2", name: "Grace" } })),
+      "POST /api/employees/e1/reassign": json(employeeFixture({ scope: "acme/tools" })),
+    });
+    renderWithStore(<EmployeeView employeeId="e1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Share with Tools" }));
+    expect(await screen.findByText("Share Ada with Tools?")).toBeTruthy();
+    expect(screen.getByText(/moves up to Tools and works on every project in it/)).toBeTruthy();
+    const card = screen.getByRole("group", { name: "Share with Tools" });
+    fireEvent.click(within(card).getByRole("button", { name: "Share with Tools" }));
+    await waitFor(() => expect(api.calls.find((c) => c.path.endsWith("/reassign"))?.body).toEqual({ scope: "acme/tools", reportsTo: "e2" }));
+  });
+
+  it("offers sharing only to an employee of a project", async () => {
+    stub();
+    renderWithStore(<EmployeeView employeeId="e1" />);
+    await screen.findByRole("button", { name: "Reassign" });
+    expect(screen.queryByRole("button", { name: /^Share with/ })).toBeNull();
+  });
+
   it("rehires a released employee somewhere else", async () => {
     const api = stub({
       "GET /api/employees/e1": json(employeeDetailFixture({ status: "released", releasedAt: "2026-11-01T00:00:00Z" })),

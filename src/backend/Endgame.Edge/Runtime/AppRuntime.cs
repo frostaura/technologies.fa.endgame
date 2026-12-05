@@ -8,6 +8,9 @@ public enum WakeOutcome
 {
     Awake,
     Crashed,
+
+    /// <summary>Dock keeps it down: it crashed again after the hour's automatic restarts.</summary>
+    KeptDown,
     NoCapacity,
     NotPublished,
     TimedOut,
@@ -218,6 +221,8 @@ public sealed class AppRuntime(EdgeApp route, TimeProvider time)
                     return WakeOutcome.NoCapacity;
                 case WakeStart.Unreachable:
                     return WakeOutcome.Unreachable;
+                case WakeStart.KeptDown:
+                    return WakeOutcome.KeptDown;
             }
 
             var polls = 0;

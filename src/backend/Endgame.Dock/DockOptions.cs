@@ -7,6 +7,12 @@ public sealed class DockOptions
 {
     public const string Section = "Dock";
 
+    /// <summary>The pause before Dock starts a crashed app again by itself (v17).</summary>
+    public int AutoRestartDelaySeconds { get; set; } = 30;
+
+    /// <summary>The most automatic restarts of one app in any rolling hour; past that it stays down until someone starts it.</summary>
+    public int AutoRestartsPerHour { get; set; } = 3;
+
     /// <summary>Put before every resource name. Empty in production; <c>test-endgame-</c> in tests.</summary>
     public string ResourcePrefix { get; set; } = "";
 

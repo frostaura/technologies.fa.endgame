@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Endgame.Domain.Runs;
+using Endgame.Domain.Workforce;
 using Endgame.Harness;
 using Endgame.Harness.Events;
 using Endgame.Harness.Kernel;
@@ -50,7 +51,7 @@ public sealed class ResearchWorkflow : IWorkflow
 
         // The researcher: hired the first time research reaches this scope.
         var researcher = await Workforce.HireAsync(run, new Need(
-            "stage", $"stage:research:{run.Run.Scope}", run.Run.Scope, "Iris", "Market researcher",
+            "stage", $"stage:research:{run.Run.Scope}", run.Run.Scope, "Iris", StageRoles.Researcher,
             "Research product ideas before anything is built: who already does it, what gap is left, and whether people would pay. Argue the case against first.",
             run.Options.ResearchTaskType, ["notes", "remember"], run.Options.MonthlyCredits.GetValueOrDefault("researcher", 400m),
             "Research has reached this part of the organisation, and every idea is researched before anything is built."), cancellationToken);

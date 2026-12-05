@@ -1261,17 +1261,19 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Needs:** the app crashes
 - **Level:** Core
 - **Learn first:** HOST-01, VER-02
-- **What you learn:** a crash is caught, shown in plain words, started again by the next visit after a short pause, and reported to a person.
+- **What you learn:** a crash is caught, shown in plain words, started again by itself after a short pause — at most three times an hour — and reported to a person.
 - **You know it worked when:** visitors see the page below, and a notification titled "<App> stopped working" appears.
 - **Steps:**
-  1. Edge serves "This app has stopped for a moment" / "Something went wrong inside it, and its owner has been told. Please try again in a minute: the next visit starts it again." (Retry-After 15) and makes no wake for 15 seconds. Nothing restarts it without a visit; after the pause, the next visit starts its last version again.
-  2. Dock reports the app as failed. The notification reads "<App> stopped working" / "It crashed and visitors see an unavailable page. Its last good version can be restored from its history." (at most once a minute per app).
+  1. Edge serves "This app has stopped for a moment" / "Something went wrong inside it, and its owner has been told. It starts again by itself within a minute; please try again then." (Retry-After 15) and makes no wake for 15 seconds. Dock starts its last version again by itself after 30 seconds; a visit after Edge's pause may start it first. Either way it is one start, never two.
+  2. Dock reports the app as failed, and what it does about it. The notification reads "<App> stopped working" / "It crashed, and Endgame starts it again by itself in about 30 seconds (up to 3 times an hour; this is restart <n> of 3). Visitors see an unavailable page until then. If it keeps crashing, restore its last good version from its history." (at most once a minute per app). Once it runs again the notice says it recovered.
   3. The app page shows Health "Down" with "It stopped working and needs attention.".
   4. The owner may restore an earlier version (VER-02).
-- **Variations and refusals:** a crash during a wake fails every waiting visitor at once. A crash report that was lost is caught by asking Dock.
-- **Where:** `AppGate.cs`; `AppRuntime.MarkCrashed`; `InternalEndpoints.cs` `/apps/{id}/state`
+- **Variations and refusals:**
+  - It crashes again after the hour's three automatic restarts: it stays down. Edge serves "This app has stopped" / "It stopped working several times in the last hour, so it stays off until its owner starts it again. Its owner has been told." (no Retry-After), with "Is this your app? Start it again in Endgame" for a member; a visit does not wake it. The notification reads "<App> keeps crashing and stays down" / "It crashed again after Endgame had started it 3 times in the last hour, so Endgame has stopped starting it. It stays down, and visitors see an unavailable page, until you rebuild it or restore its last good version from its history." A publish, a restore (VER-02) or "Rebuild and restart" starts it and the count begins again.
+  - A crash during a wake fails every waiting visitor at once. A crash report that was lost is caught by asking Dock.
+- **Where:** `AppGate.cs`; `AppRuntime.MarkCrashed`; Dock's `CrashWatcher` and `AppService.RestartAfterCrashAsync`; `InternalEndpoints.cs` `/apps/{id}/state` (`CrashNotice`)
 - **Reachable from:** UI
-- **Covered by tests:** `AppRuntimeTests` (crash tests); `HostingIntegrationTests.A_crash_gets_the_unavailable_page_at_once_is_reported_and_recovers`; `EdgeRoutingTests.The_crash_page_says_what_is_true…`
+- **Covered by tests:** `AppRuntimeTests` (crash tests); `CrashRestartTests`; `HostingIntegrationTests.A_crash_gets_the_unavailable_page_at_once_is_reported_and_recovers`; `EdgeRoutingTests.The_crash_page_says_what_is_true…`
 
 ### HOST-06 Reach an app at either of its two addresses
 - **Who:** any visitor
