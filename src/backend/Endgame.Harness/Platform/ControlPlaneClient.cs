@@ -35,7 +35,8 @@ public sealed record NodeInfo(Guid Id, string Path, string Name, string Slug, bo
 public sealed record EmployeeInfo(Guid Id, string Kind, string Name, string Role, string Status, string? Standing, string Scope);
 
 /// <summary>A hire the Runner raised: accepted at once (auto-mode, within budget) with its employee, or waiting for the owner.</summary>
-public sealed record HireOutcome(Guid HireId, string Status, Guid? EmployeeId, bool Created, bool WithinBudget, decimal ExpectedMonthlyCredits);
+/// <param name="Name">The name the hire was given: the one asked for unless somebody in the organisation already goes by it.</param>
+public sealed record HireOutcome(Guid HireId, string Status, Guid? EmployeeId, bool Created, bool WithinBudget, decimal ExpectedMonthlyCredits, string? Name = null);
 
 /// <summary>One entry of an employee's curated memory.</summary>
 public sealed record MemoryEntry(Guid Id, string Title, string Body, string Kind, string Scope);
@@ -241,7 +242,7 @@ public sealed class ControlPlaneClient(HttpClient http)
         var raised = await ReadAsync<JsonObject>(response, cancellationToken);
         var hire = raised["hire"] as JsonObject ?? [];
         return new HireOutcome(Guid.Parse(Json.Str(hire, "id")!), Json.Str(hire, "status") ?? "proposed", Guid.TryParse(Json.Str(hire, "employeeId"), out var e) ? e : null,
-            Json.Bool(raised, "created") == true, Json.Bool(hire, "withinBudget") == true, Json.Dec(hire, "expectedMonthlyCredits") ?? monthlyCredits);
+            Json.Bool(raised, "created") == true, Json.Bool(hire, "withinBudget") == true, Json.Dec(hire, "expectedMonthlyCredits") ?? monthlyCredits, Json.Str(hire, "name"));
     }
 
     /// <summary>What an employee remembers that bears on a scope (at it, above it or beneath it); all of it when <paramref name="scope"/> is null.</summary>

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Endgame.Domain.Workforce;
 using Endgame.Harness.Events;
 using Endgame.Harness.Kernel;
 using Endgame.Harness.Model;
@@ -41,34 +42,14 @@ public static class Workforce
 
     public static readonly IReadOnlyList<string> ReaderTools = ["read_file", "list_files", "search", "git_diff", "run", "notes", "remember"];
 
-    /// <summary>The names the factory gives the people it hires, in the order it gives them.</summary>
-    public static readonly IReadOnlyList<string> NamePool =
-        ["Theo", "Nadia", "Ines", "Marek", "Priya", "Jonas", "Amara", "Felix", "Leni", "Rafael", "Saoirse", "Tariq", "Elin", "Bruno", "Yara", "Kofi", "Maren", "Dario", "Hana", "Lucas", "Zofia", "Emeka", "Ilse", "Otto"];
+    /// <summary>The names the factory gives the people it hires, in the order it gives them (<see cref="EmployeeNames.Pool"/>).</summary>
+    public static IReadOnlyList<string> NamePool => EmployeeNames.Pool;
 
     /// <summary>
-    /// <paramref name="count"/> names nobody in the organisation already goes by (<paramref name="taken"/>, compared without
-    /// case), the first free ones of <see cref="NamePool"/> in order — so every project does not get its own Theo and Nadia.
-    /// Deterministic: the same organisation gives the same names. Past the pool, a pool name with a number ("Theo 2").
+    /// <paramref name="count"/> names nobody in the organisation already goes by (<see cref="EmployeeNames.Fresh"/>), so every project
+    /// does not get its own Theo and Nadia. The control plane holds the same rule for every hire it is asked to raise.
     /// </summary>
-    public static IReadOnlyList<string> FreshNames(IEnumerable<string> taken, int count)
-    {
-        ArgumentNullException.ThrowIfNull(taken);
-        var used = new HashSet<string>(taken.Select(t => t.Trim()), StringComparer.OrdinalIgnoreCase);
-        var names = new List<string>(count);
-        for (var round = 1; names.Count < count; round++)
-        {
-            foreach (var name in NamePool)
-            {
-                var candidate = round == 1 ? name : string.Create(CultureInfo.InvariantCulture, $"{name} {round}");
-                if (names.Count < count && used.Add(candidate))
-                {
-                    names.Add(candidate);
-                }
-            }
-        }
-
-        return names;
-    }
+    public static IReadOnlyList<string> FreshNames(IEnumerable<string> taken, int count) => EmployeeNames.Fresh(taken, count);
 
     /// <summary>
     /// Names for the people a run hires, chosen once and journaled under <paramref name="step"/> (so a resumed run asks for
@@ -148,9 +129,11 @@ public static class Workforce
             if (hire.Created)
             {
                 var credits = need.MonthlyCredits.ToString("0.##", CultureInfo.InvariantCulture);
+                // The name the control plane gave: another person in the organisation may already go by the one asked for.
+                var named = hire.Name is { Length: > 0 } given ? given : need.Name;
                 await (hire.EmployeeId is not null
-                    ? SayAsync(run, "runner", $"Hired {need.Name}", $"{need.Name} joins as {RoleWithArticle(need.Role)}, at up to {credits} credits a month: {need.Reason}", cancellationToken)
-                    : SayAsync(run, "runner", $"{need.Name} is proposed", $"Endgame proposes hiring {need.Name} as {RoleWithArticle(need.Role)}, at up to {credits} credits a month. It waits for you; the work goes ahead meanwhile.", cancellationToken));
+                    ? SayAsync(run, "runner", $"Hired {named}", $"{named} joins as {RoleWithArticle(need.Role)}, at up to {credits} credits a month: {need.Reason}", cancellationToken)
+                    : SayAsync(run, "runner", $"{named} is proposed", $"Endgame proposes hiring {named} as {RoleWithArticle(need.Role)}, at up to {credits} credits a month. It waits for you; the work goes ahead meanwhile.", cancellationToken));
             }
 
             recorded = await run.Journal.RecordAsync(step, new JsonObject
@@ -159,7 +142,7 @@ public static class Workforce
                 ["status"] = hire.Status,
                 ["employeeId"] = hire.EmployeeId?.ToString(),
                 ["role"] = need.Role,
-                ["name"] = need.Name,
+                ["name"] = hire.Name is { Length: > 0 } kept ? kept : need.Name,
             }, cancellationToken);
         }
 
