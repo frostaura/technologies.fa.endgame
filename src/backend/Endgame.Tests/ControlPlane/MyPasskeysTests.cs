@@ -87,6 +87,37 @@ public sealed class MyPasskeysTests(PostgresServer postgres) : IAsyncLifetime
         await ControlPlaneApp.Expect(await client.PatchAsJsonAsync("/api/me/passkeys/not*base64", new { name = "x" }), HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task A_real_passkey_of_a_second_person_is_not_found_by_the_first()
+    {
+        using var mine = new SoftwareAuthenticator();
+        using var theirs = new SoftwareAuthenticator();
+        using var theirSpare = new SoftwareAuthenticator();
+        var me = app.Client();
+        var them = app.Client();
+        await RegisterAsync(me, mine, new { email = "dean@frostaura.net", displayName = "Dean" });
+        // Endgame is invite-only after its first person: the second registers with an invitation.
+        await ControlPlaneApp.Created(me.PostAsJsonAsync("/api/organisations", new { name = "FrostAura", slug = "frostaura" }));
+        await me.DivisionAsync("frostaura", "labs");
+        var invitation = await ControlPlaneApp.Ok(me.PostAsJsonAsync("/api/members", new { scope = "frostaura/labs", email = "iris@example.com", displayName = "Iris", role = "builder" }));
+        // Two of theirs, so a removal that reached across people would succeed rather than stop at "the last one".
+        await RegisterAsync(them, theirs, new { email = "iris@example.com", invitationCode = invitation["invitationCode"]!.GetValue<string>() });
+        await RegisterAsync(them, theirSpare, new { });
+
+        // Never listed to me, never read by its id, renamed or removed by me: to me it does not exist.
+        Assert.DoesNotContain(await ListAsync(me), p => p!["id"]!.GetValue<string>() == theirs.CredentialId);
+        var read = await me.GetAsync($"/api/me/passkeys/{theirs.CredentialId}");
+        Assert.Contains(read.StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
+        await ControlPlaneApp.Expect(await me.PatchAsJsonAsync($"/api/me/passkeys/{theirs.CredentialId}", new { name = "Mine now" }), HttpStatusCode.NotFound);
+        await ControlPlaneApp.Expect(await me.DeleteAsync($"/api/me/passkeys/{theirs.CredentialId}"), HttpStatusCode.NotFound);
+
+        // Theirs are untouched: both still there, the name never set.
+        var listed = await ListAsync(them);
+        Assert.Equal(2, listed.Count);
+        Assert.Null(listed.Single(p => p!["id"]!.GetValue<string>() == theirs.CredentialId)!["name"]);
+        Assert.Equal(mine.CredentialId, Assert.Single(await ListAsync(me))!["id"]!.GetValue<string>());
+    }
+
     [Theory]
     [InlineData(new[] { "internal" }, true, false, "synced")]
     [InlineData(new[] { "internal", "hybrid" }, false, false, "device")]
