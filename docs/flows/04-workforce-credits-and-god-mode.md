@@ -80,7 +80,7 @@ Shared vocabulary used below:
   3. Optionally type into "A note for the record (optional)".
   4. Press "Yes, hire". The page shows the decision at once (optimistic), then reloads.
   5. The decision panel reads "<Name> was hired by <your name> on <date>.", then the note in quotes, then the link "See <Name>’s record".
-  6. The employee now exists at that level with status "Available", and appears on the org chart and in "Decided" on `/hires`.
+  6. The employee now exists at that level with status "Nothing to do", and appears on the org chart and in "Decided" on `/hires`.
 - **You know it worked when:** the badge reads "Hired" and the "See <Name>’s record" link is shown.
 - **Variations and refusals:**
   - "Not now" closes the form.
@@ -224,7 +224,7 @@ Shared vocabulary used below:
 - **Starts at:** `/employees/<id>`. Reached from the org chart node (button "<Name>’s record and memory"), the ontology graph, "See <Name>’s record", an idle card "Nothing to do", or a notification.
 - **Needs:** Viewer on the employee's level.
 - **Steps:**
-  1. The header shows the avatar (with a halo while working), the name and a status badge ("Available" / "Working" / "Paused" / "Let go"). An Admin sees the actions as one group at the header's right: "Edit the job", "Reassign", "Change budget", "Pause" (or "Resume") and "Let go"; on a phone "Edit the job" stands beside "More", which opens the rest as a menu over the page (Escape or a press outside closes it). A chosen action opens its panel under the header.
+  1. The header shows the avatar (with a halo while working), the name and a status badge ("Nothing to do" / "Working" / "Paused" / "Let go"). An Admin sees the actions as one group at the header's right: "Edit the job", "Reassign", "Change budget", "Pause" (or "Resume") and "Let go"; on a phone "Edit the job" stands beside "More", which opens the rest as a menu over the page (Escape or a press outside closes it). A chosen action opens its panel under the header.
   2. If idle too long, the header adds "Nothing to do for <n> days".
   3. The line under the name reads "<Role> · Employee · Hired <time ago>" and " · Reports to <name>". Under it, "Works at <place>" (a link to that place) — so two employees with the same name and role are told apart by where they work, not by the colour of their avatar — and, with a current run, the link "Working now: <title>" — or, with none, "Its last piece of work", which opens the run it last worked on.
   4. The track record shows four tiles:
@@ -317,8 +317,8 @@ Shared vocabulary used below:
   1. Press "Pause". The badge becomes "Paused" at once.
   2. Every run under way that is theirs, or in which they hold a task, pauses: the Runner learns it at its next lease renewal and stops at the next step boundary. Its log says "Waiting for {Name}, who is paused. This work carries on when they are resumed."
   3. While they are paused, the factory's new work for them waits the same way (it is created paused, and a task they would claim pauses its run instead), and the Runner is never handed it.
-  4. Press "Resume". The status returns to "Available", or to "Working" if it still has a current run, and every run that waited for them goes back to the queue.
-- **You know it worked when:** the badge reads "Paused" and their work reads paused; or "Available"/"Working" after resuming and the work carries on.
+  4. Press "Resume". The status returns to "Nothing to do", or to "Working" if it still has a current run, and every run that waited for them goes back to the queue.
+- **You know it worked when:** the badge reads "Paused" and their work reads paused; or "Nothing to do"/"Working" after resuming and the work carries on.
 - **Variations and refusals:**
   - "Could not pause: …" or "Could not resume: …" rolls the badge back.
   - A person starting work for them directly — talking to them (EMP-08), a memory review (MEM-05) — is refused with 409 "{Name} is paused, so they are given no new work. Resume them first."
@@ -410,8 +410,8 @@ Shared vocabulary used below:
 - **Steps:**
   1. On the record, in the header where the actions were, "Where <Name> works again" starts at where it was ("(where it was)"); choose another place if you like.
   2. Press "Rehire <Name>" ("Its memory comes back with it, so it does not start cold.").
-  3. The badge becomes "Available" and the archived memory is restored and editable again. Its old manager is kept if that manager is still on the payroll.
-- **You know it worked when:** the badge reads "Available" and "Works at" shows the place chosen.
+  3. The badge becomes "Nothing to do" and the archived memory is restored and editable again. Its old manager is kept if that manager is still on the payroll.
+- **You know it worked when:** the badge reads "Nothing to do" and "Works at" shows the place chosen.
 - **Variations and refusals:** "Could not rehire: …". Not released: 409. "No one has been let go here." · "The people let go could not be loaded".
 - **Where:** `EmployeeView.tsx`, `HiresView.tsx` (LetGo). `GET /api/employees?scope=&includeReleased=true`, `POST /api/employees/{id}/rehire { scope? }`.
 - **Reachable from:** UI. **No MCP tool.**
