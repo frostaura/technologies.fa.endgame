@@ -367,7 +367,15 @@ public sealed record CreditsView(
     DateTimeOffset? MonthFrom = null,
     int PaceDays = Endgame.Domain.Credits.CreditWindows.PaceDays,
     decimal? DailyAtPace = null,
-    decimal? AvailableShown = null);
+    decimal? AvailableShown = null,
+    ResearchRecordView? Research = null);
+
+/// <summary>
+/// Who researches ideas at the scope — the market researcher whose place reaches it — and how their estimates have scored, every
+/// piece they were ever scored for: the figures their own page shows (real #45: New idea read "1 piece scored" from the credits
+/// page's calendar month while the researcher's page counted 15). Null while nobody researches there.
+/// </summary>
+public sealed record ResearchRecordView(Guid EmployeeId, string Name, EstimatesView? Estimates);
 
 /// <param name="By">Who said it, by name: the person who sent it, or the employee who answered; null for Endgame's own assistant.</param>
 /// <param name="Code">A machine-readable reason on Endgame's own notices, such as <c>budget_exhausted</c>.</param>

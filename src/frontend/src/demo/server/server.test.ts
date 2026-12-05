@@ -74,6 +74,16 @@ describe("the control plane's rules", () => {
     expect((await call(w, "DELETE", "me/passkeys/nope")).status).toBe(404);
   });
 
+  // Real #45: New idea counts the researcher's own scored pieces, as their page does.
+  it("carries the researcher's own estimate record with the credits", async () => {
+    const w = as("owner");
+    const c = (await call(w, "GET", `credits?scope=${ORG}`)).body as { research: { name: string; employeeId: string; estimates: { pieces: number } | null } | null };
+    expect(c.research?.name).toBe("Wren");
+    const detail = (await call(w, "GET", `employees/${c.research?.employeeId}`)).body as { trackRecord: { estimates: { pieces: number } | null } };
+    expect(c.research?.estimates?.pieces).toBe(detail.trackRecord.estimates?.pieces);
+    expect(c.research?.estimates?.pieces).toBe(11);
+  });
+
   it("answers a signed-out caller with 401", async () => {
     const r = await call(as("signed-out"), "GET", "me");
     expect(r.status).toBe(401);

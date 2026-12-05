@@ -231,6 +231,7 @@ export const creditsGuard: Guard<Credits> = obj<Credits>({
   available: withDefault(num, 0),
   availableShown: optional(num),
   neverToppedUp: withDefault(bool, false),
+  research: optional(nullable(obj<NonNullable<Credits["research"]>>({ employeeId: s, name: s, estimates: nullable(estimates) }))),
 });
 
 export const estimateGuard: Guard<IdeaEstimate> = obj<IdeaEstimate>({ credits: num, basis: s });

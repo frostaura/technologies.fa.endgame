@@ -11,7 +11,7 @@ import { ACTION_LINK, LINK } from "@/components/ui/layout";
 import { PageHeader, SideCard, Welcome } from "@/components/ui/page";
 import { NO_VALUE, Stat, StatRow } from "@/components/ui/stat";
 import { enoughToSay, estimateFigure } from "@/lib/estimates";
-import { formatCredits, formatNumber, isValidSlug, plural, slugify } from "@/lib/format";
+import { formatCredits, formatNumber, isValidSlug, plural, possessive, slugify } from "@/lib/format";
 import { RISE, stagger } from "@/lib/motion";
 import { describeError, viewOf } from "@/lib/queryState";
 import { ROLE_NAME, effectiveRole, roleRank } from "@/lib/roles";
@@ -455,6 +455,8 @@ function Costs({ scope, estimate }: { scope: string; estimate: number | null }) 
   // The room counts the overdraft the organisation may still use, so it can be more than the balance the header shows: it says
   // so, rather than reading as a second balance (real-stack 26).
   const overdraft = Number.isFinite(room) && room > Math.max(0, c.balance - (c.heldCredits ?? 0)) + 0.5;
+  const record = c.research ? c.research.estimates : c.estimates;
+  const whose = c.research ? `${possessive(c.research.name)} ` : "this month’s ";
   return (
     // Two across and the third under both, in the side card's own width: three across there cut every caption (desktop 21).
     <StatRow cols={2} className="grid-cols-2">
@@ -470,14 +472,16 @@ function Costs({ scope, estimate }: { scope: string; estimate: number | null }) 
         value={c.neverToppedUp ? "0" : Number.isFinite(room) ? formatNumber(shownRoom(c, room)) : NO_VALUE}
         caption={c.neverToppedUp ? "none added yet" : overdraft ? "overdraft included" : "credits left here"}
       />
-      {c.estimates && c.estimates.pieces > 0 && (
+      {/* The researcher's own record, every piece — what their page shows (real #45: this read "Only 1 piece" from the
+          credits page's month while Iris's page counted 15). Before anyone researches here, the month's figure, said as such. */}
+      {record && record.pieces > 0 && (
         <Stat
           plain
           className="col-span-2"
           label="Estimates here"
-          value={estimateFigure(c.estimates)}
-          tone={enoughToSay(c.estimates) ? undefined : "muted"}
-          caption={enoughToSay(c.estimates) ? `across ${plural(c.estimates.pieces, "piece")} of work` : `only ${plural(c.estimates.pieces, "piece")} of work scored so far`}
+          value={estimateFigure(record)}
+          tone={enoughToSay(record) ? undefined : "muted"}
+          caption={enoughToSay(record) ? `across ${plural(record.pieces, "piece")} of ${whose}work` : `only ${plural(record.pieces, "piece")} of ${whose}work scored so far`}
         />
       )}
     </StatRow>

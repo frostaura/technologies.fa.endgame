@@ -15,6 +15,13 @@ public static class EmployeeKinds
     public static readonly IReadOnlyList<string> All = [Employee, Contractor];
 }
 
+/// <summary>The roles the factory hires for its stages, by the names it gives them.</summary>
+public static class StageRoles
+{
+    /// <summary>Who researches ideas, and whose estimates the research estimate on New idea is scored by.</summary>
+    public const string Researcher = "Market researcher";
+}
+
 /// <summary>Standing hires: exist in every organisation from its creation and are never released.</summary>
 public static class StandingRoles
 {

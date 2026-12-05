@@ -7,6 +7,7 @@ using Endgame.Domain.Cascade;
 using Endgame.Domain.Credits;
 using Endgame.Domain.Runs;
 using Endgame.Domain.Tree;
+using Endgame.Domain.Workforce;
 using Endgame.Infrastructure.Cascade;
 using Endgame.Infrastructure.Credits;
 using Endgame.Infrastructure.Persistence;
@@ -796,7 +797,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         return new CreditsView(scope.Path.ToString(), position.Balance, new MonthView(spent, ai, spent - ai), pace.MonthsLeft, budgets, estimates,
             new NotChargedView(notCharged, repairs), new OverdraftView(frostaura, own < 0 ? null : own, limits), topUps,
             position.HeldOrganisation, position.Balance + position.OverdraftLimit, topUps.Count == 0,
-            month, pace.Days, pace.DailyCredits, CreditText.SumShown(position.Balance, position.OverdraftLimit));
+            month, pace.Days, pace.DailyCredits, CreditText.SumShown(position.Balance, position.OverdraftLimit), await ResearchRecordAsync(scope, cancellationToken));
     }
 
     /// <summary>The narrower overdraft limits (division, project, app) on the scope's chain above it and beneath it, in tree order.</summary>
@@ -969,6 +970,27 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             gap is { } typical ? decimal.Round(typical * 100m, 1) : null,
             gap switch { null => null, var g when Math.Abs(g.Value) <= EstimateTolerance => "within", < 0 => "under", _ => "over" },
             enough);
+    }
+
+    /// <summary>
+    /// The researcher whose place reaches <paramref name="scope"/>, and their estimates across every piece they were scored for — the
+    /// same read their own track record makes (<c>EmployeeService</c>: the organisation, that employee, no window), so New idea
+    /// and the researcher's page always count the same pieces (real #45).
+    /// </summary>
+    public async Task<ResearchRecordView?> ResearchRecordAsync(ResolvedScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        session.UseOrganisation(scope.OrganisationId);
+        var researchers = await db.Employees.AsNoTracking()
+            .Where(e => e.OrganisationId == scope.OrganisationId && e.Kind == EmployeeKinds.Employee && e.Status != EmployeeStatuses.Released && e.Role == StageRoles.Researcher)
+            .ToListAsync(cancellationToken);
+        if (Work.HireService.Covering(researchers, scope, StageRoles.Researcher) is not { } researcher)
+        {
+            return null;
+        }
+
+        var organisation = await scopes.ForRowAsync(scope.OrganisationId, null, null, null, cancellationToken);
+        return new ResearchRecordView(researcher.Id, researcher.Name, await EstimatesAsync(organisation, cancellationToken, researcher.Id));
     }
 
     /// <summary>The median of (actual − estimate) / estimate over the pieces that had an estimate above zero: the typical gap, with its direction.</summary>

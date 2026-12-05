@@ -434,11 +434,28 @@ public sealed class HireService(
             .Where(e => (e.DivisionId == null || e.DivisionId == scope.DivisionId) && (e.ProjectId == null || e.ProjectId == scope.ProjectId) && (e.AppId == null || e.AppId == scope.AppId))
             .OrderBy(e => e.CreatedAt).ThenBy(e => e.Id)
             .ToListAsync(cancellationToken);
-        return candidates
-            .Where(e => string.Equals(e.Role.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(e => e.AppId is not null ? 3 : e.ProjectId is not null ? 2 : e.DivisionId is not null ? 1 : 0)
-            .FirstOrDefault();
+        return Nearest(candidates, wanted);
     }
+
+    /// <summary>
+    /// Of the live employees of an organisation, the one with <paramref name="role"/> whose place reaches <paramref name="scope"/>
+    /// (at it or above it), the nearest first, then the longest serving: the rule <see cref="CoveringAsync"/> applies, for a read
+    /// that already holds the employees.
+    /// </summary>
+    public static EmployeeRecord? Covering(IEnumerable<EmployeeRecord> employees, ResolvedScope scope, string role)
+    {
+        ArgumentNullException.ThrowIfNull(employees);
+        ArgumentNullException.ThrowIfNull(scope);
+        return Nearest(employees
+            .Where(e => e.OrganisationId == scope.OrganisationId && e.Kind == EmployeeKinds.Employee && e.Status != EmployeeStatuses.Released)
+            .Where(e => (e.DivisionId == null || e.DivisionId == scope.DivisionId) && (e.ProjectId == null || e.ProjectId == scope.ProjectId) && (e.AppId == null || e.AppId == scope.AppId))
+            .OrderBy(e => e.CreatedAt).ThenBy(e => e.Id), role.Trim());
+    }
+
+    private static EmployeeRecord? Nearest(IEnumerable<EmployeeRecord> candidates, string wanted) => candidates
+        .Where(e => string.Equals(e.Role.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(e => e.AppId is not null ? 3 : e.ProjectId is not null ? 2 : e.DivisionId is not null ? 1 : 0)
+        .FirstOrDefault();
 
     /// <summary>A need someone already covers: nothing is proposed, and an open proposal for the same need is withdrawn.</summary>
     private async Task<HireRaised> CoveredAsync(ResolvedScope scope, EmployeeRecord covering, string? needKey, CancellationToken cancellationToken)

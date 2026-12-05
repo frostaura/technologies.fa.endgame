@@ -717,6 +717,11 @@ export interface Credits {
   availableShown?: number;
   /** True while the organisation has never been topped up: it has no credits until FrostAura adds them (D63). */
   neverToppedUp?: boolean;
+  /**
+   * Who researches ideas here and how their estimates have scored, every piece: the figures their own page shows (real #45).
+   * Null while nobody researches here; absent from an older control plane.
+   */
+  research?: { employeeId: string; name: string; estimates: Estimates | null } | null;
   /** Where "this month" starts (the calendar month, UTC): spent, the budgets, the repairs and the estimates are read from it. */
   monthFrom?: string | null;
   /** The days the pace averages over: `monthsLeftAtPace` is the balance ÷ the daily average over them. */
