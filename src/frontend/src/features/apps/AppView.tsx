@@ -35,8 +35,10 @@ import { AskPanel, Dashboard } from "./AskPanel";
 import { useCardNote } from "@/components/cardNote";
 import { CardNotesProvider } from "@/components/CardNotes";
 import { ChangeRequest } from "./ChangeRequest";
+import { UpdateAvailable } from "./UpdateAvailable";
 import { History } from "./History";
 import { Fold } from "@/components/Fold";
+import type { Viewport } from "@/lib/useViewport";
 import { TalkLauncher } from "../shell/talk";
 import { usePageConversation } from "../conversation/pageConversation";
 
@@ -114,7 +116,7 @@ function RunningAndWho({ app, orgName }: { app: AppDetail; orgName: string }) {
   return (
     <>
       {/* A phone folds both to one named row under the page's own sections. */}
-      <Fold title="Running and who can open it" summary={`${capitalise(app.settings.access)} · ${app.settings.running === "always-on" ? "always on" : "sleeps when idle"}`}>
+      <Fold on={FOLDS} title="Running and who can open it" summary={`${capitalise(app.settings.access)} · ${app.settings.running === "always-on" ? "always on" : "sleeps when idle"}`}>
         <ErrorBoundary name="The app's settings">
           <Settings app={app} orgName={orgName} canRun={builder} canChooseWho={admin} />
         </ErrorBoundary>
@@ -122,6 +124,12 @@ function RunningAndWho({ app, orgName }: { app: AppDetail; orgName: string }) {
     </>
   );
 }
+
+/**
+ * The layouts that fold the page's sections to named rows: a phone, and a tablet, where the page is one column — open, it was
+ * one 5,870 px column at 768 (small #41). Every fold says a line about itself, so the rows are one height (small #14).
+ */
+const FOLDS: Viewport[] = ["phone", "tablet"];
 
 /** One card of the page: the house card, which a phone's fold flattens into itself (never a card in a card). */
 const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card";
@@ -160,7 +168,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
   const technical = useAppSelector((s) => s.ui.mode) === "technical";
   const t = app.telemetry;
   const dashboard = (
-    <Fold title="Dashboard" summary="The questions kept on it">
+    <Fold on={FOLDS} title="Dashboard" summary="The questions kept on it">
       <ErrorBoundary name="The dashboard">
         <Dashboard appId={app.id} canChange={builder} />
       </ErrorBoundary>
@@ -187,7 +195,8 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           <AppAddress addresses={app.addresses} />
           {/* Why its visitors cannot use it, under the title where it is read with the name, never a right-aligned paragraph
               under the button (desktop 20). */}
-          <OpenNote app={app} />
+          {/* A paused or stopped app says so in its panel and its Health tile: the sentence would be the third time (small #15). */}
+          {!held && !stopped && <OpenNote app={app} />}
         </header>
         <OpenTheApp app={app} />
       </div>
@@ -219,6 +228,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           {longHealth(app, technical) ? `${longHealth(app, technical)} ` : ""}Rebuilding builds its newest version again and starts it. Nothing in its history changes.
         </Alert>
       )}
+      <UpdateAvailable app={app} canRebuild={builder} className="max-sm:-order-3" />
       {!stopped && rebuilt && (
         <p role="status" className="rounded-xs bg-success-tint px-4 py-3 text-success-text max-sm:-order-3">
           {rebuilt}
@@ -286,7 +296,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
             <>
               {builder && (
                 <div className="order-1 min-w-0">
-                  <Fold title={`Change ${app.name}`} summary="Say what to change; it is built in a preview first">
+                  <Fold on={FOLDS} title={`Change ${app.name}`} summary="Say what to change; it is built in a preview first">
                     <ErrorBoundary name="Changing this app">
                       <ChangeRequest appId={app.id} appName={app.name} />
                     </ErrorBoundary>
@@ -297,14 +307,14 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
                 <RunningAndWho app={app} orgName={orgName} />
               </div>
               <div className="order-4 min-w-0">
-                <Fold title="History" summary="Every version, and bringing one back">
+                <Fold on={FOLDS} title="History" summary="Every version, and bringing one back">
                   <ErrorBoundary name="The history">
                     <History app={app} canRestore={builder} />
                   </ErrorBoundary>
                 </Fold>
               </div>
               <div className="order-6 min-w-0">
-                <Fold title="Secrets">
+                <Fold on={FOLDS} title="Secrets" summary="The names it can read, never their values">
                   <ErrorBoundary name="The secrets">
                     <AppSecrets scope={app.scope} canSee={admin} />
                   </ErrorBoundary>
@@ -315,7 +325,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           right={
             <>
               <div className="order-2 min-w-0">
-                <Fold title="Ask about this app" summary="A question about its data, answered with a chart">
+                <Fold on={FOLDS} title="Ask about this app" summary="A question about its data, answered with a chart">
                   <ErrorBoundary name="Asking about this app">
                     <AskPanel appId={app.id} canAsk={builder} />
                   </ErrorBoundary>
@@ -323,13 +333,13 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
               </div>
               {app.settings.access === "shared" && (
                 <div className="order-5 min-w-0">
-                  <Fold title="Sharing" summary={plural(app.sharedWith, "person", "people")}>
+                  <Fold on={FOLDS} title="Sharing" summary={plural(app.sharedWith, "person", "people")}>
                     <ErrorBoundary name="Sharing">{admin ? <Sharing app={app} /> : <SharingForOthers app={app} />}</ErrorBoundary>
                   </Fold>
                 </div>
               )}
               <div className="order-7 min-w-0">
-                <Fold title="What it may spend">
+                <Fold on={FOLDS} title="What it may spend" summary="Its monthly cap and its AI allowance">
                   <ErrorBoundary name="What it may spend">
                     <div className={CARD}>
                       <AppSpending app={app} isAdmin={admin} nameOf={nameOf} />
@@ -338,7 +348,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
                 </Fold>
               </div>
               <div className="order-8 min-w-0">
-                <Fold title="What it uses">
+                <Fold on={FOLDS} title="What it uses" summary="Shared services, people and assistants">
                   <ErrorBoundary name="What it uses">
                     <div className={CARD}>
                       <WhatItUses app={app} canSeeSecrets={admin} />
@@ -347,7 +357,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
                 </Fold>
               </div>
               <div className="order-9 min-w-0">
-                <Fold title="The app itself" summary="Its name, archiving it, downloading everything">
+                <Fold on={FOLDS} title="The app itself" summary="Its name, archiving it, downloading everything">
                   {/* One card: renaming, archiving and deleting it, then taking all of it away — under a rule. */}
                   <div className={cn(CARD, "gap-4 divide-y [&>*+*]:pt-4")}>
                     <ErrorBoundary name="The app itself">
@@ -361,7 +371,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
               </div>
               {technical && (
                 <div className="order-10 min-w-0">
-                  <Fold title="Technical details">
+                  <Fold on={FOLDS} title="Technical details" summary="Its ids, version and addresses">
                     <div className={CARD}>
                       <TechnicalDetails app={app} />
                     </div>

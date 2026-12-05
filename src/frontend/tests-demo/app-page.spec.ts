@@ -400,3 +400,16 @@ test("an app being built shows its build's progress and Watch the work, as home 
   if (!box || !line) throw new Error("the note is not drawn");
   expect(line.width / box.width, "the note's words are squeezed").toBeGreaterThan(0.6);
 });
+
+test("an app built on an older shared service is rebuilt only when its owner asks", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  expect(await open(page, "app-update-available")).toEqual([]);
+  const card = page.getByTestId("update-available");
+  await expect(card).toContainText("Sign-in has a new version");
+  await expect(card).toContainText("It is never rebuilt by itself.");
+  // The estimate first; nothing starts until it is confirmed.
+  await card.getByRole("button", { name: "Rebuild with the update" }).click();
+  await expect(card.getByText(/^Rebuild Court booking\? Estimated /)).toBeVisible();
+  await card.getByRole("button", { name: "Rebuild it" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Rebuild: on the newest Sign-in/ })).toBeVisible();
+});

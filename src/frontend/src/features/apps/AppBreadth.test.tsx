@@ -309,7 +309,9 @@ describe("what it uses, and taking it away", () => {
     expect(within(uses).getByText("Health and traffic")).toBeTruthy();
     expect(within(uses).getByText("1 secret")).toBeTruthy();
     expect(within(uses).getByText("Open to AI assistants")).toBeTruthy();
-    expect(screen.getByText(/^Secrets it can read:/).textContent).toMatch(/^Secrets it can read: MAIL_KEY\. /);
+    // The secrets' names are the Secrets card's to list, once: never again here (real #37).
+    expect(screen.queryByText(/^Secrets it can read:/)).toBeNull();
+    expect(screen.getAllByText("MAIL_KEY")).toHaveLength(1);
     expect(screen.queryByText(/MCP:/)).toBeNull();
   });
 

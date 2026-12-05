@@ -557,6 +557,22 @@ export interface AppDetail {
   deletable?: boolean | null;
   /** Why it cannot be deleted, in the words Manage uses; null when it can (real-stack 8 #34). */
   keptBecause?: string | null;
+  /** "Update available": the shared services it uses that moved on since its running version was built; null when none did. */
+  update?: AppUpdate | null;
+}
+
+/** One shared service an app uses that has a newer version than the one the app was built against. */
+export interface ServiceUpdate {
+  /** The graph's key ("identity", "email"…), named by `serviceName`. */
+  service: string;
+  builtWith: string;
+  current: string;
+  /** What changed in each release since, oldest first. */
+  changes: string[];
+}
+
+export interface AppUpdate {
+  services: ServiceUpdate[];
 }
 
 /** One running choice's monthly figure and what it assumes. */

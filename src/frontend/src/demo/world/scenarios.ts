@@ -125,6 +125,17 @@ defineScenario({ name: "app-busy", title: "A healthy, busy app", route: "/apps/{
 defineScenario({ name: "app-asleep", title: "An app asleep", route: "/apps/{app}", featured: { ...BASE_FEATURED, app: IDS.courseNotes } });
 defineScenario({ name: "app-paused", title: "An app paused: its budget is spent", route: "/apps/{app}", featured: { ...BASE_FEATURED, app: IDS.stockCounter } });
 defineScenario({ name: "app-crashed", title: "An app that crashed", route: "/apps/{app}", featured: { ...BASE_FEATURED, app: IDS.shiftRota } });
+defineScenario({
+  name: "app-update-available",
+  title: "An app built on an older Sign-in: an update is available",
+  // Court booking's running version was built on Sign-in 1.0, before 1.1 (v17): the owner rebuilds it, estimate first.
+  apply: (w) => {
+    const a = w.apps.find((x) => x.id === IDS.tableBookings);
+    if (a) a.builtWith = { identity: "1.0", data: "1.0", models: "1.0", email: "1.0", webhooks: "1.0", schedules: "1.0", telemetry: "1.0" };
+  },
+  route: "/apps/{app}",
+  featured: BASE_FEATURED,
+});
 defineScenario({ name: "app-never-measured", title: "An app with nothing measured yet", route: "/apps/{app}", featured: { ...BASE_FEATURED, app: IDS.tutorMatch } });
 defineScenario({ name: "employee-memory", title: "An employee with a history", route: "/employees/{employee}", featured: BASE_FEATURED });
 defineScenario({ name: "hire-pending", title: "A hire waiting for an answer", route: "/hires/{hire}", featured: BASE_FEATURED });

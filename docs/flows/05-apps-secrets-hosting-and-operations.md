@@ -181,13 +181,13 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
      - "Shared with <n> people", only when the app is shared
      - "<n> secrets", when any apply
      - "Open to AI assistants"
-  4. A line follows: "Secrets it can read: A, B. Manage them", which links to the secrets page.
-  5. Another line follows: "An AI assistant you let in can use this app the way a person does. Let an assistant in", which links to `/assistants`.
-  6. Technical mode also shows "MCP: <origin>/mcp/apps/<id>".
+  4. A line follows: "An AI assistant you let in can use this app the way a person does. Let an assistant in", which links to `/assistants`.
+  5. Technical mode also shows "MCP: <origin>/mcp/apps/<id>".
+  Each item's icon is drawn for what it is: a key for Sign-in, a database for Stored data, a spark for AI inside apps, a person joining for those signed up, two people for those it is shared with, a lock for its secrets. The secrets' names are listed once, in the Secrets card (APP-09), never here too.
 - **Variations and refusals:**
   - A failed graph read gives "What it uses could not be loaded" with a retry.
   - A failed secrets read gives "Its secrets could not be read: <reason>" (an Admin only).
-  - Below Admin, its secrets are not asked for: there is no secrets chip and no "Secrets it can read" line.
+  - Below Admin, its secrets are not asked for: there is no secrets item.
   - The service chips name only what the app has actually used: sign-in once anyone has signed in to it, registered or been invited; AI once it has called a model; e-mail once it has sent one; measured visits once it has reported telemetry; incoming data and schedules once it declares a webhook or a schedule.
 - **Where:** `AppAside.tsx` (WhatItUses); `GET /api/ontology?scope&view=all`; `GET /api/secrets?scope`
 - **Reachable from:** UI
@@ -295,6 +295,27 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Where:** `AppManage.tsx` (RebuildAndRestart), `AppView.tsx`, `History.tsx`; `POST /api/apps/{id}/republish`; `AppVersionService.RepublishAsync`.
 - **Reachable from:** UI; API. No MCP tool.
 - **Covered by tests:** `AppManage.test.tsx` ("is offered when the app stopped working…", "says plainly when it could not be rebuilt"); `tests-e2e/manage.spec.ts`; `VersionsAndExportTests.Rebuild_and_restart_publishes_the_newest_version_again_without_touching_history_or_access`; `AuthorizationMatrixTests`.
+
+### APP-16 Rebuild an app when a shared service it uses has a new version
+- **Who:** Builder or above rebuilds it; anyone who can open the page reads the mark.
+- **Starts at:** the app page, when a shared service the app uses (Sign-in, Stored data, AI inside apps, Email, Incoming data, Scheduled jobs, Health and traffic) has a newer version than the one its running version was built against: the **"Update available"** card under the title — "<Service> has a new version", what changed in each release since, and "<App> was built on the version before. Rebuilding builds it again on the new version, checks that everything it does still works, and publishes it. It is never rebuilt by itself."
+- **Needs:** Builder; a published version; a service it uses that moved on since that version was built.
+- **Level:** Core · **Learn first:** APP-08, CHG-01 · **What you learn:** an app is never changed under you: a new version of a shared service is offered, with what changed and what it costs, and rebuilt only when its owner says so.
+- **Steps:**
+  1. The "Update available" card names the service and what changed. Technical mode adds the versions ("1.0 → 1.1").
+  2. Press **"Rebuild with the update"**. "Working out the cost…" shows, then the confirmation: "Rebuild <App>? Estimated <n> credits", with what the estimate is based on, **"Rebuild it"** and "Not now".
+  3. Press **"Rebuild it"**. The work opens on its own page, titled "Rebuild: on the newest <Service>": the normal change pipeline — screened, planned, built and checked part by part in a private preview, everything the app did checked again, reviewed and published. Who may open it does not change.
+- **You know it worked when:** the work's page opens; once its new version is published, the card is gone from the app page.
+- **Variations and refusals:**
+  - Below Builder: the card says "A Builder or above rebuilds it." and offers no button; the API refuses with 403.
+  - Nothing it uses moved on: there is no card; the API refuses with 409 `no_update`.
+  - Another build or change of the app is under way: "The rebuild was not started: … Another build or change of this app is under way." (409 `app_busy`).
+  - "Not now" closes the confirmation; nothing is started or charged.
+  - Bringing back an earlier version (VER-02) brings back what that version was built with: the card returns if that is older.
+  - A service it does not use moving on (an e-mail release, for an app that sends no mail) marks nothing.
+- **Where:** `UpdateAvailable.tsx`, `AppView.tsx`; `GET /api/apps/{id}` (`update`); `POST /api/apps/{id}/rebuild/estimate`, `POST /api/apps/{id}/rebuild`; `AppUpdateService`, `SharedServiceCatalog`, `ChangeService.CreateAsync`; the `app_builds` table, written when Dock reports a version running (`POST /internal/apps/{id}/published`).
+- **Reachable from:** UI; API. No MCP tool.
+- **Covered by tests:** `AppUpdateTests` (both); `AuthorizationMatrixTests`; `UpdateAvailable.test.tsx`; `tests-demo/app-page.spec.ts` "an app built on an older shared service is rebuilt only when its owner asks"; academy `APP-16`.
 
 ## ASK — asking about an app, and the dashboard
 

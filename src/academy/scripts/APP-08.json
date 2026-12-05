@@ -26,19 +26,11 @@
       "kind": "demo",
       "highlight": {
         "text": "Open to AI assistants",
-        "note": "Then who signed up, who it is shared with, how many secrets it reads, and that assistants can use it."
+        "note": "Then who signed up, who it is shared with, how many secrets it reads (their names are in the Secrets card, once), and that assistants can use it."
       }
     },
     {
       "step": 4,
-      "kind": "demo",
-      "highlight": {
-        "text": "Secrets it can read:",
-        "note": "Its secrets by name, and a link to manage them."
-      }
-    },
-    {
-      "step": 5,
       "kind": "demo",
       "highlight": {
         "text": "Let an assistant in",
@@ -46,7 +38,7 @@
       }
     },
     {
-      "step": 6,
+      "step": 5,
       "kind": "demo",
       "act": [
         {

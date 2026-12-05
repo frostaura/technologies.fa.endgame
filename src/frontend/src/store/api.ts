@@ -277,6 +277,17 @@ export const api = createApi({
       extraOptions: guarded(g.runGuard, "the change"),
     }),
 
+    // Rebuilding a built app on the shared services' newest versions, only when its owner asks (v17) ------------------
+    estimateRebuild: build.mutation<ChangeEstimate, string>({
+      query: (appId) => ({ url: `apps/${encodeURIComponent(appId)}/rebuild/estimate`, method: "POST" }),
+      extraOptions: guarded(g.changeEstimateGuard, "the estimate"),
+    }),
+    rebuildApp: build.mutation<Run, string>({
+      query: (appId) => ({ url: `apps/${encodeURIComponent(appId)}/rebuild`, method: "POST" }),
+      invalidatesTags: (_r, _e, appId) => [{ type: "App", id: appId }, "Tree", "Credits"],
+      extraOptions: guarded(g.runGuard, "the rebuild"),
+    }),
+
     // Conversation ------------------------------------------------------------------------
     /** What one message can cost at most, shown before it is sent (CLAUDE.md rule 11). */
     estimateMessage: build.query<ConversationEstimate, { scope: string; employeeId?: string; attachmentIds?: string[] }>({
@@ -996,6 +1007,8 @@ export const {
   useRetryRunMutation,
   useEstimateChangeMutation,
   useRequestChangeMutation,
+  useEstimateRebuildMutation,
+  useRebuildAppMutation,
   useEstimateMessageQuery,
   useGetSharesQuery,
   useRemoveShareMutation,

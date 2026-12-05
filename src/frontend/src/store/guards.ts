@@ -7,6 +7,8 @@ import type {
   RoleRevoked,
   CascadeValue,
   ChangeEstimate,
+  AppUpdate,
+  ServiceUpdate,
   ConversationEstimate,
   ConversationAttachment,
   ConversationCapabilities,
@@ -437,6 +439,7 @@ export const appGuard: Guard<AppDetail> = obj<AppDetail>({
   notBuilt,
   deletable: withDefault(nullable(bool), null),
   keptBecause: optional(ns),
+  update: withDefault(nullable(obj<AppUpdate>({ services: arr(obj<ServiceUpdate>({ service: s, builtWith: s, current: s, changes: arr(s) })) })), null),
 });
 
 export const sharesGuard: Guard<AppShare[]> = arr(obj<AppShare>({ email: s, invitedAt: s, registered: bool }));
