@@ -268,9 +268,10 @@ export function moments(world: World): { runId: string; mark: string; reached: b
 
 /**
  * Jump a run to a named moment: every step before it happens at once, approvals on the way are
- * approved. Returns false when no live run has that moment.
+ * approved. Returns false when no live run has that moment. Inside a `jump` (`j`), each step is
+ * stamped at its script time and each answer a person's reading time after its question.
  */
-export function seek(world: World, mark: string, answer: (world: World, approvalId: string) => void): boolean {
+export function seek(world: World, mark: string, answer: (world: World, approvalId: string) => void, j?: Jump): boolean {
   const candidates = world.runs.filter((r) => r.playback && stepsOf(world, r).some((s) => s.mark === mark));
   const r = candidates[candidates.length - 1];
   if (!r?.playback) return false;
@@ -281,16 +282,100 @@ export function seek(world: World, mark: string, answer: (world: World, approval
     const pending = world.approvals.find((a) => a.runId === r.run.id && a.answer === null);
     if (pending) {
       answer(world, pending.id);
+      j?.pass(JUMP_ANSWER_MS);
       continue;
     }
     if (r.run.status === "paused") append(world, r, "run.resumed", { by: "demo" });
     const step = steps[r.playback.cursor];
     if (!step) return true;
+    const was = r.playback.elapsed;
     r.playback.elapsed = Math.max(r.playback.elapsed, step.at);
     r.playback.cursor += 1;
     apply(world, r, step);
+    j?.pass(r.playback ? r.playback.elapsed - was : step.at - was);
   }
   return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A jump's own clock
+// ---------------------------------------------------------------------------------------------
+
+/** How long a person takes to read a question and answer it, on a jump's clock (as the conversation scenarios have it). */
+export const JUMP_ANSWER_MS = 20_000;
+
+/** A jump in progress: `pass(ms)` moves its clock on and stamps every event made since the last pass at the new time. */
+export interface Jump {
+  /** Script milliseconds the jump has covered so far. */
+  t: number;
+  pass: (ms: number) => void;
+}
+
+/**
+ * Does a jump (`act`) on its own clock, then dates it so its last moment fell `ago` milliseconds before now.
+ *
+ * A jump plays minutes of script in an instant, so every event it made would carry that one moment: a card waiting at the
+ * point jumped to timed its wait, and its work, from the page's opening (conversation #9). Inside a jump each event is
+ * stamped on the jump's clock instead (`pass`); once done, the jump's span is laid down so it ends `ago` before now, and
+ * whatever the runs it touched held before it is moved back just far enough to stay before it — order is never changed,
+ * and live playback afterwards stamps at the wall clock, after the jump. A question's notice is as old as the question.
+ */
+export function jump<T>(world: World, act: (j: Jump) => T, ago: number): T {
+  const began = Date.now() - 1;
+  const before = new Map(world.runs.map((r) => [r, r.events.length]));
+  const seen = new Map(before);
+  const story = new Map<RunEvent, number>();
+  const j: Jump = {
+    t: 0,
+    pass: (ms) => {
+      j.t += Math.max(0, ms);
+      for (const r of world.runs) {
+        const from = seen.get(r) ?? 0;
+        for (const e of r.events.slice(from)) story.set(e, j.t);
+        seen.set(r, r.events.length);
+      }
+    },
+  };
+  const done = act(j);
+  j.pass(0);
+  const touched = world.runs.filter((r) => r.events.some((e) => story.has(e)));
+  if (!touched.length) return done;
+
+  const end = Date.now() - ago;
+  const at = (t: number) => end - (j.t - t);
+  const fresh = (iso: string | null | undefined) => !!iso && Date.parse(iso) >= began;
+  const firstNew = at(Math.min(...story.values()));
+  let latestOld = -Infinity;
+  for (const r of touched) for (const e of r.events.slice(0, before.get(r) ?? 0)) latestOld = Math.max(latestOld, Date.parse(e.at));
+  // What came before the jump stays before it: moved back only as far as that needs, and all by the same amount.
+  const shift = Number.isFinite(latestOld) ? Math.max(0, latestOld - firstNew + 1) : 0;
+  const back = (iso: string) => new Date(Date.parse(iso) - shift).toISOString();
+
+  const asked = new Map<string, string>();
+  for (const r of touched) {
+    const old = before.get(r) ?? 0;
+    r.events.forEach((e, i) => {
+      const t = story.get(e);
+      e.at = t !== undefined ? new Date(at(t)).toISOString() : i < old && shift ? back(e.at) : e.at;
+      if (e.type === "approval.requested" && typeof e.payload.approvalId === "string") asked.set(e.payload.approvalId, e.at);
+    });
+    if (shift && old > 0) {
+      r.run.createdAt = back(r.run.createdAt);
+      if (r.run.startedAt) r.run.startedAt = back(r.run.startedAt);
+    }
+    // A run is never made or started after its first event (one the jump made, or made at once before it).
+    const first = r.events[0]?.at;
+    if (first && Date.parse(r.run.createdAt) > Date.parse(first)) r.run.createdAt = first;
+    if (first && r.run.startedAt && Date.parse(r.run.startedAt) > Date.parse(first)) r.run.startedAt = r.events.find((e) => e.type === "run.started")?.at ?? first;
+    const finished = [...r.events].reverse().find((e) => e.type === "run.finished");
+    if (finished && r.run.finishedAt) r.run.finishedAt = finished.at;
+  }
+  for (const n of world.notifications) {
+    const q = n.approvalId ? asked.get(n.approvalId) : undefined;
+    if (q) n.createdAt = q;
+    else if (fresh(n.createdAt)) n.createdAt = new Date(end).toISOString();
+  }
+  return done;
 }
 
 export function liveRun(world: World, runId: string): DemoRun | undefined {
