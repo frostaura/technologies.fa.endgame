@@ -34,8 +34,13 @@ public sealed class AppUpdateService(EndgameDbContext db, TenantSession session,
     /// <summary>The plain names the console uses for the services ("How data flows"), for the rebuild's own request.</summary>
     private static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["identity"] = "Sign-in", ["data"] = "Stored data", ["models"] = "AI inside apps", ["email"] = "Email",
-        ["webhooks"] = "Incoming data", ["schedules"] = "Scheduled jobs", ["telemetry"] = "Health and traffic",
+        ["identity"] = "Sign-in",
+        ["data"] = "Stored data",
+        ["models"] = "AI inside apps",
+        ["email"] = "Email",
+        ["webhooks"] = "Incoming data",
+        ["schedules"] = "Scheduled jobs",
+        ["telemetry"] = "Health and traffic",
     };
 
     public static string NameOf(string service) => Names.TryGetValue(service, out var name) ? name : service;
@@ -53,8 +58,12 @@ public sealed class AppUpdateService(EndgameDbContext db, TenantSession session,
 
         db.AppBuilds.Add(new AppBuildRecord
         {
-            OrganisationId = organisationId, Id = Guid.NewGuid(), AppId = appId, Version = trimmed,
-            ServicesJson = JsonSerializer.Serialize(catalog.Current()), BuiltAt = clock.GetUtcNow(),
+            OrganisationId = organisationId,
+            Id = Guid.NewGuid(),
+            AppId = appId,
+            Version = trimmed,
+            ServicesJson = JsonSerializer.Serialize(catalog.Current()),
+            BuiltAt = clock.GetUtcNow(),
         });
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();
