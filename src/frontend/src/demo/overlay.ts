@@ -882,9 +882,10 @@ function place() {
   }
   // Shown, but resting in the view's lower part with more of the page under it (the page grew under
   // it after it was scrolled to: a run's steps filling in): brought up again, so what it introduces
-  // shows under it (frame #8). A few times at most.
+  // shows under it (frame #8). A few times at most. At the very end of its page too: the bridge makes room under the
+  // page for it (`withRoom`), so the last row of a log that grew under it still comes up (F8: VERD-01 step 2, RUN-05).
   const upper = clip.top + 0.5 * (clip.bottom - clip.top);
-  if (settled && !cut && box.top > upper && clip.bottom - clip.top >= 360 && keep && kept.times < 3 && now - kept.at > 500 && moreBelow(tracked) > 8) {
+  if (settled && !cut && box.top > upper && clip.bottom - clip.top >= 360 && keep && kept.times < 3 && now - kept.at > 500 && !/fixed|sticky/.test((tracked.ownerDocument.defaultView ?? window).getComputedStyle(tracked).position)) {
     kept = { times: kept.times + 1, at: now };
     // The part ringed for a subject too big to ring whole is what is brought up, not the whole subject again.
     keep(undefined, partShown ?? tracked ?? undefined);
