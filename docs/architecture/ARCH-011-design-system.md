@@ -132,7 +132,7 @@ Rules the module holds, and `status.test.ts` proves:
   "Healthy" beside "Awake".
 - **Facts are not statuses.** Where a setting was made ("Set here", "Said here", "From …"), who can open an app
   ("Public", "Private", "Shared with N"), "Always on", a person's standing ("FrostAura operator", "Working in it now"),
-  "Current version", "Fits the budget", a notification's kind, and what the owner decided on a verdict ("Built",
+  "Current version", "Fits the budget", "Update available" (in the accent: an app built on an older shared-service version, rebuilt only on request), a notification's kind, and what the owner decided on a verdict ("Built",
   "Researched again", "Overruled", "Dropped") are `fact` tags: grey or the accent, never green, amber or red. A verdict's
   kind on its hero (build `good`, change `info`, do not build `bad`) is the one documented exception.
 - **The guard.** `status.test.ts` fails if any file outside the module (and the hosted demo apps, whose tags are an app's

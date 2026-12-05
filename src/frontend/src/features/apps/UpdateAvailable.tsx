@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { StatusTag, updateTag } from "@/components/ui/status";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { SECTION } from "@/components/ui/page";
@@ -52,9 +52,7 @@ export function UpdateAvailable({ app, canRebuild, className }: { app: AppDetail
   return (
     <section aria-labelledby={titleId} data-testid="update-available" className={cn("flex min-w-0 flex-col gap-3 rounded-md border bg-surface px-5 py-4 shadow-card", className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <Badge tone="info" className="shrink-0">
-          Update available
-        </Badge>
+        <StatusTag tag={updateTag()} className="shrink-0" />
         <h2 id={titleId} className={SECTION}>
           {`${joinWords(names)} ${names.length === 1 ? "has" : "have"} a new version`}
         </h2>

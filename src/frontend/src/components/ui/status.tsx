@@ -66,6 +66,7 @@ export const FACT_WORDS = [
   "Researched again",
   "Overruled",
   "Dropped",
+  "Update available",
 ] as const;
 export type FactWord = (typeof FACT_WORDS)[number];
 
@@ -87,6 +88,11 @@ export function status<S extends StatusState>(state: S, word?: StatusWord<S>, mo
 /** A plain fact: grey by default, the accent when it marks something set here or in use. */
 export function fact(word: FactWord, tone: "neutral" | "info" = "neutral"): Tag {
   return { kind: "fact", state: null, label: word, tone };
+}
+
+/** An app built on an older version of a shared service it uses: a fact in the accent, never a warning — it rebuilds only on request. */
+export function updateTag(): Tag {
+  return fact("Update available", "info");
 }
 
 /** Whether a tag says this state (and, given one, this word). */
