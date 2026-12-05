@@ -1,12 +1,14 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanup, render, within } from "@testing-library/react";
 import { LONG_WORDS, PrintPage } from "./PrintPage.tsx";
 import { site } from "../lib/data.ts";
 import { PRINT_SHOT, printMmPerPx } from "../theme/tokens.ts";
 
 /**
- * Each print version is a whole document of some 300 flows: rendered once per file and read by every test, never once
- * per test (a dozen full renders ran over the five-second limit on a busy machine).
+ * Each print version (the client's and the operator's) is a whole document of some 300 flows: rendered once per file and read by every test, never once
+ * per test (a dozen full renders ran over the five-second limit on a busy machine). Both renders are made before the
+ * tests, under a limit sized to that work, so no test pays for it: the first test that drew it timed out under a
+ * full suite's load while every assertion after it took milliseconds.
  */
 const rendered = new Map<boolean, HTMLElement>();
 function doc(operator: boolean) {
@@ -16,6 +18,10 @@ function doc(operator: boolean) {
   rendered.set(operator, container);
   return { container, ...within(container) };
 }
+beforeAll(() => {
+  doc(false);
+  doc(true);
+}, 60_000);
 afterAll(cleanup);
 
 describe("the print version", () => {

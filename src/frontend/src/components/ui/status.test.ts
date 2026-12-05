@@ -37,6 +37,9 @@ const WORD_KEYS = new Set(["label", "word", "badge"]);
 function offenders(files = sources()): string[] {
   const out: string[] = [];
   for (const { file, text } of files) {
+    // Only a file that names the tag, StatusTag or a tone can spell a status: the rest are never parsed. Parsing all of
+    // src was ~400 ms alone and ran past the five-second limit under two full suites at once.
+    if (!/Badge|StatusTag|\btone\b/.test(text)) continue;
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const at = (n: ts.Node) => `${file}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
     const visit = (n: ts.Node) => {

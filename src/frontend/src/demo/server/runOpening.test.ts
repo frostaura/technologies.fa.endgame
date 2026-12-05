@@ -47,22 +47,23 @@ function playOut(w: World, answer: "approve" | "reject") {
 }
 
 describe("every run's log opens estimate → approval → work started (final review N1/N2)", () => {
-  it("in every scenario, as it is and played to its end, approved or declined", () => {
-    expect(SCENARIOS.size).toBeGreaterThan(50);
+  it("knows every scenario", () => expect(SCENARIOS.size).toBeGreaterThan(50));
+
+  // One test per scenario: each builds its world twice and plays it out — a few milliseconds — where all of them in one
+  // test was half a second alone and ran past the five-second limit under a full suite's load.
+  it.each([...SCENARIOS.keys()])("in %s, as it is and played to its end, approved or declined", (name) => {
     const off: string[] = [];
-    for (const name of SCENARIOS.keys()) {
-      for (const answer of ["approve", "reject"] as const) {
-        const w = buildWorld(name, "owner").world;
-        const check = (when: string) => {
-          for (const r of w.runs) {
-            const why = openingOutOfOrder(r.events);
-            if (why) off.push(`${name} (${when}) ${r.run.title}: ${why}`);
-          }
-        };
-        if (answer === "approve") check("as built");
-        playOut(w, answer);
-        check(answer === "approve" ? "approved" : "declined");
-      }
+    for (const answer of ["approve", "reject"] as const) {
+      const w = buildWorld(name, "owner").world;
+      const check = (when: string) => {
+        for (const r of w.runs) {
+          const why = openingOutOfOrder(r.events);
+          if (why) off.push(`${name} (${when}) ${r.run.title}: ${why}`);
+        }
+      };
+      if (answer === "approve") check("as built");
+      playOut(w, answer);
+      check(answer === "approve" ? "approved" : "declined");
     }
     expect([...new Set(off)]).toEqual([]);
   });

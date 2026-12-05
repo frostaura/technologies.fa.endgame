@@ -232,7 +232,7 @@ describe("the plan's track and a card cancelled part-way (conversation 30, 31, 3
  */
 describe("a long build stays smooth", () => {
   /** One 2,000-event build streamed into a fresh card: each batch's commit time, its first and last quarters' medians. */
-  async function oneBuild() {
+  async function oneBuild(events = 2000) {
     FakeEventSource.instances = [];
     const durations: number[] = [];
     renderWithStore(
@@ -253,7 +253,7 @@ describe("a long build stays smooth", () => {
     });
     durations.length = 0;
     let n = 4;
-    while (n < 2000) {
+    while (n < events) {
       act(() => {
         for (let b = 0; b < 20; b++, n++) {
           const part = (Math.floor(n / 250) % 8) + 1;
@@ -275,9 +275,10 @@ describe("a long build stays smooth", () => {
 
   // Three builds after one to warm up (React's and the JIT's first paths are slow once, and that is not the card): each
   // figure is the median of the three, so one build that a loaded machine paused in its last quarter does not decide it.
-  // The time limit is the work's own (four builds of 2,000 events under a full suite's load), not the 5 s default.
+  // The time limit is the work's own (three builds of 2,000 events after the warm-up, under a full suite's load), not the 5 s default.
   it("commits each batch of a 2,000-event build well inside a frame", { timeout: 60_000 }, async () => {
-    await oneBuild();
+    // The warm-up only has to take React's and the JIT's first paths: a short build does, at a quarter of a full one's cost.
+    await oneBuild(400);
     const runs = [await oneBuild(), await oneBuild(), await oneBuild()];
     const early = median(runs.map((r) => r.early));
     const late = median(runs.map((r) => r.late));

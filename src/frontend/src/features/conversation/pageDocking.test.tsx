@@ -82,7 +82,8 @@ describe("an app's page", () => {
     // The app page keeps its settings in its own sections: there is no side panel beside it.
     expect(screen.queryByRole("complementary", { name: "Beside this page" })).toBeNull();
     expect(column.contains(screen.getByTestId("app-settings"))).toBe(true);
-  });
+    // The whole app page, its shell and the docked pane, rendered in jsdom: a limit sized to that work, not the 5 s default.
+  }, 20_000);
 
   it("says in the pane that the organisation could not be read, with Try again, instead of placeholders for good (console-desktop 6)", async () => {
     vi.stubGlobal("EventSource", FakeEventSource);

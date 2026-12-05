@@ -21,22 +21,29 @@ function stub(list: Response | "pending", extra = {}) {
 }
 
 describe("SuggestionsView", () => {
-  it("shows loading, a failed read and an empty list distinctly", async () => {
+  // Each state a test of its own: four whole renders in one test ran past the five-second limit under a full suite's load.
+  it("shows loading distinctly", async () => {
     stub("pending");
     renderWithStore(<SuggestionsView />);
     expect((await screen.findByText("Loading the suggested ideas")).closest("[data-state]")?.getAttribute("data-state")).toBe("loading");
-    cleanup();
+  });
+
+  it("shows a failed read distinctly", async () => {
     stub(problem(500, "Could not read"));
     renderWithStore(<SuggestionsView />);
     expect(await screen.findByText("The suggested ideas could not be loaded")).toBeTruthy();
-    cleanup();
+  });
+
+  it("shows an empty list distinctly", async () => {
     stub(json([]));
     renderWithStore(<SuggestionsView />);
-    expect(await screen.findByText("No suggestions waiting")).toBeTruthy();    cleanup();
+    expect(await screen.findByText("No suggestions waiting")).toBeTruthy();
+  });
+
+  it("says a refused read is a failed read, never that nothing is known until it loads", async () => {
     stub(problem(403, "Only a Builder sees suggestions"));
     renderWithStore(<SuggestionsView />);
     expect((await screen.findByText("The suggested ideas could not be loaded")).closest("[data-state]")?.textContent).not.toContain("Nothing here is known until it loads.");
-
   });
 
   it("shows each open idea with the gap it fills, why this organisation and what it reuses; the rest are set apart", async () => {
