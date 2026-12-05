@@ -29,7 +29,7 @@
       "goto": "/",
       "scenario": "hire-pending",
       "highlight": {
-        "text": "Hire proposed",
+        "selector": "[data-need='hire'] [data-state='waiting']",
         "note": "Over its budget, or under checkpoints, a hire is proposed instead and waits for you; the work goes on meanwhile."
       }
     }
@@ -45,7 +45,7 @@
           "step": 1,
           "kind": "demo",
           "highlight": {
-            "text": "Hire proposed",
+            "selector": "[data-need='hire'] [data-state='waiting']",
             "note": "Over budget, or with the hire checkpoint on, a hire is proposed and waits; the work goes on meanwhile."
           }
         }

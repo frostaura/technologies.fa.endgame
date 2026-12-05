@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LINK_ALONE } from "@/components/ui/layout";
 import { SECTION } from "@/components/ui/page";
@@ -16,6 +15,7 @@ import { useGetVersionsQuery, useRestoreVersionMutation } from "@/store/api";
 import type { AppDetail, AppVersion, RestoreResult } from "@/store/types";
 import { RebuildAndRestart } from "./AppManage";
 import { historyRows } from "./appModel";
+import { StatusTag, versionStatus } from "@/components/ui/status";
 
 const PAGE = 10;
 
@@ -107,7 +107,7 @@ export function History({ app, canRestore }: { app: AppDetail; canRestore: boole
                         {timeAgo(v.at)}
                       </time>
                       {/* The version it runs, said as the app is: live only while it serves its visitors (console-small 31). */}
-                      {live && (serving ? <Badge tone="good">Live now</Badge> : <Badge tone="neutral">Current version</Badge>)}
+                      {live && <StatusTag tag={versionStatus(serving)} />}
                       {technical && <code className="font-mono text-xs">{v.commit.slice(0, 12)}</code>}
                       </span>
                       {/* At the row's right edge, its words on the text's edge rather than its own padding's (console-small 33). */}

@@ -540,7 +540,7 @@ test("the System page says what each part does, four across where the page has t
   await open(page, "status-unhealthy", "/system");
   const parts = page.getByRole("list", { name: "Parts" }).locator("li");
   await expect(parts).toHaveCount(8);
-  await expect(parts.first()).toContainText("Not answering");
+  await expect(parts.first()).toContainText("Down");
   const tops = new Set(await parts.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top))));
   expect(tops.size).toBe(2);
 });

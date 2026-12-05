@@ -5,7 +5,7 @@
       "flow": "IDEA-05",
       "step": 5,
       "size": "phone",
-      "reason": "On a phone the “Verdict waiting” card is in the “things need you” summary, under the open conversation; the laptop's strip shows it beside the pane."
+      "reason": "On a phone the verdict’s “Waiting for you” card is in the “things need you” summary, under the open conversation; the laptop's strip shows it beside the pane."
     },
     {
       "flow": "NOTE-02",

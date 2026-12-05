@@ -1,44 +1,33 @@
 import type { ReactNode } from "react";
 import { CircleAlert, CircleCheck, Hand, Info, PauseCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge, type BadgeTone } from "./badge";
+import type { BadgeTone } from "./badge";
+import { STATE_TONE } from "./status";
 
 /**
- * The status vocabulary as code (ARCH-011): the states pages get wrong, each with its one tone, its words and
- * its icon, so a page names the state and cannot pick the colour. Use {@link StatusTag} for a tag and
- * {@link Alert} with `state` for a panel.
+ * The panel states pages got wrong, each with its one tone and its icon, so a page names the state and cannot pick the
+ * colour (ARCH-011). The tones are the status vocabulary's (`status.tsx`); a TAG is drawn with `StatusTag` from there.
  *
  * - Held by a budget is `warn` (amber, a pause), never the red crashed panel; its action raises the budget.
- * - An approval asked or answered is a hand, `info` while it waits and `neutral` once answered — never the
- *   danger shield.
+ * - An approval asked waits on a person: `warn`, as "Waiting for you" is; answered, `neutral`. A hand, never the danger shield.
  * - Cancelled, withdrawn and declined are `neutral` everywhere; a withdrawn hire carries no budget warning.
  * - Failed, crashed, down, refused are `bad`.
  */
 export const STATES = {
-  "paused-by-budget": { tone: "warn", label: "Paused by its budget", icon: PauseCircle },
-  paused: { tone: "warn", label: "Paused", icon: PauseCircle },
-  "waiting-for-budget": { tone: "warn", label: "Waiting for budget", icon: PauseCircle },
-  "approval-asked": { tone: "info", label: "Asked for your approval", icon: Hand },
-  "approval-answered": { tone: "neutral", label: "You answered", icon: Hand },
-  cancelled: { tone: "neutral", label: "Cancelled", icon: Info },
-  withdrawn: { tone: "neutral", label: "Withdrawn", icon: Info },
-  declined: { tone: "neutral", label: "Declined", icon: Info },
-  done: { tone: "good", label: "Done", icon: CircleCheck },
-  failed: { tone: "bad", label: "Did not succeed", icon: CircleAlert },
-  crashed: { tone: "bad", label: "Stopped", icon: CircleAlert },
-} as const satisfies Record<string, { tone: BadgeTone; label: string; icon: LucideIcon }>;
+  "paused-by-budget": { tone: STATE_TONE.paused, icon: PauseCircle },
+  paused: { tone: STATE_TONE.paused, icon: PauseCircle },
+  "waiting-for-budget": { tone: STATE_TONE.paused, icon: PauseCircle },
+  "approval-asked": { tone: STATE_TONE.waiting, icon: Hand },
+  "approval-answered": { tone: STATE_TONE.stopped, icon: Hand },
+  cancelled: { tone: STATE_TONE.stopped, icon: Info },
+  withdrawn: { tone: STATE_TONE.stopped, icon: Info },
+  declined: { tone: STATE_TONE.stopped, icon: Info },
+  done: { tone: STATE_TONE.done, icon: CircleCheck },
+  failed: { tone: STATE_TONE.failed, icon: CircleAlert },
+  crashed: { tone: STATE_TONE.failed, icon: CircleAlert },
+} as const satisfies Record<string, { tone: BadgeTone; icon: LucideIcon }>;
 
 export type StateName = keyof typeof STATES;
-
-/** A state's tag, in its one tone, with its own words unless the page has more exact ones. */
-export function StatusTag({ state, children, className }: { state: StateName; children?: ReactNode; className?: string }) {
-  const s = STATES[state];
-  return (
-    <Badge tone={s.tone} className={className}>
-      {children ?? s.label}
-    </Badge>
-  );
-}
 
 const PANEL: Record<BadgeTone, string> = {
   neutral: "border-border bg-surface",

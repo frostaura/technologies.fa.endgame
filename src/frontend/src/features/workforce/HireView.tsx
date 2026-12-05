@@ -7,7 +7,6 @@ import { Field, Input, StillNeeded, stillNeeded, Textarea } from "@/components/u
 import { GROWING } from "./layout";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Stat } from "@/components/ui/stat";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LINK } from "@/components/ui/layout";
 import { formatCredits, formatDate, formatNumber } from "@/lib/format";
@@ -25,6 +24,7 @@ import { Fold } from "@/components/Fold";
 import { AppShell, type Crumb } from "../shell/AppShell";
 import { JobFields } from "./JobFields";
 import { TRIGGER, againLine, draftOf, draftProblem, expectedMonthly, hireBadge, holdLine, hireEditFrom, nameWithRole, possibleManagers, scopeName, serviceLabel, tierLabel, toolLabel } from "./workforceModel";
+import { hireBudget, StatusTag } from "@/components/ui/status";
 
 /** One hire proposal: the drafted job, what it costs a month, and the owner's call. */
 export function HireView({ hireId }: { hireId: string }) {
@@ -89,9 +89,7 @@ function HireBody({ hire, tree, editing, onEditDone, decision }: { hire: Hire; t
   return (
     <>
       <section aria-label="The proposed hire" className={cn("flex flex-col gap-3 rounded-lg border bg-surface px-6 py-7 shadow-card sm:px-8", RISE)}>
-        <Badge tone={hireBadge(hire).tone} className="self-start">
-          {hireBadge(hire).label}
-        </Badge>
+        <StatusTag tag={hireBadge(hire)} className="self-start" />
         <h1 className={cn(TITLE, "max-w-prose")}>{nameWithRole(hire.name, hire.role)}</h1>
         <p className="text-ink-body">
           {/* Each separator kept with the item before it (a no-break space), so no line starts with "·" (console-small 5 #22). */}
@@ -215,7 +213,6 @@ function Decide({ hire, onEdit, onError }: { hire: Hire; onEdit: () => void; onE
 }
 
 /** The over-budget state of a hire waiting for an answer, as the hiring list names it. */
-const OVER_BUDGET = "Over budget";
 const OVER_BUDGET_SAID = "More than the budget has room for";
 
 function Decided({ hire }: { hire: Hire }) {
@@ -349,9 +346,7 @@ function DecisionCard({ hire, tree, editing, onEdit }: { hire: Hire; tree: Tree 
               <>
                 {/* One state, one name and one colour on the list and on this page (console-desktop 8 #20): amber, a question for
                     a person, never the red of a failure. */}
-                <Badge tone={hire.withinBudget ? "good" : "warn"} className="self-start" title={hire.withinBudget ? undefined : OVER_BUDGET_SAID}>
-                  {hire.withinBudget ? "Fits the budget" : OVER_BUDGET}
-                </Badge>
+                <StatusTag tag={hireBudget(hire.withinBudget)} className="self-start" title={hire.withinBudget ? undefined : OVER_BUDGET_SAID} />
                 <span className="text-ink-body">{formatCredits(hire.headroomCredits)} of room left this month where it would work.</span>
               </>
             )}

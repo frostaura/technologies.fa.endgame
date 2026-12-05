@@ -96,11 +96,11 @@ describe("telling people and work apart", () => {
   });
 
   it("says every state of a piece of work in one vocabulary, a cancelled or failed one never Finished", () => {
-    expect(workStatus("cancelled")).toMatchObject({ label: "Cancelled", tone: "neutral", ended: true });
-    expect(workStatus("failed")).toMatchObject({ label: "Did not succeed", tone: "bad" });
+    expect(workStatus("cancelled")).toMatchObject({ label: "Stopped", tone: "neutral", ended: true });
+    expect(workStatus("failed")).toMatchObject({ label: "Did not pass", tone: "bad" });
     expect(workStatus("succeeded").label).toBe(workStatus("done").label);
     expect(workStatus("waiting_approval")).toMatchObject({ label: "Waiting for you", tone: "warn" });
-    expect(workStatus("blocked").label).toBe("Waiting to start");
+    expect(workStatus("blocked").label).toBe("Not started");
   });
 
   it("groups a job's tools under headings, keeping one the console does not name under Other", () => {
@@ -138,7 +138,7 @@ describe("when a piece of work happened (final review N3)", () => {
     for (const status of ["todo", "blocked"] as const) {
       const when = workWhen({ status, claimedAt: at(20), createdAt: at(21), updatedAt: at(19) });
       expect(when, status).toMatch(/^Added /);
-      expect(workStatus(status).label).not.toBe("In progress");
+      expect(workStatus(status).label).not.toBe("Working");
     }
     expect(workWhen({ status: "in_progress", claimedAt: at(2), createdAt: at(3), updatedAt: at(1) })).toMatch(/^Started /);
     expect(workWhen({ status: "done", claimedAt: at(2), createdAt: at(3), updatedAt: at(1) })).toMatch(/^Ended /);

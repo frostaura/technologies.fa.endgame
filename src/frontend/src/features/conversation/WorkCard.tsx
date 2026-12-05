@@ -7,7 +7,7 @@ import { curlyQuotes, fullRequest, shortRunName } from "../runs/runHeading";
 import { employeeIds } from "./scopeModel";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { runStatus, StatusTag, taskStatus } from "@/components/ui/status";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCredits, formatNumber, plural } from "@/lib/format";
 import { paths } from "@/lib/router";
@@ -22,7 +22,7 @@ import { useRunStream } from "../runs/useRunStream";
 import { CardApproval } from "./CardApproval";
 import { plainWords } from "./replyModel";
 import { answeredAt, receiptsOf, type Receipt } from "./turnModel";
-import { declinedSentence, deriveWork, partStateLabel, sentenceCase, tallySentence, TASK_ROLE_LABEL, type PartState, type Researcher, type WorkPart, type WorkTask, type WorkView } from "./workModel";
+import { declinedSentence, deriveWork, partTag, sentenceCase, tallySentence, TASK_ROLE_LABEL, type PartState, type Researcher, type WorkPart, type WorkTask, type WorkView } from "./workModel";
 
 /**
  * Work a message started, live in the conversation (ARCH-012): what it is and who is doing it, how
@@ -197,36 +197,15 @@ function heading(what: string, research: boolean, done = false): string {
   return "Building";
 }
 
-const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
-  queued: { label: "Starting", tone: "neutral" },
-  running: { label: "Working", tone: "info" },
-  waiting: { label: "Waiting for you", tone: "warn" },
-  paused: { label: "Paused", tone: "warn" },
-  finished: { label: "Finished", tone: "good" },
-  failed: { label: "Did not succeed", tone: "bad" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
-};
-
 /** Stopped because a person declined what it asked: a decision, not a failure (conversation 3). */
 function declinedHere(work: WorkView, status: RunStatus | null): boolean {
   return status === "failed" && work.run.approvals.some((a) => a.answer === "rejected") && !work.parts.some((p) => p.state === "failed" || p.state === "needs-look");
 }
 
 function StatusChip({ status, waiting, declined = false, needsLook = false, failedPart = false }: { status: RunStatus | null; waiting: boolean; declined?: boolean; needsLook?: boolean; failedPart?: boolean }) {
-  if (declined)
-    return (
-      <Badge tone="neutral" data-status-chip="" className="shrink-0">
-        Declined
-      </Badge>
-    );
   // Stopped because a part's check needs a person's look: said in amber, as its part and its outcome say it — never the failure red (conversation 6).
-  const s = needsLook ? { label: "Needs a look", tone: "warn" as const } : failedPart ? { label: "Did not pass", tone: "bad" as const } : (STATUS[waiting && !isTerminal(status) ? "waiting" : (status ?? "queued")] ?? STATUS.queued);
-  return (
-    <Badge tone={s?.tone ?? "neutral"} data-status-chip="" className="shrink-0">
-      {status === "running" && !waiting && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />}
-      {s?.label}
-    </Badge>
-  );
+  const s = runStatus(waiting && !isTerminal(status) ? "waiting" : status, { declined, needsLook, failedPart });
+  return <StatusTag tag={s} data-status-chip="" className="shrink-0" lead={status === "running" && !waiting && !declined ? <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" /> : undefined} />;
 }
 
 function Workers({ work }: { work: WorkView }) {
@@ -388,19 +367,20 @@ function CreditMeter({ spent, estimate, done, status, reestimate }: { spent: num
 // ---------------------------------------------------------------------------------------------
 
 /** Each part's state in the status vocabulary (ARCH-011): its tag's tone, its step's node, its share of the track. */
-const STATE_STYLE: Record<PartState, { dot: string; bar: string; tone: BadgeTone }> = {
-  waiting: { dot: "border-border-strong bg-surface text-ink-muted", bar: "bg-quiet", tone: "neutral" },
-  working: { dot: "border-primary-line bg-surface text-primary", bar: "bg-primary bg-stripe animate-sheen motion-reduce:animate-none", tone: "info" },
-  checking: { dot: "border-primary bg-surface text-primary", bar: "bg-primary-soft", tone: "info" },
-  repair: { dot: "border-warn bg-warn-tint text-warn-text", bar: "bg-warn", tone: "warn" },
-  passed: { dot: "border-success bg-success text-primary-ink", bar: "bg-success", tone: "good" },
+const STATE_STYLE: Record<PartState, { dot: string; bar: string }> = {
+  waiting: { dot: "border-border-strong bg-surface text-ink-muted", bar: "bg-quiet" },
+  working: { dot: "border-primary-line bg-surface text-primary", bar: "bg-primary bg-stripe animate-sheen motion-reduce:animate-none" },
+  checking: { dot: "border-primary bg-surface text-primary", bar: "bg-primary-soft" },
+  // Being fixed is work under way: the accent's family, not the amber that waits on a person.
+  repair: { dot: "border-primary bg-primary-tint text-primary-hover", bar: "bg-primary-soft" },
+  passed: { dot: "border-success bg-success text-primary-ink", bar: "bg-success" },
   // Done before: the same green family, but its own segment, pale with an edge, apart from what passed this time (conversation 39d).
   // Solid like any part that is done (conversation #13): a hollow segment read as not done; its tag says "Done before".
-  carried: { dot: "border-success bg-success-tint text-success-text", bar: "bg-success", tone: "good" },
-  "needs-look": { dot: "border-warn bg-surface text-warn-text", bar: "bg-warn", tone: "warn" },
-  failed: { dot: "border-attention bg-attention text-primary-ink", bar: "bg-attention", tone: "bad" },
+  carried: { dot: "border-success bg-success-tint text-success-text", bar: "bg-success" },
+  "needs-look": { dot: "border-warn bg-surface text-warn-text", bar: "bg-warn" },
+  failed: { dot: "border-attention bg-attention text-primary-ink", bar: "bg-attention" },
   // Cancelled part-way: grey, never the failure red (conversation 31).
-  stopped: { dot: "border-border-strong bg-quiet text-ink-muted", bar: "bg-border-strong", tone: "neutral" },
+  stopped: { dot: "border-border-strong bg-quiet text-ink-muted", bar: "bg-border-strong" },
 };
 
 /** A node's mark: an empty ring waits; a ring with a moving arc works; a tick passed; a clock-back was done before. */
@@ -492,7 +472,7 @@ function Plan({ work, technical, toggle, ended }: { work: WorkView; technical: b
         {work.parts.map((part, i) => (
           <StepperRow key={part.id} part={part} index={i} total={total} open={open === part.id} onOpen={() => setChosen(open === part.id ? "" : part.id)} technical={technical} accepted={accepted} last={i === total - 1 && !reviewState} ended={ended} />
         ))}
-        {reviewState && <ReviewRow state={reviewState} label={work.review === "passed" ? "Passed" : work.review === "repair" ? "Fixing what it found" : "Being checked"} />}
+        {reviewState && <ReviewRow state={reviewState} />}
       </ol>
     </section>
   );
@@ -535,7 +515,7 @@ function Node({ state, last, line }: { state: PartState; last: boolean; line: st
 }
 
 /** The security review: a step like the parts, with its own node, tag and the same column for the chevron. */
-function ReviewRow({ state, label }: { state: PartState; label: string }) {
+function ReviewRow({ state }: { state: PartState }) {
   return (
     <li className="relative flex gap-3" data-part-state={state} data-review="">
       <Node state={state} last line="" />
@@ -545,9 +525,7 @@ function ReviewRow({ state, label }: { state: PartState; label: string }) {
           <LockKeyhole aria-hidden className="size-4 shrink-0 text-ink-muted" />
           Security review
         </span>
-        <Badge tone={STATE_STYLE[state].tone} className="max-w-full">
-          {label}
-        </Badge>
+        <StatusTag tag={partTag(state, 0)} className="max-w-full" />
       </div>
     </li>
   );
@@ -569,9 +547,7 @@ const StepperRow = memo(function StepperRow({ part, index, total, open, onOpen, 
               </span>
               {part.label}
             </span>
-            <Badge tone={STATE_STYLE[part.state].tone} className="max-w-full">
-              {partStateLabel(part.state, part.repairs)}
-            </Badge>
+            <StatusTag tag={partTag(part.state, part.repairs)} className="max-w-full" />
           </span>
           <ChevronDown aria-hidden className={cn("mt-1 size-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
@@ -585,7 +561,6 @@ const StepperRow = memo(function StepperRow({ part, index, total, open, onOpen, 
   );
 });
 
-const TASK_WORD: Record<WorkTask["status"], string> = { open: "Waiting", working: "Working", done: "Done", failed: "Did not succeed" };
 
 /** Who holds a task, in words: a person by name, a role while nobody is hired for it, and "Unassigned" only when nobody has it and nothing is being done. */
 function holderOf(t: WorkTask): string {
@@ -615,18 +590,14 @@ function PartBody({ part, technical, accepted, ended }: { part: WorkPart; techni
               <span className={cn("min-w-0 flex-1 truncate", t.holder ? "text-ink-body" : "text-ink-muted")}>{holderOf(t)}</span>
               {t.status === "failed" && part.state === "needs-look" ? (
                 // The task of a part whose check needs a look did not fail: it says what its part says (conversation 6).
-                <Badge tone="warn" className="shrink-0">
-                  Needs a look
-                </Badge>
+                <StatusTag tag={partTag("needs-look", 0)} className="shrink-0" />
               ) : t.status === "failed" ? (
-                <Badge tone="bad" className="shrink-0">
-                  {TASK_WORD.failed}
-                </Badge>
+                <StatusTag tag={taskStatus("failed")} className="shrink-0" />
               ) : (
                 <span className="flex shrink-0 items-center gap-1.5 text-xs text-ink-muted" data-task-state={t.status}>
                   {t.status === "working" && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />}
                   {t.status === "done" && <Check aria-hidden className="size-3.5 text-success" strokeWidth={3} />}
-                  {TASK_WORD[t.status]}
+                  {taskStatus(t.status).label}
                 </span>
               )}
             </li>

@@ -93,7 +93,7 @@ describe("tasks are said under their part", () => {
 
   it("as one line, with checks that ended alike said once", () => {
     const phrases = taskPhrases(partTasks(item, tasks)).map((p) => p.text);
-    expect(phrases).toEqual(["Build: did not succeed, Rosa", "3 checks: done by Nadia", "Check 4: in progress, Kasper"]);
+    expect(phrases).toEqual(["Build: did not pass, Rosa", "3 checks: done by Nadia", "Check 4: working, Kasper"]);
   });
 
   it("saying a check that sent the part back, or that it did not pass, never \"done\"", () => {

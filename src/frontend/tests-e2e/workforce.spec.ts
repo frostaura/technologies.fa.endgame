@@ -67,7 +67,7 @@ test.describe("home — the workforce on the chart", () => {
     await expect(chart.getByText("Lin: Building Field notes").first()).toBeVisible();
     await expect(chart.getByText("2 contractors · competitor sweep")).toBeVisible();
     const needs = await needsYou(page);
-    await expect(needs.getByText("Hire proposed")).toBeVisible();
+    await expect(needs.locator("[data-need=hire]").getByText("Waiting for you")).toBeVisible();
     await expect(needs.getByText("About 300 credits a month.", { exact: false })).toBeVisible();
     await expect(needs.getByText("Ruth has had nothing to do for 14 days")).toBeVisible();
     await closeSheet(page);
@@ -211,7 +211,7 @@ test.describe("hiring", () => {
     await page.getByRole("button", { name: "Decline" }).click();
     await page.getByRole("button", { name: "Yes, decline" }).click();
     await expect(page.getByText(/Your decision was not recorded: .*admin role/)).toBeVisible();
-    await expect(page.getByText("Hire proposed")).toBeVisible();
+    await expect(page.getByText("Waiting for you").first()).toBeVisible();
 
     await useScenario("populated");
     await page.goto("/hires?scope=northwind");

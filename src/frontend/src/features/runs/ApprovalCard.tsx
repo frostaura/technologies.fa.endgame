@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { StatusTag } from "@/components/ui/alert";
+import { approvalStatus, StatusTag } from "@/components/ui/status";
 import { Input } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
@@ -25,9 +24,7 @@ export function ApprovalCard({ runId, approval, compact = false, seePlan }: { ru
 function ClosedApproval({ approval, compact }: { approval: DerivedApproval; compact: boolean }) {
   return (
     <div data-testid="approval-card" data-state="expired" className={compact ? "flex flex-col gap-2 rounded-md border bg-surface px-4 py-3" : "flex flex-col gap-2 rounded-md border bg-surface px-5 py-4"}>
-      <Badge tone="neutral" className="self-start">
-        No longer waiting
-      </Badge>
+      <StatusTag tag={approvalStatus(true)} className="self-start" />
       <p className="text-base font-medium text-ink-body">{approval.question}</p>
       <p className="text-sm text-ink-muted">{approval.note}</p>
     </div>
@@ -73,9 +70,7 @@ function OpenApproval({ runId, approval, compact, seePlan }: { runId: string; ap
       }
     >
       <div className={compact ? "contents" : "flex min-w-0 flex-col gap-3"}>
-        <StatusTag state="approval-asked" className="self-start">
-          Needs you
-        </StatusTag>
+        <StatusTag tag={approvalStatus(false)} className="self-start" />
         <p className="text-base font-semibold">{approval.question}</p>
         {approval.detail &&
           (seePlan ? (

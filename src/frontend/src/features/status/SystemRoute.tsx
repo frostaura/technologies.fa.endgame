@@ -1,6 +1,5 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Failed, Loading, Skeleton } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader, SECTION, SIDE_TITLE, Updated } from "@/components/ui/page";
 import { Stat, StatRow } from "@/components/ui/stat";
@@ -13,6 +12,7 @@ import { modeSet } from "@/store/uiSlice";
 import { AppShell } from "../shell/AppShell";
 import { SystemStatusView } from "./SystemStatusView";
 import { asAnswered, partSpan, plainPart, POLL_INTERVAL_MS, toViewState, unhealthyFirst } from "./statusModel";
+import { StatusTag, systemStatus } from "@/components/ui/status";
 
 /**
  * The System page. Technical mode lists every service by name; normal mode never names infrastructure (CLAUDE.md
@@ -66,9 +66,7 @@ function PlainAnswer({ status: read, stale }: { status: SystemStatus; stale: boo
           <h2 className="order-last min-w-0 basis-full text-balance font-display text-2xl font-semibold tracking-tight sm:order-none sm:flex-1 sm:basis-0">
             {working ? "Everything is working" : total === 0 ? "Endgame could not list its parts" : "Part of Endgame is not answering"}
           </h2>
-          <Badge tone={working ? "good" : "bad"} className="shrink-0">
-            {working ? "Healthy" : "Needs attention"}
-          </Badge>
+          <StatusTag tag={systemStatus(working, true)} className="shrink-0" />
         </div>
         <p className="max-w-prose text-ink-body">
           {working
@@ -105,9 +103,7 @@ function PlainAnswer({ status: read, stale }: { status: SystemStatus; stale: boo
               // last row shares the width evenly, so seven parts never leave an empty cell (real-stack 39).
               <li key={s.key} data-part={s.key} className={cn("flex min-w-0 items-center justify-between gap-3 border-t py-3 page-wide:flex-col-reverse page-wide:items-start page-wide:justify-end page-wide:gap-2", partSpan(i, all.length))}>
                 <span className="min-w-0 text-ink-body">{plainPart(s.key)}</span>
-                <Badge tone={s.state === "healthy" ? "good" : "bad"} className="shrink-0">
-                  {s.state === "healthy" ? "Working" : "Not answering"}
-                </Badge>
+                <StatusTag tag={systemStatus(s.state === "healthy")} className="shrink-0" />
               </li>
             ))}
           </ul>

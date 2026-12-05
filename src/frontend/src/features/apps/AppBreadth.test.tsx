@@ -190,7 +190,7 @@ describe("history", () => {
     stub({ "GET /api/apps/a1": json({ ...APP, status: "failed", health: { state: "down", summary: "It crashed." } }) });
     renderWithStore(<AppView appId="a1" />);
     const list = await screen.findByRole("list", { name: "Versions" });
-    expect(within(list).queryByText("Live now")).toBeNull();
+    expect(within(list).queryByText("Live")).toBeNull();
     expect(within(list).getByText("Current version")).toBeTruthy();
   });
 
@@ -205,7 +205,7 @@ describe("history", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show every saved step (1 more)" }));
     expect(within(screen.getByRole("list", { name: "Versions" })).getByText("Endgame recorded its progress")).toBeTruthy();
     expect(within(list).getAllByRole("link", { name: "Theo" })[0]?.getAttribute("href")).toBe("/employees/e1");
-    expect(within(list).getByText("Live now")).toBeTruthy();
+    expect(within(list).getByText("Live")).toBeTruthy();
     expect(list.textContent).not.toMatch(/f2a84f83|web\/src/);
     expect(screen.getByRole("button", { name: "Show earlier versions" })).toBeTruthy();
   });
@@ -266,17 +266,17 @@ describe("history", () => {
     expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("span")?.textContent)).toEqual(["Show how many books the home page lists", "The first version"]);
     expect(list.textContent).not.toMatch(/Repair \[|r1\/r2\/r3|Verify book-count|recorded its progress/);
     const live = list.querySelector(`[data-version="${"d".repeat(40)}"]`) as HTMLElement;
-    expect(within(live).getByText("Live now")).toBeTruthy();
+    expect(within(live).getByText("Live")).toBeTruthy();
     expect(within(live).queryByRole("button", { name: /^Bring back/ })).toBeNull();
-    expect(within(list).getAllByText("Live now")).toHaveLength(1);
+    expect(within(list).getAllByText("Live")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Show every saved step (4 more)" }));
-    expect(within(screen.getByRole("list", { name: "Versions" })).getAllByText("Live now")).toHaveLength(1);
+    expect(within(screen.getByRole("list", { name: "Versions" })).getAllByText("Live")).toHaveLength(1);
     // Technical mode: everything, raw, the badge where the server put it.
     act(() => void store.dispatch(modeSet("technical")));
     const all = screen.getByRole("list", { name: "Versions" });
     expect(within(all).getAllByRole("listitem")).toHaveLength(6);
     expect(within(all).getByText("Repair [book-count-line] evidence: connect call_app calls to r1/r2/r3")).toBeTruthy();
-    expect(within(all.querySelector(`[data-version="${"a".repeat(40)}"]`) as HTMLElement).getByText("Live now")).toBeTruthy();
+    expect(within(all.querySelector(`[data-version="${"a".repeat(40)}"]`) as HTMLElement).getByText("Live")).toBeTruthy();
   });
 
   it("R2-4: from an older server, a live bookkeeping step hands its badge to the change beneath it; plainTitle is read too", () => {

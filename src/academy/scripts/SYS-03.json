@@ -79,7 +79,7 @@
           "kind": "demo",
           "highlight": {
             "selector": "[data-service='runner']",
-            "note": "The Runner's card says Unhealthy, and why: its probe's own words."
+            "note": "The Runner's card says Down, and why: its probe's own words."
           }
         }
       ]

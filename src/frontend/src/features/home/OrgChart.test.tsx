@@ -141,10 +141,10 @@ describe("the chart after the real-stack walk", () => {
   it("reads the control plane's paused and not-built answers: chips and the note beside the app (D66, D81)", () => {
     expect(appChips({ health: "paused", running: "paused", access: "private", sharedWith: 0, visitsToday: 3, lastVisitAt: "t", paused: { reason: "budget_exhausted", note: "Paused: a monthly budget above it is spent." } }).map((c) => c.label)).toEqual(["Paused", "Private"]);
     const cancelled = { health: "unknown", running: "starting", access: "private", sharedWith: 0, visitsToday: null, lastVisitAt: null, status: "draft", notBuilt: { reason: "cancelled", note: "Not built — the build was cancelled.", runId: "b1", ideaId: null } } as const;
-    expect(appChips(cancelled).map((c) => c.label)).toEqual(["Not built"]);
+    expect(appChips(cancelled).map((c) => c.label)).toEqual(["Stopped"]);
     expect(appNote(cancelled)).toBe("Not built — the build was cancelled.");
     expect(appChips({ ...cancelled, notBuilt: null }).map((c) => c.label)).toEqual(["Not built yet"]);
-    expect(stageChip("not-built").label).toBe("Not built");
+    expect(stageChip("not-built").label).toBe("Stopped");
     stubApi({ "GET /api/me": json(ME) });
     const tools = TREE.divisions[0] as Tree["divisions"][number];
     const project = { ...tools.projects[0], stage: "not-built", note: null, notBuilt: cancelled.notBuilt, apps: [{ ...app, status: "draft", archived: false, health: "unknown", running: "starting", visitsToday: null, notBuilt: cancelled.notBuilt }] };
@@ -188,7 +188,7 @@ describe("the chart after the real-stack walk", () => {
   it("shows a draft app as not built yet", () => {
     const draft = { health: "unknown", running: "starting", access: "private", sharedWith: 0, visitsToday: null, lastVisitAt: null } as const;
     expect(appChips(draft).map((c) => c.label)).toEqual(["Not built yet"]);
-    expect(appChips({ ...draft, running: "asleep", health: "healthy" }).map((c) => c.label)).toEqual(["Healthy", "Asleep", "Private"]);
+    expect(appChips({ ...draft, running: "asleep", health: "healthy" }).map((c) => c.label)).toEqual(["Asleep", "Private"]);
   });
 
   // D51: a contractor is named by its role, and its step is what it is doing.

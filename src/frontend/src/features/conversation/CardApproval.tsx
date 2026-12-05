@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Hand, MessageCircleQuestion } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import { describeError } from "@/lib/queryState";
@@ -14,6 +13,7 @@ import { answeredText, EXPIRED, EXPIRED_NOTE, type DerivedApproval } from "../ru
 import { declineWords } from "./approvalModel";
 import { plainWords } from "./replyModel";
 import { pinFits, pinQuestion, PIN_HEIGHT } from "./approvalPin";
+import { approvalStatus, StatusTag } from "@/components/ui/status";
 
 /** A detail longer than this reads as a paragraph: three lines show, the rest a press away. */
 const LONG = 220;
@@ -172,9 +172,7 @@ export function CardApproval({ runId, approval: asked, standalone = false }: { r
         </span>
         <span className="flex min-h-6 min-w-0 flex-1 items-center justify-between gap-2">
           <span className="min-w-0 truncate text-eyebrow font-semibold uppercase text-ink-muted">A question</span>
-          <Badge tone={expired ? "neutral" : "warn"} className="shrink-0">
-            {expired ? "No longer waiting" : "Waiting for you"}
-          </Badge>
+          <StatusTag tag={approvalStatus(expired)} className="shrink-0" />
         </span>
       </header>
       {body}

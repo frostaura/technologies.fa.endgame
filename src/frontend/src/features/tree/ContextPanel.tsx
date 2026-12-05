@@ -1,6 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Field, Input, stillNeeded, Textarea } from "@/components/ui/field";
@@ -11,6 +10,7 @@ import { useGetCascadeBelowQuery, useGetCascadeQuery, useRemoveCascadeMutation, 
 import type { CascadeValue, ScopeLevel } from "@/store/types";
 import { Outcome } from "./NodeControls";
 import { contextKeyFrom, contextLabel, contextText, isContextKey } from "./treeManage";
+import { fromAbove, setHere, StatusTag } from "@/components/ui/status";
 
 const VALUE_LIMIT = 4000;
 
@@ -139,7 +139,7 @@ function ContextRow({ entry, scope, name, label, canWrite, nameOf, onChange }: {
     <li data-context={entry.key} className="flex flex-col gap-1.5 rounded-xs border border-border-strong bg-surface px-4 py-3">
       <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{label}</span>
-        <Badge tone={here ? "info" : "neutral"}>{here ? "Said here" : `From ${nameOf(entry.setAtPath)}`}</Badge>
+        <StatusTag tag={here ? setHere("Said here") : fromAbove(nameOf(entry.setAtPath))} />
       </span>
       <span className="whitespace-pre-line break-words text-ink-body">{contextText(entry.value)}</span>
       <span className="text-xs text-ink-muted">

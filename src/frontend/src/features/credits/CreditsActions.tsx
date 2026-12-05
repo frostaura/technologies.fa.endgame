@@ -2,7 +2,6 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, StillNeeded, stillNeeded, Textarea } from "@/components/ui/field";
 import { formatCredits, formatDate, formatNumber } from "@/lib/format";
@@ -18,9 +17,10 @@ import {
   useSetOverdraftMutation,
   useUpdateEmployeeMutation,
 } from "@/store/api";
-import type { BudgetLine, Credits, TopUpRequest } from "@/store/types";
+import type { BudgetLine, Credits } from "@/store/types";
 import { placeOptions } from "@/lib/places";
 import { capAbove, parseCredits } from "./creditsModel";
+import { StatusTag, topUpStatus } from "@/components/ui/status";
 
 /**
  * The Owner's own overdraft limit: how far below zero the organisation may go. Never deeper than
@@ -257,11 +257,6 @@ export function NarrowerLimit({ organisation, credits }: { organisation: string;
   );
 }
 
-const STATUS: Record<TopUpRequest["status"], { label: string; tone: "info" | "good" | "neutral" }> = {
-  open: { label: "Waiting for FrostAura", tone: "info" },
-  fulfilled: { label: "Added", tone: "good" },
-  declined: { label: "Declined", tone: "neutral" },
-};
 
 /** Asking FrostAura for a top-up (the Owner), and every request with what became of it. */
 export function TopUpRequests({ organisation, isOwner, isAdmin }: { organisation: string; isOwner: boolean; isAdmin: boolean }) {
@@ -345,7 +340,7 @@ export function TopUpRequests({ organisation, isOwner, isAdmin }: { organisation
                     <li key={r.id} className="flex flex-col gap-1 border-b px-4 py-3 last:border-b-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold">{formatCredits(r.credits)}</span>
-                        <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
+                        <StatusTag tag={topUpStatus(r.status)} />
                       </div>
                       {/* A date never breaks inside itself (real-stack 25, console-small 47): the two dates wrap between them. */}
                       <span className="text-sm text-ink-muted">

@@ -44,8 +44,8 @@
         }
       ],
       "highlight": {
-        "text": "Cancelled",
-        "note": "The controls go, the badge reads “Cancelled”, and a cancelled build can be tried again."
+        "text": "Stopped",
+        "note": "The controls go, the badge reads “Stopped”, and a cancelled build can be tried again."
       }
     }
   ]

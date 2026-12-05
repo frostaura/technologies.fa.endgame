@@ -583,7 +583,7 @@ test.describe("round seven", () => {
     await expect(look.locator("[data-status-chip]")).toHaveText("Needs a look");
     for (const card of await page.locator("[data-work-card]").all()) await expect(card.locator("[data-plan-track]")).toHaveCount(1);
     await look.getByRole("button", { name: "Show" }).click();
-    await expect(look.getByText("Did not succeed")).toHaveCount(0);
+    await expect(look.getByText("Did not pass")).toHaveCount(0);
   });
 
   test("ended work says its cost in words, never a bar a few percent full (conversation 8)", async ({ page }) => {

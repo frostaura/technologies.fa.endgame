@@ -9,7 +9,7 @@
       "step": 1,
       "kind": "demo",
       "highlight": {
-        "text": "Did not succeed",
+        "text": "Did not pass",
         "note": "A failed run says so in its badge."
       }
     },

@@ -44,7 +44,7 @@
         },
         {
           "wait": {
-            "text": "In progress"
+            "text": "Working"
           }
         },
         {
@@ -54,8 +54,8 @@
         }
       ],
       "highlight": {
-        "text": "In progress",
-        "note": "Its task moves to “In progress”."
+        "selector": "[data-task][data-status='working'] [data-state='working']",
+        "note": "Its task moves to “Working”."
       }
     },
     {
@@ -72,13 +72,13 @@
         },
         {
           "wait": {
-            "text": "Passed its check"
+            "selector": "[data-item] [data-plan-passed]"
           }
         }
       ],
       "highlight": {
         "selector": "[data-item] [data-plan-passed]",
-        "note": "And when checked, its part in the plan reads “Passed its check”."
+        "note": "And when checked, its part in the plan reads “Done”."
       }
     }
   ]

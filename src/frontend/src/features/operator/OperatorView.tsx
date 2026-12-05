@@ -3,7 +3,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { OneTime } from "@/components/OneTime";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { PageHeader, SECTION, SIDE_TITLE } from "@/components/ui/page";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -34,6 +33,7 @@ import { Stat, StatRow } from "@/components/ui/stat";
 import { AppShell } from "../shell/AppShell";
 import { NotFoundPage } from "@/components/states";
 import { overdraftWhose, pricingRows, STANDING } from "./operatorModel";
+import { StatusTag, topUpStatus } from "@/components/ui/status";
 
 /**
  * God mode (UC-111), for FrostAura operators only and distinctly marked: every organisation with its
@@ -151,7 +151,7 @@ function OrganisationCard({ org }: { org: OperatorOrganisation }) {
       <div className="flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="break-words font-display text-lg font-semibold">{org.name}</span>
-          <Badge tone={standing.tone}>{standing.label}</Badge>
+          <StatusTag tag={standing} />
         </span>
         <span className="text-sm text-ink-muted">
           {org.slug} · since {formatDate(org.createdAt)}
@@ -393,7 +393,7 @@ function Requests() {
                     <span>
                       {r.organisationName || r.organisation} · {formatCredits(r.credits)}
                     </span>
-                    <Badge tone={r.status === "fulfilled" ? "good" : "neutral"}>{r.status === "fulfilled" ? "Added" : "Declined"}</Badge>
+                    <StatusTag tag={topUpStatus(r.status === "fulfilled" ? "fulfilled" : "declined", true)} />
                   </li>
                 ))}
               </ul>

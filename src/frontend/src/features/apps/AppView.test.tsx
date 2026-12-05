@@ -145,7 +145,7 @@ describe("AppView", () => {
     expect(address.textContent).toContain("host.test/acme/tools/ledger");
     // Each figure waits for the read it comes from: the cap is the budget cascade's, a later read than the app's, so
     // before it answers the tile says the app's own "Cap: 100" and after it "Own cap: 100" (the flake asserted the first).
-    expect(await screen.findByText("Healthy")).toBeTruthy();
+    expect(await screen.findByText("Live")).toBeTruthy();
     expect(await screen.findByText("120 ms")).toBeTruthy();
     expect(await screen.findByText("Slowest 5%: 1.5 s")).toBeTruthy();
     expect(await screen.findByText("Own cap: 100")).toBeTruthy();
@@ -159,7 +159,7 @@ describe("AppView", () => {
     stub(json({ ...APP, publishedAt: null, version: null, telemetry: null, cost: { monthCredits: 3, capCredits: null } }));
     renderWithStore(<AppView appId="a1" />);
     const line = await screen.findByTestId("not-published-yet");
-    expect(line.textContent).toContain("Not published yet");
+    expect(line.textContent).toContain("Not published");
     expect(line.textContent).toContain("It has cost 3 credits this month.");
     expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
   });

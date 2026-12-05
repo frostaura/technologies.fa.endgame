@@ -1,5 +1,6 @@
 import { formatNumber } from "@/lib/format";
 import type { OperatorOrganisation } from "@/store/types";
+import { standingStatus, type Tag } from "@/components/ui/status";
 
 const LABELS: Record<string, string> = {
   creditsPerUsd: "Credits per dollar",
@@ -37,11 +38,11 @@ export function pricingRows(before: unknown, after: unknown): { label: string; b
 }
 
 /** An organisation's standing as its tag says it: in credit (above zero), at zero, below zero (waits on a top-up), or at its limit. */
-export const STANDING: Record<OperatorOrganisation["standing"], { label: string; tone: "good" | "warn" | "bad" }> = {
-  "in-credit": { label: "In credit", tone: "good" },
-  "at-zero": { label: "At zero", tone: "warn" },
-  overdrawn: { label: "Below zero", tone: "warn" },
-  "at-limit": { label: "At its limit", tone: "bad" },
+export const STANDING: Record<OperatorOrganisation["standing"], Tag> = {
+  "in-credit": standingStatus("in-credit"),
+  "at-zero": standingStatus("at-zero"),
+  overdrawn: standingStatus("overdrawn"),
+  "at-limit": standingStatus("at-limit"),
 };
 
 /** Whose limit holds, in a few words: the figure above it says how deep (console-desktop 38). */

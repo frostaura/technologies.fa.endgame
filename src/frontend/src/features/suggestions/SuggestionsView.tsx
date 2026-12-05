@@ -4,7 +4,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale, Spinner } from "@/components/states";
 import { Disclosure } from "@/components/Fold";
-import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader, SIDE_TITLE } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,7 @@ import { AppShell } from "../shell/AppShell";
 import { placements, scopeName } from "../workforce/workforceModel";
 import { reuseLabel } from "../apps/appModel";
 import { suggestingState } from "./suggestionsModel";
+import { StatusTag, suggestionStatus } from "@/components/ui/status";
 
 const POLL_WHILE_SUGGESTING_MS = 10_000;
 
@@ -120,7 +120,7 @@ export function SuggestionsView() {
                             Taken — see its research
                           </Link>
                         ) : (
-                          <Badge tone="neutral">{x.status === "taken" ? "Taken" : "Set aside"}</Badge>
+                          <StatusTag tag={suggestionStatus(x.status === "taken")} />
                         )}
                       </li>
                     ))}

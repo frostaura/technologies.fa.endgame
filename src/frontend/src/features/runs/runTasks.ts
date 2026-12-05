@@ -1,4 +1,4 @@
-import type { BadgeTone } from "@/components/ui/badge";
+import { partStatus, taskStatus, type Tag } from "@/components/ui/status";
 import { formatNumber } from "@/lib/format";
 import type { DerivedPlan, DerivedRun, DerivedTask, PlanItem, TaskOutcome } from "./runModel";
 
@@ -19,25 +19,20 @@ export function partOfTask(task: DerivedTask, plan: DerivedPlan | null): PlanIte
   return plan?.items.find((i) => i.text === words);
 }
 
-export const TASK_STATUS: Record<DerivedTask["status"], { label: string; tone: BadgeTone }> = {
-  open: { label: "To do", tone: "neutral" },
-  working: { label: "In progress", tone: "info" },
-  done: { label: "Done", tone: "good" },
-  failed: { label: "Did not succeed", tone: "bad" },
-};
-
 /** What a task's events came to, past its bare status (`DerivedTask.outcome`), in the same vocabulary as a part's tag. */
-export const TASK_OUTCOME: Record<TaskOutcome, { label: string; tone: BadgeTone }> = {
-  "sent-back": { label: "Sent back", tone: "warn" },
-  "did-not-pass": { label: "Did not pass", tone: "bad" },
-  stopped: { label: "Stopped", tone: "bad" },
-  ended: { label: "Ended", tone: "neutral" },
-  unreached: { label: "Not reached", tone: "neutral" },
+export const TASK_OUTCOME: Record<TaskOutcome, Tag> = {
+  "sent-back": partStatus("sent-back"),
+  "did-not-pass": partStatus("failed"),
+  // Cut short where the work failed: the failure's red, as the part it was in says.
+  stopped: partStatus("failed"),
+  // Cut short by a cancel or a decline: grey.
+  ended: partStatus("stopped"),
+  unreached: partStatus("not-reached"),
 };
 
 /** A task's state as the page says it: true to what it found and to how the run ended, never a green "Done" over a problem. */
-export function taskState(task: DerivedTask): { label: string; tone: BadgeTone } {
-  return task.outcome ? TASK_OUTCOME[task.outcome] : TASK_STATUS[task.status];
+export function taskState(task: DerivedTask): Tag {
+  return task.outcome ? TASK_OUTCOME[task.outcome] : taskStatus(task.status);
 }
 
 /** A part's tasks named by what each is — its build and its checks — rather than by the part's words again. */
@@ -55,7 +50,8 @@ export function partTasks(item: PlanItem, tasks: readonly DerivedTask[]): { task
 
 /** A task's state in a few words after its name: "Build: done by Rosa", "Check 2: in progress, Kasper". */
 function taskWords(role: string, task: DerivedTask): string {
-  const state = taskState(task).label.toLowerCase();
+  // A check that sent its part back is said as what the checker did, in prose; its tag says the part is being fixed.
+  const state = task.outcome === "sent-back" ? "sent back" : taskState(task).label.toLowerCase();
   if (!task.holder) return `${role}: ${state}`;
   // Finished work is said as done by someone ("sent back by Nadia"); work under way or cut short names who has it.
   return task.status === "done" ? `${role}: ${state} by ${task.holder}` : `${role}: ${state}, ${task.holder}`;

@@ -12,7 +12,6 @@ import { formatCredits, plural } from "@/lib/format";
 import { describeError, viewOf } from "@/lib/queryState";
 import { navigate, paths } from "@/lib/router";
 import { useActiveOrganisation, useActiveTree } from "@/lib/useActiveOrganisation";
-import { Badge } from "@/components/ui/badge";
 import { scopeName } from "../workforce/workforceModel";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { api, useGetCascadeQuery, useRemoveCascadeMutation, useRepublishAppMutation, useSetCascadeMutation, useUpdateAppSettingsMutation } from "@/store/api";
@@ -22,6 +21,7 @@ import { ArchiveNode, DeleteNode, Outcome, RenameNode } from "../tree/NodeContro
 import { isArchived } from "../tree/treeManage";
 import { ALLOWANCE_KEY, appHolds, CAP_KEY, numberOf as number } from "./appModel";
 import { useCardNote } from "@/components/cardNote";
+import { setHere, StatusTag } from "@/components/ui/status";
 
 type Said = { ok: boolean; text: string };
 
@@ -218,9 +218,7 @@ function IdleSource({ app }: { app: AppDetail }) {
   if (app.idleMinutesSetAt === null) return <span data-idle-source="default" className="whitespace-nowrap text-sm text-ink-muted">The default</span>;
   if (app.idleMinutesSetAt === app.scope)
     return (
-      <Badge tone="info" data-idle-source="here">
-        Set here
-      </Badge>
+      <StatusTag tag={setHere()} data-idle-source="here" />
     );
   return (
     <span data-idle-source="above" className="whitespace-nowrap text-sm text-ink-muted">

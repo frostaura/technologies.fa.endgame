@@ -89,7 +89,7 @@ test.describe("the app page", () => {
     const versions = page.getByRole("list", { name: "Versions" });
     await expect(versions).toContainText("Let members cancel a booking up to an hour before");
     await expect(versions).toContainText("The factory recorded its progress");
-    await expect(versions.getByText("Live now")).toBeVisible();
+    await expect(versions.getByText("Live", { exact: true })).toBeVisible();
     await expect(versions).not.toContainText("9f1c2e7a");
     await versions.getByRole("button", { name: /^Bring back “Changed the welcome wording/ }).click();
     const dialog = versions.getByRole("alertdialog");
@@ -158,7 +158,7 @@ test.describe("AI assistants", () => {
     const laptop = page.locator('[data-token="t1"]');
     await laptop.getByRole("button", { name: "Revoke" }).click();
     await laptop.getByRole("button", { name: "Revoke it" }).click();
-    await expect(laptop.getByText("Revoked")).toBeVisible();
+    await expect(laptop.getByText("Stopped", { exact: true })).toBeVisible();
     await expectNoSidewaysScroll(page);
 
     await technicalMode(page);

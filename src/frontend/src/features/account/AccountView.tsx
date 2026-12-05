@@ -4,7 +4,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LINK } from "@/components/ui/layout";
 import { formatNumber, plural } from "@/lib/format";
@@ -23,6 +22,7 @@ import type { Me, Membership } from "@/store/types";
 import { describePasskeyError, passkeysSupported, registrationJson, toCreationOptions } from "../auth/webauthn";
 import { AppShell } from "../shell/AppShell";
 import { OrganisationSwitcher } from "./OrganisationSwitcher";
+import { personTag, StatusTag } from "@/components/ui/status";
 
 const LEVEL_WORD: Record<Membership["level"], string> = { organisation: "the whole organisation", division: "a division", project: "a project", app: "an app" };
 
@@ -67,7 +67,7 @@ function AccountBody({ me }: { me: Me }) {
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className={cn(TITLE, "break-words")}>{me.user.displayName}</h1>
-              {me.isOperator && <Badge tone="warn">FrostAura operator</Badge>}
+              {me.isOperator && <StatusTag tag={personTag("operator")} />}
             </div>
             {me.user.email && <span className="break-all text-ink-body">{me.user.email}</span>}
           </div>
@@ -126,7 +126,7 @@ function AccountBody({ me }: { me: Me }) {
                           <Icon name="organisation" className="size-4 shrink-0 text-ink" />
                           <span className="truncate">{org.name}</span>
                         </span>
-                        {active.organisation?.slug === org.slug && <Badge tone="info">Working in it now</Badge>}
+                        {active.organisation?.slug === org.slug && <StatusTag tag={personTag("current")} />}
                       </span>
                       <ul className="flex flex-col divide-y">
                         {grants.map((g) => (

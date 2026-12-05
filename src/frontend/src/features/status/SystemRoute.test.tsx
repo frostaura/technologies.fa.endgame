@@ -33,7 +33,7 @@ describe("the System page in normal mode (console-desktop 49)", () => {
     expect(main.textContent).not.toMatch(/Runner|Control plane|2000 ms/);
     // Each part by what it does, what is not answering first (desktop 29).
     const parts = screen.getByRole("list", { name: "Parts" });
-    expect(Array.from(parts.querySelectorAll("li")).map((li) => li.textContent)).toEqual(["Research, building and changesNot answering", "Your organisation, people and creditsWorking"]);
+    expect(Array.from(parts.querySelectorAll("li")).map((li) => li.textContent)).toEqual(["Research, building and changesDown", "Your organisation, people and creditsLive"]);
   });
 
   it("says everything is working when every part answered", async () => {

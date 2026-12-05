@@ -3,7 +3,6 @@ import { ChevronDown } from "lucide-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { ACTION_LINK } from "@/components/ui/layout";
@@ -23,6 +22,7 @@ import { AppShell } from "../shell/AppShell";
 import { JobFields, type JobDraft } from "./JobFields";
 import { GROWING } from "./layout";
 import { STATUS as EMPLOYEE_STATUS, TRIGGER, briefedFor, draftProblem, expectedMonthly, hireBadge, nameWithRole, possibleManagers, scopeName, waitingProposal } from "./workforceModel";
+import { hireBudget, StatusTag } from "@/components/ui/status";
 
 /** Hiring at a scope: the proposals waiting and decided, and contractor roles that keep coming back. */
 export function HiresView() {
@@ -169,13 +169,12 @@ function HireRows({ label, hires, tree }: { label: string; hires: Hire[]; tree: 
 }
 
 /** A tag is a word or two (console-small 6, real-stack 32): the whole sentence is its tooltip and the proposal's own page. */
-const OVER_BUDGET = "Over budget";
 
 function HireRow({ hire, tree }: { hire: Hire; tree: Tree | undefined }) {
   const waiting = hire.status === "proposed" && !hire.withdrawn;
   // Waiting: whether it fits the budget (real-stack 47 — the section already says it waits). Decided: what was decided.
   // Over budget while it waits is a question for a person (amber), not a failure: a list of eight was a wall of red (real-stack 37).
-  const badge = waiting ? (hire.withinBudget ? { label: "Fits the budget", tone: "good" as const } : { label: OVER_BUDGET, tone: "warn" as const }) : hireBadge(hire);
+  const badge = waiting ? hireBudget(hire.withinBudget) : hireBadge(hire);
   return (
     // The whole row opens the proposal: its title's link covers the row.
     <TableRow className="relative transition-colors hover:bg-ground" data-hire={hire.id}>
@@ -200,9 +199,7 @@ function HireRow({ hire, tree }: { hire: Hire; tree: Tree | undefined }) {
         <span className="text-sm tabular-nums text-ink-body">{formatNumber(expectedMonthly(hire))}</span>
       </Cell>
       <Cell col="state">
-        <Badge tone={badge.tone} title={badge.label === OVER_BUDGET ? "More than the budget has room for" : undefined}>
-          {badge.label}
-        </Badge>
+        <StatusTag tag={badge} title={waiting && !hire.withinBudget ? "More than the budget has room for" : undefined} />
       </Cell>
     </TableRow>
   );
@@ -445,7 +442,7 @@ function LetGo({ scope, tree }: { scope: string; tree: Tree | undefined }) {
                 <Link href={paths.employee(e.id)} className="-mx-2 flex flex-col gap-0.5 rounded-xs px-2 py-3 text-ink transition-colors hover:bg-ground">
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">{e.name}</span>
-                    <Badge tone={EMPLOYEE_STATUS.released.tone}>{EMPLOYEE_STATUS.released.label}</Badge>
+                    <StatusTag tag={EMPLOYEE_STATUS.released} />
                   </span>
                   <span className="text-sm text-ink-body">
                     {e.role} · was at {scopeName(tree, e.scope)}

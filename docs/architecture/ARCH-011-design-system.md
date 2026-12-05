@@ -87,10 +87,10 @@ the way out, and a chevron that expands what it means.
 | `formatNumber`, `formatCredits`, `signedNumber` | `lib/format.ts` | **Every number of credits**, on every page and in every run, part and step | ONE precision rule: from 10, whole and grouped ("1,840"); under 10, up to two decimals, trailing zeros dropped ("7.47", "0.2", "1.5"); under a hundredth, "<0.01"; a debt with a true minus tight to its digits ("−120"); a change "+3,000"; "1 credit" singular only when what shows is exactly 1. The only exception is `approxCredits`, a usual cost said in a sentence, which reads "less than 0.1 credits" below a tenth. No `toFixed` or hand-written sign anywhere else. |
 | `spentAgainst`, `ESTIMATE_FLOOR` | `lib/estimates.ts` | **Every "spent" against an estimate** | Finished work says "Spent", with no bar; work under way "Spent so far", with a bar. Against an estimate under 1 credit there is no percentage and no red: finished within 10% of it (`withinTolerance`), "Under 1 credit, as estimated"; finished further from it, the real pair, "Estimated 0.03, cost 0.05" (`smallEstimate`, the same words in a step and the cost card) — never "as estimated" beside a cost 67% over; under way, "Estimated 0.03". Above it, the true percentage, the bar red only past 100%. |
 | `Table`, `TableRow`, `Cell` | `components/ui/table.tsx` | **Every list with columns** (People, Recent work, hiring, credits budgets, autonomy rules, the operator log, an answer's rows) | One header style (sentence case, small, muted, on the ground band; it wraps, never cuts). Columns sized by kind, never by content: `grow` (the name), `text`, `figure` (right-aligned, tabular, everything in the cell — a bar, a note — ending at one right edge), `status`, `date`, `action`. An empty cell (`null`) shows the one empty mark "—", muted, read out as "None". A word in a cell wraps whole, hyphenated at a syllable if it must. Below its threshold (`at`: narrow 36 rem, medium 48, wide 60) — measured on the TABLE'S OWN BOX by a container query, so it switches beside a side panel or a pane as well as on a small screen — every row is a card: the primary cell as its title, each other cell with its column's name beside it. A row's confirmation or form is its `after`. |
-| `Badge` (the status tag) | `components/ui/badge.tsx` | A status | Five tones only (below). One line; cut with a tooltip. |
+| `StatusTag`, `Tag` (the status tag, over `Badge`) | `components/ui/status.tsx` (`badge.tsx` draws it) | A status or a plain fact | Only from a `Tag` the vocabulary made (below); five tones only. One line; cut with a tooltip. `Badge` is never used by a page. |
 | `Chip`, `PersonChip`, `ChipRow` | `components/ui/chip.tsx` | A name, a count, a person; a row of them | One line, never wraps, solid. A person's avatar colour comes from their stable id, and every fill holds its white initial (in the body face) at 4.5:1; `place` ("Theo · Dive Trip Ready") tells two people of one name apart by more than colour, given wherever a name is shared (`sharedNames`); a person's state (`status`, a tag or two) sits BESIDE the chip, never inside it. A `ChipRow` wraps its chips inline — side by side, never one per line — and folds what is over its `limit` into one "+N"; `line` keeps them on ONE line, as many as fit, the rest a "+N" named in its tooltip and to a screen reader (an app's tags). |
 | `ConfirmCard` | `components/ui/confirm.tsx` | **Every confirmation** — drop, cancel, decline, delete, remove, revoke, stop sharing, let go, bring back — and **every short in-place form** (`destructive={false}` + `onSubmit`: change a budget, reassign, correct a memory, set a cap, top up) | One layout and ONE width everywhere: its column's. It is IN THE FLOW directly after the row or cell that holds its trigger (a `TableRow`'s `after`), so it pushes what follows down and never covers the next row — and, being its column's width, it never leaves the card or column it belongs to, never runs under the docked pane or the rail, and never opens a band of white beside itself: the band it opens is the card (round nine, console-desktop 8 #1–#3). Its own box is a container (`confirm-box`, thresholds `confirmAt`): from `row` (36 rem) the question and detail sit on the left and the two choices on the right of one slim band; narrower, the choices come under the question — side by side from `pair` (18 rem, and from `sm`), each hugging its words above one least width, else stacked, each the card's full width (a phone, a narrow side column). The confirm (destructive-styled when it removes) always comes first, the outlined safe choice second. A pointer in its top edge stands over the middle of the control that was pressed. `also`: a rarer way out of the same form ("Remove the cap") on a line of its own under the two choices, never between a field and its save. The trigger stays in place while it asks. Escape cancels. It scrolls itself fully into view above a phone's bottom bar. `flat`: inside a card already drawn (Manage's add forms), part of that card — no edge, lift or fill of its own. |
-| `Alert`, `StatusTag`, `STATES` | `components/ui/alert.tsx` | A state panel (icon, title, explanation, the one action) and the states pages get wrong | A page names the state; tone and icon come from `STATES` (below). |
+| `Alert`, `STATES` | `components/ui/alert.tsx` | A state panel (icon, title, explanation, the one action) and the states pages get wrong | A page names the state; tone and icon come from `STATES` (below), its tones from the status vocabulary. |
 | `Failed` | `components/states.tsx` | A read that failed | An error icon (never the shield). A 401/403/404 on a whole page is the `NotFoundPage`. |
 | `NotFoundPage` | `components/states.tsx` | Nothing at this address, not yours to see | Fills the frame: what happened, then the places to go. |
 | `Empty` | `components/states.tsx` | A read that worked and found nothing | Quiet text and one action. No box. |
@@ -102,23 +102,49 @@ the way out, and a chevron that expands what it means.
 
 ## The status vocabulary
 
-| Tone | Colour | Means | Statuses |
+One vocabulary across runs, apps and hires — and every other status tag the console draws (employees, verdicts,
+notifications, requests, keys, System status). Founder decision, v17: the same state is the same word and the same
+colour on every page. It lives in ONE module, `components/ui/status.tsx`, beside the tag it draws: eight states, each
+with its one colour and a closed list of words, and one mapping function per domain (`runStatus`, `partStatus`,
+`taskStatus`, `workStatus`, `planStatus`, `approvalStatus`, `appStatus`, `appHealth`, `stageStatus`, `employeeStatus`,
+`hireStatus`, `hireBudget`, `researchStatus`, `needStatus`, `noticeStatus`, `topUpStatus`, `standingStatus`,
+`tokenStatus`, `suggestionStatus`, `systemStatus`, `nodeStatus`, `shareStatus`, `versionStatus`). A page calls its
+domain's mapping and draws the result with `StatusTag`; it never spells a status word and never picks a tag's colour.
+
+| State | Colour (tone) | Words | Used by |
 | --- | --- | --- | --- |
-| `neutral` | grey | A fact, no judgement | Private, Asleep, Archived, To do, Waiting to start, Cancelled, Withdrawn, Declined, Revoked, Expired, Not built (yet), Health unknown, Nothing to do, Available, Let go, Taken / Set aside, No longer waiting, Not published (as "—"), roles (Owner, Admin, Builder, Viewer), "You declined to start this" |
-| `info` | blue tint (the accent) | Under way, or a plain setting | Working, In progress, Building, Planning, Researching, Awake, Always on, Waking, Public, Shared with N, Proposed, Hire proposed, Set here, Said here, Working in it now, Waiting for FrostAura |
-| `good` | green | Finished well | Healthy, Done, Finished, Live now, Passed its check, Agreed, Hired, Added, Active, Registered, In credit, Fits the budget |
-| `warn` | amber | Waits on a person, or is held | Waiting for you, Needs you, At zero (an organisation's standing), Over budget (a hire waiting for an answer), Verdict waiting, Approval needed, Paused, Struggling, Sent back, Below zero, Nothing to do for N days |
-| `bad` | red | Failed or refused | Did not succeed, Down, Stopped, Refused, At its limit, Research did not finish |
+| Waiting for you | amber (`warn`) | **Waiting for you**; Needs a look; Over budget; At zero; Below zero | a run, part or plan waiting on an answer, an approval, a verdict, a proposed hire, a notification still open; a part whose check needs a look, a struggling app, a whole system partly down, an employee idle too long; a hire over its budget; an organisation at or below zero |
+| Paused | amber (`warn`) | **Paused**; Paused by its budget; Stopped by its budget | a paused run, app, employee or project; work or research its budget stopped |
+| Working | blue (`info`) | **Working**; Starting; Being fixed (· round n); Researching, Planning, Building, Checking, Security review, Publishing | a running run, task, part or employee; a waking app; a part sent back for repair; research under way; a project's factory step; an app being built |
+| Done | green (`good`) | **Done**; Hired; Agreed; Registered | finished work, a passed part, a finished contractor, an answered notice, a taken suggestion, a fulfilled top-up; an accepted hire; an agreed plan; a person an app is shared with who signed up |
+| Live | green (`good`) | **Live**; Active; In credit | a published app serving, the serving version, a recovered app's notice, a healthy part of Endgame; a working access key, a node in use; an organisation in credit |
+| Did not pass | red (`bad`) | **Did not pass**; Down; Refused; At its limit | failed work, part, task or research; an app or part of Endgame down; a red-line refusal; an organisation at its overdraft limit |
+| Stopped | grey (`neutral`) | **Stopped**; Declined by you; Not reached; Let go; Expired | cancelled or withdrawn work, hires, top-ups, research, a build stopped before it published; anything the owner declined; parts the work ended before; an employee let go; an approval closed unanswered, a revoked or expired key |
+| Idle | grey (`neutral`) | **Not started**; Asleep; Nothing to do; Not built yet; Not published; Waiting for FrostAura; Archived; Idea; Invited (· when) | queued work and tasks not begun; an asleep app; an employee with nothing to do; an app never built or not published; a top-up waiting on the operator; an archived node; a project still an idea; a share invited, not yet signed up |
 
-In code, `STATES` (`components/ui/alert.tsx`) fixes the ones pages got wrong, so a page names the state and
-cannot pick the colour: **paused by its budget** is `warn` (amber, a pause icon) with the action that fixes it —
-raise the budget — never the red crashed panel and never "Rebuild and restart"; **an approval asked** is `info`
-and **answered** `neutral`, both with a hand, never the red danger shield (no state draws a shield); **cancelled,
-withdrawn, declined** are `neutral` everywhere; a withdrawn, declined or accepted hire shows no budget warning;
-**failed** and **crashed** are `bad`.
+Rules the module holds, and `status.test.ts` proves:
 
-"Declined by you" and "Not published" are never red or green. A verdict's kind is one tag on a white
-hero: build `good`, change `info`, do not build `bad`.
+- **One word per state across domains.** Work that ended well is "Done" everywhere (never "Finished", "Passed its check");
+  a failure is "Did not pass" (never "Did not succeed"); under way is "Working" (never "In progress"); everything that waits
+  on a person is "Waiting for you" (never "Verdict waiting", "Approval needed", "Hire proposed", "Needs you").
+- **Neutral is never red or green.** "Declined by you", "Not published", a cancel, a withdrawal, an expiry are grey. A
+  budget stop is amber, never red. An app's health and whether it is awake are one tag ("Asleep", "Live"), never
+  "Healthy" beside "Awake".
+- **Facts are not statuses.** Where a setting was made ("Set here", "Said here", "From …"), who can open an app
+  ("Public", "Private", "Shared with N"), "Always on", a person's standing ("FrostAura operator", "Working in it now"),
+  "Current version", "Fits the budget", a notification's kind, and what the owner decided on a verdict ("Built",
+  "Researched again", "Overruled", "Dropped") are `fact` tags: grey or the accent, never green, amber or red. A verdict's
+  kind on its hero (build `good`, change `info`, do not build `bad`) is the one documented exception.
+- **The guard.** `status.test.ts` fails if any file outside the module (and the hosted demo apps, whose tags are an app's
+  own content) imports or draws `Badge`, gives `StatusTag` words as children, builds a tag object by hand, or writes a
+  `{ label: "…", tone: "…" }` pair.
+
+In code, `STATES` (`components/ui/alert.tsx`) gives the panels their tone from the same vocabulary, so a page names the
+state and cannot pick the colour: **paused by its budget** is amber (a pause icon) with the action that fixes it — raise
+the budget — never the red crashed panel and never "Rebuild and restart"; **an approval asked** is amber (it waits on
+you) and **answered** grey, both with a hand, never the red danger shield (no state draws a shield); **cancelled,
+withdrawn, declined** are grey everywhere; a withdrawn, declined or accepted hire shows no budget warning; **failed** and
+**crashed** are red.
 
 ## Palette
 
@@ -166,6 +192,8 @@ hero: build `good`, change `info`, do not build `bad`.
 - no `toFixed`/`toLocaleString` for a figure outside `lib/format.ts`;
 - `border-dashed` only in the drop-zone allowlist; chips and tags never wrap; tags never `uppercase`;
 - the status tones are exactly the five; the budget pause, approvals and cancellations are never `bad`; no shield;
+- every status tag comes from the one status vocabulary (`components/ui/status.test.ts`): no page draws `Badge`, gives
+  `StatusTag` words, or hand-builds a `{ label, tone }` pair;
 - violet and teal may only fall; no gradient or aura; field edges at 3:1 and every tag at 4.5:1;
 - captions cut only from `sm` up; meters and bars never grow in from zero; the live dot animates opacity only, and
   every looping animation stops under reduced motion;

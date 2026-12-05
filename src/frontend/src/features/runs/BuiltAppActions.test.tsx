@@ -92,7 +92,7 @@ describe("a finished build leads to the app it built (R7-2)", () => {
       ["message", PLACED],
       ["run.finished", finished],
     ]);
-    expect((await screen.findAllByText(status === "failed" ? "Did not succeed" : "Cancelled")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(status === "failed" ? "Did not pass" : "Stopped")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("group", { name: "The app it built" })).toBeNull();
     expect(api.calls.some((c) => c.path === "/api/apps/a1")).toBe(false);
   });
@@ -102,7 +102,7 @@ describe("a finished build leads to the app it built (R7-2)", () => {
     renderWithStore(<RunView runId="r1" />);
     await screen.findByRole("heading", { name: "Research: Club dives" });
     feed([["run.finished", { outcome: "succeeded", summary: "Research finished." }]]);
-    expect((await screen.findAllByText("Finished")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Done")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("group", { name: "The app it built" })).toBeNull();
   });
 });
