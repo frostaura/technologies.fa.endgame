@@ -54,7 +54,7 @@
         }
       ],
       "highlight": {
-        "selector": "[data-task][data-status='working'] [data-state='working']",
+        "selector": "[data-testid='part-tasks']",
         "note": "Its task moves to “Working”."
       }
     },
