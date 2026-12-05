@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ONTOLOGY } from "@/test/fixtures";
 import { json, problem, renderWithStore, stubApi } from "@/test/harness";
 import type { Ontology, OntologyEdge, OntologyNode } from "@/store/types";
+import { viewportQueries } from "@/lib/tokens";
 import { OntologyView } from "./OntologyView";
 import { cellSentence, flowOf, nodeName, teamsOf } from "./ontologyModel";
 
@@ -69,6 +70,20 @@ describe("teamsOf", () => {
     expect(odile?.reports[3]?.under).toEqual({ name: "Odile", how: "briefed by" });
     expect(odile?.reports[0]?.now).toEqual([expect.objectContaining({ title: "Build: Dive Seat Sheet" })]);
     expect(tech?.size).toBe(6);
+  });
+
+  it("nests by one rule: a pair that reports to no one sits under the lead of the place above theirs, said as works under (real-stack R8 #9)", () => {
+    const g = realShaped();
+    // A second Theo and Nadia on another project, with no manager named: drawn beside Odile before, now under her.
+    for (const [id, name, role] of [["e7", "Theo", "Software engineer"], ["e8", "Nadia", "QA engineer"]] as const) {
+      g.nodes.push({ id: `employee:${id}`, type: "employee", name, scope: null, status: "idle", attributes: { role } });
+      g.edges.push({ from: `employee:${id}`, to: "project:p4", type: "works-on", label: role });
+    }
+    const tech = teamsOf(g.nodes, g.edges)[1];
+    expect(tech?.heads.map((h) => h.node.name)).toEqual(["Odile"]);
+    const under = tech?.heads[0]?.reports.filter((r) => r.under?.how === "works under").map((r) => r.node.id);
+    expect(under).toEqual(["employee:e7", "employee:e8"]);
+    expect(tech?.size).toBe(8);
   });
 
   it("ends on a reporting loop, and leaves out secrets and places nobody works on", () => {
@@ -161,11 +176,17 @@ describe("OntologyView", () => {
     expect(keyed).toEqual(drawn);
   });
 
-  it("shows data flows app by service, services named by what they do", async () => {
+  it("shows data flows app by service, services named by what they do — on a phone one compact list", async () => {
+    // A phone (only the phone query matches): ONE list, app by app, each line the service, then its mark, then what travels.
+    vi.stubGlobal("matchMedia", (query: string) => ({ media: query, matches: query === viewportQueries.phone, addEventListener: () => undefined, removeEventListener: () => undefined }));
     stubApi({ "GET /api/ontology": json(ONTOLOGY) });
     renderWithStore(<OntologyView scope="acme" view="data-flow" />);
-    // jsdom has no width: the narrow form, a card per app.
     const list = await screen.findByRole("list", { name: "How data flows" });
+    expect(screen.queryByRole("table")).toBeNull();
+    // The mark comes after the service's name, in a column of its own (small 5), never right-aligned with its words.
+    const line = list.querySelector("[data-flow-line]");
+    expect(line?.children[1]?.hasAttribute("data-flow-service")).toBe(true);
+    expect(line?.children[2]?.querySelector("[data-mark]")).not.toBeNull();
     expect(within(list).getByRole("link", { name: "Ledger web" }).getAttribute("href")).toBe("/apps/a1");
     expect(list.textContent).toContain("Ledger web relies on AI inside apps, and sends it prompts.");
     expect(list.textContent).toContain("Ledger web relies on Sign-in, and receives signed-in people from it.");
@@ -176,8 +197,7 @@ describe("OntologyView", () => {
     expect(key.textContent).not.toContain("nothing travels");
   });
 
-  it("draws the matrix when the frame has room, and the keyboard walks its cells", async () => {
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1400);
+  it("draws the one matrix on any screen wider than a phone, scrolling sideways in its card when narrow, and the keyboard walks its cells (real-stack R8 #11)", async () => {
     stubApi({ "GET /api/ontology": json(realShaped()) });
     renderWithStore(<OntologyView scope="frostaura" view="data-flow" />);
     const table = await screen.findByRole("table", { name: "How data flows" });
@@ -199,6 +219,7 @@ describe("OntologyView", () => {
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowDown" });
     expect(document.activeElement?.getAttribute("data-cell")).toBe("1-1");
     expect(document.activeElement?.getAttribute("title")).toBe("Compressor Service Log relies on Stored data, and sends it stored records.");
-    vi.restoreAllMocks();
+    // With the room it is no scroll area: nothing in it is clipped (it scrolls inside its card only when narrower than its least width).
+    expect(screen.getByRole("region", { name: "How data flows, app by service" }).className).not.toContain("overflow-x-auto");
   });
 });

@@ -2,11 +2,13 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEve
 import { Avatar } from "@/components/Avatar";
 import { Link } from "@/components/Link";
 import { Empty, Failed, Loading, Skeleton, Stale } from "@/components/states";
-import { plural } from "@/lib/format";
+import { capitalise, plural } from "@/lib/format";
+import { STANDING_ROLE } from "./treeModel";
 import { NO_VALUE } from "@/components/ui/stat";
 import { ACTION_LINK } from "@/components/ui/layout";
 import { Updated } from "@/components/ui/page";
 import { viewOf } from "@/lib/queryState";
+import { useViewport } from "@/lib/useViewport";
 import { paths } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
@@ -133,6 +135,9 @@ function WhoWorksOnWhat({ nodes, edges, generatedAt }: Props) {
       </Empty>
     );
   const anyReports = teams.some((t) => t.heads.some((h) => h.reports.length > 0));
+  const anyUnder = teams.some((t) => t.heads.some(function under(w: Worker): boolean {
+    return w.reports.some((r) => r.under?.how === "works under" || under(r));
+  }));
   const anyNow = teams.some((t) => t.heads.some(function busy(w: Worker): boolean {
     return w.working || w.reports.some(busy);
   }));
@@ -142,7 +147,7 @@ function WhoWorksOnWhat({ nodes, edges, generatedAt }: Props) {
         generatedAt={generatedAt}
         items={[
           { mark: <WorksOnMark />, label: "Works on" },
-          ...(anyReports ? [{ mark: <ReportsMark />, label: "Reports to the person above" }] : []),
+          ...(anyReports ? [{ mark: <ReportsMark />, label: anyUnder ? "Reports to, or works under, the person above" : "Reports to the person above" }] : []),
           ...(anyNow ? [{ mark: <NowMark />, label: "Working now" }] : []),
         ]}
       />
@@ -209,9 +214,11 @@ function PersonRow({ worker }: { worker: Worker }) {
   const href = many ? null : hrefFor(worker.node);
   const name = plainName(worker.node);
   const contractor = worker.node.type === "contractor";
-  const role = contractor || worker.role === name ? null : worker.role;
-  // "Research contractor" already says what it is; a member says so ("Person").
-  const kind = worker.node.type === "employee" || name.toLowerCase().includes(nodeType(worker.node).toLowerCase()) ? null : nodeType(worker.node);
+  // One casing for a role wherever it shows (real-stack R8 #10): "Admin", as People says it, never "admin"; a standing hire
+  // named for its job says so, as its chip does ("Security reviewer · Built in").
+  const role = contractor || !worker.role ? null : worker.role.trim().toLowerCase() === name.trim().toLowerCase() ? STANDING_ROLE : capitalise(worker.role);
+  // "Research contractor" already says what it is, and a member's card is "People who sign in": no "Person" beside the name.
+  const kind = worker.node.type === "employee" || worker.node.type === "person" || name.toLowerCase().includes(nodeType(worker.node).toLowerCase()) ? null : nodeType(worker.node);
   return (
     <li data-person={name} className="flex min-w-0 flex-col">
       <div className="flex min-w-0 gap-3 py-2">
@@ -268,7 +275,7 @@ function PersonRow({ worker }: { worker: Worker }) {
         </div>
       </div>
       {worker.reports.length > 0 && (
-        <ul aria-label={`Reporting to ${name}`} data-mark="reports-to" className="ml-4 flex flex-col border-l-2 border-border pl-4">
+        <ul aria-label={`Under ${name}`} data-mark="reports-to" className="ml-4 flex flex-col border-l-2 border-border pl-4">
           {worker.reports.map((r) => (
             <PersonRow key={r.node.id} worker={r} />
           ))}
@@ -299,14 +306,17 @@ function PlaceName({ node }: { node: OntologyNode }) {
 // How data flows
 // ---------------------------------------------------------------------------------------------
 
-/** The narrowest the matrix is drawn at: the app column, and each service's. Narrower, each app is a card. */
-const MATRIX = { app: 176, column: 156 } as const;
+/**
+ * The matrix's least width: the app column, and each service's. Below it the matrix keeps its shape and scrolls sideways
+ * inside its card rather than turning into one card per app that repeats every service (real-stack
+ * R8 #11: five cards each saying Sign-in, Stored data and Health and traffic).
+ */
+const MATRIX = { app: 224, column: 128 } as const;
 
 function DataFlow({ nodes, edges, generatedAt }: Props) {
   const mode = useAppSelector((s) => s.ui.mode);
+  const phone = useViewport() === "phone";
   const flow = flowOf(nodes, edges, mode);
-  const box = useRef<HTMLDivElement>(null);
-  const width = useWidth(box);
   if (flow.rows.length === 0)
     return (
       <Empty icon="incoming-data" title="No data flows yet">
@@ -318,14 +328,12 @@ function DataFlow({ nodes, edges, generatedAt }: Props) {
   if (all.some((c) => c.sends.length)) kinds.push({ mark: <SendsMark />, label: "The app sends it" });
   if (all.some((c) => c.receives.length)) kinds.push({ mark: <ReceivesMark />, label: "The app receives it" });
   if (all.some((c) => c.relies && !c.sends.length && !c.receives.length)) kinds.push({ mark: <ReliesMark />, label: "Relies on it; nothing travels" });
-  const matrix = width >= MATRIX.app + flow.columns.length * MATRIX.column;
   return (
     <>
       <Key generatedAt={generatedAt} items={kinds} />
       <FlowBasis flow={flow} />
-      <div ref={box} className="min-w-0">
-        {matrix ? <FlowMatrix flow={flow} /> : <FlowCards flow={flow} />}
-      </div>
+      {/* A phone reads it as one compact list, app by app; every wider screen as the one matrix, apps by services. */}
+      <div className="min-w-0">{phone ? <FlowList flow={flow} /> : <FlowMatrix flow={flow} />}</div>
     </>
   );
 }
@@ -401,9 +409,20 @@ function FlowMatrix({ flow }: { flow: Flow }) {
   };
   // Counted over every app here, as the banner counts them: an app that uses none is still one of them.
   const total = flow.rows.length + flow.unused.length;
+  const box = useRef<HTMLDivElement>(null);
+  const narrow = useNarrowerThan(box, MATRIX.app + flow.columns.length * MATRIX.column);
   return (
-    <div role="region" aria-label="How data flows, app by service" className="min-w-0 rounded-md border bg-surface shadow-card">
-      <table ref={table} aria-label="How data flows" onKeyDown={move} onPointerLeave={() => setAt(null)} className="w-full table-fixed border-separate border-spacing-0 text-sm">
+    // Narrower than its least width, it scrolls sideways in its card (focusable then, so a keyboard scrolls it too); with the
+    // room it is no scroll area at all, so nothing in it is clipped.
+    <div
+      ref={box}
+      role="region"
+      aria-label="How data flows, app by service"
+      tabIndex={narrow ? 0 : undefined}
+      data-scrolls={narrow ? "" : undefined}
+      className={cn("min-w-0 rounded-md border bg-surface shadow-card", narrow && "overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary")}
+    >
+      <table ref={table} aria-label="How data flows" onKeyDown={move} onPointerLeave={() => setAt(null)} style={narrow ? { minWidth: MATRIX.app + flow.columns.length * MATRIX.column } : undefined} className="w-full table-fixed border-separate border-spacing-0 text-sm">
         <caption className="sr-only">Each app, the platform services it relies on, and what travels between them. Use the arrow keys to move between cells.</caption>
         <colgroup>
           <col className="w-44 lg:w-56" />
@@ -481,32 +500,34 @@ function FlowMatrix({ flow }: { flow: Flow }) {
   );
 }
 
-/** The phone's form, and any frame too narrow for the matrix: each app a card listing what it uses. */
-function FlowCards({ flow }: { flow: Flow }) {
+/**
+ * The phone's form: ONE card listing each app and what it uses, every line the service's name in a column of its own, then
+ * the mark, then what travels — so the marks stand in one column down the card (small 5: right-aligned "mark + words" put the
+ * marks at four places), and no service's card is repeated per app (real-stack R8 #11).
+ */
+function FlowList({ flow }: { flow: Flow }) {
   const mode = useAppSelector((s) => s.ui.mode);
   return (
-    <ul aria-label="How data flows" className="grid grid-cols-card-fill items-start gap-4">
+    <ul aria-label="How data flows" className="flex flex-col divide-y rounded-md border bg-surface shadow-card">
       {flow.rows.map((row) => {
         const name = nodeName(row.app, mode);
         const used = flow.columns.filter((c) => row.cells[c.id]);
         return (
-          <li key={row.app.id} data-row={name} className="flex min-w-0 flex-col rounded-md border bg-surface shadow-card">
-            <div className="flex flex-col gap-0.5 border-b px-4 py-3">
-              <h3 className="break-words font-display text-base font-semibold">
-                <AppName node={row.app} />
-              </h3>
-              <p className="text-sm text-ink-muted">App · {used.length === 1 ? "1 service" : `${used.length} services`}</p>
-            </div>
-            <ul aria-label={`What ${name} uses`} className="flex flex-col divide-y px-4">
+          <li key={row.app.id} data-row={name} className="flex min-w-0 flex-col gap-2 px-4 py-3">
+            <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
+              <AppName node={row.app} />
+              <span className="text-sm font-normal text-ink-muted">{used.length === 1 ? "1 service" : `${used.length} services`}</span>
+            </h3>
+            <ul aria-label={`What ${name} uses`} className="flex flex-col gap-2 text-sm">
               {used.map((c) => {
                 const cell = row.cells[c.id] as FlowCell;
                 return (
-                  <li key={c.id} className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1.5 py-3 text-sm" title={cellSentence(name, c.name, cell)}>
+                  <li key={c.id} data-flow-line="" className="flex min-w-0 items-start gap-3" title={cellSentence(name, c.name, cell)}>
                     <span className="sr-only">{cellSentence(name, c.name, cell)}</span>
-                    <span aria-hidden className="break-words font-semibold text-ink">
+                    <span aria-hidden data-flow-service="" className="w-28 shrink-0 break-words text-ink">
                       {c.name}
                     </span>
-                    <span aria-hidden className="text-ink-body">
+                    <span aria-hidden className="min-w-0 flex-1 text-ink-body">
                       <CellLines cell={cell} />
                     </span>
                   </li>
@@ -541,18 +562,15 @@ function capitalFirst(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** An element's inner width, kept current. */
-function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
+/** Whether an element's box is narrower than `least`, kept current: the one thing that makes the matrix a scroll area. */
+function useNarrowerThan(ref: RefObject<HTMLElement | null>, least: number): boolean {
+  const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const read = () => setWidth(el.clientWidth);
-    read();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(read);
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth > 0 && el.clientWidth < least));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref]);
-  return width;
+  }, [ref, least]);
+  return narrow;
 }
