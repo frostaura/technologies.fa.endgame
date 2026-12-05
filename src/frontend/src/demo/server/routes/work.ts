@@ -1,4 +1,5 @@
 import type { DecisionChoice, Idea } from "@/store/types";
+import { requireUpdate, startRebuild } from "../appUpdates";
 import { append } from "../engine";
 import { homeOrganisation, me, requireRole, scopeOf } from "../access";
 import { area, clampWords, conflict, created, invalid, noContent, notFound, num, ok, problem, Refusal, str, strings, titleOf } from "../http";
@@ -274,6 +275,21 @@ area("WorkEndpoints", {
     if (!a) throw notFound("The app");
     requireRole(world, a.path, "builder");
     return created(runView(world, startChange(world, a, str(req.body, "request") ?? "", me(world), "console")));
+  },
+
+  "POST apps/{id}/rebuild/estimate": (req, { world }) => {
+    const a = world.apps.find((x) => x.id === req.params.id);
+    if (!a) throw notFound("The app");
+    requireRole(world, a.path, "builder");
+    requireUpdate(world, a);
+    return ok(changeEstimate(world, a));
+  },
+
+  "POST apps/{id}/rebuild": (req, { world }) => {
+    const a = world.apps.find((x) => x.id === req.params.id);
+    if (!a) throw notFound("The app");
+    requireRole(world, a.path, "builder");
+    return created(runView(world, startRebuild(world, a, me(world))));
   },
 
   "POST apps/{id}/settings": (req, { world }) => {

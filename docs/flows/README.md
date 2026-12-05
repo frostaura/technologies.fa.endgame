@@ -4,7 +4,7 @@ Everything a person, an operator, an app's end user, an AI assistant or the host
 
 **Read from the code, not from the other docs.** On 2026-11-25 five readers each took one area and read the screens, the endpoints, the assistant tools, the edge, the app kit and the Makefile end to end. Where a flow could not be settled from code it says *not verified from code*. Nothing was run to produce it, so a flow's steps are what the code does, not a recording of a session.
 
-**333 flows** in five files:
+**334 flows** in five files:
 
 | File | Covers | Flows |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Everything a person, an operator, an app's end user, an AI assistant or the host
 | [The organisation, home and conversations](02-organisation-home-and-conversations.md) | The home screen, the tree of divisions, projects and apps, the two graph views, conversations, notifications, system status. | 82 |
 | [The factory](03-the-factory.md) | From an idea to a running app: ideas, research and the verdict, runs, plan, build, check, review, publish, autonomy and rule sets, changing an app. | 62 |
 | [Workforce, credits and God mode](04-workforce-credits-and-god-mode.md) | Hiring, employees and contractors, employee memory, credits, budgets and the overdraft, the operator's screens. | 46 |
-| [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) | The app page, asking about an app, versions and export, sharing, secrets, what a hosted app can use, sleep and wake, running the platform. | 94 |
+| [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) | The app page, asking about an app, versions and export, sharing, secrets, what a hosted app can use, sleep and wake, running the platform. | 95 |
 
 ## How to read a flow
 
@@ -131,7 +131,7 @@ What every person needs on day one: signing in, reading the home screen, startin
 | HOST-01 | A sleeping app wakes on a visit | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | HOST-06 | Reach an app at either of its two addresses | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 
-### Core — 146 flows, 136 with a screen
+### Core — 147 flows, 137 with a screen
 
 Running an organisation day to day: people, hiring, credits, the app page, secrets, notifications, autonomy.
 
@@ -260,6 +260,7 @@ Running an organisation day to day: people, hiring, credits, the app page, secre
 | APP-08 | Read "What it uses" | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | APP-09 | See the secrets an app can read, from its page | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | APP-15 | Rebuild and restart an app | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
+| APP-16 | Rebuild an app when a shared service it uses has a new version | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | ASK-01 | See what a question will cost before asking it | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | ASK-02 | Ask the question and read the answer and its chart | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
 | ASK-03 | Keep an answer on the dashboard | Screen | [Apps, secrets, hosting and operations](05-apps-secrets-hosting-and-operations.md) |
@@ -424,7 +425,7 @@ Flows that do not exist yet or are purely automatic.
 
 | Reached by | Flows |
 | --- | --- |
-| Screen | 258 |
+| Screen | 259 |
 | API or assistant only | 24 |
 | Command line | 30 |
 | Automatic | 19 |

@@ -68,8 +68,9 @@ function BrowserBar({ address, title, onBack }: { address: string; title: string
       <div className="flex min-w-0 basis-full items-center gap-2 rounded-sm border bg-ground px-3 py-2 text-ink-body sm:flex-1 sm:basis-0 sm:rounded-full sm:px-4">
         <Lock className="size-4 shrink-0 text-ink-muted" aria-hidden />
         <span className="min-w-0 break-normal font-mono text-xs sm:truncate" data-testid="hosted-address" title={title}>
-          {/* A line breaks only after a "/", never inside a word ("learni / ng"). */}
-          {address.split(/(?<=[^:/]\/)/).map((part, i) => (
+          {/* A line breaks only after a "/" (or, in a query, after "?", "&" or an encoded "/"), never inside a word ("learni /
+              ng"): a sign-in's long `returnTo` pushed the page 3 px sideways at 375. */}
+          {address.split(/(?<=[^:/]\/|\?|&|%2F)/).map((part, i) => (
             <span key={i}>
               {i > 0 && <wbr />}
               {part}
@@ -205,9 +206,10 @@ export function HostedAppView({ ctx }: { ctx: HostedContext }): JSX.Element {
     if (ctx.isRegistered ? ctx.isRegistered(email) : device.registered.has(email)) throw new Error(authProblems.alreadyRegistered);
     const displayName = displayNameFor(action.displayName, email);
     if (!(await ctx.passkey({ action: "register", site, account: email }))) throw closedPrompt();
-    const user: HostedVisitor = { kind: "end-user", displayName, email };
+    const user: HostedVisitor = { kind: "end-user", displayName, email, justRegistered: true };
     device.registered.add(email);
-    device.passkeyFor = user;
+    // Signing in again later with the passkey, they are a returning member, no longer brand new.
+    device.passkeyFor = { kind: "end-user", displayName, email };
     finish(user, config.returnTo);
   }
 

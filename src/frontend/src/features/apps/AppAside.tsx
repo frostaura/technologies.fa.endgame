@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
-import type { IconName } from "@/components/iconNames";
+import { Boxes, Bot, Lock, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { Link } from "@/components/Link";
 import { Failed, Loading, Skeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,10 @@ import { SERVICE, serviceName, servicesOf } from "./appModel";
 import { useCardNote } from "@/components/cardNote";
 
 /** One thing the app uses: an icon and its name, in a list of as many columns as fit. */
-function Use({ icon, children }: { icon: IconName; children: ReactNode }) {
+function Use({ icon: Glyph, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <li className="flex min-w-0 grow basis-48 items-start gap-2 text-sm text-ink">
-      <Icon name={icon} tinted className="mt-0.5 size-4 shrink-0" />
+      <Glyph aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-body" />
       <span className="min-w-0 text-pretty">{children}</span>
     </li>
   );
@@ -58,31 +58,17 @@ export function WhatItUses({ app, canSeeSecrets }: { app: AppDetail; canSeeSecre
         // As many 12rem columns as the card has room for: one in a side card, so no name wraps.
         <ul aria-label="What it uses" className="flex flex-wrap gap-x-4 gap-y-2.5">
           {services.map((s) => (
-            <Use key={s} icon={SERVICE[s]?.icon ?? "app"}>
+            <Use key={s} icon={SERVICE[s]?.icon ?? Boxes}>
               {serviceName(s, technical ? "technical" : "normal")}
             </Use>
           ))}
-          <Use icon="employee">{app.endUsers === 0 ? "No one has signed up yet" : `${plural(app.endUsers, "person", "people")} signed up`}</Use>
-          {app.settings.access === "shared" && <Use icon="employee">{`Shared with ${plural(app.sharedWith, "person", "people")}`}</Use>}
-          {secretsView.kind === "loaded" && secretsView.data.effective.length > 0 && <Use icon="secrets">{plural(secretsView.data.effective.length, "secret")}</Use>}
-          <Use icon="assistants">Open to AI assistants</Use>
+          <Use icon={UserPlus}>{app.endUsers === 0 ? "No one has signed up yet" : `${plural(app.endUsers, "person", "people")} signed up`}</Use>
+          {app.settings.access === "shared" && <Use icon={Users}>{`Shared with ${plural(app.sharedWith, "person", "people")}`}</Use>}
+          {secretsView.kind === "loaded" && secretsView.data.effective.length > 0 && <Use icon={Lock}>{plural(secretsView.data.effective.length, "secret")}</Use>}
+          <Use icon={Bot}>Open to AI assistants</Use>
         </ul>
       )}
-      {secretsView.kind === "loaded" && secretsView.data.effective.length > 0 && (
-        <p className="text-sm text-ink-body">
-          Secrets it can read:{" "}
-          {/* A secret's name is one long word: it may break anywhere, so the card never grows past the panel. */}
-          {secretsView.data.effective.map((x, i, all) => (
-            <span key={x.name}>
-              <span className="[overflow-wrap:anywhere]">{x.name}</span>
-              {i < all.length - 1 ? ", " : "."}
-            </span>
-          ))}{" "}
-          <Link href={paths.secrets(app.scope)} className={LINK_ALONE}>
-            Manage them
-          </Link>
-        </p>
-      )}
+      {/* Which secrets, by name, is the Secrets card's to list: here only how many, never the names twice (real #37). */}
       {canSeeSecrets && secretsView.kind === "failed" && <p className="text-sm text-attention-text">Its secrets could not be read: {secretsView.reason}</p>}
       <p className="text-sm text-ink-body">
         An AI assistant you let in can use this app the way a person does.{" "}

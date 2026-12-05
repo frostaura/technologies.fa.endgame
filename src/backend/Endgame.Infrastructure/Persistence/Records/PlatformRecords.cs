@@ -385,3 +385,25 @@ public sealed class AppHandoffRecord
 
     public DateTimeOffset? UsedAt { get; set; }
 }
+
+/// <summary>
+/// The shared services' versions one published version of an app was built against (<see cref="Domain.Platform.SharedServiceCatalog"/>),
+/// recorded the first time Dock reports that version running, so a restore of an older version keeps what it was built with. The
+/// app page compares the running version's with the services' current versions to say "Update available".
+/// </summary>
+public sealed class AppBuildRecord
+{
+    public Guid OrganisationId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public Guid AppId { get; set; }
+
+    /// <summary>The version Dock reported (its commit).</summary>
+    public string Version { get; set; } = "";
+
+    /// <summary><c>{ "identity": "1.0", … }</c>: each shared service's version when this version was built.</summary>
+    public string ServicesJson { get; set; } = "{}";
+
+    public DateTimeOffset BuiltAt { get; set; }
+}

@@ -32,7 +32,14 @@ public sealed class ChangeService(EndgameDbContext db, TenantSession session, Ru
     }
 
     /// <param name="via"><c>console</c>, <c>conversation</c> or <c>api</c>: where the change was asked for.</param>
-    public async Task<RunView> CreateAsync(ResolvedScope app, string? request, Guid? by, string via, CancellationToken cancellationToken)
+    public Task<RunView> CreateAsync(ResolvedScope app, string? request, Guid? by, string via, CancellationToken cancellationToken) =>
+        CreateAsync(app, request, by, via, null, cancellationToken);
+
+    /// <param name="rebuildFor">
+    /// A rebuild its owner asked for because shared services it uses moved on (founder decision, v17): the run is titled
+    /// "Rebuild: on the newest …" and its message says so; it goes through exactly the same pipeline as any change.
+    /// </param>
+    public async Task<RunView> CreateAsync(ResolvedScope app, string? request, Guid? by, string via, string? rebuildFor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(app);
         var text = Validate(app, request);
@@ -55,9 +62,16 @@ public sealed class ChangeService(EndgameDbContext db, TenantSession session, Ru
 
         await RefusePausedAsync(db, app.OrganisationId, app.ProjectId, cancellationToken);
         var estimate = await estimates.ChangeAsync(app.OrganisationId, 1, 1, cancellationToken);
-        var run = await runs.CreateAsync(app, RunKinds.Task, $"Change: {Title(text)}", null, null, null, null, by, cancellationToken);
+        var title = rebuildFor is null ? $"Change: {Title(text)}" : $"Rebuild: on the newest {Title(rebuildFor)}";
+        var run = await runs.CreateAsync(app, RunKinds.Task, title, null, null, null, null, by, cancellationToken);
+        var message = new JsonObject { ["from"] = "owner", ["kind"] = ChangeKind, ["text"] = text, ["userId"] = by?.ToString(), ["via"] = via };
+        if (rebuildFor is not null)
+        {
+            message["rebuild"] = true;
+        }
+
         await runs.AppendAsync(app.OrganisationId, run.Id, [
-            new NewEvent(RunEventTypes.Message, new JsonObject { ["from"] = "owner", ["kind"] = ChangeKind, ["text"] = text, ["userId"] = by?.ToString(), ["via"] = via }),
+            new NewEvent(RunEventTypes.Message, message),
             new NewEvent("estimate.made", new JsonObject { ["credits"] = estimate.Credits, ["basis"] = ChangeKind, ["reason"] = estimate.Basis }),
         ], null, by, cancellationToken);
         return await runs.GetAsync(app.OrganisationId, run.Id, cancellationToken);

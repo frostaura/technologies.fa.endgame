@@ -20,6 +20,8 @@ export interface Person {
   /** Stable key: the e-mail address, lower-cased. */
   id: string;
   displayName: string;
+  /** Registered at this app just now: nothing of theirs is in it yet (ACC-04). */
+  justRegistered?: boolean;
 }
 
 export interface Book {
@@ -145,8 +147,8 @@ export function newReadingList(): ReadingList {
 }
 
 /** Who the app sees, from the Edge's session: keyed by address, so the same person owns the same books. */
-export function personOf(visitor: { displayName: string | null; email: string | null }): Person | null {
+export function personOf(visitor: { displayName: string | null; email: string | null; justRegistered?: boolean }): Person | null {
   const id = (visitor.email ?? visitor.displayName ?? "").trim().toLowerCase();
   if (!id) return null;
-  return { id, displayName: visitor.displayName?.trim() || visitor.email || id };
+  return { id, displayName: visitor.displayName?.trim() || visitor.email || id, ...(visitor.justRegistered ? { justRegistered: true } : {}) };
 }

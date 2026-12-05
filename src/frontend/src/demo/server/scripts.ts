@@ -4,6 +4,7 @@ import { append, defineScript, settle, Script } from "./engine";
 import { contractor, ensureNode, hireEmployee, newApp, notify, setStage, startRun, withdrawPassedHires } from "./mutations";
 import { clampWords, oneLine, quotedWords, titleOf } from "./http";
 import { canTryAgain } from "./tryAgain";
+import { currentVersions } from "./appUpdates";
 import { appAt, chain, newId, node, orgOf, organisation, runRecord, setting, spentBelow, uuidFor, type DemoRun, type World } from "./world";
 
 /**
@@ -908,7 +909,7 @@ function pipeline(s: Script, world: World, run: DemoRun, o: Pipeline) {
   s.effect((w) => {
     setStage(w, projectPath, "publishing", null);
     const a = appAt(w, appPath);
-    if (a) Object.assign(a, { status: "running", running: a.runningSetting === "always-on" ? "always-on" : "awake", health: "healthy", healthSummary: prefix === "change" ? a.healthSummary : "Running; nothing measured yet.", version: commit, publishedAt: new Date().toISOString() });
+    if (a) Object.assign(a, { status: "running", running: a.runningSetting === "always-on" ? "always-on" : "awake", health: "healthy", healthSummary: prefix === "change" ? a.healthSummary : "Running; nothing measured yet.", version: commit, publishedAt: new Date().toISOString(), builtWith: currentVersions() });
     const versions = (w.versions[a?.id ?? appId] ??= []);
     for (const v of versions) Object.assign(v, { live: false, current: false });
     const at = new Date().toISOString();

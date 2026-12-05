@@ -208,10 +208,12 @@ internal static class InternalEndpoints
         group.MapGet("/routes", async (TreeService tree, CancellationToken ct) => Results.Ok(await tree.RoutesAsync(ct)))
             .WithName("GetRoutes").WithSummary("The edge's routing table: every app's addresses, container target and sleep state.").Produces<RoutingTable>();
 
-        group.MapPost("/apps/{id:guid}/published", async (Guid id, PublishedRequest request, ScopeResolver scopes, TreeService tree, NotificationService notifications, CancellationToken ct) =>
+        group.MapPost("/apps/{id:guid}/published", async (Guid id, PublishedRequest request, ScopeResolver scopes, TreeService tree, NotificationService notifications, AppUpdateService updates, CancellationToken ct) =>
         {
             var scope = await scopes.FindNodeAsync(NodeLevel.App, id, ct) ?? throw EndgameProblem.NotFound("The app");
             var node = await tree.PublishedAsync(scope, request.Version ?? "", ct);
+            // What this version was built with: the shared services' versions now, once (a restore keeps its own).
+            await updates.RecordAsync(scope.OrganisationId, id, request.Version ?? "", ct);
             // A version running again (a restore of the last good one, or a fix) is a recovery too (real-stack review 7, #7).
             await notifications.AppRecoveredAsync(scope, ct);
             return Results.Ok(node);

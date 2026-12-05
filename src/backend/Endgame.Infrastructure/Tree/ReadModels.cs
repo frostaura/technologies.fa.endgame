@@ -23,7 +23,7 @@ namespace Endgame.Infrastructure.Tree;
 /// control plane does not measure something yet, the field is null rather than an invented zero.
 /// </summary>
 public sealed class ReadModels(EndgameDbContext db, TenantSession session, ScopeResolver scopes, CascadeService cascade, CreditLedger ledger, TreeService tree, TimeProvider clock,
-    Platform.TelemetryService telemetry, Platform.HostingMeter hosting, Work.RecurringRoleFigures recurringFigures)
+    Platform.TelemetryService telemetry, Platform.HostingMeter hosting, Work.RecurringRoleFigures recurringFigures, Platform.AppUpdateService updates)
 {
     public const decimal EstimateTolerance = 0.10m;
 
@@ -702,6 +702,8 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
         var notBuilt = (await NotBuiltAsync(scope.OrganisationId, [app], cancellationToken)).GetValueOrDefault(app.Id);
         var deletable = await tree.DeletableAsync(scope, cancellationToken);
         session.UseOrganisation(scope.OrganisationId);
+        var update = await updates.ForAsync(scope, cancellationToken);
+        session.UseOrganisation(scope.OrganisationId);
         // While Edge serves the holding page, the app is paused, not healthy, whatever it measured before (D66).
         var health = paused is null ? AppHealth(app.Status, measured) : "paused";
         var summary = app.Status switch
@@ -731,7 +733,7 @@ public sealed class ReadModels(EndgameDbContext db, TenantSession session, Scope
             new CostView(spent, cap is null ? null : CascadeService.NumberOf(JsonNode.Parse(cap.Entry.ValueJson))),
             new AppSettingsView(alwaysOn ? "always-on" : "sleep", access), runningCost, sharedWith, endUsers, app.Status, app.CurrentVersion, app.PublishedAt,
             idle is null ? TreeService.DefaultIdleMinutes : (int)(CascadeService.NumberOf(JsonNode.Parse(idle.Entry.ValueJson)) ?? TreeService.DefaultIdleMinutes),
-            paused, notBuilt, deletable, idle?.Entry.Path, deletable ? null : TreeService.KeptBecause(NodeLevel.App, 0));
+            paused, notBuilt, deletable, idle?.Entry.Path, deletable ? null : TreeService.KeptBecause(NodeLevel.App, 0), update);
     }
 
     // ---------------------------------------------------------------- credits

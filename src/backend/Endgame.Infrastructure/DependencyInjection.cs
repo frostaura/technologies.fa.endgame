@@ -151,6 +151,8 @@ public static class DependencyInjection
         services.AddSingleton<DockClient>();
         services.AddHttpClient(DockClient.ClientName, client => client.Timeout = Timeout.InfiniteTimeSpan);
         services.AddScoped<AppVersionService>();
+        services.AddScoped<AppUpdateService>();
+        services.AddSingleton<Domain.Platform.SharedServiceCatalog>();
         services.AddSingleton<ReservedNames>();
         services.AddHttpClient(ReservedNames.ClientName);
         services.AddSingleton<AppGateway>();

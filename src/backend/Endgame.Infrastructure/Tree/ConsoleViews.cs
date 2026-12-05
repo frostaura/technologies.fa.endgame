@@ -252,6 +252,7 @@ public sealed record AppSettingsView(string Running, string Access);
 /// <param name="NotBuilt">Its build stopped before anything was published (D81); null otherwise.</param>
 /// <param name="Deletable">Whether deleting it would succeed now (nothing hangs off it), so Delete is offered only then (console-small 15).</param>
 /// <param name="KeptBecause">Why it cannot be deleted, in the words Manage uses for it (real-stack review 8, #34); null when it can.</param>
+/// <param name="Update">The shared services it uses that moved on since its running version was built ("Update available"); null when none did.</param>
 /// <param name="IdleMinutesSetAt">The path of the level that set <paramref name="IdleMinutes"/>; null when no level did and it is the default (real-stack 11).</param>
 public sealed record PublicAppView(
     Guid Id,
@@ -274,7 +275,8 @@ public sealed record PublicAppView(
     NotBuiltView? NotBuilt = null,
     bool Deletable = false,
     string? IdleMinutesSetAt = null,
-    string? KeptBecause = null);
+    string? KeptBecause = null,
+    Platform.AppUpdateView? Update = null);
 
 /// <param name="EmployeeId">On an employee's row: the employee, whose cap is set on its own record.</param>
 /// <param name="SpentCredits">On an employee's row: its own spend and that of the contractors it briefs, which its cap also covers.</param>

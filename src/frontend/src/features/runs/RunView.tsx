@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, CircleAlert, XCircle } from "lucide-react";
 import { ConfirmCard } from "@/components/ui/confirm";
 import { Disclosure, Fold } from "@/components/Fold";
@@ -23,6 +23,7 @@ import { paths } from "@/lib/router";
 import { plainOrNull } from "@/lib/plain";
 import { breakpoints } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
+import { useWordClamp } from "@/lib/wordClamp";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { api, useControlRunMutation, useGetAppQuery, useGetIdeaQuery, useGetRunQuery } from "@/store/api";
 import { decidedSentence } from "@/features/verdict/verdictModel";
@@ -80,6 +81,29 @@ const WORDS = "flex min-w-0 flex-col";
 const UNDER = "max-sm:-ml-11";
 /** The title beside the mark keeps at least the mark's height on a phone, so what is pulled under the mark starts below it. */
 const BESIDE = "max-sm:min-h-8";
+/**
+ * "Show all of it" / "Show less" under words: a thumb's height where worked by touch, but pulled into the lines around it
+ * (`-my-3`), so the time under it sits as close as it does under a step with no such link (final review small #21).
+ */
+const MORE = cn(LINK, "self-start rounded-xs text-sm touch:min-h-touch touch:-my-3");
+
+/**
+ * Whether the element with `id` has been on screen and nothing has scrolled it away yet: true while it is first in view, false
+ * from the first time it leaves the screen on (so what replaces it, once shown, stays put while it is used). False where it
+ * cannot be watched (no IntersectionObserver), so what depends on it is shown rather than lost.
+ */
+function useStillInView(id: string, watch: boolean): boolean {
+  const [state, setState] = useState<"in" | "gone">("in");
+  useEffect(() => {
+    if (!watch || typeof IntersectionObserver === "undefined") return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => setState((was) => (was === "gone" ? was : entry?.isIntersecting ? "in" : "gone")));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [id, watch]);
+  return watch && typeof IntersectionObserver !== "undefined" && state === "in";
+}
 
 /** A media query as state: the side panel is beside the page only where the page keeps room for itself. */
 function useMinWidth(px: number): boolean {
@@ -322,6 +346,7 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   const stoppedAfter = status === "failed" && !declined && !planDeclined && !budgetStopped && derived.plan ? stoppedAfterParts(derived.plan, sections) : null;
   // One state per part of the plan, read from the steps: the plan's tag says what the step list says (final review D1).
   const partStates = useMemo(() => (sections && derived.plan ? new Map(withPartsAhead(sections, derived.plan, mode, terminal).map((x) => [x.key, x.state])) : null), [sections, derived.plan, mode, terminal]);
+  const planInView = useStillInView("the-plan", !!derived.plan);
   const plan = derived.plan ? (
     <Fold title="The plan" summary={planSummary(derived.plan, stoppedAfter, terminal)} icon={<Icon name="plan" />}>
       <PlanPanel plan={derived.plan} mode={mode} publicOnlyNote={derived.publicOnlyNote} terminal={terminal} tasks={derived.tasks} stoppedAfter={stoppedAfter} states={partStates} />
@@ -329,7 +354,8 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
   ) : null;
   const trace = <Trace timeline={timeline} sections={sections} mode={mode} stream={log.stream} status={status} replaying={!caughtUp} />;
   // Beside a long page, the parts as an index: where the work is, or where it stopped, a press away from anywhere on the page.
-  const index = caughtUp && sections && derived.plan && sections.length > 1 ? <PartsIndex sections={withPartsAhead(sections, derived.plan, mode, terminal)} /> : null;
+  // Only while the plan itself is out of sight: beside the plan it only said the plan again (real-stack 22).
+  const index = caughtUp && sections && derived.plan && sections.length > 1 && !planInView ? <PartsIndex sections={withPartsAhead(sections, derived.plan, mode, terminal)} /> : null;
   const closedAsks = derived.approvals.some((a) => a.answer === EXPIRED);
   const lead = !!endCard || closedAsks;
   const waiting = derived.approvals.some((a) => a.answer === null);
@@ -459,25 +485,16 @@ function sameDay(a: string, b: string): boolean {
 
 /** The whole request, under the short name: two lines, and the rest on request. */
 function Request({ text }: { text: string }) {
-  const ref = useRef<HTMLParagraphElement>(null);
   const [whole, setWhole] = useState(false);
-  const [cut, setCut] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [text]);
+  // Two lines, cut at a word (final review small #23), never mid-word or after a space.
+  const { ref, shown, cut } = useWordClamp<HTMLParagraphElement>(text, 2, !whole);
   return (
     <div className="flex flex-col items-start gap-1">
-      <p ref={ref} data-testid="run-request" className={cn("break-words text-ink-body", !whole && "line-clamp-2")}>
-        {text}
+      <p ref={ref} data-testid="run-request" title={cut ? text : undefined} className="break-words text-ink-body">
+        {shown}
       </p>
       {(cut || whole) && (
-        <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className={cn(LINK, "rounded-xs text-sm touch:min-h-touch")}>
+        <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className={MORE}>
           {whole ? "Show less" : "Show all of it"}
         </button>
       )}
@@ -1251,6 +1268,9 @@ function StepRow({ item }: { item: TimelineStep }) {
   const [raw, setRaw] = useState(false);
   const phone = useContext(OnPhone);
   const long = !!detail && (detail.length > (phone ? LONG_DETAIL / 2 : LONG_DETAIL) || detail.split("\n").length > 3);
+  const plainDetail = detail ? (item.raw ? detail : plainMarkdown(detail)) : "";
+  // Three lines while it is long and folded, cut at a word (final review small #23).
+  const { ref: clampRef, shown: clampShown } = useWordClamp<HTMLParagraphElement>(plainDetail, 3, long && !whole);
   return (
     <li data-seq={item.seq} className={cn(ROW, "border-b px-4 py-3 last:border-b-0 sm:px-5")}>
       <span className={cn("flex size-8 items-center justify-center rounded-xs", TONE_CLASS[item.tone])}>
@@ -1271,10 +1291,10 @@ function StepRow({ item }: { item: TimelineStep }) {
             // reading measure only left a gap on every row of a wide card (desktop 17).
             <Markdown text={detail} className={cn("min-w-0 text-ink-body", UNDER)} />
           ) : (
-            <p className={cn("min-w-0 whitespace-pre-line break-words text-ink-body", UNDER, !whole && long && "line-clamp-3")}>{item.raw ? detail : plainMarkdown(detail)}</p>
+            <p ref={clampRef} className={cn("min-w-0 whitespace-pre-line break-words text-ink-body", UNDER)}>{clampShown}</p>
           ))}
         {long && (
-          <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className={cn(LINK, "self-start rounded-xs text-sm touch:min-h-touch", UNDER)}>
+          <button type="button" aria-expanded={whole} onClick={() => setWhole((x) => !x)} className={cn(MORE, UNDER)}>
             {whole ? "Show less" : "Show all of it"}
           </button>
         )}
@@ -1414,7 +1434,8 @@ function PartTasks({ tasks }: { tasks: { task: DerivedTask; role: string }[] }) 
         ))}
         {notes.length > 0 && (
           <>
-            {" "}
+            {/* A separator before it, as between the tasks: never "done by Nadia What each found" read as one (real #20). */}
+            <span aria-hidden> · </span>
             <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className={cn(LINK, "rounded-xs touch:min-h-touch")}>
               {open ? "Hide what they found" : notes.length === 1 ? "What it found" : `What each found (${formatNumber(notes.length)})`}
             </button>

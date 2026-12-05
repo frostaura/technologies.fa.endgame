@@ -229,13 +229,15 @@ for (const [width, height] of [[1512, 900], [1920, 1080], [2560, 1300]] as const
     expect(ended.x).toBeLessThanOrEqual(plan.x + 1);
     const side = page.locator("[data-split-side]");
     if ((await side.evaluate((el) => getComputedStyle(el).display)) === "contents") return;
-    // The index names every part of the plan, the one that stopped the work with its state.
+    // Beside the plan the index would only say the plan again (real-stack 22): it is there once the plan is out of sight.
     const index = page.getByTestId("parts-index");
+    await expect(index).toHaveCount(0);
+    // Scrolled to the foot of the steps, the figures and the index are on screen, under the header.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    // The index names every part of the plan, the one that stopped the work with its state.
     await expect(index).toBeVisible();
     await expect(index.locator("[data-index-part]")).toHaveCount(6);
     await expect(index.locator("[data-index-part]").filter({ hasText: "Did not pass" })).toHaveCount(1);
-    // Scrolled to the foot of the steps, the figures and the index are still on screen, under the header.
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.getByRole("region", { name: "Cost" })).toBeInViewport();
     await expect(index).toBeInViewport();
     const header = await page.locator("header").first().boundingBox();

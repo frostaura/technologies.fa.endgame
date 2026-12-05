@@ -1,0 +1,70 @@
+{
+  "$schema": "../schema/step-script.schema.json",
+  "flow": "APP-16",
+  "persona": "builder",
+  "scenario": "app-update-available",
+  "start": "/apps/{app}",
+  "steps": [
+    {
+      "step": 1,
+      "kind": "demo",
+      "highlight": {
+        "testId": "update-available",
+        "note": "Court booking was built on Sign-in 1.0; Sign-in is now 1.1. The card says what changed, and that it is never rebuilt by itself."
+      }
+    },
+    {
+      "step": 2,
+      "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "text": "Rebuild with the update"
+          }
+        }
+      ],
+      "highlight": {
+        "text": "Rebuild it",
+        "note": "The estimate first, as for every spend: nothing starts until you confirm."
+      }
+    },
+    {
+      "step": 3,
+      "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "text": "Rebuild it"
+          }
+        },
+        {
+          "wait": {
+            "text": "Rebuild: on the newest Sign-in"
+          }
+        }
+      ],
+      "highlight": {
+        "text": "Rebuild: on the newest Sign-in",
+        "note": "The normal change pipeline: built and checked in a private preview, everything it did checked again, then published."
+      }
+    }
+  ],
+  "variations": [
+    {
+      "title": "Below Builder",
+      "persona": "viewer",
+      "scenario": "app-update-available",
+      "start": "/apps/{app}",
+      "steps": [
+        {
+          "step": 1,
+          "kind": "demo",
+          "highlight": {
+            "text": "A Builder or above rebuilds it.",
+            "note": "A Viewer reads what changed, and offers no rebuild."
+          }
+        }
+      ]
+    }
+  ]
+}

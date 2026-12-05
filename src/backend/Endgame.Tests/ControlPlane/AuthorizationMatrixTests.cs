@@ -339,6 +339,8 @@ public sealed class AuthorizationMatrixTests(PostgresServer postgres) : IAsyncLi
         new("POST", "/api/apps/{id:guid}/settings", MemberRole.Builder, Level.Branch, s => R($"/api/apps/{s.AppId}/settings", new { running = "sleep" })),
         new("POST", "/api/apps/{id:guid}/changes/estimate", MemberRole.Builder, Level.Branch, s => R($"/api/apps/{s.AppId}/changes/estimate", new { request = "Add a notes field." })),
         new("POST", "/api/apps/{id:guid}/changes", MemberRole.Builder, Level.Branch, s => R($"/api/apps/{s.AppId}/changes", new { request = "Add a notes field." })),
+        new("POST", "/api/apps/{id:guid}/rebuild/estimate", MemberRole.Builder, Level.Branch, s => R($"/api/apps/{s.AppId}/rebuild/estimate")),
+        new("POST", "/api/apps/{id:guid}/rebuild", MemberRole.Builder, Level.Branch, s => R($"/api/apps/{s.AppId}/rebuild")),
         new("POST", "/api/apps/{id:guid}/settings", MemberRole.Admin, Level.Branch, s => R($"/api/apps/{s.AppId}/settings", new { access = "private" })),
         new("GET", "/api/apps/{id:guid}/shares", MemberRole.Admin, Level.Branch, s => R($"/api/apps/{s.AppId}/shares")),
         new("POST", "/api/apps/{id:guid}/shares", MemberRole.Admin, Level.Branch, s => R($"/api/apps/{s.AppId}/shares", new { email = "friend@example.com" })),

@@ -1,10 +1,20 @@
 import type { Employee, Hire, MemoryKind, Ontology, OntologyEdge, OntologyNode } from "@/store/types";
+import { servicesUsed } from "../appUpdates";
 import { append } from "../engine";
 import { me, requireRole, scopeOf } from "../access";
 import { area, conflict, created, invalid, noContent, notFound, num, ok, problem, Refusal, str, strings } from "../http";
 import { blankTrackRecord, startRun } from "../mutations";
 import { asScored, hireReason } from "../views";
 import { newId, organisation, orgOf, spentBelow, uuidFor, within, type World } from "../world";
+
+/** What each service's data-flow edge carries, and whether it flows into the app (`OntologyService`). */
+const FLOWS: Record<string, [string, boolean]> = {
+  models: ["prompts", false],
+  identity: ["signed-in people", true],
+  telemetry: ["operational telemetry", false],
+  data: ["stored records", false],
+};
+
 
 /** `WorkforceEndpoints.cs`: employees, contractors, memory, hires, recurring roles, the ontology. */
 
@@ -487,19 +497,10 @@ function ontology(world: World, scope: string): Ontology {
   };
   for (const a of world.apps.filter((x) => within(x.path, scope))) {
     const id = `app:${a.id}`;
-    if (world.spend.some((s) => s.path === a.path && s.ai > 0)) {
-      edges.push({ from: id, to: service("models"), type: "depends-on", label: null }, { from: id, to: service("models"), type: "data-flows-to", label: "prompts" });
-    }
-    // `OntologyService`: a published app that is not public signs in everyone who opens it at the door (real-stack 7 #6).
-    if (a.endUsers > 0 || world.shares.some((s) => s.appId === a.id) || (a.telemetry?.visitsToday ?? 0) > 0 || (!!a.publishedAt && a.access !== "public")) {
-      edges.push({ from: id, to: service("identity"), type: "depends-on", label: null }, { from: service("identity"), to: id, type: "data-flows-to", label: "signed-in people" });
-    }
-    if (a.telemetry) {
-      edges.push({ from: id, to: service("telemetry"), type: "depends-on", label: null }, { from: id, to: service("telemetry"), type: "data-flows-to", label: "operational telemetry" });
-    }
-    // `OntologyService`: an app that has run or stores data depends on its database.
-    if (a.telemetry || a.publishedAt || a.endUsers > 0) {
-      edges.push({ from: id, to: service("data"), type: "depends-on", label: null }, { from: id, to: service("data"), type: "data-flows-to", label: "stored records" });
+    // One rule for the graph and for "Update available" (`servicesUsed`).
+    for (const used of servicesUsed(world, a)) {
+      const [label, inbound] = FLOWS[used] ?? [used, false];
+      edges.push({ from: id, to: service(used), type: "depends-on", label: null }, inbound ? { from: service(used), to: id, type: "data-flows-to", label } : { from: id, to: service(used), type: "data-flows-to", label });
     }
   }
   const orgChart = nodes.filter((n) => ["organisation", "division", "project", "app", "employee"].includes(n.type)).map((n) => n.id);

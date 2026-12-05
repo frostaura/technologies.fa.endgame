@@ -1,4 +1,5 @@
 import type { AppDetail, AppHealth, AppPaused, BudgetLine, Credits, Idea, Me, Membership, NeedsYou, NotBuilt, NotificationItem, OperatorOrganisation, Pricing, RunningCost, Tree, TreeApp, TreeDivision, TreeProject, Worker } from "@/store/types";
+import { updateOf } from "./appUpdates";
 import { formatCredits, roundShown } from "@/lib/format";
 import { highestIn, homeOrganisation, roleAt } from "./access";
 import { ideaState } from "./tryAgain";
@@ -307,6 +308,8 @@ export function appView(world: World, a: DemoApp): AppDetail {
     notBuilt: notBuiltOf(world, a),
     // `TreeService.DeletableAsync`: the delete the page would ask for, as the database would answer it.
     ...deletion(world, a.path, "app"),
+    // "Update available" (v17): the shared services it uses that moved on since it was built.
+    update: updateOf(world, a),
   };
 }
 

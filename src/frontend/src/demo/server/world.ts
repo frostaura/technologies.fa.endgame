@@ -104,6 +104,8 @@ export interface DemoApp {
   publishedAt: string | null;
   endUsers: number;
   runningCost: RunningCost;
+  /** The shared services' versions its running version was built against (`app_builds`); absent: today's (v17). */
+  builtWith?: Record<string, string>;
 }
 
 export interface DemoSecret {

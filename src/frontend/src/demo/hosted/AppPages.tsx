@@ -15,6 +15,7 @@ import {
   ORDER_STATUS,
   ORDERS,
   OWN_BOOKING,
+  NEW_MEMBER_MINUTES,
   OWN_MINUTES,
   pageKeyFor,
   routeOf,
@@ -73,8 +74,11 @@ export function HostedAppPage({ app, ...props }: AppPageProps & { app: Pick<Host
 
 function CourtBookingPage({ me }: AppPageProps) {
   const today = new Date();
-  const [mine, setMine] = useState<string[]>(me ? [slotKey(OWN_BOOKING.court, OWN_BOOKING.start)] : []);
-  const minutes = OWN_MINUTES - (mine.length - 1) * SLOT_MINUTES;
+  // A member who has just registered has booked nothing and has the starting balance (ACC-04), never a returning member's booking.
+  const fresh = !!me?.justRegistered;
+  const [mine, setMine] = useState<string[]>(me && !fresh ? [slotKey(OWN_BOOKING.court, OWN_BOOKING.start)] : []);
+  const minutes = fresh ? NEW_MEMBER_MINUTES - mine.length * SLOT_MINUTES : OWN_MINUTES - (mine.length - 1) * SLOT_MINUTES;
+  const canBook = minutes >= SLOT_MINUTES;
   const league = (court: number, start: string) => (LEAGUE.courts as readonly number[]).includes(court) && (LEAGUE.slots as readonly string[]).includes(start);
   const free = COURTS.reduce((n, c) => n + EVENING_SLOTS.filter((s) => !BOOKED.has(slotKey(c, s)) && !league(c, s) && !mine.includes(slotKey(c, s))).length, 0);
   const book = (key: string) => setMine((m) => (m.includes(key) ? m : [...m, key]));
@@ -87,11 +91,13 @@ function CourtBookingPage({ me }: AppPageProps) {
         <Card data-testid="own-bookings">
           <CardHeader>
             <CardTitle>Your bookings</CardTitle>
-            <p className="text-sm text-ink-muted">{minutes} playing minutes left on your account</p>
+            <p className="text-sm text-ink-muted">
+              {fresh && minutes === 0 ? "No playing minutes on your account yet: the club adds them when you buy a package at the desk." : `${minutes} playing minutes left on your account`}
+            </p>
           </CardHeader>
           <CardContent>
             {mine.length === 0 ? (
-              <p className="text-sm text-ink-muted">Nothing booked today. Choose a free slot below.</p>
+              <p className="text-sm text-ink-muted">{canBook ? "Nothing booked today. Choose a free slot below." : "Nothing booked yet. Once you have playing minutes, book a free slot below."}</p>
             ) : (
               <ul className="flex flex-wrap gap-3">
                 {mine.map((key) => {
@@ -145,7 +151,7 @@ function CourtBookingPage({ me }: AppPageProps) {
                         <Badge tone="warn">League</Badge>
                       ) : BOOKED.has(key) ? (
                         <span className="text-xs text-ink-muted">Booked</span>
-                      ) : me ? (
+                      ) : me && canBook ? (
                         <KitButton variant="outline" size="sm" onClick={() => book(key)} aria-label={`Book court ${court} at ${start}`}>
                           Book
                         </KitButton>

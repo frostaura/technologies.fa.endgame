@@ -242,7 +242,7 @@ export function changeEstimate(world: World, app: DemoApp) {
 }
 
 /** `ChangeService.CreateAsync`: a change run at the app, its owner message the request, its estimate first. */
-export function startChange(world: World, app: DemoApp, request: string, by: { id: string } | null, via: "console" | "conversation" | "api", params: Record<string, string | number | boolean | null> = {}): DemoRun {
+export function startChange(world: World, app: DemoApp, request: string, by: { id: string } | null, via: "console" | "conversation" | "api", params: Record<string, string | number | boolean | null> = {}, titled?: string): DemoRun {
   const text = changeText(request);
   if (!app.publishedAt) throw new Refusal(problem(409, "app_not_built", "This app has not been built yet", "An app is changed once it has been built and published. Finish or try again its build first."));
   if (busy(world, app.path))
@@ -250,9 +250,9 @@ export function startChange(world: World, app: DemoApp, request: string, by: { i
   refusePaused(world, app.path.split("/").slice(0, 3).join("/"));
   const estimate = changeEstimate(world, app);
   const line = (text.split("\n")[0] ?? "").trim();
-  const title = `Change: ${clampWords(line, 110)}`;
+  const title = titled ?? `Change: ${clampWords(line, 110)}`;
   const r = startRun(world, { id: uuidFor(`run:change:${app.id}:${world.counter++}`), kind: "task", title, scope: app.path, ideaId: null, estimateCredits: estimate.credits, employeeId: null, conversationId: null }, "change", { appId: app.id, ...params });
-  append(world, r, "message", { from: "owner", kind: "change", text, userId: by?.id ?? null, via });
+  append(world, r, "message", { from: "owner", kind: "change", text, userId: by?.id ?? null, via, ...(params.rebuild ? { rebuild: true } : {}) });
   append(world, r, "estimate.made", { credits: estimate.credits, basis: "change", reason: estimate.basis });
   world.changed.push("App", "Tree", "Run", "Credits");
   return r;

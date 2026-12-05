@@ -1,19 +1,23 @@
 import { formatNumber, timeAgo } from "@/lib/format";
 import { plainOrNull } from "@/lib/plain";
-import type { IconName } from "@/components/iconNames";
+import { Activity, CalendarClock, Database, KeyRound, Mail, Sparkles, Webhook, type LucideIcon } from "lucide-react";
 import type { Mode } from "@/features/runs/runModel";
 import { nodeName } from "../home/ontologyModel";
 import type { AppDetail, AppVersion, CascadeValue } from "@/store/types";
 
-/** The platform services an app can lean on: each one's icon. Its name is the home matrix's ({@link serviceName}). */
-export const SERVICE: Record<string, { icon: IconName }> = {
-  identity: { icon: "employee" },
-  data: { icon: "project" },
-  models: { icon: "research" },
-  email: { icon: "email" },
-  webhooks: { icon: "incoming-data" },
-  schedules: { icon: "schedules" },
-  telemetry: { icon: "health" },
+/**
+ * The platform services an app can lean on: each one's icon, drawn for what it does — a key for sign-in, a database for stored
+ * data, a spark for AI, never a magnifier or a person standing for several things (small #18). Its name is the home matrix's
+ * ({@link serviceName}).
+ */
+export const SERVICE: Record<string, { icon: LucideIcon }> = {
+  identity: { icon: KeyRound },
+  data: { icon: Database },
+  models: { icon: Sparkles },
+  email: { icon: Mail },
+  webhooks: { icon: Webhook },
+  schedules: { icon: CalendarClock },
+  telemetry: { icon: Activity },
 };
 
 /**
@@ -201,4 +205,10 @@ function heldOnPage(app: Pick<AppDetail, "version" | "publishedAt" | "notBuilt" 
  */
 export function measurementLine(cost: Pick<AppDetail["runningCost"], "state" | "basis">): string {
   return cost.state === "estimated" ? cost.basis : `Not enough history yet. ${cost.basis}`;
+}
+
+/** "Sign-in", "Sign-in and Email", "Sign-in, Email and Stored data": names said as one list. */
+export function joinWords(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
