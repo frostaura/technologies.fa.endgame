@@ -278,6 +278,12 @@ export const layout = {
     /** A page that is one message (`Welcome`: a first run, no role yet), centred at a reading width. */
     welcome: "42rem",
     prose: "45rem",
+    /** A notice's words and what ends them (its tags, time and "Mark read") on the widest page column, held together rather
+     * than a screen apart across a full-width card (desktop 22). */
+    notice: "48rem",
+    /** The feed's head on the same column: the notice width with a row's inset, dot and gap before it and its inset after,
+     * so "Mark all read" ends where each row's "Mark read" ends. */
+    "notice-head": "51.75rem",
     bubble: "85%",
     reply: "92%",
     /** A menu or panel that opens over the composer. */
