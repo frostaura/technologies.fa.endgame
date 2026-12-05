@@ -535,7 +535,7 @@ test("at 1920 a notice's title runs its row's width, not a reading measure cut w
   await expect(title).toHaveText(/use-by\.$/);
 });
 
-test("at 2560 a notice's tags, time and action sit under its title, and the title runs the row's width (desktop 7, 10, 22)", async ({ page }) => {
+test("at 2560 a notice's tags, time and action sit under its title, and the title runs the width its words are held to (desktop 7, 10, 22)", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1300 });
   await open(page, "default", "/notifications");
   const rows = page.locator("main li[data-notification]");
@@ -543,7 +543,13 @@ test("at 2560 a notice's tags, time and action sit under its title, and the titl
     els.map((li) => {
       const card = li.getBoundingClientRect();
       const times = [...li.querySelectorAll("time")].filter((t) => (t as HTMLElement).offsetParent);
-      const title = li.querySelector("a")?.getBoundingClientRect();
+      const titleEl = li.querySelector("a");
+      const title = titleEl?.getBoundingClientRect();
+      // Desktop 22: on the widest column a notice's words and what ends them are held to one width (the token `notice`), so
+      // "Mark read" stays by its words; the title runs that width, and that width is the notice's, not squeezed under it.
+      const held = titleEl?.parentElement?.getBoundingClientRect();
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const inner = card.width - 2 * rem * 1.25;
       const tag = li.querySelector("[class*='rounded']")?.getBoundingClientRect();
       const line = li.querySelector("p")?.getBoundingClientRect();
       const time = times[0]?.getBoundingClientRect();
@@ -551,7 +557,8 @@ test("at 2560 a notice's tags, time and action sit under its title, and the titl
         // Its time and its tags never stand a screen from its words: they are the line under them, from the title's left.
         apart: time && title ? time.left - title.left : 0,
         under: time && title ? time.top >= title.bottom - 1 : false,
-        titleWidth: title ? title.width / card.width : 0,
+        titleWidth: title && held ? title.width / held.width : 0,
+        heldWidth: held ? held.width / Math.min(inner, 48 * rem) : 0,
         tagLeft: tag && title ? Math.abs(tag.left - title.left) : 0,
         titleToLine: title && line ? Math.round(line.top - title.bottom) : null,
       };
@@ -560,7 +567,8 @@ test("at 2560 a notice's tags, time and action sit under its title, and the titl
   for (const x of r) {
     expect(x.under, "the time is not under the title").toBe(true);
     expect(x.apart, "the time stands far from the title's words").toBeLessThan(700);
-    expect(x.titleWidth, "the title does not take the row's width").toBeGreaterThan(0.8);
+    expect(x.titleWidth, "the title does not take the width its words are held to").toBeGreaterThan(0.8);
+    expect(x.heldWidth, "the notice's words are squeezed narrower than the width they are held to").toBeGreaterThan(0.9);
   }
   const gaps = new Set(r.map((x) => x.titleToLine).filter((g): g is number => g !== null));
   expect(Math.max(...gaps) - Math.min(...gaps), "titles sit at different distances from their lines").toBeLessThanOrEqual(2);

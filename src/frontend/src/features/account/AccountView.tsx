@@ -344,7 +344,7 @@ function Passkeys({ me }: { me: Me }) {
         <Icon name="secrets" className="mt-0.5 size-5 shrink-0 text-ink" />
         <div className="flex min-w-0 flex-1 flex-col gap-4">
         <p className="text-ink">{passkeyLine(me.passkeys)}</p>
-        {me.passkeys > 0 && <PasskeyList total={me.passkeys} />}
+        {/* Adding one comes first, the list of them after it: on a phone the list put "Add another passkey" a screen down. */}
         <p className="max-w-prose text-ink-body">Add one from each phone and computer you use, so losing one never locks you out. A passkey in your phone&rsquo;s or browser&rsquo;s password manager comes with you to your other devices too.</p>
         {!supported && (
           <p role="alert" className="rounded-xs bg-attention-tint px-4 py-3 text-sm text-attention-text">
@@ -364,6 +364,7 @@ function Passkeys({ me }: { me: Me }) {
             No passkey was added: {state.reason}
           </p>
         )}
+        {me.passkeys > 0 && <PasskeyList total={me.passkeys} />}
         </div>
       </div>
     </section>
