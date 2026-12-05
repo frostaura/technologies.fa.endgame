@@ -2,7 +2,7 @@
   "$schema": "../schema/step-script.schema.json",
   "flow": "CRED-01",
   "persona": "owner",
-  "scenario": "quiet",
+  "scenario": "s4-never-topped-up",
   "start": "/",
   "steps": [
     {
@@ -18,9 +18,9 @@
           }
         }
       ],
-      "note": "Northwind has been given credits before, so no note stands here; an organisation never given any gets one first, with a way to ask for a top-up.",
       "highlight": {
-        "none": "Northwind has been topped up before, so the note for an organisation never given credits is not shown."
+        "text": "This organisation has not been given credits yet",
+        "note": "Never topped up: a note comes first, with “Ask for a top-up”, which goes to asking FrostAura for credits."
       }
     },
     {
@@ -28,8 +28,10 @@
       "kind": "demo",
       "highlight": {
         "selector": "section[aria-label='Balance']",
-        "note": "The balance, and how long it lasts at the last 30 days’ pace."
-      }
+        "note": "Once topped up, as Northwind is: the balance, and how long it lasts at the last 30 days’ pace."
+      },
+      "goto": "/credits",
+      "scenario": "quiet"
     },
     {
       "step": 3,

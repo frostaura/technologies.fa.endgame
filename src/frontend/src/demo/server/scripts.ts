@@ -15,7 +15,7 @@ import { appAt, chain, newId, node, orgOf, organisation, runRecord, setting, spe
  * a stage's rules — is an `effect` or an `ask`, never baked into the script, so a setting changed
  * while a run plays changes what the run does next, as on the live stack.
  *
- * Named moments (`clock { seek }`): research:started, research:strand-*, research:judging,
+ * Named moments (`clock { seek }`): research:screened, research:started, research:strand-*, research:judging,
  * research:verdict, research:decided, research:finished, research:failed, research:budget-stopped;
  * build:placed, build:hired, build:plan, build:waiting-on-plan, build:waiting-for-budget,
  * build:carried, build:part-1…n, build:part-1-built…n-built (its builder reported back), build:sent-back, build:repaired, build:budget-stopped,
@@ -340,6 +340,14 @@ defineScript("research", (world, run) => {
   }
   const researcherId = researcher?.id ?? uuidFor(`employee:${researcherKey}`);
   s.effect((w) => working(w, researcherId, run));
+  // The red lines first, with one cheap call and no web search (`ResearchWorkflow`, D58), as its own titled group: an
+  // idea that plainly crosses one is refused there; one that only might is researched in full and judged again (VERD-10).
+  const breached = (story.verdict.redLines as { breached?: boolean } | undefined)?.breached === true;
+  const screened = { screen: breached ? "unclear" : "clear", line: null, reasoning: breached ? "It may cross a red line; the full research and its judge decide." : "A tool for the people it is for, doing what it says: it crosses none of FrostAura's red lines." };
+  s.wait(300).event("message", { kind: "agent.start", task: "Screen the idea now and reply with the JSON object.", agent: "red-line-screen", taskType: "summary", title: "Checked the idea against FrostAura's red lines" });
+  cycle(s, run, { agent: "red-line-screen", employeeId: researcherId, taskType: "summary", credits: 0.004 });
+  s.event("message", { kind: "agent.reply", agent: "red-line-screen", final: true, reply: JSON.stringify(screened) });
+  s.event("message", { data: screened, kind: "workflow.step", step: "screen", agent: "workflow" }, "research:screened");
   s.wait(400).event("message", { from: "researcher", text: "3 researchers are looking, at the same time, at who already does this, what they leave undone, and whether people would pay for it, with up to 7 web searches each.", title: "Research started", milestone: "research.started" }, "research:started");
   const budget = Math.round(((run.run.estimateCredits ?? 12) / 4) * 10000) / 10000;
   for (const strand of story.strands) {
