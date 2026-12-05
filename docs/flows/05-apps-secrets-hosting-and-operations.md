@@ -280,7 +280,7 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 
 ### APP-15 Rebuild and restart an app
 - **Who:** Builder or above.
-- **Starts at:** the app page when it has stopped — "<App> stopped working." or "<App> is stopped." with "Rebuilding builds its newest version again and starts it. Nothing in its history changes." — or after a restore whose rebuild failed (VER-02). **"Rebuild and restart"**.
+- **Starts at:** the app page when it has stopped — "<App> stopped working." (with what Endgame does about a crash: it starts it again by itself after about 30 seconds, up to 3 times an hour, and past that it stays down until a version is published, brought back or rebuilt; HOST-05) or "<App> is stopped.", each with "Rebuilding builds its newest version again and starts it. Nothing in its history changes." — or after a restore whose rebuild failed (VER-02). **"Rebuild and restart"**.
 - **Needs:** Builder; at least one version.
 - **Level:** Core · **Learn first:** VER-01 · **What you learn:** a stopped or failed app is brought back by building its newest version again, not by changing it.
 - **Steps:**
@@ -1266,8 +1266,9 @@ Role names used throughout: Owner > Admin > Builder > Viewer. "Operator" means a
 - **Steps:**
   1. Edge serves "This app has stopped for a moment" / "Something went wrong inside it, and its owner has been told. It starts again by itself within a minute; please try again then." (Retry-After 15) and makes no wake for 15 seconds. Dock starts its last version again by itself after 30 seconds; a visit after Edge's pause may start it first. Either way it is one start, never two.
   2. Dock reports the app as failed, and what it does about it. The notification reads "<App> stopped working" / "It crashed, and Endgame starts it again by itself in about 30 seconds (up to 3 times an hour; this is restart <n> of 3). Visitors see an unavailable page until then. If it keeps crashing, restore its last good version from its history." (at most once a minute per app). Once it runs again the notice says it recovered.
-  3. The app page shows Health "Down" with "It stopped working and needs attention.".
-  4. The owner may restore an earlier version (VER-02).
+  3. The app page shows Health "Down" ("Not running").
+  4. For someone who may build it, the panel under its title reads "<App> stopped working." / "It crashed, and visitors see an unavailable page. Endgame starts it again by itself after about 30 seconds, up to 3 times an hour. If it keeps crashing, it stays down until a version is published, brought back from its history, or rebuilt. Rebuilding builds its newest version again and starts it. Nothing in its history changes.", with **"Rebuild and restart"** (APP-15). Technical mode leads with the health check's own words.
+  5. The owner may restore an earlier version (VER-02).
 - **Variations and refusals:**
   - It crashes again after the hour's three automatic restarts: it stays down. Edge serves "This app has stopped" / "It stopped working several times in the last hour, so it stays off until its owner starts it again. Its owner has been told." (no Retry-After), with "Is this your app? Start it again in Endgame" for a member; a visit does not wake it. The notification reads "<App> keeps crashing and stays down" / "It crashed again after Endgame had started it 3 times in the last hour, so Endgame has stopped starting it. It stays down, and visitors see an unavailable page, until you rebuild it or restore its last good version from its history." A publish, a restore (VER-02) or "Rebuild and restart" starts it and the count begins again.
   - A crash during a wake fails every waiting visitor at once. A crash report that was lost is caught by asking Dock.

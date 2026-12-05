@@ -135,7 +135,8 @@ const FOLDS: Viewport[] = ["phone", "tablet"];
 const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shadow-card";
 
 /**
- * The page's sections, in two FIXED columns where the page column has the room (`page-wide`): acting on it, how it runs and
+ * The page's sections, in two FIXED columns from `page-medium` — beside the docked conversation at 1280 too, where the page
+ * column is about 800 px and one open column ran 3,400 px long: acting on it, how it runs and
  * who can open it, its history and its secrets on the left; asking about it, who has it, what it may spend, what it uses and
  * the app itself on the right — the same place for every section on every app page, so two sibling apps are never laid out
  * two ways (desktop 16: a measured masonry put Court booking's Secrets on the left and Shift Rota's on the right). One column
@@ -143,11 +144,11 @@ const CARD = "flex min-w-0 flex-col gap-3 rounded-md border bg-surface p-5 shado
  */
 function Sections({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
-    <div data-testid="app-sections" className="flex flex-col gap-6 max-sm:gap-5 page-wide:grid page-wide:grid-cols-2 page-wide:items-start page-wide:gap-x-6">
-      <div data-app-column="left" className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">
+    <div data-testid="app-sections" className="flex flex-col gap-6 max-sm:gap-5 page-medium:grid page-medium:grid-cols-2 page-medium:items-start page-medium:gap-x-6">
+      <div data-app-column="left" className="contents page-medium:flex page-medium:min-w-0 page-medium:flex-col page-medium:gap-6">
         {left}
       </div>
-      <div data-app-column="right" className="contents page-wide:flex page-wide:min-w-0 page-wide:flex-col page-wide:gap-6">
+      <div data-app-column="right" className="contents page-medium:flex page-medium:min-w-0 page-medium:flex-col page-medium:gap-6">
         {right}
       </div>
     </div>
@@ -225,7 +226,7 @@ function AppBody({ app, orgName }: { app: AppDetail; orgName: string }) {
           title={app.status === "failed" ? `${app.name} stopped working.` : `${app.name} is stopped.`}
           action={<RebuildAndRestart app={app} onResult={(r) => setRebuilt(r.published ? `${app.name} is rebuilt and running again.` : null)} />}
         >
-          {longHealth(app, technical) ? `${longHealth(app, technical)} ` : ""}Rebuilding builds its newest version again and starts it. Nothing in its history changes.
+          {app.status === "failed" ? crashedNote(app, technical) : `${longHealth(app, technical) ? `${longHealth(app, technical)} ` : ""}${REBUILD_NOTE}`}
         </Alert>
       )}
       <UpdateAvailable app={app} canRebuild={builder} className="max-sm:-order-3" />
@@ -533,6 +534,26 @@ function healthNote(app: AppDetail, technical: boolean): string {
 
 /** About as many characters as a phone's half-width figure tile holds on one line. */
 const CAPTION_ROOM = 18;
+
+/** What "Rebuild and restart" does, said wherever it is offered. */
+const REBUILD_NOTE = "Rebuilding builds its newest version again and starts it. Nothing in its history changes.";
+
+/**
+ * Dock's answer to a crash (`DockOptions`: `AutoRestartDelaySeconds`, `AutoRestartsPerHour`): one start by itself after a
+ * short pause, a few times an hour at most, and past that it stays down until a person starts it (HOST-05).
+ */
+const AUTO_RESTART_SECONDS = 30;
+const AUTO_RESTARTS_PER_HOUR = 3;
+
+/**
+ * A crashed app's panel, saying what is true now: Endgame starts it again by itself, unless it has kept crashing, when it
+ * stays down until a person starts it — and what the panel's own button does. Technical mode leads with the health check's
+ * own words; normal mode says it plainly.
+ */
+function crashedNote(app: AppDetail, technical: boolean): string {
+  const lead = technical && longHealth(app, true) ? `${longHealth(app, true)} ` : "It crashed, and visitors see an unavailable page. ";
+  return `${lead}Endgame starts it again by itself after about ${AUTO_RESTART_SECONDS} seconds, up to ${AUTO_RESTARTS_PER_HOUR} times an hour. If it keeps crashing, it stays down until a version is published, brought back from its history, or rebuilt. ${REBUILD_NOTE}`;
+}
 
 /** The health summary in full, when it is too long for the tile's one line (normal mode); otherwise null. */
 function longHealth(app: AppDetail, technical: boolean): string | null {

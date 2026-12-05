@@ -35,6 +35,14 @@
       "step": 4,
       "kind": "demo",
       "highlight": {
+        "text": "Endgame starts it again by itself after about 30 seconds, up to 3 times an hour.",
+        "note": "Its panel says what happens next: started again by itself, up to three times an hour; past that it stays down until a person starts it."
+      }
+    },
+    {
+      "step": 5,
+      "kind": "demo",
+      "highlight": {
         "text": "Bring back",
         "note": "Its last good version can be brought back (VER-02), or it can be rebuilt (APP-15)."
       }

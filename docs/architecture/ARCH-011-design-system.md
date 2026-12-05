@@ -47,8 +47,8 @@ window leaves it about 900 px with the pane open, about 1,380 with the pane coll
 
 | Variant | Page column | Use it for |
 | --- | --- | --- |
-| `page-medium:` | ≥ 48 rem | Two of something small side by side (a dashboard's tiles two across) |
-| `page-wide:` | ≥ 60 rem | Two independent sections side by side (an app's Change and Ask, its History and Sharing); small tiles three across |
+| `page-medium:` | ≥ 48 rem | Two of something small side by side (a dashboard's tiles two across); an app page's two fixed columns of sections, so beside the docked conversation at 1280 the page is never one long column |
+| `page-wide:` | ≥ 60 rem | Two independent sections side by side; small tiles three across |
 | `page-split:` | ≥ 73.75 rem (1,180 px) | A main column with a 32 rem one beside it (`grid-cols-run-wide`): a run's steps, and its figures and plan |
 
 A `page-*:` class outranks a window class (`lg:`, `xl:`) on the same property — the room the page has is the last word.
