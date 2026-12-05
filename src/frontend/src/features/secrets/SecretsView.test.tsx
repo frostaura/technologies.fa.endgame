@@ -54,7 +54,9 @@ describe("SecretsView", () => {
     stub(json(LIST));
     renderWithStore(<SecretsView />);
     const trail = await screen.findByRole("navigation", { name: "Where you are" });
-    expect(within(trail).getByRole("link", { name: "Acme" }).getAttribute("href")).toBe("/secrets?scope=acme");
+    // The trail is drawn from the address at once and names its levels once the tree has answered ("tools" → "Tools"):
+    // waited for on that answer, never read in the moment between (it failed one run in three under a full suite).
+    expect((await within(trail).findByRole("link", { name: "Acme" })).getAttribute("href")).toBe("/secrets?scope=acme");
     expect(within(trail).getByRole("link", { name: "Tools" }).getAttribute("href")).toBe("/tree?scope=acme%2Ftools");
   });
 

@@ -495,6 +495,10 @@ function makeRoom(box: Element, by: number, near?: Element) {
     room.setAttribute("aria-hidden", "true");
     room.style.pointerEvents = "none";
     room.style.flexShrink = "0";
+    // Last in a flex column whose sections are placed with `order` (a run's page on a phone sets its parts `order-1`…
+    // `order-4`): at the default order 0 the room was laid out ABOVE them, so the page grew at its top and what the step
+    // rang stayed at the foot (F8: RUN-05 step 2 and RUN-10 step 3 on the phone at 468 of 640).
+    room.style.order = "9999";
     holder.appendChild(room);
   }
   room.style.height = `${Math.ceil((parseFloat(room.style.height) || 0) + by)}px`;

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
 // Pictures exist only after `make academy-shots`, which a clean checkout (CI's unit tests) has not run:
@@ -15,9 +15,13 @@ vi.mock("../lib/data.ts", async (importOriginal) => {
 
 const { PrintPage } = await import("./PrintPage.tsx");
 
-// The whole client document, rendered once and read by every test (a render per test ran over the time limit on a busy machine).
+// The whole client document, rendered once and read by every test (a render per test ran over the time limit on a busy
+// machine) — before the tests, under a limit sized to that work, so the first test never pays for it under load.
 let once: HTMLElement | undefined;
 const client = () => (once ??= render(<PrintPage operator={false} />).container);
+beforeAll(() => {
+  client();
+}, 60_000);
 afterAll(cleanup);
 
 describe("the print version's pictures (round five: 42, 43)", () => {

@@ -155,6 +155,8 @@ describe("rebuild and restart", () => {
     const api = stub({ "POST /api/apps/a1/republish": json({ version: VERSIONS.versions[0], published: true, madePrivate: false, publishError: null }) }, ME, { ...APP, status: "failed", health: { state: "down", summary: "It stopped working and needs attention." } });
     renderWithStore(<AppView appId="a1" />);
     expect(await screen.findByText("Ledger web stopped working.")).toBeTruthy();
+    // What is true of a crash: started again by itself, a few times an hour, then down until a person starts it.
+    expect(document.body.textContent).toContain("Endgame starts it again by itself after about 30 seconds, up to 3 times an hour. If it keeps crashing, it stays down until a version is published, brought back from its history, or rebuilt.");
     fireEvent.click(screen.getByRole("button", { name: "Rebuild and restart" }));
     expect(await screen.findByText("Ledger web is rebuilt and running again.")).toBeTruthy();
     expect(api.calls.some((c) => c.method === "POST" && c.path === "/api/apps/a1/republish")).toBe(true);
@@ -166,5 +168,13 @@ describe("rebuild and restart", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Rebuild and restart" }));
     expect(await screen.findByText(/Ledger web could not be rebuilt\. Its last version stays as it is/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("docker");
+  });
+
+  it("never says a stopped app restarts by itself", async () => {
+    stub({}, ME, { ...APP, status: "stopped" });
+    renderWithStore(<AppView appId="a1" />);
+    expect(await screen.findByText("Ledger web is stopped.")).toBeTruthy();
+    expect(document.body.textContent).toContain("Rebuilding builds its newest version again and starts it.");
+    expect(document.body.textContent).not.toContain("by itself");
   });
 });

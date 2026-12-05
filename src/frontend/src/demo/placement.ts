@@ -98,10 +98,11 @@ export function ringBox(target: Box, insets: Insets, line = RING_LINE): Box {
 export const EDGE_ROOM = 8;
 /**
  * The least it keeps, even round a subject that touches the edge (a header across the top, a hosted app's address bar):
- * never drawn on the frame's own edge, nor hugging it — 4 px read as the ring sitting on the frame (frame F12). Not more:
- * a subject that touches the edge is still held by its ring, give or take this much, and a deeper inset cuts into it.
+ * never drawn on the frame's own edge, nor hugging it — 4 px, and then 6, read as the ring sitting on the frame (frame
+ * F12 asks 8–12). Not more: a subject that touches the edge is still held by its ring, give or take this much, and a
+ * deeper inset cuts into it.
  */
-export const EDGE_MIN = 6;
+export const EDGE_MIN = 8;
 
 /**
  * A ring that would stand off a subject touching the view's edge is drawn inside the edge instead,

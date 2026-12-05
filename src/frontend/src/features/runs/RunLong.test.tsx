@@ -30,11 +30,11 @@ function open(run = LONG.run) {
   return renderWithStore(<RunView runId={run.id} />);
 }
 
-function replay(upTo = LONG.events.length) {
+function replay(upTo = LONG.events.length, from = 0) {
   act(() => {
     const es = FakeEventSource.latest();
     es.open();
-    for (const e of LONG.events.slice(0, upTo)) es.emit(e.seq, e.type, e.payload);
+    for (const e of LONG.events.slice(from, upTo)) es.emit(e.seq, e.type, e.payload);
     flushRunStreams();
   });
 }
@@ -67,10 +67,12 @@ describe("a long run", () => {
     expect(screen.queryByText("Working")).toBeNull();
     expect(screen.queryByText("Live")).toBeNull();
     expect(screen.getByText("Reading what the work did")).toBeTruthy();
-    replay();
+    // The rest of the log, from where it stopped (not the first hundred again).
+    replay(LONG.events.length, 100);
     expect(screen.queryByText("Reading what the work did")).toBeNull();
     expect(screen.queryByText("Live")).toBeNull();
-  });
+    // The limit is the work's own, as its siblings': the whole 2,000-event log drawn in jsdom, not the 5 s default.
+  }, 30_000);
 
   it("gathers its steps by part, the last part open, and draws promptly", async () => {
     open();

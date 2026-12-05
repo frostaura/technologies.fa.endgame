@@ -197,7 +197,7 @@ for (const size of SIZES) {
       await noSideways(page);
     });
 
-    test("the two ways to act on it sit side by side exactly where the page column is wide (60rem), whatever the window", async ({ page }) => {
+    test("the two ways to act on it sit side by side exactly where the page column is medium (48rem), whatever the window", async ({ page }) => {
       await open(page, "app-busy");
       await openFolds(page);
       const room = await page.locator("main").evaluate((m) => {
@@ -209,7 +209,7 @@ for (const size of SIZES) {
       expect(change && ask).toBeTruthy();
       if (change && ask) {
         const beside = Math.abs(change.y - ask.y) <= 1 && ask.x > change.x + change.width;
-        expect(beside, `the page column is ${room}px`).toBe(room >= 960);
+        expect(beside, `the page column is ${room}px`).toBe(room >= 768);
       }
     });
   });
@@ -295,6 +295,27 @@ for (const size of [{ width: 1920, height: 1080 }, { width: 2560, height: 1300 }
       expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 0)), `${scenario}: the stacks end this far apart`).toBeLessThanOrEqual(400);
     }
   });
+}
+
+// v17 polish: beside the docked conversation at 1280 the page column is about 800 px, and the sections ran as one 3,400 px
+// column. From `page-medium` they are the page's two fixed stacks, with the pane open or collapsed to its rail.
+for (const size of [{ width: 1280, height: 800 }, { width: 1512, height: 900 }] as const) {
+  for (const pane of ["open", "collapsed"] as const) {
+    test(`at ${size.width} with the conversation ${pane}, the sections are two stacks side by side`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await open(page, "app-crashed");
+      if (pane === "collapsed") {
+        await page.getByRole("button", { name: "Collapse the pane" }).click();
+        await expect(page.getByRole("button", { name: "Collapse the pane" })).toHaveCount(0);
+      }
+      const boxes = await page.getByTestId("app-sections").locator("[data-app-column]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right, top: r.top, width: r.width })));
+      expect(boxes).toHaveLength(2);
+      const [left, right] = boxes;
+      expect(left && right && right.left > left.right, "the two stacks sit side by side").toBe(true);
+      expect(Math.abs((left?.top ?? 0) - (right?.top ?? 1)), "their tops are level").toBeLessThanOrEqual(1);
+      expect(Math.min(left?.width ?? 0, right?.width ?? 0), "each stack is wide enough for its cards").toBeGreaterThanOrEqual(340);
+    });
+  }
 }
 
 test("at 2560 the two stacks of sections sit side by side, their tops level, every card the width of its stack", async ({ page }) => {
