@@ -1,4 +1,5 @@
 import type { Employee } from "@/store/types";
+import { formatNumber } from "@/lib/format";
 import { shareOf, storyFor, type PlanItemStory, type Story } from "../world/story";
 import { append, defineScript, settle, Script } from "./engine";
 import { contractor, ensureNode, hireEmployee, newApp, notify, setStage, startRun, withdrawPassedHires } from "./mutations";
@@ -1453,7 +1454,8 @@ function richAnswer(world: World, scope: string, q: string, who: Employee | unde
   const appChip = (a: { id: string; name: string }) => `[${a.name}](/apps/${a.id})`;
   const people = world.employees.filter((e) => e.kind === "employee" && e.status !== "released" && (e.scope === scope || e.scope.startsWith(`${scope}/`) || scope.startsWith(`${e.scope}/`)));
   const personChip = (e: Employee) => `[${e.name}](/employees/${e.id})`;
-  const credits = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-GB", { maximumFractionDigits: 1 });
+  // The console's one precision rule for credits (real-stack R8 #5): a reply says the figure the screen beside it shows.
+  const credits = (n: number) => formatNumber(n);
   const builtLast = (path: string) => world.runs.filter((r) => r.run.kind === "build" && r.run.status === "finished" && (r.run.scope === path || path.startsWith(`${r.run.scope}/`) || r.run.scope.startsWith(`${path}/`))).pop();
 
   // What each app cost: a table.
