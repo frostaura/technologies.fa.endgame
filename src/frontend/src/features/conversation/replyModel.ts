@@ -45,7 +45,7 @@ export function splitTables(source: string): Chunk[] {
 
 
 /** An app named only for what it is, the way a repository names its folder: "web", "api", "app". */
-const GENERIC_APP = /^(web|api|app|site|frontend|backend|server|client)$/i;
+export const GENERIC_APP = /^(web|api|app|site|frontend|backend|server|client)$/i;
 
 /** A place's path in the tree ("northwind/technologies/court/booking") and the name people know it by. */
 export type PlaceNames = ReadonlyMap<string, string>;

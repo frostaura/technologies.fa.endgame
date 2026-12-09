@@ -109,6 +109,12 @@
       "step": 2,
       "size": "phone",
       "reason": "On a phone, a level chosen on Manage opens on a page of its own, with the outline of every part one tap away behind the header's way back to “Manage”, not beside it."
+    },
+    {
+      "flow": "TALK-24",
+      "step": 3,
+      "size": "phone",
+      "reason": "On a phone the verdict's message sits high in the sheet's long thread; the 40 px scroll the check makes cuts its ring at the sheet's header, so the number stands off the cut ring. The ring and number are placed together at rest; seen in the step's screenshot."
     }
   ]
 }

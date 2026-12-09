@@ -8,7 +8,7 @@ import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { Bar, Failed, Loading, Skeleton, Stale } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
-import { decisionTag, researchStatus, StatusTag, verdictKind } from "@/components/ui/status";
+import { buildDecisionStatus, decisionTag, researchStatus, StatusTag, verdictKind } from "@/components/ui/status";
 import { stillNeeded, Textarea } from "@/components/ui/field";
 import { LINK } from "@/components/ui/layout";
 import { evenTwoColumns, stack, useActingInside, useMasonry } from "@/features/home/masonry";
@@ -23,13 +23,16 @@ import { cn } from "@/lib/utils";
 import { useMinWidth, useViewport } from "@/lib/useViewport";
 import { breakpoints } from "@/lib/tokens";
 import { useAppSelector } from "@/store";
-import { api, useDecideIdeaMutation, useGetIdeaQuery, useGetMeQuery } from "@/store/api";
+import { api, useDecideIdeaMutation, useGetIdeaQuery, useGetMeQuery, useGetRunQuery } from "@/store/api";
 import type { DecisionChoice, ExistingProduct, Idea, Verdict, VerdictOutcome } from "@/store/types";
 import { apostrophes } from "../home/needsYouModel";
 import { AppShell, type Crumb } from "../shell/AppShell";
 import { usePageConversation } from "../conversation/pageConversation";
 import { useDockState } from "../conversation/dockLayout";
 import { TryAgain } from "../runs/TryAgain";
+import { deriveRun } from "../runs/runModel";
+import { useRunStream } from "../runs/useRunStream";
+import { pauseOf } from "../conversation/activityModel";
 import { ResearchTrace } from "./ResearchTrace";
 import { decidedSentence, decisionOptions, heroFacts, notResearched, nothingSearched, paragraphs, plainProductName, redLineBreached, sameText, searchTotal, shortSummary, shownStrands, sourceCount, sourceLabel, sourceSites, titleCase } from "./verdictModel";
 
@@ -610,6 +613,15 @@ function Evidence({ title, id, index, children }: { title: string; id?: string; 
 }
 
 
+/** The build a decision started, as it stands now, read live from its log (a paused build says why it is paused). */
+function BuildState({ runId, budgetStopped }: { runId: string; budgetStopped: boolean }) {
+  const log = useRunStream(runId);
+  const run = useGetRunQuery(runId).data;
+  const status = deriveRun(log.events).status ?? run?.status ?? null;
+  const pause = pauseOf(log.events);
+  return <StatusTag tag={buildDecisionStatus(status, { waitingForBudget: pause?.why === "budget", budgetStopped: budgetStopped && status !== "running" && status !== "queued" })} data-build-state={status ?? "unknown"} />;
+}
+
 /** The decision in the side panel: a card that stays in view while the evidence scrolls past. */
 function DecisionCard({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
   const redLine = redLineBreached(verdict, idea.redLine);
@@ -623,7 +635,16 @@ function DecisionCard({ idea, verdict }: { idea: Idea; verdict: Verdict }) {
   );
 }
 
-function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; verdict: Verdict; redLine: string | null; stacked?: boolean }) {
+/**
+ * The decision on a verdict: taken, what was decided and where the work it started stands; still open, the choices. The
+ * conversation pane draws the same section under research's post (ARCH-012), where a decision keeps the person on their
+ * page (`onDecided`) instead of taking them to the work it started.
+ */
+export function VerdictDecisions({ idea, verdict, onDecided, stacked = false }: { idea: Idea; verdict: Verdict; onDecided?: () => void; stacked?: boolean }) {
+  return <Decisions idea={idea} verdict={verdict} redLine={redLineBreached(verdict, idea.redLine)} stacked={stacked} onDecided={onDecided} />;
+}
+
+function Decisions({ idea, verdict, redLine, stacked = false, onDecided }: { idea: Idea; verdict: Verdict; redLine: string | null; stacked?: boolean; onDecided?: () => void }) {
   const [decide, state] = useDecideIdeaMutation();
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<DecisionChoice | null>(null);
@@ -633,7 +654,11 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
     const d = idea.decision;
     return (
       <div role="status" data-decision={d.choice} className="flex flex-col items-start gap-2">
-        <StatusTag tag={decisionTag(d.choice)} />
+        {/* A build is said as it stands — starting, building, paused, built — never "Built" while it has only begun. */}
+        <div className="flex flex-wrap items-center gap-2">
+          {d.choice === "overrule" && <StatusTag tag={decisionTag("overrule")} />}
+          {(d.choice === "build" || d.choice === "overrule") && d.runId ? <BuildState runId={d.runId} budgetStopped={idea.tryAgain?.what === "build" && idea.tryAgain.why === "budget"} /> : d.choice !== "build" && d.choice !== "overrule" && <StatusTag tag={decisionTag(d.choice)} />}
+        </div>
         <p className="font-semibold">
           {decidedSentence(d)} on {formatDate(d.at)}.
         </p>
@@ -654,7 +679,8 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
     setConfirming(null);
     try {
       const result = await decide({ id: idea.id, choice, ...(note ? { note } : {}), ...(applyChange ? { applyChange: true } : {}) }).unwrap();
-      if (result.decision?.runId) navigate(paths.run(result.decision.runId));
+      if (onDecided) onDecided();
+      else if (result.decision?.runId) navigate(paths.run(result.decision.runId));
     } catch (e) {
       setError(describeError(e as never));
     }
@@ -671,7 +697,7 @@ function Decisions({ idea, verdict, redLine, stacked = false }: { idea: Idea; ve
   return (
     <div className="flex flex-col gap-3">
       {/* One row of same-sized choices: the primary first, then the outlined ones; what a choice asks opens under the row. */}
-      <div className={cn("flex flex-wrap items-center gap-3 phone:flex-col phone:items-stretch", stacked && "flex-col items-stretch")}>
+      <div data-decision-choices="" className={cn("flex flex-wrap items-center gap-3 phone:flex-col phone:items-stretch", stacked && "flex-col items-stretch")}>
         {options.flatMap((o) => [
           <Button
             key={o.choice}

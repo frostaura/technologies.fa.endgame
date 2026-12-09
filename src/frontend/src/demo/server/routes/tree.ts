@@ -1,3 +1,4 @@
+import { resumeWaitingForBudget } from "../budgetResume";
 import type { Member, MemberRole } from "@/store/types";
 import { homeOrganisation, me, operatorVisit, requireRole, roleAt, scopeOf } from "../access";
 import { area, conflict, created, forbidden, invalid, isEmail, notFound, num, ok, problem, Refusal, str } from "../http";
@@ -237,7 +238,9 @@ area("TreeEndpoints", {
     if (org && org.balance > -(org.ownLimit !== null ? Math.min(org.ownLimit, org.frostauraLimit) : org.frostauraLimit)) {
       for (const a of world.apps) if (orgOf(a.path) === scope && a.pausedReason === "overdraft") Object.assign(a, { pausedReason: null, running: "asleep", status: "sleeping", health: "healthy", healthSummary: "Asleep; it wakes on the next visit." });
     }
-    world.changed.push("Operator", "TopUpRequests", "Credits", "Tree", "App", "OperatorAccess", "Notifications");
+    // And restarts every piece of work that was waiting for budget (OP-05).
+    resumeWaitingForBudget(world, scope, "topped_up");
+    world.changed.push("Operator", "TopUpRequests", "Credits", "Tree", "App", "OperatorAccess", "Notifications", "Run");
     return ok({ id, amount: credits, createdAt: at, organisation: scope });
   },
 });

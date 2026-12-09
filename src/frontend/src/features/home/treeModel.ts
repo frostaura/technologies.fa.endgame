@@ -1,3 +1,4 @@
+import { GENERIC_APP } from "../conversation/replyModel";
 import { accessTag, alwaysOnTag, appHealth, appStatus, says, stageStatus, type Tag } from "@/components/ui/status";
 import { capitalise, formatNumber, plural } from "@/lib/format";
 import { treeSpendShown } from "@/lib/spend";
@@ -107,7 +108,7 @@ export function findApp(tree: Tree | undefined, appId: string): { app: TreeApp; 
   return null;
 }
 
-/** Names for a slug path, read from the tree; unknown segments fall back to the slug itself. */
+/** Names for a slug path, read from the tree; unknown segments fall back to the slug itself (an app, to its project). */
 export function namesFor(tree: Tree | undefined, scope: string | null): string[] {
   if (!scope) return [];
   const [orgSlug, divSlug, projSlug, appSlug] = scope.split("/");
@@ -121,7 +122,10 @@ export function namesFor(tree: Tree | undefined, scope: string | null): string[]
   const p = d?.projects.find((x) => x.slug === projSlug);
   names.push(p?.name ?? projSlug);
   if (!appSlug) return names;
-  names.push(p?.apps.find((x) => x.slug === appSlug)?.name ?? appSlug);
+  // An app is never said by its slug ("web" — the factory's default): by its name, or, where that is only what it is
+  // ("Web") or the tree does not hold it yet, by its project's — the name the founder knows it by.
+  const app = p?.apps.find((x) => x.slug === appSlug);
+  names.push(app && !GENERIC_APP.test(app.name.trim()) ? app.name : (p?.name ?? (GENERIC_APP.test(appSlug) ? projSlug : appSlug)));
   return names;
 }
 

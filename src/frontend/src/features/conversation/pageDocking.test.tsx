@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppDetail, Tree } from "@/store/types";
 import { FakeEventSource, ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
@@ -83,6 +83,29 @@ describe("an app's page", () => {
     expect(screen.queryByRole("complementary", { name: "Beside this page" })).toBeNull();
     expect(column.contains(screen.getByTestId("app-settings"))).toBe(true);
     // The whole app page, its shell and the docked pane, rendered in jsdom: a limit sized to that work, not the 5 s default.
+  }, 20_000);
+
+  it("names a new app by its own name while the tree has not caught up with it, never by its slug \"web\" (the founder's first build)", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    // The tree as it was read before the factory placed the app: the project, without its app yet.
+    const [division] = TREE.divisions;
+    const [project] = division?.projects ?? [];
+    if (!division || !project) throw new Error("the fixture has a division and a project");
+    const stale: Tree = { ...TREE, divisions: [{ ...division, projects: [{ ...project, slug: "life-os", name: "Life OS", apps: [] }] }] };
+    const life = { ...APP, name: "Life OS", scope: "acme/tools/life-os/web" } as unknown as AppDetail;
+    const api = stubApi({
+      "GET /api/me": json(ME),
+      "GET /api/tree": json(stale),
+      "GET /api/apps/a1": json(life),
+      "GET /api/conversations": json({ scope: life.scope, conversationId: null, employeeId: null, messages: [], turns: [] }),
+      "GET /api/runs": json([]),
+      "POST /api/conversations/estimate": json({ credits: 0.1, ceiling: 1, basis: "" }),
+    });
+    renderWithStore(<AppView appId="a1" />);
+    expect(await screen.findByRole("heading", { name: "Talking to Life OS" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Talking to web" })).toBeNull();
+    // The tree is read again once, so the trail catches up without waiting for home.
+    await waitFor(() => expect(api.calls.filter((c) => c.path.startsWith("/api/tree")).length).toBeGreaterThan(1));
   }, 20_000);
 
   it("says in the pane that the organisation could not be read, with Try again, instead of placeholders for good (console-desktop 6)", async () => {

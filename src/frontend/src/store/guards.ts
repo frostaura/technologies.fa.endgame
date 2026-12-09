@@ -320,6 +320,9 @@ export const runGuard: Guard<Run> = obj<Run>({
   ),
 });
 
+/** `GET /api/runs`: the work at a level, newest first. */
+export const runsGuard: Guard<Run[]> = arr(runGuard);
+
 export const runEventGuard: Guard<RunEvent> = obj<RunEvent>({ seq: num, type: s, at: s, payload: withDefault(record, {}) });
 
 export const attachmentGuard: Guard<ConversationAttachment> = obj<ConversationAttachment>({

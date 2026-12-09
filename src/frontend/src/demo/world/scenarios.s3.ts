@@ -110,6 +110,40 @@ defineScenario({
   featured: TIDES,
 });
 
+// Agents in the conversation (ARCH-012, TALK-24): the organisation's pane at home, with the research on tides under way —
+// its researchers posting as they search, side by side — so the academy shows the work followed where the person talks.
+defineScenario({
+  name: "talk-agents-at-work",
+  title: "Agents at work in the conversation: three researchers searching, posting live",
+  apply: (w) => only(w, IDS.runResearchTides),
+  route: "/",
+  seek: "research:searching-demand",
+  featured: TIDES,
+});
+
+// The same pane with that research waiting for budget: the pause says why, and the way to credits and to try it now (TALK-24).
+defineScenario({
+  name: "talk-paused-for-budget",
+  title: "The conversation says why work is paused: research waiting for budget",
+  apply: (w) => {
+    only(w, IDS.runResearchTides);
+    capLearning(w, 5);
+  },
+  route: "/",
+  featured: TIDES,
+});
+
+// Nothing under way: the organisation's conversation ends with how the level stands — live apps, what waits, what last
+// happened (TALK-24).
+defineScenario({
+  name: "talk-level-at-rest",
+  title: "Nothing under way: the conversation says how the organisation stands",
+  apply: (w) => {
+    w.runs = w.runs.filter((r) => !r.playback);
+  },
+  route: "/",
+});
+
 defineScenario({
   name: "s3-checkpoints-waiting-for-budget",
   title: "Learning in checkpoints mode, with 5 credits left: research still waits for budget",

@@ -34,6 +34,7 @@ import { usePageConversation } from "../conversation/pageConversation";
 import { deriveRun, onePageScored, scoredWords, EXPIRED, isStartDeclined, isTerminal, lastSeq, planItemLabel, type DerivedApproval, type DerivedPlan, type DerivedRun, type DerivedTask, type Mode, type PlanItem, type StepTone } from "./runModel";
 import { distinctReplies } from "../home/conversationModel";
 import { actionCount, buildTimeline, groupCredits, PART_FINISH, PART_START, type Timeline, type TimelineGroup, type TimelineItem, type TimelineStep } from "./timeline";
+import { RunNow } from "./RunNow";
 import { useRunStream } from "./useRunStream";
 import { askDeclinedEnd, planState, stoppedAfterParts } from "./runEnd";
 import { ApprovalCard } from "./ApprovalCard";
@@ -429,6 +430,9 @@ function RunBody({ run, refetch, inline }: { run: Run; refetch: () => void; inli
         {cancelCard && <div data-confirm-column="" className="order-3 max-sm:-order-1 page-medium:order-last page-medium:min-w-0 page-medium:flex-1">{cancelCard}</div>}
         </div>
       </header>
+
+      {/* Now: who is at work, on what, right now, and the latest step — in sight without scrolling to the steps (ARCH-012). */}
+      {!terminal && <RunNow run={{ ...run, status }} events={log.events} mode={mode} />}
 
       {controlError && (
         <p role="alert" className="rounded-xs bg-attention-tint px-4 py-3 text-attention-text">

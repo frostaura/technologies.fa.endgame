@@ -7,7 +7,7 @@ const HEAD_ROOM = 24;
 /** How long after opening the thread keeps placing itself while what it holds fills in (cards read their logs). */
 const SETTLE_MS = 4000;
 
-/** What a thread opens on: the newest work card, or an approval standing alone in the thread. */
+/** What a thread opens on: the newest work card (its post's head, when the work was posted), or an approval standing alone in the thread. */
 const CARD = "[data-work-card], [data-standalone-approval]";
 
 /** The head of a turn: the message a person sent, which its reply answers. */
@@ -96,7 +96,9 @@ export function useOpenAtLatestCard(ref: RefObject<HTMLElement | null>, key: str
       }
       log.scrollTop = log.scrollHeight;
       const cards = log.querySelectorAll(CARD);
-      const card = cards[cards.length - 1] ?? null;
+      // A card inside a post by whoever does the work opens on the post's head: who, and what they are doing now (ARCH-012).
+      const last = cards[cards.length - 1] ?? null;
+      const card = last?.closest("[data-agent-post]") ?? last;
       const heads = log.querySelectorAll(TURN_HEAD);
       const head = heads[heads.length - 1] ?? null;
       const view = { top: log.getBoundingClientRect().top, scrollTop: log.scrollTop };

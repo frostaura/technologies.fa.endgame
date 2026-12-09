@@ -8,7 +8,10 @@ import { setStage, startRun } from "../mutations";
 import { startResearch } from "../scripts";
 import { changeEstimate, changeText, conversationEstimate, retryEstimate, retryRun, runView, startChange } from "../tryAgain";
 import { appView, ideaView } from "../views";
-import { newId, orgOf, runRecord, setting, type DemoRun, type World } from "../world";
+import { newId, orgOf, runRecord, setting, within, type DemoRun, type World } from "../world";
+
+/** `RunKinds.All`. */
+const RUN_KINDS = ["research", "conversation", "build", "task", "review", "suggest"];
 
 /** `WorkEndpoints.cs`: ideas and decisions, runs and their controls, approvals, tasks, apps, conversations. */
 
@@ -183,6 +186,25 @@ area("WorkEndpoints", {
     world.notifications = world.notifications.map((n) => (n.subject?.id === i.id ? { ...n, read: true } : n));
     world.changed.push("Idea", "Tree", "Credits", "Notifications");
     return ok(ideaView(world, i));
+  },
+
+  // `BreadthEndpoints.cs` ListRuns: the work at a level and beneath it, newest first; one kind or several, comma-separated.
+  "GET runs": (req, { world }) => {
+    const scope = scopeOf(world, req.query.get("scope"));
+    requireRole(world, scope, "viewer");
+    const kinds = req.query.get("kind")?.split(",").map((k) => k.trim()).filter(Boolean) ?? null;
+    const unknown = kinds?.find((k) => !RUN_KINDS.includes(k));
+    if (kinds && (kinds.length === 0 || unknown !== undefined)) throw invalid(`'${unknown ?? ""}' is not a kind of run: use ${RUN_KINDS.join(", ")}.`);
+    const status = req.query.get("status");
+    const employeeId = req.query.get("employeeId");
+    const limit = Math.min(100, Math.max(1, Number(req.query.get("limit") ?? 20) || 20));
+    return ok(
+      world.runs
+        .filter((r) => within(r.run.scope, scope) && (!kinds || kinds.includes(r.run.kind)) && (!status || r.run.status === status) && (!employeeId || r.run.employeeId === employeeId))
+        .sort((a, b) => Date.parse(b.run.createdAt || b.run.startedAt) - Date.parse(a.run.createdAt || a.run.startedAt))
+        .slice(0, limit)
+        .map((r) => runView(world, r)),
+    );
   },
 
   "GET runs/{id}": (req, { world }) => {

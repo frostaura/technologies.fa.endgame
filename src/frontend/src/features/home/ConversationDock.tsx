@@ -17,7 +17,7 @@ import { LINK } from "@/components/ui/layout";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { busyHere, type Busy } from "./busyModel";
 import { CollapsedRail, TypingDots } from "./CollapsedRail";
-import { useControlRunMutation, useEstimateMessageQuery, useGetConversationCapabilitiesQuery, useGetConversationQuery, useGetMeQuery, useGetRunQuery, useStartConversationMutation } from "@/store/api";
+import { useControlRunMutation, useEstimateMessageQuery, useGetConversationCapabilitiesQuery, useGetConversationQuery, useGetMeQuery, useGetRunQuery, useListRunsQuery, useStartConversationMutation } from "@/store/api";
 import type { ConversationAttachment, MessageNarrowing, Tree } from "@/store/types";
 import { placeLine, TRAIL_SEPARATOR } from "@/features/shell/crumbs";
 import { conversationKey, messageQueued, messageSettled, selected, type ChatMessage, type Selection } from "@/store/uiSlice";
@@ -43,7 +43,12 @@ import { ReplyText } from "../conversation/ReplyText";
 import { plainWords } from "../conversation/replyModel";
 import { useActiveTree } from "@/lib/useActiveOrganisation";
 import { deriveWork } from "../conversation/workModel";
-import { runStatus, StatusTag } from "@/components/ui/status";
+import { needStatus, runStatus, StatusTag } from "@/components/ui/status";
+import { AgentPost } from "../conversation/AgentPost";
+import { LevelGlance } from "../conversation/LevelGlance";
+import { glanceOf, inTimeOrder, needHref, when, workToPost, WORK_KINDS, WORK_LIMIT, WORK_POLL_MS, type Glance, type Placed } from "../conversation/activityModel";
+import { needLines, waitingAt } from "./needsYouModel";
+import type { NeedsYou, Run } from "@/store/types";
 
 const LEVEL: Record<Selection["kind"], string> = { organisation: "Organisation", division: "Division", project: "Project", app: "App", employee: "Employee" };
 const LEVELS: Exclude<Selection["kind"], "employee">[] = ["organisation", "division", "project", "app"];
@@ -159,7 +164,7 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
   const send = async (text: string, attachments: ConversationAttachment[], narrowing: MessageNarrowing, to: Selection = selection) => {
     const id = newMessageId();
     followOwn();
-    dispatch(messageQueued({ key: conversationKey(to), message: { id, text, state: "sending", runId: null, error: null, attachments } }));
+    dispatch(messageQueued({ key: conversationKey(to), message: { id, text, state: "sending", runId: null, error: null, attachments, at: new Date().toISOString() } }));
     await deliver(id, text, attachments, narrowing, to);
   };
 
@@ -201,7 +206,6 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
 
   const liveRuns = new Set(messages.map((m) => m.runId).filter((id): id is string => id !== null));
   const earlier = history.kind === "loaded" ? turnsOf(withoutClosingRepeats(history.data.messages.filter((m) => !liveRuns.has(m.runId))), history.data.turns) : [];
-  const empty = history.kind === "loaded" && earlier.length === 0 && messages.length === 0;
   const answerer = selection.kind === "employee" ? name : null;
 
   const rail = variant === "docked" && !!dock?.collapsed;
@@ -210,6 +214,26 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
   // The shell's Talk icon on a tablet or a phone says so too: an amber dot, as the rail does on a desktop (conversation 12).
   // Read from the logs held, and from what the tree says waits: a closed drawer draws no work cards, so their logs may not be
   // loaded yet, while the tree always names an approval waiting on one of this conversation's runs.
+  // The work at this level and beneath it, posted into the thread by whoever does it (ARCH-012): asked for again while the
+  // pane is drawn, so work started anywhere — a new idea, a build auto-mode began — appears without a reload.
+  const drawnNow = !(variant === "docked" && !!dock?.collapsed && !dock?.drawerOpen);
+  const workQuery = useListRunsQuery({ scope: selection.scope, kind: WORK_KINDS, limit: WORK_LIMIT, ...(selection.employeeId ? { employeeId: selection.employeeId } : {}) }, { pollingInterval: drawnNow ? WORK_POLL_MS : 0, skipPollingIfUnfocused: true });
+  const runsHere = workQuery.data ?? NO_RUNS;
+  // Work this conversation started is already a card in its turn; the live turns' started work is read from their logs.
+  const startedLive = useAppSelector((s) => messages.flatMap((m) => (m.runId ? (s.runs[m.runId]?.events ?? []).filter((e) => e.type === "message" && e.payload.kind === "work.started").map((e) => String(e.payload.runId ?? "")) : [])).join(","));
+  const ownKey = ownRuns.join(",");
+  const shownHere = useMemo(() => new Set([...ownKey.split(","), ...startedLive.split(",")].filter(Boolean)), [ownKey, startedLive]);
+  const posts = useMemo(() => workToPost(runsHere, shownHere), [runsHere, shownHere]);
+  const waitingHereNow = useMemo(() => waitingAt(tree, selection).items, [tree, selection]);
+  const verdictFor = (run: Run) => (run.kind === "research" && run.ideaId ? (waitingHereNow.find((n): n is Extract<NeedsYou, { kind: "verdict" }> => n.kind === "verdict" && n.ideaId === run.ideaId) ?? null) : null);
+  const glance: Glance = useMemo(() => glanceOf(runsHere, contents.apps.map((a) => a.app), waitingHereNow), [runsHere, contents, waitingHereNow]);
+  // What waits for you that no post or card in the thread already asks: said at the thread's foot, each a press to answer it.
+  const postedIdeas = new Set(posts.flatMap((r) => (r.ideaId ? [r.ideaId] : [])));
+  const postedRuns = new Set([...posts.map((r) => r.id), ...ownRuns]);
+  const unasked = waitingHereNow.filter((n) => !(n.kind === "verdict" && postedIdeas.has(n.ideaId)) && !(n.kind === "approval" && postedRuns.has(n.runId)));
+  const talked = history.kind === "loaded" && (earlier.length > 0 || messages.length > 0);
+  const empty = history.kind === "loaded" && !talked && posts.length === 0 && (workQuery.isSuccess || workQuery.isError);
+  const underWay = posts.some((r) => !isTerminal(r.status));
   const waitingLogs = useAppSelector((s) => answerWaiting(s.runs, ownRuns));
   const waitingHere = waitingLogs || tree.needsYou.some((n) => n.kind === "approval" && ownRuns.includes(n.runId));
   // Only where Talk is an icon (a tablet, a phone): a desktop's rail says it itself, and its shell need not redraw for it.
@@ -290,6 +314,7 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
               )}
               {empty && (
                 <EmptyThread
+                  glance={<LevelGlance glance={glance} name={name} tree={tree} />}
                   selection={selection}
                   name={name}
                   suggestions={suggestions}
@@ -307,12 +332,30 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
                   The start of the conversation with {name}
                 </p>
               )}
-              {earlier.map((turn, i) => (
-                <EarlierTurn key={turn.key} turn={turn} day={dayChange(earlier[i - 1]?.owner?.at ?? null, turn.owner?.at ?? null)} myName={myName} answerer={answerer} root={logRef} onAskAgain={(text) => void send(text, [], {})} />
-              ))}
-              {messages.map((m) => (
-                <Exchange key={m.id} message={m} resending={resending.has(m.id)} onResend={() => void resend(m)} onRetry={() => void send(m.text, m.attachments ?? [], {})} answerer={answerer} />
-              ))}
+              {/* What was said and the work posted here, in the order it happened (ARCH-012, agents in the conversation). */}
+              {bursts(
+                inTimeOrder<Threaded>([
+                  ...earlier.map(
+                    (turn, i): Placed<Threaded> => ({
+                      at: when(turn.owner?.at ?? turn.replies[0]?.at ?? null),
+                      item: { key: turn.key, ended: false, node: <EarlierTurn key={turn.key} turn={turn} day={dayChange(earlier[i - 1]?.owner?.at ?? null, turn.owner?.at ?? null)} myName={myName} answerer={answerer} root={logRef} onAskAgain={(text) => void send(text, [], {})} /> },
+                    }),
+                  ),
+                  ...posts.map((r): Placed<Threaded> => {
+                    const verdict = verdictFor(r);
+                    return { at: when(r.createdAt || r.startedAt), item: { key: `post-${r.id}`, ended: isTerminal(r.status) && !verdict, node: <AgentPost key={`post-${r.id}`} run={r} tree={tree} verdict={verdict} /> } };
+                  }),
+                  ...messages.map(
+                    (m): Placed<Threaded> => ({
+                      at: when(m.at ?? null),
+                      item: { key: m.id, ended: false, node: <Exchange key={m.id} message={m} resending={resending.has(m.id)} onResend={() => void resend(m)} onRetry={() => void send(m.text, m.attachments ?? [], {})} answerer={answerer} /> },
+                    }),
+                  ),
+                ]),
+              )}
+              {/* The level as it stands, as the latest thing in a thread where nothing is under way; what waits for you that
+                  nothing above asks, at the foot while work goes on. */}
+              {!empty && history.kind === "loaded" && (!underWay ? <LevelGlance glance={{ ...glance, waiting: unasked }} name={name} tree={tree} /> : unasked.length > 0 && <WaitingForYou items={unasked} />)}
             </div>
           </div>
         </div>
@@ -790,12 +833,14 @@ function BusyCount({ busy, compact = false }: { busy: Busy[]; compact?: boolean 
 }
 
 /** Nothing said here yet: who answers, what it can do at this level, and three things worth asking, from what is really here. */
-function EmptyThread({ selection, name, suggestions, canStart, canAddress, onPick }: { selection: Selection; name: string; suggestions: string[]; canStart: boolean; canAddress: boolean; onPick: (text: string) => void }) {
+function EmptyThread({ glance, selection, name, suggestions, canStart, canAddress, onPick }: { glance: ReactNode; selection: Selection; name: string; suggestions: string[]; canStart: boolean; canAddress: boolean; onPick: (text: string) => void }) {
   const employee = selection.kind === "employee";
   const covers =
     selection.kind === "app" ? `It answers about ${name}: how it is running, what it costs, who works on it and what changed.` : `It answers for ${name} and everything beneath it: what is running, what it costs, who is working on what.`;
   return (
     <div data-state="empty" className="flex flex-col gap-4 py-2">
+      {/* How the level stands first — what is live, what waits, what last happened — then what can be asked (ARCH-012). */}
+      {glance}
       <div className="flex flex-col gap-1.5">
         <span aria-hidden className="mb-1.5 flex size-10 items-center justify-center rounded-md bg-primary-tint text-primary">
           <MessageCircle className="size-5" />
@@ -829,7 +874,75 @@ function Suggestions({ suggestions, onPick }: { suggestions: string[]; onPick: (
   );
 }
 
+/** One thing in the thread: a turn, a message, or a piece of work posted — and whether that work has ended. */
+interface Threaded {
+  key: string;
+  ended: boolean;
+  node: ReactNode;
+}
+
+/** How many pieces of ended work in a row fold into one line, so a burst of finished work never floods the thread. */
+const BURST = 3;
+
+/** The thread as drawn: three or more ended pieces of work in a row are one fold ("4 pieces of work ended"), opened on demand. */
+function bursts(items: Threaded[]): ReactNode[] {
+  const out: ReactNode[] = [];
+  let run: Threaded[] = [];
+  const flush = () => {
+    if (run.length >= BURST) out.push(<EndedBurst key={`burst-${run[0]?.key ?? ""}`} items={run} />);
+    else out.push(...run.map((x) => x.node));
+    run = [];
+  };
+  for (const x of items) {
+    if (x.ended) run.push(x);
+    else {
+      flush();
+      out.push(x.node);
+    }
+  }
+  flush();
+  return out;
+}
+
+function EndedBurst({ items }: { items: Threaded[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div data-ended-burst="" className="flex w-full max-w-prose flex-col gap-3">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-touch items-center gap-2 self-start rounded-xs text-sm text-ink-muted hover:text-ink">
+        <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+        {open ? `Hide the ${items.length} pieces of work that ended` : `${items.length} pieces of work ended here`}
+      </button>
+      {open && items.map((x) => <div key={x.key}>{x.node}</div>)}
+    </div>
+  );
+}
+
 const NONE: ChatMessage[] = [];
+const NO_RUNS: Run[] = [];
+
+/** What waits for you here that nothing in the thread already asks: each one line, a press to where it is answered. */
+function WaitingForYou({ items }: { items: NeedsYou[] }) {
+  return (
+    <section aria-label="Waiting for you" data-waiting-for-you="" className="flex w-full max-w-prose flex-col gap-2 rounded-md border bg-surface px-4 py-3 shadow-card">
+      <h3 className="text-eyebrow font-semibold uppercase text-ink-muted">Waiting for you</h3>
+      <ul className="flex flex-col gap-1.5">
+        {items.map((n) => {
+          const lines = needLines(n);
+          return (
+            <li key={n.id}>
+              <Link href={needHref(n)} className="flex min-h-touch min-w-0 items-center gap-2.5 rounded-xs text-sm text-ink-body hover:text-ink">
+                <StatusTag tag={needStatus(n.kind)} className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate" title={lines.headline}>
+                  {lines.headline}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 /** The most messages the control plane returns for one conversation (`GET /api/conversations`): fewer, and it is all of it. */
 const HISTORY_PAGE = 200;

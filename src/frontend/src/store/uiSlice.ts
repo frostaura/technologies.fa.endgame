@@ -21,6 +21,8 @@ export interface ChatMessage {
   error: string | null;
   /** The files sent with it. */
   attachments?: ConversationAttachment[];
+  /** When it was sent from this tab: where it sits among the work posted to the conversation (ARCH-012). */
+  at?: string;
 }
 
 export interface UiState {

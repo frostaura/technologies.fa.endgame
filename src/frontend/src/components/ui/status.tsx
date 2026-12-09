@@ -20,11 +20,11 @@ export const WORDS = {
   /** Waits on a person: an answer, a decision, a look. Amber. */
   waiting: ["Waiting for you", "Needs a look", "Over budget", "At zero", "Below zero"],
   /** Held, and will go on once what holds it is fixed. Amber. */
-  paused: ["Paused", "Paused by its budget", "Stopped by its budget"],
+  paused: ["Paused", "Paused by its budget", "Stopped by its budget", "Waiting for budget"],
   /** Under way: the work is moving. The accent. A factory step may name what it is doing. */
   working: ["Working", "Starting", "Being fixed", "Researching", "Planning", "Building", "Checking", "Security review", "Publishing"],
   /** Ended well. Green. */
-  done: ["Done", "Hired", "Agreed", "Registered"],
+  done: ["Done", "Hired", "Agreed", "Registered", "Built"],
   /** Running and serving. Green. */
   live: ["Live", "Active", "In credit"],
   /** Failed or refused. Red. */
@@ -62,7 +62,6 @@ export const FACT_WORDS = [
   "FrostAura operator",
   "Current version",
   "Fits the budget",
-  "Built",
   "Researched again",
   "Overruled",
   "Dropped",
@@ -126,8 +125,9 @@ export function StatusTag({ tag, className, title, lead, ...data }: { tag: Tag; 
 export type RunState = "queued" | "running" | "waiting" | "paused" | "finished" | "failed" | "cancelled";
 
 /** A run (a piece of work), whatever page shows it: its page, its card in the conversation, a row that names it. */
-export function runStatus(state: RunState | null, how: { declined?: boolean; budgetStopped?: boolean; failedPart?: boolean; needsLook?: boolean } = {}): Tag {
+export function runStatus(state: RunState | null, how: { declined?: boolean; budgetStopped?: boolean; failedPart?: boolean; needsLook?: boolean; waitingForBudget?: boolean } = {}): Tag {
   if (how.declined) return status("stopped", "Declined by you");
+  if (how.waitingForBudget && state === "paused") return status("paused", "Waiting for budget");
   if (how.budgetStopped) return status("paused", "Stopped by its budget");
   if (how.needsLook) return status("waiting", "Needs a look");
   if (how.failedPart) return status("failed");
@@ -349,8 +349,35 @@ export function hireBudget(withinBudget: boolean): Tag {
 }
 
 /** What the owner decided on a verdict: their own decision, so said plainly, never green or red. */
-export function decisionTag(choice: "build" | "change" | "overrule" | "drop"): Tag {
-  return fact(({ build: "Built", change: "Researched again", overrule: "Overruled", drop: "Dropped" } as const)[choice]);
+export function decisionTag(choice: "change" | "overrule" | "drop"): Tag {
+  return fact(({ change: "Researched again", overrule: "Overruled", drop: "Dropped" } as const)[choice]);
+}
+
+/**
+ * The build a "build it" decision started, as it stands now — never "Built" while it has only begun or waits (the founder's
+ * first real run read "Built" on a build that was paused): starting, building, waiting for you, paused (waiting for budget),
+ * built, did not pass, stopped; "Not built yet" before its work is known.
+ */
+export function buildDecisionStatus(state: RunState | null, how: { waitingForBudget?: boolean; budgetStopped?: boolean } = {}): Tag {
+  if (how.budgetStopped) return status("paused", "Stopped by its budget");
+  switch (state) {
+    case "queued":
+      return status("working", "Starting");
+    case "running":
+      return status("working", "Building");
+    case "waiting":
+      return status("waiting");
+    case "paused":
+      return status("paused", how.waitingForBudget ? "Waiting for budget" : "Paused");
+    case "finished":
+      return status("done", "Built");
+    case "failed":
+      return status("failed");
+    case "cancelled":
+      return status("stopped");
+    default:
+      return status("idle", "Not built yet");
+  }
 }
 
 /** A verdict's kind on its hero: build, change, do not build — the one tag that may carry its outcome's colour. */

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { check } from "@/lib/guards";
 import { ideaGuard } from "@/store/guards";
@@ -6,6 +6,7 @@ import type { Verdict } from "@/store/types";
 import { RESEARCH_VERDICT, ideaFixture } from "@/test/fixtures";
 import { FakeEventSource, ME, json, problem, renderWithStore, stubApi } from "@/test/harness";
 import { VerdictView } from "./VerdictView";
+import { flushRunStreams } from "../runs/useRunStream";
 import { decisionOptions, heroFacts, normaliseVerdict, nothingSearched, notResearched, plainProductName, sameText, shortSummary, sourceSites, titleCase, wordClamp } from "./verdictModel";
 import { traceLines } from "./traceModel";
 
@@ -289,6 +290,37 @@ describe("VerdictView", () => {
     expect(await screen.findByText(/You overruled the verdict and chose to build it/)).toBeTruthy();
     expect(screen.getByText(/carries a note that research advised against it/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Overrule/ })).toBeNull();
+  });
+
+  it("says where the build a decision started stands — building, waiting for budget, built — never \"Built\" while it has only begun", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    FakeEventSource.instances = [];
+    const run = { id: "r2", kind: "build", title: "Build: Life OS", scope: "acme", status: "running", startedAt: "2026-11-24T10:00:00Z", finishedAt: null, lastSeq: 0, ideaId: "i1", estimateCredits: 15, spentCredits: 1, employeeId: null, conversationId: null, budgetExhausted: false, outcome: null, summary: null, createdAt: "2026-11-24T10:00:00Z", canTryAgain: false };
+    stub(json(ideaFixture({ status: "decided", decision: { choice: "build", at: "2026-11-24T10:00:00Z", by: "Owner", overruled: false, runId: "r2", via: "auto-mode" } })), { "GET /api/runs/r2": json(run) });
+    renderWithStore(<VerdictView ideaId="i1" />);
+    expect(await screen.findByText(/Auto-mode chose to build it|chose to build it/)).toBeTruthy();
+    await waitFor(() => expect(FakeEventSource.instances.some((e) => e.url.includes("/runs/r2/events"))).toBe(true));
+    const es = FakeEventSource.instances.find((e) => e.url.includes("/runs/r2/events")) as FakeEventSource;
+    const tag = () => document.querySelector("[data-build-state]")?.textContent;
+    act(() => {
+      es.open();
+      es.emit(1, "run.started", {});
+      flushRunStreams();
+    });
+    await waitFor(() => expect(tag()).toBe("Building"));
+    expect(screen.queryByText("Built")).toBeNull();
+    act(() => {
+      es.emit(2, "message", { from: "runner", title: "Waiting for budget", code: "estimate_over_budget", text: "The plan is estimated at 15 credits, more than the 4 left." });
+      es.emit(3, "run.paused", { by: "runner", reason: "estimate_over_budget" });
+      flushRunStreams();
+    });
+    await waitFor(() => expect(tag()).toBe("Waiting for budget"));
+    act(() => {
+      es.emit(4, "run.resumed", { by: "credits", reason: "topped_up" });
+      es.emit(5, "run.finished", { outcome: "succeeded", summary: "Life OS is built." });
+      flushRunStreams();
+    });
+    await waitFor(() => expect(tag()).toBe("Built"));
   });
 
   it("keeps the decision open and says why when it was not recorded", async () => {

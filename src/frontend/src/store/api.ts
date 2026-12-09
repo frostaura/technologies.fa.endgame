@@ -232,12 +232,21 @@ export const api = createApi({
     getIdea: build.query<Idea, string>({ query: (id) => `ideas/${encodeURIComponent(id)}`, providesTags: (_r, _e, id) => [{ type: "Idea", id }], extraOptions: guarded(g.ideaGuard, "the verdict") }),
     decideIdea: build.mutation<Idea, { id: string; choice: DecisionChoice; note?: string; applyChange?: boolean }>({
       query: ({ id, ...body }) => ({ url: `ideas/${encodeURIComponent(id)}/decision`, method: "POST", body }),
-      invalidatesTags: (_r, _e, { id }) => [{ type: "Idea", id }, "Tree", "Credits"],
+      invalidatesTags: (_r, _e, { id }) => [{ type: "Idea", id }, "Tree", "Credits", "Run"],
       extraOptions: guarded(g.ideaGuard, "the decision"),
     }),
 
     // Runs --------------------------------------------------------------------------------
     getRun: build.query<Run, string>({ query: (id) => `runs/${encodeURIComponent(id)}`, providesTags: (_r, _e, id) => [{ type: "Run", id }], extraOptions: guarded(g.runGuard, "the work") }),
+    /**
+     * The work at a level and beneath it, newest first: the conversation pane posts it as it happens (ARCH-012). `kind` is one
+     * kind or several, comma-separated; the pane asks for the work, never the talk.
+     */
+    listRuns: build.query<Run[], { scope: string; kind?: string; limit?: number; employeeId?: string }>({
+      query: ({ scope, kind, limit, employeeId }) => `runs?scope=${encodeURIComponent(scope)}${kind ? `&kind=${encodeURIComponent(kind)}` : ""}${limit ? `&limit=${limit}` : ""}${employeeId ? `&employeeId=${encodeURIComponent(employeeId)}` : ""}`,
+      providesTags: ["Run"],
+      extraOptions: guarded(g.runsGuard, "the work here"),
+    }),
     controlRun: build.mutation<Run, { id: string; action: "pause" | "resume" | "cancel" }>({
       query: ({ id, action }) => ({ url: `runs/${encodeURIComponent(id)}/${action}`, method: "POST" }),
       extraOptions: guarded(g.runGuard, "the work"),
@@ -1013,6 +1022,7 @@ export const {
   useGetIdeaQuery,
   useDecideIdeaMutation,
   useGetRunQuery,
+  useListRunsQuery,
   useControlRunMutation,
   useAnswerApprovalMutation,
   useStartConversationMutation,

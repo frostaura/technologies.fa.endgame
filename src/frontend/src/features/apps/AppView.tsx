@@ -59,7 +59,7 @@ export function AppView({ appId }: { appId: string }) {
   const org = first && (!appOrg || first.slug === appOrg) ? first : appOrg ? { name: member?.organisationName ?? appOrg, slug: appOrg } : null;
   const above = app ? app.scope.split("/").slice(0, -1).join("/") : undefined;
   // The conversation about this app, docked beside its page (ARCH-012).
-  const talk = usePageConversation(app ? { scope: app.scope } : null);
+  const talk = usePageConversation(app ? { scope: app.scope, name: app.name } : null);
 
   // One note at a time across the page's cards, the side column's included (D37): what the last card did.
   return (

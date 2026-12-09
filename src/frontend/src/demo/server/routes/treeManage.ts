@@ -1,9 +1,10 @@
+import { resumeWaitingForBudget } from "../budgetResume";
 import type { MemberRole, TreeNode } from "@/store/types";
 import { me, requireRole, scopeOf } from "../access";
 import { ADAPTERS, KINDS, below, effective, setHere, type Kind } from "../cascade";
 import { area, conflict, created, forbidden, invalid, noContent, notFound, ok, str } from "../http";
 import { notEnoughHistory } from "../mutations";
-import { appAt, attachedTo, chain, levelOf, node, organisation, uuidFor, type DemoNode, type World } from "../world";
+import { appAt, attachedTo, chain, levelOf, node, organisation, orgOf, uuidFor, type DemoNode, type World } from "../world";
 
 /**
  * `TreeEndpoints.cs`, its managing half (lane B's screens): creating, renaming, archiving,
@@ -219,7 +220,9 @@ area("TreeEndpoints", {
       if (value.length > 16384) throw invalid("A secret's value is at most 16384 characters.");
     } else validate(world, scope, kind, key, value);
     ADAPTERS[kind].put(world, scope, key, kind === "secret" ? null : value);
-    world.changed.push("Cascade", "Credits", "App", "Tree", "Secrets", "Autonomy");
+    // A budget raised: work waiting for budget tries again at once (OP-05).
+    if (kind === "budget") resumeWaitingForBudget(world, orgOf(scope), "budget_changed");
+    world.changed.push("Cascade", "Credits", "App", "Tree", "Secrets", "Autonomy", "Run");
     return ok(setHere(world, scope, kind, key));
   },
 
@@ -230,7 +233,8 @@ area("TreeEndpoints", {
     const scope = scopeOf(world, req.query.get("scope"));
     requireRole(world, scope, roleToSet(kind, key));
     if (!ADAPTERS[kind].remove(world, scope, key)) throw notFound(`A ${kindText ?? ""} '${key}' set at '${scope}'`);
-    world.changed.push("Cascade", "Credits", "App", "Tree", "Secrets", "Autonomy");
+    if (kind === "budget") resumeWaitingForBudget(world, orgOf(scope), "budget_changed");
+    world.changed.push("Cascade", "Credits", "App", "Tree", "Secrets", "Autonomy", "Run");
     return noContent();
   },
 });

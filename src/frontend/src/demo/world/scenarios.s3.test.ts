@@ -4,7 +4,8 @@ import { answerApproval } from "../server/routes/work";
 import { buildWorld, scenarioNamed } from "./scenarios";
 import { S3 } from "./scenarios.s3";
 import { IDS } from "./default";
-import type { World } from "../server/world";
+import { orgOf, type World } from "../server/world";
+import { dispatch } from "../server/index";
 
 /** The factory's scenarios (docs/flows/03 and TALK) each show what their flow's "What else can happen" names. */
 
@@ -23,7 +24,7 @@ const play = (w: World, ms: number) => {
 
 describe("the factory's scenarios", () => {
   it("registers every one", () => {
-    for (const name of ["s3-research-failed", "s3-research-cancelled", "s3-checkpoints", "s3-start-checkpoint", "s3-waiting-for-budget", "s3-checkpoints-waiting-for-budget", "s3-build-waiting-for-budget", "s3-budget-runs-out", "s3-change-running", "s3-change-failed", "s3-stage-rules", "s3-suggestions", "s3-employee-paused"])
+    for (const name of ["s3-research-failed", "s3-research-cancelled", "s3-checkpoints", "s3-start-checkpoint", "s3-waiting-for-budget", "s3-checkpoints-waiting-for-budget", "s3-build-waiting-for-budget", "s3-budget-runs-out", "s3-change-running", "s3-change-failed", "s3-stage-rules", "s3-suggestions", "s3-employee-paused", "talk-agents-at-work", "talk-paused-for-budget", "talk-level-at-rest"])
       expect(scenarioNamed(name), name).toBeDefined();
   });
 
@@ -41,6 +42,30 @@ describe("the factory's scenarios", () => {
     const start = world("s3-start-checkpoint");
     play(start, 2000);
     expect(start.approvals.find((a) => a.runId === IDS.runResearchTides)?.title).toBe("Start this work? Estimated 12 credits.");
+  });
+
+  it("a top-up or a budget raise restarts work waiting for budget at once, with no Resume pressed (OP-05)", async () => {
+    const { world: w } = buildWorld("s3-waiting-for-budget", "operator");
+    play(w, 2000);
+    const r = run(w, IDS.runResearchTides);
+    expect(r?.run.status).toBe("paused");
+    // Credits came in, but Learning's own cap still binds: the work waits on, as the Runner's gate would pause it again.
+    await dispatch(w, "POST", "credits/top-ups", new URLSearchParams(), { organisation: orgOf(r?.run.scope ?? ""), credits: 500, note: "", idempotencyKey: "credits" });
+    expect(r?.run.status).toBe("paused");
+    // The cap raised: it starts again at once.
+    const raised = await dispatch(w, "PUT", "cascade", new URLSearchParams(), { scope: `${orgOf(r?.run.scope ?? "")}/learning`, kind: "budget", key: "monthly_credits", value: 1000 });
+    expect(raised.status).toBe(200);
+    expect(r?.run.status).not.toBe("paused");
+    expect(r?.events.filter((e) => e.type === "run.resumed").at(-1)?.payload).toMatchObject({ by: "credits", reason: "budget_changed" });
+  });
+
+  it("posts the research into the organisation's conversation: its researchers say what they are doing (TALK-24)", async () => {
+    const w = world("talk-agents-at-work");
+    const listed = (await dispatch(w, "GET", "runs", new URLSearchParams({ scope: orgOf(run(w, IDS.runResearchTides)?.run.scope ?? ""), kind: "research,build,task,review", limit: "30" }), {})).body as { id: string }[];
+    expect(listed.map((r) => r.id)).toContain(IDS.runResearchTides);
+    const doing = run(w, IDS.runResearchTides)?.events.filter((e) => e.payload.kind === "activity").map((e) => e.payload.doing);
+    expect(doing).toEqual(["Searching the web to find products that already do this", "Searching the web to find what existing products leave undone", "Searching the web to find evidence people will pay for it"]);
+    expect((await dispatch(w, "GET", "runs", new URLSearchParams({ scope: "x", kind: "research,chat" }), {})).status).toBeGreaterThanOrEqual(400);
   });
 
   it("waits for budget in checkpoints mode too, and asks nothing until the estimate fits", () => {

@@ -221,7 +221,7 @@ function gate(s: Script, run: DemoRun, expected: number, prefix: string) {
   s.effect((w, r) => {
     const room = headroomAt(w, r.run.scope);
     if (expected <= room) return;
-    append(w, r, "message", { from: "runner", title: "Waiting for budget", code: "estimate_over_budget", text: `This work is estimated at ${expected} credits, more than the ${room} left in its budget, so it has not started. Raise the budget or top up, then resume it.`, estimate: expected, headroom: room });
+    append(w, r, "message", { from: "runner", title: "Waiting for budget", code: "estimate_over_budget", text: `This work is estimated at ${expected} credits, more than the ${room} left in its budget, so it has not started. A top-up or a budget raise starts it again at once.`, estimate: expected, headroom: room });
     append(w, r, "run.paused", { by: "runner", reason: "estimate_over_budget" });
     return ["Run", "Tree"];
   }, `${prefix}:waiting-for-budget`);
@@ -357,6 +357,8 @@ defineScript("research", (world, run) => {
     s.effect((w) => {
       contractor(w, `${run.run.id}:${strand.id}`, run.run.scope, w.employees.find((e) => e.id === researcherId), "Research contractor", strand.brief, run.run.id);
     });
+    // What the researcher is doing now, as the Runner says it (`RunActivity`): no tool call names a model's own search.
+    s.event("message", { kind: "activity", agent: "workflow", subagent: `contractor-${strand.id}`, by: strand.title, doing: `Searching the web to ${SEARCH_PURPOSES[strand.id] ?? "research its strand"}` }, `research:searching-${strand.id}`);
   }
   for (const strand of story.strands) s.event("message", { kind: "agent.start", task: "Research your strand now, then reply with the JSON object.", agent: `contractor-${strand.id}`, taskType: "research" });
   // The three strands search side by side; their calls interleave as on the live stack.
@@ -382,7 +384,9 @@ defineScript("research", (world, run) => {
       return ["Tree", "Employee"];
     }, `research:strand-${strand.id}`);
   });
-  s.wait(600).event("message", { kind: "agent.start", task: "Weigh the research and reply with the verdict as the JSON object.", agent: "judge", taskType: "research" }, "research:judging");
+  const pooled = new Set(story.strands.flatMap((st) => st.sources)).size;
+  s.wait(600).event("message", { kind: "activity", agent: "judge", doing: pooled === 0 ? "Weighing what the researchers found" : `Weighing what the researchers found in ${pooled === 1 ? "1 source" : `${pooled} sources`}` });
+  s.event("message", { kind: "agent.start", task: "Weigh the research and reply with the verdict as the JSON object.", agent: "judge", taskType: "research" }, "research:judging");
   s.wait(500);
   if (p.fail === true) {
     // The judge's document is refused once and sent back; refused again, no verdict is recorded (VERD-12).
@@ -672,7 +676,8 @@ function pipeline(s: Script, world: World, run: DemoRun, o: Pipeline) {
       `${prefix}:carried`,
     );
   } else {
-    s.wait(500).event("message", { kind: "agent.start", task: o.plannerTask, agent: "planner" });
+    s.wait(500).event("message", { kind: "activity", agent: "planner", by: eng.name, doing: prefix === "change" ? "Drawing up the plan for the change" : "Drawing up the plan" });
+    s.event("message", { kind: "agent.start", task: o.plannerTask, agent: "planner" });
     s.effect((w) => working(w, eng.id, run));
     for (const [file, result] of [
       ["AGENTS.md", "# AGENTS.md — how this app is built\n\nOne Endgame app: a .NET API that serves its own React front end, as one container."],
@@ -716,7 +721,7 @@ function pipeline(s: Script, world: World, run: DemoRun, o: Pipeline) {
       r.run.estimateCredits = planCredits;
       const room = headroomAt(w, r.run.scope);
       if (planCredits <= room) return ["Run"];
-      append(w, r, "message", { from: "runner", title: "Waiting for budget", code: "estimate_over_budget", text: `The plan is estimated at ${planCredits} credits, more than the ${room} left, so building has not started. Raise the budget, then resume.`, estimate: planCredits, headroom: room });
+      append(w, r, "message", { from: "runner", title: "Waiting for budget", code: "estimate_over_budget", text: `The plan is estimated at ${planCredits} credits, more than the ${room} left, so building has not started. A top-up or a budget raise starts it again at once.`, estimate: planCredits, headroom: room });
       append(w, r, "run.paused", { by: "runner", reason: "estimate_over_budget" });
       return ["Run", "Tree"];
     }, `${prefix}:waiting-for-budget`);
