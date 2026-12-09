@@ -48,11 +48,30 @@ function roomAbove(el: Element): number {
  * meter) sits under the header, clear of the fade. A card wholly above the view is history and leaves the foot alone.
  * Returns the scroll position to take; it never moves down from the foot.
  */
-export function openingScroll(view: { top: number; scrollTop: number }, card: { top: number; bottom: number } | null, room = HEAD_ROOM): number {
+export function openingScroll(view: { top: number; scrollTop: number }, card: { top: number; bottom: number } | null, room = HEAD_ROOM, newest = false): number {
   if (!card) return view.scrollTop;
   const line = view.top + room;
-  if (card.bottom <= view.top || card.top >= line) return view.scrollTop;
+  // Wholly above, it is history — unless nothing but quiet lines follow it (ended work folded, how the level stands).
+  if ((card.bottom <= view.top && !newest) || card.top >= line) return view.scrollTop;
   return Math.max(0, view.scrollTop - (line - card.top));
+}
+
+/**
+ * What may follow the newest card without making it history: ended work folded to a line, a fold of such work, how the
+ * level stands, what waits for you (ARCH-012, agents in the conversation). The thread still opens on the card's head.
+ */
+const QUIET = "[data-agent-post=ended], [data-ended-burst], [data-glance], [data-waiting-for-you]";
+
+function onlyQuietAfter(log: HTMLElement, card: Element): boolean {
+  const column = log.firstElementChild;
+  let top: Element | null = card;
+  while (top && top.parentElement !== column) top = top.parentElement;
+  if (!top) return false;
+  for (let sib = top.nextElementSibling; sib; sib = sib.nextElementSibling) {
+    if (sib.getBoundingClientRect().height === 0) continue;
+    if (!sib.matches(QUIET)) return false;
+  }
+  return true;
 }
 
 /** The first thing in the thread still in view, and how far its top stands from the view's: what a reader is reading. */
@@ -104,7 +123,7 @@ export function useOpenAtLatestCard(ref: RefObject<HTMLElement | null>, key: str
       const view = { top: log.getBoundingClientRect().top, scrollTop: log.scrollTop };
       // The newest card when it belongs to the newest turn (or there is no turn head); otherwise that turn's head.
       const cardIsNewest = !!card && (!head || !!(head.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING));
-      if (cardIsNewest && card) log.scrollTop = openingScroll(view, card.getBoundingClientRect(), roomAbove(card));
+      if (cardIsNewest && card) log.scrollTop = openingScroll(view, card.getBoundingClientRect(), roomAbove(card), onlyQuietAfter(log, card));
       else if (head) log.scrollTop = turnHeadScroll(view, head.getBoundingClientRect(), roomAbove(head));
       placed = log.scrollTop;
     };

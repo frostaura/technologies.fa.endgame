@@ -66,7 +66,7 @@ export function LevelGlance({ glance, name, tree }: { glance: Glance; name: stri
       {glance.last && (
         <p className="border-t pt-2.5 text-xs text-ink-muted" data-glance-last="">
           Last:{" "}
-          <Link href={paths.run(glance.last.id)} className="text-ink-body hover:underline">
+          <Link href={paths.run(glance.last.id)} className={cn("rounded-xs text-ink-body hover:underline", TAP)}>
             {workName(glance.last, tree)}
           </Link>
           , {runStatus(glance.last.status).label.toLowerCase()}

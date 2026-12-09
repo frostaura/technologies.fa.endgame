@@ -57,8 +57,10 @@ test.describe("a verdict at 1920 × 1080, on real-sized research", () => {
     await expect(decision.getByRole("button", { name: "Overrule and build anyway" })).toBeInViewport();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(decision.getByRole("button", { name: "Change the idea" })).toBeInViewport();
-    // Said once: the decision is not repeated in the page beside it.
-    await expect(page.getByRole("button", { name: "Overrule and build anyway" })).toHaveCount(1);
+    // Said once: the decision is not repeated in the page beside it (the conversation pane may decide on other ideas: TALK-24).
+    const pane = page.getByRole("complementary", { name: "Conversation pane" });
+    const overrule = { name: "Overrule and build anyway" } as const;
+    expect((await page.getByRole("button", overrule).count()) - (await pane.getByRole("button", overrule).count())).toBe(1);
     // The evidence flows down two columns, each section the height of what it holds.
     const lefts = await page.getByRole("group", { name: "The evidence" }).locator("[data-evidence-item] > section").evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
     expect(lefts.length).toBe(2);
@@ -92,19 +94,23 @@ test.describe("a verdict at 1920 × 1080, on real-sized research", () => {
     await expect(page.getByRole("alert").filter({ hasText: "crosses a red line" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "The market was not researched" })).toBeVisible();
     for (const name of ["Who already does this", "What gap is left", "Who would want it"]) await expect(page.getByRole("heading", { name })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Overrule/ })).toHaveCount(0);
+    const pane = page.getByRole("complementary", { name: "Conversation pane" });
+    expect((await page.getByRole("button", { name: /Overrule/ }).count()) - (await pane.getByRole("button", { name: /Overrule/ }).count())).toBe(0);
   });
 
   for (const [scenario, tag] of [
     ["verdict-dropped", "Dropped"],
     ["verdict-overruled", "Overruled"],
-    ["verdict-decided", "Built"],
+    // The reading list's build is under way: the card says the build as it stands, never "Built" while it has only begun.
+    ["verdict-decided", "Building"],
   ] as const) {
     test(`a decided verdict (${scenario}) says what was decided, in the side card`, async ({ page }) => {
       expect(await open(page, scenario)).toEqual([]);
       const card = page.locator("[data-side-panel]").getByRole("region", { name: "Your decision" });
       await expect(card.getByText(tag, { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Drop the idea" })).toHaveCount(0);
+      // The page offers no decision; the conversation beside it may offer one on another idea's verdict (TALK-24).
+      const pane = page.getByRole("complementary", { name: "Conversation pane" });
+      expect((await page.getByRole("button", { name: "Drop the idea" }).count()) - (await pane.getByRole("button", { name: "Drop the idea" }).count())).toBe(0);
     });
   }
 });

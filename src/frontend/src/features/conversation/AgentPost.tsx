@@ -7,7 +7,7 @@ import { LINK } from "@/components/ui/layout";
 import { runStatus, StatusTag } from "@/components/ui/status";
 import { formatCredits } from "@/lib/format";
 import { describeError } from "@/lib/queryState";
-import { paths } from "@/lib/router";
+import { paths, useLocation } from "@/lib/router";
 import { TAP } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
@@ -31,8 +31,7 @@ import { deriveWork, sentenceCase } from "./workModel";
  * Work that has ended folds to one quiet line, opened on demand, so the thread stays readable.
  */
 export function AgentPost({ run, tree, verdict }: { run: Run; tree: Tree | undefined; verdict: Extract<NeedsYou, { kind: "verdict" }> | null }) {
-  const ended = isTerminal(run.status) && !verdict;
-  return ended ? <EndedPost run={run} tree={tree} /> : <LivePost run={run} tree={tree} verdict={verdict} />;
+  return isTerminal(run.status) ? <EndedPost run={run} tree={tree} verdict={verdict} /> : <LivePost run={run} tree={tree} verdict={verdict} />;
 }
 
 /** Who posts it: their avatar, name and role (or the work's own kind), and when the work began. */
@@ -44,7 +43,7 @@ function PostHead({ run, tree, working = [], charged = [], children }: { run: Ru
       <Avatar name={who.name} seed={who.id ?? run.kind} size="xs" shape={who.id ? "round" : "square"} />
       <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 text-xs text-ink-muted" data-poster="">
         {who.id ? (
-          <Link href={paths.employee(who.id)} className="font-semibold text-ink hover:underline">
+          <Link href={paths.employee(who.id)} className={cn("rounded-xs font-semibold text-ink hover:underline", TAP)}>
             {who.name}
           </Link>
         ) : (
@@ -148,6 +147,8 @@ const VerdictDecisions = lazy(() => import("../verdict/VerdictView").then((m) =>
 /** Research's verdict, said in the conversation as its message, with the decision under it — taken here, in place. */
 function VerdictMessage({ item }: { item: Extract<NeedsYou, { kind: "verdict" }> }) {
   const idea = useGetIdeaQuery(item.ideaId).data;
+  // On the verdict's own page its decision is the page's: the pane never offers a second one.
+  const here = useLocation().pathname === paths.idea(item.ideaId);
   const lines = needLines(item, idea?.redLine ?? null);
   return (
     <div data-verdict-message="" className="flex w-full flex-col gap-3 rounded-md rounded-bl-xs bg-ground px-4 py-3.5">
@@ -155,26 +156,33 @@ function VerdictMessage({ item }: { item: Extract<NeedsYou, { kind: "verdict" }>
         <span className="font-semibold text-ink">{lines.headline}</span>
         {lines.line && <span className="text-ink-body"> {lines.line}</span>}
       </p>
-      {idea?.verdict && (
+      {here ? (
+        <p className="text-sm text-ink-muted">Its decision is on this page.</p>
+      ) : (
+        idea?.verdict && (
         <Suspense fallback={<p className="text-sm text-ink-muted">Reading the choices…</p>}>
           <VerdictDecisions idea={idea} verdict={idea.verdict} onDecided={() => undefined} />
         </Suspense>
+        )
       )}
-      <Link href={paths.idea(item.ideaId)} className={cn(LINK, "self-start rounded-xs text-sm", TAP)}>
+      {!here && <Link href={paths.idea(item.ideaId)} className={cn(LINK, "self-start rounded-xs text-sm", TAP)}>
         Read the whole verdict
-      </Link>
+      </Link>}
     </div>
   );
 }
 
 /** Work that has ended: one quiet line — who, what, how it ended, what it cost — its card one press away. */
-function EndedPost({ run, tree }: { run: Run; tree: Tree | undefined }) {
+function EndedPost({ run, tree, verdict }: { run: Run; tree: Tree | undefined; verdict: Extract<NeedsYou, { kind: "verdict" }> | null }) {
   const [open, setOpen] = useState(false);
   const title = sentenceCase(plainWords(shortRunName(run.title), tree).replace(/^(Build|Research|Change|Task|Review): /, ""));
   const tag = runStatus(run.status, { budgetStopped: run.stopped?.how === "budget" });
   return (
-    <article aria-label={`${title}: ended`} data-agent-post="ended" data-run={run.id} data-status={run.status} className="flex w-full min-w-0 max-w-prose flex-col gap-2">
+    <article aria-label={`${title}: ${verdict ? "its verdict waits for you" : "ended"}`} data-agent-post={verdict ? "verdict" : "ended"} data-run={run.id} data-status={run.status} className="flex w-full min-w-0 max-w-prose flex-col gap-2">
       <PostHead run={run} tree={tree} />
+      {/* Research that ended with a verdict waiting: the verdict is its message, the decision under it; the work folds. */}
+      {verdict && <NowLine now={{ text: "The verdict is ready, and waits for your decision", tone: "waiting" }} />}
+      {verdict && <VerdictMessage item={verdict} />}
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border bg-surface px-3.5 py-2.5 text-sm">
         <span className="min-w-0 flex-1 truncate text-ink" title={title}>
           {title}

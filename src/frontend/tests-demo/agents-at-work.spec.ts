@@ -19,7 +19,7 @@ for (const [name, width, height] of [
   test(`the research is posted into the organisation's conversation, live, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, "talk-agents-at-work");
-    if (name === "phone") await page.getByRole("button", { name: /^Talk/ }).first().click();
+    if (name === "phone") await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Talk/ }).click();
     else if (width < 1200) await page.getByRole("button", { name: /Open the conversation/ }).click();
     const post = page.locator("[data-agent-post=''][data-status='running']").first();
     await expect(post).toBeVisible({ timeout: 30_000 });

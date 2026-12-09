@@ -104,7 +104,8 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
   const { behind, toLatest } = useFollowLatest(logRef);
   // Opened, the thread shows the newest card's head, never a card sliced by the header (real-stack 12, conversation 4, 5).
   const drawn = !(variant === "docked" && !!dock?.collapsed && !dock?.drawerOpen);
-  useOpenAtLatestCard(logRef, key, drawn);
+  // Full width draws the thread afresh (a column at its left comes first), so it is placed afresh there too.
+  useOpenAtLatestCard(logRef, `${key}:${variant}`, drawn);
   // A question still waiting, scrolled out of sight above: said at the thread's foot, one press from it (conversation 26).
   const waitingAbove = useWaitingAbove(logRef, drawn);
   const [dragging, setDragging] = useState(false);
@@ -219,11 +220,16 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
   const drawnNow = !(variant === "docked" && !!dock?.collapsed && !dock?.drawerOpen);
   const workQuery = useListRunsQuery({ scope: selection.scope, kind: WORK_KINDS, limit: WORK_LIMIT, ...(selection.employeeId ? { employeeId: selection.employeeId } : {}) }, { pollingInterval: drawnNow ? WORK_POLL_MS : 0, skipPollingIfUnfocused: true });
   const runsHere = workQuery.data ?? NO_RUNS;
+  // The thread is drawn once the work here is read too, so posts never arrive above what it opened on and move it.
+  // Not before the history either: until it is read, this conversation's own work would be posted as if from elsewhere.
+  const workLoading = workQuery.isLoading || history.kind === "loading";
   // Work this conversation started is already a card in its turn; the live turns' started work is read from their logs.
   const startedLive = useAppSelector((s) => messages.flatMap((m) => (m.runId ? (s.runs[m.runId]?.events ?? []).filter((e) => e.type === "message" && e.payload.kind === "work.started").map((e) => String(e.payload.runId ?? "")) : [])).join(","));
   const ownKey = ownRuns.join(",");
   const shownHere = useMemo(() => new Set([...ownKey.split(","), ...startedLive.split(",")].filter(Boolean)), [ownKey, startedLive]);
-  const posts = useMemo(() => workToPost(runsHere, shownHere), [runsHere, shownHere]);
+  // On a run's own page that run is the page: the pane never draws its card a second time (one Approve in sight).
+  const pageRun = location.pathname.startsWith("/runs/") ? decodeURIComponent(location.pathname.slice("/runs/".length)) : null;
+  const posts = useMemo(() => workToPost(runsHere, shownHere).filter((r) => r.id !== pageRun), [runsHere, shownHere, pageRun]);
   const waitingHereNow = useMemo(() => waitingAt(tree, selection).items, [tree, selection]);
   const verdictFor = (run: Run) => (run.kind === "research" && run.ideaId ? (waitingHereNow.find((n): n is Extract<NeedsYou, { kind: "verdict" }> => n.kind === "verdict" && n.ideaId === run.ideaId) ?? null) : null);
   const glance: Glance = useMemo(() => glanceOf(runsHere, contents.apps.map((a) => a.app), waitingHereNow), [runsHere, contents, waitingHereNow]);
@@ -292,7 +298,7 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
             {/* An empty thread's welcome is centred in the thread, so it sits at one place at every width and height — the
                 middle while it fits, its heading at the top where it does not (real-stack #24, conversation #5). */}
             <div className={cn("flex w-full flex-col gap-5", empty ? "my-auto" : "mt-auto")} data-full-column={full || undefined}>
-              {history.kind === "loading" && (
+              {(history.kind === "loading" || workLoading) && (
                 <div role="status" aria-busy="true" data-state="loading" className="flex flex-col gap-3.5">
                   <span className="sr-only">Loading what was said before</span>
                   <Skeleton className="h-10 w-2/3 self-end rounded-md" />
@@ -326,14 +332,14 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
                   }}
                 />
               )}
-              {history.kind === "loaded" && !empty && history.data.messages.length < HISTORY_PAGE && (
+              {history.kind === "loaded" && !workLoading && !empty && history.data.messages.length < HISTORY_PAGE && (
                 // The whole conversation is here: its start is said, so the room above a short thread reads as intended (conversation #23).
                 <p data-thread-start="" className="text-center text-xs text-ink-muted">
                   The start of the conversation with {name}
                 </p>
               )}
               {/* What was said and the work posted here, in the order it happened (ARCH-012, agents in the conversation). */}
-              {bursts(
+              {!workLoading && bursts(
                 inTimeOrder<Threaded>([
                   ...earlier.map(
                     (turn, i): Placed<Threaded> => ({
@@ -355,7 +361,8 @@ export function ConversationDock({ tree, selection: page }: { tree: Tree; select
               )}
               {/* The level as it stands, as the latest thing in a thread where nothing is under way; what waits for you that
                   nothing above asks, at the foot while work goes on. */}
-              {!empty && history.kind === "loaded" && (!underWay ? <LevelGlance glance={{ ...glance, waiting: unasked }} name={name} tree={tree} /> : unasked.length > 0 && <WaitingForYou items={unasked} />)}
+              {/* Not while this conversation's own turn is answered or waits for you: its card is the newest thing, opened on. */}
+              {!empty && history.kind === "loaded" && !live && !waitingHere && (!underWay ? <LevelGlance glance={{ ...glance, waiting: unasked }} name={name} tree={tree} /> : unasked.length > 0 && <WaitingForYou items={unasked} />)}
             </div>
           </div>
         </div>

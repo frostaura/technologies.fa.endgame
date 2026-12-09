@@ -16,8 +16,8 @@
         }
       ],
       "highlight": {
-        "selector": "[data-agent-post=''][data-status=running]",
-        "note": "The research on tides, posted by Wren as it runs: who, what they are doing right now, and the card updating in place."
+        "selector": "[data-agent-post=''][data-status=running] [data-now]",
+        "note": "Wren posts the research on tides as it runs, saying what the researchers are doing right now; its card updates in place under it."
       }
     },
     {
