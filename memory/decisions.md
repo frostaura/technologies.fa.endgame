@@ -50,8 +50,7 @@ Endgame first.
 **The conversation pane is the chat-first hub (founder, 2026-12-09).** At every level it is the one always-current
 place showing all ongoing work: agents post what they are doing as they do it, pauses say why, decisions can be taken
 there, and at rest it says what is live and waiting. Why: on the first real run (Life OS) nothing showed progress and
-he had nowhere to go to see the agents working; "the one place to go when you don't know where to navigate". Built 180b60ad.
-Endgame changes are proven by local end-to-end testing, not by watching CI.
+he had nowhere to see the agents work. Built 180b60ad; Endgame changes are proven locally end to end, not by CI.
 
 **The academy is part of the product (founder, 2026-11-25).** Every flow is documented, scripted against the demo
 build, walked in a real browser and published to GitHub Pages, and it must always be kept current as things change, as
