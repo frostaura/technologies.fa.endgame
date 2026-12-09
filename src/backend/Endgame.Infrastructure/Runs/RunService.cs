@@ -170,6 +170,40 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
         return ids.Count;
     }
 
+    /// <summary>
+    /// Credits came in (a top-up) or a budget was raised or removed: every run of the organisation that is paused waiting
+    /// for budget (its latest <c>run.paused</c> says <see cref="RunActivity.WaitingForBudget"/>) goes back to the queue at
+    /// once (OP-05). Its gate runs again before any work, so one that still does not fit pauses again with the new figures;
+    /// a run a person paused afterwards, or one paused with its employee, is left as it is. Returns how many were resumed.
+    /// </summary>
+    public async Task<int> ResumeWaitingForBudgetAsync(Guid organisationId, string why, CancellationToken cancellationToken)
+    {
+        session.UseOrganisation(organisationId);
+        var ids = new List<Guid>();
+        await using (var command = await db.CommandAsync("""
+            SELECT r.id FROM runs r
+            WHERE r.organisation_id = @org AND r.status = 'paused'
+              AND (SELECT e.payload FROM run_events e
+                   WHERE e.organisation_id = r.organisation_id AND e.run_id = r.id AND e.type = 'run.paused'
+                   ORDER BY e.seq DESC LIMIT 1) @> jsonb_build_object('reason', @reason::text)
+            ORDER BY r.created_at
+            """, cancellationToken, P("org", organisationId), P("reason", RunActivity.WaitingForBudget)))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                ids.Add(reader.GetGuid(0));
+            }
+        }
+
+        foreach (var id in ids)
+        {
+            await AppendAsync(organisationId, id, [new NewEvent(RunEventTypes.RunResumed, new JsonObject { ["by"] = "credits", ["reason"] = why })], null, null, cancellationToken);
+        }
+
+        return ids.Count;
+    }
+
     /// <summary>Finds a run by id in whichever organisation holds it, and confines the session there.</summary>
     public async Task<(RunRecord Run, ResolvedScope Scope)> RequireAsync(Guid runId, CancellationToken cancellationToken)
     {
@@ -216,9 +250,12 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
     public async Task<IReadOnlyList<RunView>> ListAsync(ResolvedScope scope, string? kind, string? status, int limit, CancellationToken cancellationToken, Guid? employeeId = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        if (kind is not null && !RunKinds.All.Contains(kind))
+        // One kind, or several separated by commas ("research,build"): the conversation pane lists the work at a level, never its talk.
+        var kinds = kind?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        var unknown = kinds is null ? null : kinds.Count == 0 ? kind : kinds.FirstOrDefault(k => !RunKinds.All.Contains(k));
+        if (unknown is not null)
         {
-            throw EndgameProblem.Invalid($"'{kind}' is not a kind of run: use {string.Join(", ", RunKinds.All)}.");
+            throw EndgameProblem.Invalid($"'{unknown}' is not a kind of run: use {string.Join(", ", RunKinds.All)}.");
         }
 
         if (status is not null && !RunStatuses.All.Contains(status))
@@ -231,7 +268,7 @@ public sealed class RunService(EndgameDbContext db, TenantSession session, Scope
             .Where(r => scope.DivisionId == null || r.DivisionId == scope.DivisionId)
             .Where(r => scope.ProjectId == null || r.ProjectId == scope.ProjectId)
             .Where(r => scope.AppId == null || r.AppId == scope.AppId)
-            .Where(r => kind == null || r.Kind == kind)
+            .Where(r => kinds == null || kinds.Contains(r.Kind))
             .Where(r => status == null || r.Status == status)
             // An employee's runs are the ones it worked in: its own, one it claimed a task in, or one with a model call charged to it.
             .Where(r => employeeId == null || r.EmployeeId == employeeId

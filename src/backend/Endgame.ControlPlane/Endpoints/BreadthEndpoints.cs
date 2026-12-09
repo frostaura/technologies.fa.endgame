@@ -191,7 +191,7 @@ internal static class BreadthEndpoints
                 return Results.Ok(views);
             })
             .WithTags("Runs").WithName("ListRuns")
-            .WithSummary("Runs at a scope and beneath it, newest first (at most 100), optionally only the ones an employee worked in — its own, one it claimed a task in, or one with a model call charged to it (employeeId alone: wherever in its organisation, as far as the caller may see).")
+            .WithSummary("Runs at a scope and beneath it, newest first (at most 100), of one kind or several (kind=research,build), optionally only the ones an employee worked in — its own, one it claimed a task in, or one with a model call charged to it (employeeId alone: wherever in its organisation, as far as the caller may see).")
             .Produces<IReadOnlyList<PublicRunView>>();
     }
 

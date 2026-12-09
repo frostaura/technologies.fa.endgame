@@ -174,6 +174,12 @@ internal static class ControlPlaneTools
                     await c.S<EdgeNotifier>().RoutesChangedAsync(c.Ct);
                 }
 
+                if (kind is CascadeKind.Budget)
+                {
+                    // Work waiting for budget tries again at once (OP-05), and waits on if it still does not fit.
+                    await c.S<RunService>().ResumeWaitingForBudgetAsync(scope.OrganisationId, "budget_changed", c.Ct);
+                }
+
                 return result;
             }),
         Write("cascade_remove", "Removes a value set at a scope; what is inherited applies again.",
@@ -187,6 +193,11 @@ internal static class ControlPlaneTools
                 {
                     // Removing a cap or a setting changes what Edge serves, at once (D67).
                     await c.S<EdgeNotifier>().RoutesChangedAsync(c.Ct);
+                }
+
+                if (removed && kind is CascadeKind.Budget)
+                {
+                    await c.S<RunService>().ResumeWaitingForBudgetAsync(scope.OrganisationId, "budget_changed", c.Ct);
                 }
 
                 return new { removed };
@@ -370,6 +381,7 @@ internal static class ControlPlaneTools
                 var value = c.Dec("monthlyCredits") ?? throw EndgameProblem.Invalid("monthlyCredits is a number.");
                 var result = await c.S<CascadeService>().SetAsync(scope, CascadeKind.Budget, CascadeKeys.MonthlyCredits, JsonValue.Create(value), c.UserId, Actor.Mcp, c.Ct);
                 await c.S<EdgeNotifier>().RoutesChangedAsync(c.Ct);
+                await c.S<RunService>().ResumeWaitingForBudgetAsync(scope.OrganisationId, "budget_changed", c.Ct);
                 return result;
             }),
 

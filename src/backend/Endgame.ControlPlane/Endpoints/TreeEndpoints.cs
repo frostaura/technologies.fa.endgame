@@ -12,6 +12,7 @@ using Endgame.Infrastructure.Identity;
 using Endgame.Infrastructure.Persistence;
 using Endgame.Infrastructure.Persistence.Records;
 using Endgame.Infrastructure.Platform;
+using Endgame.Infrastructure.Runs;
 using Endgame.Infrastructure.Tree;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -204,7 +205,7 @@ internal static class TreeEndpoints
             return Results.Ok(views.OrderBy(v => v.SetAtPath, StringComparer.Ordinal).ThenBy(v => v.Key, StringComparer.Ordinal).ToList());
         })
         .WithName("CascadeBelow").WithSummary("The values of one kind set at levels beneath a scope, each with where it was set: what a lower level replaces or adds.").Produces<IReadOnlyList<EffectiveValue>>();
-        cascade.MapPut("", async (CascadeSetRequest request, ClaimsPrincipal principal, UserManager<EndgameUser> users, AccessService access, CascadeService values, EdgeNotifier edge, CancellationToken ct) =>
+        cascade.MapPut("", async (CascadeSetRequest request, ClaimsPrincipal principal, UserManager<EndgameUser> users, AccessService access, CascadeService values, EdgeNotifier edge, RunService runs, CancellationToken ct) =>
         {
             var parsed = Kind(request.Kind);
             var key = request.Key ?? "";
@@ -216,10 +217,16 @@ internal static class TreeEndpoints
                 await edge.RoutesChangedAsync(ct);
             }
 
+            if (parsed == CascadeKind.Budget)
+            {
+                // A budget raised: work waiting for budget tries again at once, and waits on if it still does not fit.
+                await runs.ResumeWaitingForBudgetAsync(resolved.OrganisationId, "budget_changed", ct);
+            }
+
             return Results.Ok(result);
         })
         .WithName("SetCascadeValue").WithSummary("Sets a budget, rule set, context, setting or secret at a scope; it applies beneath unless narrowed.").Produces<EffectiveValue>();
-        cascade.MapDelete("", async (string? scope, string? kind, string? key, ClaimsPrincipal principal, AccessService access, CascadeService values, EdgeNotifier edge, CancellationToken ct) =>
+        cascade.MapDelete("", async (string? scope, string? kind, string? key, ClaimsPrincipal principal, AccessService access, CascadeService values, EdgeNotifier edge, RunService runs, CancellationToken ct) =>
         {
             var parsed = Kind(kind);
             var (resolved, _) = await access.RequireAsync(principal.Id(), scope, CascadeService.RoleToSet(parsed, key ?? ""), ct);
@@ -232,6 +239,11 @@ internal static class TreeEndpoints
             {
                 // Removing a cap (or a sleep, access or overdraft setting) changes what Edge serves, at once (D67).
                 await edge.RoutesChangedAsync(ct);
+            }
+
+            if (parsed == CascadeKind.Budget)
+            {
+                await runs.ResumeWaitingForBudgetAsync(resolved.OrganisationId, "budget_changed", ct);
             }
 
             return Results.NoContent();
@@ -277,7 +289,7 @@ internal static class TreeEndpoints
         })
         .WithName("GetCredits").WithSummary("Balance, this month's spend, budgets down the cascade in tree order, estimate accuracy, what was not charged, overdraft and top-ups.").Produces<CreditsView>();
         credits.MapPost("/top-ups", async (TopUpRequest request, ClaimsPrincipal principal, UserManager<EndgameUser> users, AccessService access, ScopeResolver scopes, CreditLedger ledger, EdgeNotifier edge,
-            EndgameDbContext db, Endgame.Infrastructure.Tenancy.TenantSession session, CancellationToken ct) =>
+            EndgameDbContext db, Endgame.Infrastructure.Tenancy.TenantSession session, RunService runs, CancellationToken ct) =>
         {
             var me = await users.GetUserAsync(principal) ?? throw EndgameProblem.Unauthenticated();
             if (!access.IsOperator(me))
@@ -307,8 +319,10 @@ internal static class TreeEndpoints
                 }
             }
 
-            // A top-up settles the debt first and restores paused apps at once (spec, Overdraft).
+            // A top-up settles the debt first and restores paused apps at once (spec, Overdraft), and restarts every piece of
+            // work that was waiting for budget (OP-05): its gate runs again, so work that still does not fit waits on.
             await edge.RoutesChangedAsync(ct);
+            await runs.ResumeWaitingForBudgetAsync(organisation.OrganisationId, "topped_up", ct);
             return Results.Ok(new { entry.Id, entry.Amount, entry.CreatedAt, Organisation = organisation.Path.ToString() });
         })
         .WithName("TopUpCredits").WithSummary("Adds credits to an organisation (FrostAura operators only; logged for the Owner to read).");

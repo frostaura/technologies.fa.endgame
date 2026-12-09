@@ -160,11 +160,11 @@ public sealed class RunExecutor(
         if (headroom is { } room && expected > room)
         {
             // The budget is the limit that is always on: in every autonomy mode, work that would break it waits (IDEA-04).
-            var text = string.Create(CultureInfo.InvariantCulture, $"This work is estimated at {CreditText.Format(expected ?? 0m)} credits, more than the {CreditText.Format(room)} left in its budget, so it has not started. Raise the budget or top up, then resume it.");
+            var text = string.Create(CultureInfo.InvariantCulture, $"This work is estimated at {CreditText.Format(expected ?? 0m)} credits, more than the {CreditText.Format(room)} left in its budget, so it has not started. A top-up or a budget raise starts it again at once.");
             await ctx.Sink.AppendAsync(
             [
                 new RunEvent(HarnessEvents.Message, new JsonObject { ["from"] = "runner", ["title"] = "Waiting for budget", ["code"] = "estimate_over_budget", ["text"] = text, ["estimate"] = expected, ["headroom"] = room }),
-                new RunEvent(RunEventTypes.RunPaused, new JsonObject { ["by"] = "runner", ["reason"] = "estimate_over_budget" }),
+                new RunEvent(RunEventTypes.RunPaused, new JsonObject { ["by"] = "runner", ["reason"] = RunActivity.WaitingForBudget }),
             ], cancellationToken);
             return WorkflowOutcome.Suspend("estimate over budget");
         }

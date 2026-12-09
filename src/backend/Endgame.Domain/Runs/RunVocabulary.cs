@@ -40,6 +40,20 @@ public static class ConversationMessageKinds
 }
 
 /// <summary>
+/// What a run is doing now (ARCH-012, "agents in the conversation"): a <c>message</c> of kind <c>activity</c>,
+/// <c>{ kind, agent or subagent, by, doing }</c>, written where nothing else in the log says it — a researcher searching with the
+/// model's own web search (no tool call names it), the research being weighed, a plan being drawn up. Bookkeeping, never a
+/// reply: the conversation pane and the run page read it as the work's "now" line.
+/// </summary>
+public static class RunActivity
+{
+    public const string Kind = "activity";
+
+    /// <summary>The reason a run waits for budget (<c>run.paused</c> <c>reason</c>): its estimate does not fit what is left.</summary>
+    public const string WaitingForBudget = "estimate_over_budget";
+}
+
+/// <summary>
 /// Why the control plane refuses to record where a build was placed (R9-1): a build starts from a new idea, so the app it
 /// names must be new — never one another idea's build or a change made or changed, one that was published, or one that holds data.
 /// </summary>

@@ -209,6 +209,62 @@ public sealed class ControlPlaneDebtsTests(PostgresServer postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task A_top_up_or_a_budget_raise_restarts_work_waiting_for_budget_at_once_and_nothing_else()
+    {
+        // OP-05: the founder topped up and the research stayed "Waiting for budget" until he pressed Resume.
+        async Task<string> RunAsync(string kind, string title)
+        {
+            var id = (await ControlPlaneApp.Created(service.PostAsJsonAsync("/internal/runs", new { scope = "frostaura/technologies", kind, title })))["id"]!.GetValue<string>();
+            await ControlPlaneApp.Ok(service.PostAsJsonAsync($"/internal/runs/{id}/lease", new { holder = "runner-test", seconds = 60 }));
+            return id;
+        }
+
+        async Task PauseAsync(string id, object payload) =>
+            await ControlPlaneApp.Ok(service.PostAsJsonAsync($"/internal/runs/{id}/events", new { leaseHolder = "runner-test", events = new object[] { new { type = "run.paused", payload } } }));
+        async Task<string> StatusAsync(string id) => (await ControlPlaneApp.Ok(owner.GetAsync($"/api/runs/{id}")))["status"]!.GetValue<string>();
+
+        // Paused by the Runner's gate before any credit existed, exactly as the research was.
+        var research = await RunAsync("research", "Research: Life OS");
+        await ControlPlaneApp.Ok(service.PostAsJsonAsync($"/internal/runs/{research}/events", new
+        {
+            leaseHolder = "runner-test",
+            events = new object[]
+            {
+                new { type = "message", payload = new { from = "runner", title = "Waiting for budget", code = "estimate_over_budget", text = "This work is estimated at 9 credits, more than the 0 left in its budget, so it has not started." } },
+                new { type = "run.paused", payload = new { by = "runner", reason = "estimate_over_budget" } },
+            },
+        }));
+        // Paused by a person, and paused for budget but then paused again by a person: neither is restarted by credits.
+        var byPerson = await RunAsync("build", "Build: bookings");
+        await PauseAsync(byPerson, new { by = "owner", reason = "Paused by a person." });
+        var budgetThenPerson = await RunAsync("build", "Build: courts");
+        await PauseAsync(budgetThenPerson, new { by = "runner", reason = "estimate_over_budget" });
+        await ControlPlaneApp.Ok(owner.PostAsync($"/api/runs/{budgetThenPerson}/resume", null));
+        await ControlPlaneApp.Ok(service.PostAsJsonAsync($"/internal/runs/{budgetThenPerson}/lease", new { holder = "runner-test", seconds = 60 }));
+        await PauseAsync(budgetThenPerson, new { by = "owner", reason = "Paused by a person." });
+        Assert.Equal(("paused", "paused", "paused"), (await StatusAsync(research), await StatusAsync(byPerson), await StatusAsync(budgetThenPerson)));
+
+        await owner.TopUpAsync("frostaura", 50m);
+        Assert.Equal("queued", await StatusAsync(research));
+        Assert.Equal(("paused", "paused"), (await StatusAsync(byPerson), await StatusAsync(budgetThenPerson)));
+        var resumed = (await ControlPlaneApp.Ok(service.GetAsync($"/internal/runs/{research}/events"))).AsArray().Last(e => e!["type"]!.GetValue<string>() == "run.resumed")!;
+        Assert.Equal(("credits", "topped_up"), (resumed["payload"]!["by"]!.GetValue<string>(), resumed["payload"]!["reason"]!.GetValue<string>()));
+
+        // A budget raised does the same for work that waits on a cap.
+        var capped = await RunAsync("research", "Research: tides");
+        await PauseAsync(capped, new { by = "runner", reason = "estimate_over_budget" });
+        await owner.SetAsync("frostaura/technologies", "budget", "monthly_credits", 500);
+        Assert.Equal("queued", await StatusAsync(capped));
+        Assert.Equal("paused", await StatusAsync(byPerson));
+
+        // The conversation pane lists the work at a level by several kinds at once, never its talk (ARCH-012).
+        await ControlPlaneApp.Created(owner.PostAsJsonAsync("/api/conversations", new { scope = "frostaura/technologies", message = "What is going on?" }));
+        var work = (await ControlPlaneApp.Ok(owner.GetAsync("/api/runs?scope=frostaura&kind=research,build,task,review&limit=30"))).AsArray().Select(r => r!["id"]!.GetValue<string>()).ToHashSet();
+        Assert.Equal(new HashSet<string> { research, byPerson, budgetThenPerson, capped }, work);
+        await ControlPlaneApp.Expect(await owner.GetAsync("/api/runs?scope=frostaura&kind=research,chat"), HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task At_the_overdraft_limit_work_stops_and_apps_pause_a_top_up_restores_them_and_nothing_accrues()
     {
         // FrostAura allows 5; the organisation holds itself to 3. Never deeper than FrostAura's.

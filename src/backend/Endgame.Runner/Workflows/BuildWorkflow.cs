@@ -148,6 +148,13 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
         var plan = PlanContract.FromJson(run.Journal.Get("plan"));
         if (plan is null)
         {
+            await run.AppendAsync(HarnessEvents.Message, new JsonObject
+            {
+                ["kind"] = RunActivity.Kind,
+                ["agent"] = "planner",
+                ["by"] = await Workforce.NameOfAsync(run, crew.Engineer, cancellationToken),
+                ["doing"] = job.Change ? "Drawing up the plan for the change" : "Drawing up the plan",
+            }, cancellationToken);
             var planner = await WorkflowSupport.RunAgentAsync(run, AgentFactory.As(run, run.Agents.Planner(run, root, job.Request), crew.Engineer, crew.EngineerMemory, canRemember: false), workspace, job.PlannerTask, cancellationToken);
             if (WorkflowOutcome.FromAgent(planner) is { } stopped)
             {
@@ -200,8 +207,8 @@ public sealed partial class BuildWorkflow(Estimator estimator, IPreviewProbe? pr
             {
                 await run.Sink.AppendAsync(
                 [
-                    new RunEvent(HarnessEvents.Message, new JsonObject { ["from"] = "runner", ["title"] = "Waiting for budget", ["code"] = "estimate_over_budget", ["text"] = string.Create(CultureInfo.InvariantCulture, $"The plan is estimated at {CreditText.Format(estimate.Credits)} credits, more than the {CreditText.Format(room)} left, so building has not started. Raise the budget, then resume."), ["estimate"] = estimate.Credits, ["headroom"] = room }),
-                    new RunEvent(RunEventTypes.RunPaused, new JsonObject { ["by"] = "runner", ["reason"] = "estimate_over_budget" }),
+                    new RunEvent(HarnessEvents.Message, new JsonObject { ["from"] = "runner", ["title"] = "Waiting for budget", ["code"] = "estimate_over_budget", ["text"] = string.Create(CultureInfo.InvariantCulture, $"The plan is estimated at {CreditText.Format(estimate.Credits)} credits, more than the {CreditText.Format(room)} left, so building has not started. A top-up or a budget raise starts it again at once."), ["estimate"] = estimate.Credits, ["headroom"] = room }),
+                    new RunEvent(RunEventTypes.RunPaused, new JsonObject { ["by"] = "runner", ["reason"] = RunActivity.WaitingForBudget }),
                 ], cancellationToken);
                 return WorkflowOutcome.Suspend("plan estimate over budget");
             }

@@ -105,6 +105,11 @@ public sealed partial class WorkflowTests
         AssertMessagesAreForPeople(cp);
         AssertOwnerFieldsArePlain(cp);
         Assert.Single(cp.Events, e => e.Type == "message" && e.Payload["milestone"]?.GetValue<string>() == "verdict");
+        // What each one is doing now, where no tool call says it (ARCH-012): three searching, then the weighing.
+        var doing = cp.Events.Where(e => e.Type == "message" && e.Payload["kind"]?.GetValue<string>() == "activity").Select(e => ((e.Payload["subagent"] ?? e.Payload["agent"])!.GetValue<string>(), e.Payload["doing"]!.GetValue<string>())).ToList();
+        Assert.Equal(
+            [("contractor-existing", "Searching the web to find products that already do this"), ("contractor-gap", "Searching the web to find what existing products leave undone"), ("contractor-demand", "Searching the web to find evidence people will pay for it"), ("judge", "Weighing what the researchers found in 1 source")],
+            doing.OrderBy(d => d.Item1 == "judge" ? 1 : 0).ThenBy(d => Array.IndexOf(["contractor-existing", "contractor-gap", "contractor-demand"], d.Item1)).ToList());
 
         // Auto-mode then builds on a build verdict.
         Assert.Equal(["build:auto-mode"], cp.Decisions);
@@ -475,6 +480,10 @@ public sealed partial class WorkflowTests
         // The plan is a contract, proposed in plan mode and accepted before any building.
         var types = cp.Types.ToList();
         Assert.True(types.IndexOf("plan.proposed") < types.IndexOf("plan.accepted"));
+        // What the engineer is doing before the plan exists is in the log, said once (ARCH-012).
+        var drawing = Assert.Single(cp.Events, e => e.Type == "message" && e.Payload["kind"]?.GetValue<string>() == "activity");
+        Assert.Equal(("planner", "Drawing up the plan"), (drawing.Payload["agent"]!.GetValue<string>(), drawing.Payload["doing"]!.GetValue<string>()));
+        Assert.True(cp.Events.IndexOf(drawing) < types.IndexOf("plan.proposed"));
         Assert.True(types.IndexOf("plan.accepted") < cp.Events.FindIndex(e => e.Payload["agent"]?.GetValue<string>() == "builder-recipes-api-0"));
         Assert.Equal(2, types.Count(t => t == "estimate.made"));
         // The build is estimated from measured figures, not a guess: 20 credits for a typical four-item plan, scaled to this one's two.

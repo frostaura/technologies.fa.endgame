@@ -144,6 +144,22 @@ public sealed class ResearchWorkflow : IWorkflow
             ["research"] = research.ToJsonString(Json.Compact),
         });
         var memory = await Workforce.MemoryBlockAsync(run, researcher, run.Run.Scope, cancellationToken);
+        if (!run.Journal.Done("verdict.recorded"))
+        {
+            await run.AppendAsync(HarnessEvents.Message, new JsonObject
+            {
+                ["kind"] = RunActivity.Kind,
+                ["agent"] = "judge",
+                ["by"] = worker,
+                ["doing"] = pool.All.Count switch
+                {
+                    0 => "Weighing what the researchers found",
+                    1 => "Weighing what the researchers found in 1 source",
+                    var n => string.Create(CultureInfo.InvariantCulture, $"Weighing what the researchers found in {n} sources"),
+                },
+            }, cancellationToken);
+        }
+
         var context = new VerdictContext(idea, reports.Select(r => r.Strand).ToList(), pool.All, run.Run.Scope);
         JsonObject? verdict = null;
         IReadOnlyList<string> faults = [];
@@ -289,6 +305,14 @@ public sealed class ResearchWorkflow : IWorkflow
                 ["briefedBy"] = researcher?.ToString(),
                 ["maxSearches"] = searches,
                 ["creditBudget"] = slice,
+            }, cancellationToken);
+            // The model searches the web itself, so no tool call says what this researcher is doing: the log does (ARCH-012).
+            await writer.WriteAsync(HarnessEvents.Message, new JsonObject
+            {
+                ["kind"] = RunActivity.Kind,
+                ["subagent"] = agentId,
+                ["by"] = strand.Title,
+                ["doing"] = $"Searching the web to {SearchPurposes.GetValueOrDefault(strand.Id) ?? "research its strand"}",
             }, cancellationToken);
         }
 
