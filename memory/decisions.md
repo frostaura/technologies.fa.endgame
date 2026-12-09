@@ -1,6 +1,6 @@
 ---
 name: technologies-fa-endgame-decisions
-description: "Both governance gates passed 2026-11-24, red lines on four conditions. Founder: own agent harness, only Cloudflare and OpenRouter external, own model gateway in place of LiteLLM, first version is the whole product."
+description: "Both governance gates passed 2026-11-24, red lines on four conditions. Founder: own harness, only Cloudflare and OpenRouter external, own model gateway, whole product first; Life OS, not Crusaders, is the first app."
 type: decision
 last_verified: 2026-11-25
 ---
@@ -46,6 +46,11 @@ $50 to $150 a month in credits. If that fails, re-score.
 - **The repository is public, for now** (founder, 2026-11-24). Why: free CI minutes. He accepts
   the risk of it being cloned before he makes it private later. No licence file is added, because
   a repository meant to go private is not being offered as open source.
+
+**Life OS, not Crusaders, is the first app (founder, 2026-12-09).** Acceptance is FrostAura as
+tenant zero with Life OS built through the factory; Crusaders is no target or dependency. Why: he
+chose his own Life OS as the first real workload; Crusaders is a separate product with its own
+repository and immutable wiring, and was never going to run on Endgame first.
 
 **The academy is part of the product (founder, 2026-11-25).** Every flow is documented, scripted
 against the demo build, walked in a real browser and published to GitHub Pages, and it must

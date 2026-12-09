@@ -21,7 +21,7 @@ last_verified: 2026-12-06
    and the 500-credit monthly model cap per app are placeholders (assumptions log, entry 15).
 6. **The first three invited organisations.** The spec fixes the profile — people the founder
    knows who each run two or more live web products — and that none is invited before FrostAura
-   and the Crusaders rebuild run on Endgame. The names are his.
+   and Life OS run on Endgame. The names are his.
 7. **Is the operator handbook right to be public?** It is published on the same Pages site as the
    client academy (assumptions log, entry 33). It holds no secret, address or credential.
 8. **Is the red-lines reading of God mode right?** An agent passed it on conditions

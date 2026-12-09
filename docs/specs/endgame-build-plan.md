@@ -89,9 +89,8 @@ no work by the author. Agents build against the kit, never against a blank machi
 Run the red-lines and belongs-in-FrostAura gates (the surveillance line needs an explicit answer for
 God mode, telemetry and the agent trace). Create the project: directory, context pair, all three
 registries, the GitHub repository, the `~/src` clone. Scaffold from the proven templates — Reel's CI,
-Makefile and layering; Crusaders' production compose, hardened image and design tokens; Gaia's
-server for MCP from .NET. Carry the drawn design's colours and type into one token layer. Read
-Paperclip and record what to copy and avoid.
+Makefile and layering; Gaia's server for MCP from .NET. Carry the drawn design's colours and type
+into one token layer. Read Paperclip and record what to copy and avoid.
 *Done when:* an empty stack builds, tests and comes up from one command with zero warnings.
 
 **Phase 1 — Four spikes, cheapest risks first.** Each is thrown away after it answers its question.
@@ -127,8 +126,8 @@ history and restore; code and data export; technical mode.
 overdraft and pause-at-limit, the four roles at every level; backups with one rehearsed restore;
 the outage page; the Mac mini set never to sleep.
 
-**Phase 6 — Acceptance and hardening.** FrostAura moved in as tenant zero; Crusaders rebuilt on
-Endgame; one invited organisation building and sharing an app. Then one capped hardening phase —
+**Phase 6 — Acceptance and hardening.** FrostAura moved in as tenant zero; Life OS built through the
+factory as its first app; one invited organisation building and sharing an app. Then one capped hardening phase —
 independent review rounds, the number chosen by the founder.
 
 ## How the building is done

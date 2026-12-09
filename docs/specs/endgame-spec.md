@@ -32,8 +32,8 @@ The agent workforce is how the work gets done. It stays in full, but it is not t
   sign-up in the first version.
 - **The first outside organisations** (*delegated*): three people the founder knows personally who
   each already run two or more live web products — the segment the research found most likely to
-  pay. Who they are is the founder's to name. None is invited until FrostAura itself and the
-  Crusaders rebuild are running on Endgame.
+  pay. Who they are is the founder's to name. None is invited until FrostAura itself and
+  Life OS are running on Endgame.
 - **What they pay for** (*delegated*): credits, from the first day, by manual top-up — no free
   tier and no subscription. Credits are priced at what the work actually costs (models and
   hosting) plus one fixed margin, so the bill is explainable line by line. A typical small
@@ -330,8 +330,10 @@ finding out late that the pieces do not join is.
 The first version is done when all three are true:
 
 1. **FrostAura runs on Endgame as tenant zero** — its divisions, its web projects, its workforce.
-2. **Crusaders Squash Control System is rebuilt on it as an app**: bookings, members as app end
-   users, the court hardware calling an inbound endpoint, email, MCP.
+2. **Life OS is built through the factory as FrostAura's first app**: a personal operating
+   system — one 0–100 Life Score built from life pillars, money and net worth across currencies,
+   health and longevity metrics, custom metrics, a daily, weekly and monthly review, and "what if"
+   simulation — operable by agents from the first day.
 3. **One invited organisation** is provisioned from God mode, topped up by hand, and builds and
    shares an app of its own.
 

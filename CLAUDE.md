@@ -96,9 +96,9 @@ prefix raw `dotnet` commands with `MSBuildEnableWorkloadResolver=false`, and nev
 
 ## Dependencies on other FrostAura projects
 
-None at runtime. Its acceptance test rebuilds `technologies.crusaders.squash-control-system` as an
-Endgame app, and it borrows scaffolding patterns from `labs.fa.reel`,
-`technologies.crusaders.squash-control-system` and `technologies.fa.gaia`.
+None at runtime. Its first real workload is Life OS, built through the factory as an app inside
+tenant zero rather than as a separate repository. It borrows scaffolding patterns from
+`labs.fa.reel` and `technologies.fa.gaia`.
 
 ## Skills
 
