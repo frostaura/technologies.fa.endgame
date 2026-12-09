@@ -741,7 +741,7 @@ Shared vocabulary used below:
   1. At or below 0 (after any top-up), the notification "Credits have run out" says: "The balance is <n> credits. Work goes on into the overdraft of up to <n> credits; ask FrostAura for a top-up."
   2. At half the limit: "Halfway to the overdraft limit".
   3. At the limit: "The overdraft limit is reached: work has stopped and apps are paused".
-     - New model calls are refused (402 overdraft_limit). The run is not marked failed, so it can carry on after a top-up.
+     - New model calls are refused (402 overdraft_limit). Work refused part-way stops and is marked failed with its budget spent, and is tried again from its page (RUN-10); work not yet begun waits for budget and starts again on the top-up (RUN-09).
      - Apps show "This app is paused" / "Its organisation has used up its credits. Nothing has been lost — it will be back as soon as they are topped up."
      - Operators see the standing "At its limit".
   4. A top-up (OP-05) settles the debt, recalculates routing and un-pauses apps at once. The warnings start again from the next episode.
@@ -876,7 +876,7 @@ Shared vocabulary used below:
 - **Steps:**
   1. A card opens on the organisation's card, headed "Top up <Name>". Fill in "Credits to add" and "Note" ("Shown to the Owner beside the top-up.", up to 300 characters). The form notes "A top-up settles any debt first and restarts everything paused at once."
   2. Press "Add the credits" ("Adding…"). The message "Added <n> credits to <Name>. Its Owner can read that you did." appears, and the button becomes "Done".
-  3. The balance, standing and "Top-ups made" update. The Owner's Credits screen lists the top-up, and the operator log shows "Added <n> credits".
+  3. The balance, standing and "Top-ups made" update. The Owner's Credits screen lists the top-up, and the operator log shows "Added <n> credits". Every piece of the organisation's work that was paused "Waiting for budget" starts again at once (IDEA-04, RUN-09): its check runs again, so work whose estimate still does not fit — a monthly cap lower down still binds — waits on. Work a person paused stays paused.
 - **You know it worked when:** the green "Added …" message appears and the balance rises.
 - **Variations and refusals:**
   - The note is required on screen (the button is disabled), though the API allows none.

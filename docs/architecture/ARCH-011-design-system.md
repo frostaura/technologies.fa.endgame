@@ -114,9 +114,9 @@ domain's mapping and draws the result with `StatusTag`; it never spells a status
 | State | Colour (tone) | Words | Used by |
 | --- | --- | --- | --- |
 | Waiting for you | amber (`warn`) | **Waiting for you**; Needs a look; Over budget; At zero; Below zero | a run, part or plan waiting on an answer, an approval, a verdict, a proposed hire, a notification still open; a part whose check needs a look, a struggling app, a whole system partly down, an employee idle too long; a hire over its budget; an organisation at or below zero |
-| Paused | amber (`warn`) | **Paused**; Paused by its budget; Stopped by its budget | a paused run, app, employee or project; work or research its budget stopped |
+| Paused | amber (`warn`) | **Paused**; Paused by its budget; Stopped by its budget; Waiting for budget | a paused run, app, employee or project; work or research its budget stopped; work paused before it began because its estimate does not fit what is left (a top-up or a budget raise restarts it) |
 | Working | blue (`info`) | **Working**; Starting; Being fixed (· round n); Researching, Planning, Building, Checking, Security review, Publishing | a running run, task, part or employee; a waking app; a part sent back for repair; research under way; a project's factory step; an app being built |
-| Done | green (`good`) | **Done**; Hired; Agreed; Registered | finished work, a passed part, a finished contractor, an answered notice, a taken suggestion, a fulfilled top-up; an accepted hire; an agreed plan; a person an app is shared with who signed up |
+| Done | green (`good`) | **Done**; Hired; Agreed; Registered; Built | finished work, a passed part, a finished contractor, an answered notice, a taken suggestion, a fulfilled top-up; an accepted hire; an agreed plan; a person an app is shared with who signed up; the build a "build it" decision started, once it has finished (`buildDecisionStatus`, which says Starting, Building, Waiting for you, Waiting for budget, Paused, Did not pass or Stopped before then) |
 | Live | green (`good`) | **Live**; Active; In credit | a published app serving, the serving version, a recovered app's notice, a healthy part of Endgame; a working access key, a node in use; an organisation in credit |
 | Did not pass | red (`bad`) | **Did not pass**; Down; Refused; At its limit | failed work, part, task or research; an app or part of Endgame down; a red-line refusal; an organisation at its overdraft limit |
 | Stopped | grey (`neutral`) | **Stopped**; Declined by you; Not reached; Let go; Expired | cancelled or withdrawn work, hires, top-ups, research, a build stopped before it published; anything the owner declined; parts the work ended before; an employee let go; an approval closed unanswered, a revoked or expired key |
@@ -132,8 +132,8 @@ Rules the module holds, and `status.test.ts` proves:
   "Healthy" beside "Awake".
 - **Facts are not statuses.** Where a setting was made ("Set here", "Said here", "From …"), who can open an app
   ("Public", "Private", "Shared with N"), "Always on", a person's standing ("FrostAura operator", "Working in it now"),
-  "Current version", "Fits the budget", "Update available" (in the accent: an app built on an older shared-service version, rebuilt only on request), a notification's kind, and what the owner decided on a verdict ("Built",
-  "Researched again", "Overruled", "Dropped") are `fact` tags: grey or the accent, never green, amber or red. A verdict's
+  "Current version", "Fits the budget", "Update available" (in the accent: an app built on an older shared-service version, rebuilt only on request), a notification's kind, and what the owner decided on a verdict ("Researched again", "Overruled", "Dropped" — a
+  build is said as the build stands, a status) are `fact` tags: grey or the accent, never green, amber or red. A verdict's
   kind on its hero (build `good`, change `info`, do not build `bad`) is the one documented exception.
 - **The guard.** `status.test.ts` fails if any file outside the module (and the hosted demo apps, whose tags are an app's
   own content) imports or draws `Badge`, gives `StatusTag` words as children, builds a tag object by hand, or writes a

@@ -1,0 +1,141 @@
+{
+  "$schema": "../schema/step-script.schema.json",
+  "flow": "TALK-24",
+  "persona": "owner",
+  "scenario": "talk-agents-at-work",
+  "start": "/",
+  "steps": [
+    {
+      "step": 1,
+      "kind": "demo",
+      "act": [
+        {
+          "wait": {
+            "selector": "[data-agent-post=''][data-status=running] [data-now]"
+          }
+        }
+      ],
+      "highlight": {
+        "selector": "[data-agent-post=''][data-status=running]",
+        "note": "The research on tides, posted by Wren as it runs: who, what they are doing right now, and the card updating in place."
+      }
+    },
+    {
+      "step": 2,
+      "kind": "demo",
+      "highlight": {
+        "none": "This research is not paused: a pause is played under What else can happen, as Waiting for budget."
+      },
+      "note": "A pause says why, amber, with what restarts it: credits for a budget, or Resume. A top-up or a budget raise restarts it on its own."
+    },
+    {
+      "step": 3,
+      "kind": "demo",
+      "act": [
+        {
+          "wait": {
+            "selector": "[data-verdict-message] [data-decision-choices] button"
+          }
+        },
+        {
+          "wait": 4500
+        }
+      ],
+      "highlight": {
+        "selector": "[data-verdict-message]",
+        "note": "A verdict waiting for you is research's message in the thread, and its decision is taken right here, without leaving the pane."
+      }
+    },
+    {
+      "step": 4,
+      "kind": "demo",
+      "act": [
+        {
+          "wait": {
+            "selector": "[data-agent-post=ended]"
+          }
+        }
+      ],
+      "highlight": {
+        "selector": "[data-agent-post=ended]",
+        "note": "Work that has ended folds to one quiet line — what it was, how it ended, what it cost — its card one press away."
+      }
+    },
+    {
+      "step": 5,
+      "kind": "demo",
+      "highlight": {
+        "none": "Work is under way here, so the thread ends with it: how the level stands at rest is played under What else can happen."
+      },
+      "note": "With nothing under way the thread ends on how the level stands: live apps, what waits, and what last happened."
+    },
+    {
+      "step": 6,
+      "kind": "demo",
+      "act": [
+        {
+          "click": {
+            "selector": "[data-agent-post=''][data-status=running] [data-work-card] a[href*='/runs/']"
+          }
+        },
+        {
+          "wait": {
+            "selector": "[data-run-now]"
+          }
+        }
+      ],
+      "highlight": {
+        "selector": "[data-run-now]",
+        "note": "The run's page leads with the same Now: who is working, on what, right now, and the latest step."
+      }
+    }
+  ],
+  "variations": [
+    {
+      "title": "Waiting for budget",
+      "persona": "owner",
+      "scenario": "talk-paused-for-budget",
+      "start": "/",
+      "steps": [
+        {
+          "step": 1,
+          "kind": "demo",
+          "act": [
+            {
+              "wait": {
+                "selector": "[data-pause=budget]"
+              }
+            }
+          ],
+          "highlight": {
+            "selector": "[data-pause=budget]",
+            "note": "Waiting for budget, and why: the way to credits, and Try it now. A top-up or a budget raise starts it again at once."
+          }
+        }
+      ]
+    },
+    {
+      "title": "How the level stands at rest",
+      "persona": "owner",
+      "scenario": "talk-level-at-rest",
+      "start": "/",
+      "steps": [
+        {
+          "step": 1,
+          "kind": "demo",
+          "act": [
+            {
+              "wait": {
+                "selector": "[data-glance]"
+              }
+            }
+          ],
+          "highlight": {
+            "selector": "[data-glance]",
+            "note": "Nothing under way: the thread ends with how Northwind stands — its apps, what waits for you, and what last happened."
+          }
+        }
+      ]
+    }
+  ]
+}

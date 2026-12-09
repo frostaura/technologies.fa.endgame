@@ -5,7 +5,7 @@
 | **ID** | ARCH-012 |
 | **Title** | The conversation pane: layout, composer, attachments, "what it can use here", and the work card |
 | **Status** | Current |
-| **Covers** | Console `features/conversation/`, `features/home/ConversationDock.tsx`; control plane `POST/GET /api/conversations*`, `conversation_attachments`; Runner `ConversationWorkflow`; the model gateway's input modalities; the demo's conversation fakes |
+| **Covers** | Console `features/conversation/` (with `AgentPost`, `LevelGlance`, `activityModel`), `features/home/ConversationDock.tsx`, `features/runs/RunNow.tsx`; `GET /api/runs` for the work at a level; the Runner's `activity` messages; control plane `POST/GET /api/conversations*`, `conversation_attachments`; Runner `ConversationWorkflow`; the model gateway's input modalities; the demo's conversation fakes |
 
 ## Context
 
@@ -189,6 +189,38 @@ the log, memoised by the log's length.
 | `message` `kind: "work.started"` | follow the started run in the same card |
 | `message` (no kind) | the reply, rendered as markdown |
 
+## Agents in the conversation
+
+The pane is the one place to follow and steer everything going on at its level (founder, 2026-12-09: "the one place to go
+when you don't know where to navigate"). Every piece of work at the level and beneath it — research, a build, a change,
+a task, a security review, started from anywhere — is **posted into the thread by whoever does it** (`AgentPost`), in
+time order among the turns (`inTimeOrder`: a turn by its owner message's time, a post by its run's `createdAt`, a message
+sent from this tab by the time it was sent). Work a turn started stays the card in that turn and is never posted twice.
+
+| Part of a post | Read from |
+| --- | --- |
+| The poster: avatar, name, role ("Wren · market researcher"), the time the work began | the run's `employeeId`; else the first employee its model calls were charged to (`model.requested`/`model.replied` `employeeId`, `chargedTo`); else who its log names at work; else the work's kind ("Research") |
+| "Now": one line, a breathing dot while it moves, still amber while it waits | `nowOf`: the latest of `message` `kind: "activity"` (`doing`), researchers started and not finished ("3 researchers searching the web at the same time"), `plan.proposed`/`plan.accepted`, `agent.start` and `tool.requested` of `builder-`/`evaluator-<part>` ("Building {part}: changing the code"; a path or command only in technical mode), `evaluation.*`, an approval waiting, `run.paused` (by its reason), `run.finished` |
+| The card | `WorkCard`, unchanged (researchers, plan, parts, meter, approvals), streamed and updated in place |
+| A pause | `pauseOf`: the latest `run.paused` — `estimate_over_budget` (`RunActivity.WaitingForBudget`) with Endgame's sentence, **Top up or raise the budget** and **Try it now**; `employee_paused` or a person's pause with **Resume** (`POST /api/runs/{id}/resume`) |
+| A verdict waiting | the tree's `needsYou` verdict for the run's idea: research's message with `VerdictDecisions` (the verdict page's own choices, `onDecided` keeping the person in place) |
+
+Ended work folds to one line (what, its status tag, its cost, **Show the work**); three or more in a row fold into one
+("{n} pieces of work ended here"). What waits at the level that no post asks (a hire, someone idle, older work) is listed
+under **Waiting for you** at the thread's foot while work runs; with nothing under way the thread ends — and an empty
+conversation opens — with **Now at {name}** (`LevelGlance`, `glanceOf`): apps live, work paused or under way, what waits
+with its action, and the last thing that happened.
+
+The work is read with `GET /api/runs?scope=&kind=research,build,task,review&limit=30` (an employee's pane adds
+`employeeId`), asked again every 8 s while the pane is drawn (`WORK_POLL_MS`), so work started elsewhere appears without a
+reload and comes back after one. A post's card follows its run's own stream.
+
+**`message` `kind: "activity"`** (`RunActivity`, `{ kind, agent | subagent, by, doing }`) is written by the Runner where no
+other event says what the work is doing: each research strand as it starts searching (the model searches the web itself,
+so no tool call names it), the research being weighed before the verdict, and the plan being drawn up. It is bookkeeping:
+never a reply, never in the history's messages. The run page's **Now** (`RunNow`, under its title until the work ends) reads
+the same `nowOf`, `posterOf` and `latestStep`.
+
 ## Attachments
 
 Stored by the control plane in PostgreSQL (`conversation_attachments`, tenant row-level security,
@@ -219,7 +251,8 @@ the refusal does not offer a PDF as a way round.
 `DELETE /api/conversations/attachments/{id}` · `POST /api/conversations` gains `attachmentIds`
 and `narrow` · `POST /api/conversations/estimate` gains `attachmentIds` · `GET /api/conversations`
 gains `attachments` on owner messages and `turns` (each run's tool count and the work it started) ·
-`GET /internal/runs/{id}/attachments` (Runner). `GET /api/conversations` `turns[]` gains
+`GET /internal/runs/{id}/attachments` (Runner). `GET /api/runs` takes `kind` as one kind or several, comma-separated
+(`kind=research,build,task,review`), for the work the pane posts. `GET /api/conversations` `turns[]` gains
 `replied`, `endedWithoutReply`, `interruption`; `approval.answered` gains `byName`; `task.claimed`
 gains `holderKind`; `estimate.made` (plan) gains `reason`, `previousCredits`. A turn's run, its
 files, its opening message and estimate are written in one transaction. Approval titles from the
@@ -243,4 +276,5 @@ Shapes: `src/frontend/src/store/types.ts`.
 ## Links
 
 Spec §"The conversation" · ARCH-004 (run log, conversations) · ARCH-006 (the harness) ·
-ARCH-009 (demo, the `talk-*` scenarios) · flows TALK-01 to TALK-23.
+ARCH-009 (demo, the `talk-*` scenarios; `talk-agents-at-work`, `talk-paused-for-budget`, `talk-level-at-rest`) · flows
+TALK-01 to TALK-24, RUN-01 ("Now").
