@@ -29,6 +29,8 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
   // Whether the learner has picked a row (arrows, the pointer) since typing: only then does Enter open it.
   const [picked, setPicked] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  /** The close a blur schedules (so a click on a row lands first), cancelled if focus comes back before it runs. */
+  const closing = useRef<number | undefined>(undefined);
   const listId = useId();
   const shown = inline ? 8 : 6;
   // Every match, so the way to the full list can say how many there are; the panel shows the first few.
@@ -115,9 +117,14 @@ export function Search({ scope = "client", autoFocus = false, inline = false, in
             setPicked(false);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            // Back in the box before an earlier blur's close ran (a result opened, then the box used again within
+            // 150 ms): that close is cancelled, or it shuts the list just opened under the learner's typing.
+            window.clearTimeout(closing.current);
+            setOpen(true);
+          }}
           onBlur={() => {
-            if (!inline) window.setTimeout(() => setOpen(false), 150);
+            if (!inline) closing.current = window.setTimeout(() => setOpen(false), 150);
           }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {

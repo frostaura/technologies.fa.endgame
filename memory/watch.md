@@ -2,7 +2,7 @@
 name: technologies-fa-endgame-watch
 description: "Nothing deployed or proven outside this Mac: passkeys in a real browser, HTTPS, the tunnel, real mail are unverified. Margin and hosting rates are placeholders. Factory, console and first-real-run (Life OS) debts listed."
 type: watch
-last_verified: 2026-12-09
+last_verified: 2026-12-15
 ---
 
 # Known debts
@@ -58,3 +58,11 @@ last_verified: 2026-12-09
   CI or the Makefile) has 16 failing tests at c43d767 and after the phone lane alike — breadth history, people,
   assistants, ideas; a refused secret; the hire proposal screen; the workforce chart; the employee's pause and budget
   — on both its projects.
+
+**The academy's Pages build was red 2026-12-09 to 2026-12-15 (fixed on `claude/academy-print-cut-*`, PR #2)**
+- Cause: a step picture's crop cut a row of a run's live "Step by step" list, which grew between the crop's reading and
+  its picture; the retry reused the stale crop. `capture-shots.ts` now re-reads and re-crops on each retry.
+- Behind it, never reached while the PDF failed: the header search's blur-close timer shut a list re-opened within
+  150 ms (`site.spec.ts`, the arrows), now cancelled on focus (`Search.test.tsx`).
+- To run `make site` in a cloud sandbox: hide any system-installed Inter from fontconfig, or the PDF embeds it as a
+  Type 3 font and `render-pdf.ts` refuses it (the CI runner has no system Inter).
