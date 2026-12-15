@@ -1,8 +1,8 @@
 ---
 name: technologies-fa-endgame-decisions
-description: "Both governance gates passed 2026-11-24, red lines on four conditions. Founder: own harness, only Cloudflare and OpenRouter external, own model gateway, whole product first; Life OS, not Crusaders, is the first app."
+description: "Both governance gates passed 2026-11-24, red lines on four conditions. Founder: own harness, only Cloudflare and OpenRouter external, own model gateway, whole product first; Life OS, not Crusaders, is the first app; alternative interfaces are compared in the academy before the console changes."
 type: decision
-last_verified: 2026-11-25
+last_verified: 2026-12-15
 ---
 
 # Live decisions
@@ -58,3 +58,10 @@ thoroughly as the first pass. Why: it is what clients and FrostAura's own operat
 built by reading the code flow by flow — which is also how it found two blockers and about thirty gaps. Rule 14 in
 `CLAUDE.md`.
 
+**Alternative interfaces are compared in the academy before the console changes (founder, 2026-12-15).** He found
+the console convoluted for non-technical people — not everything in one place — and asked for at least three
+completely different interfaces, designed blind to the current one, published as an "Alternatives" menu in the
+academy, and the product left alone until one is settled. Four were built (ARCH-010, "Alternatives"); each may ask
+for capabilities Endgame lacks (a chat-only console needs every action reachable by the assistant), and lists them.
+Why in the academy: it is already published on every push and is where he browses the product; a concept there
+cannot touch the console or a tenant. The concepts are not flows and rule 14 does not bind them until one is chosen.

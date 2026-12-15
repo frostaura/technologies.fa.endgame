@@ -2,7 +2,7 @@
 # One Dockerfile for every .NET service. PROJECT picks which: Endgame.ControlPlane, Endgame.Edge,
 # Endgame.Runner or Endgame.Dock. Build context is the repository root.
 ARG DOTNET_SDK=mcr.microsoft.com/dotnet/sdk:10.0.404
-ARG DOTNET_RUNTIME=mcr.microsoft.com/dotnet/aspnet:10.0.15
+ARG DOTNET_RUNTIME=mcr.microsoft.com/dotnet/aspnet:10.0.16
 
 FROM ${DOTNET_SDK} AS build
 ARG PROJECT

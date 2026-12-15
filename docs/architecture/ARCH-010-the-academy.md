@@ -230,6 +230,22 @@ src/academy/scripts/<ID>.json ─▶ tools/validate-scripts.ts ─┼─▶ src/
 - **The test double** (`test-double/demo/`) implements the demo side of the bridge and shows what it
   was asked to do. `vite dev` serves it at `/demo/`; the browser test routes `./demo/**` to it. It is
   never built or published.
+- **Alternatives** (`#/alternatives`, `pages/Alternatives.tsx`, `src/alternatives/`) — other ways
+  the console could look, offered for comparison before any of them reaches the product (founder
+  direction, 2026-12-15). Each concept is a working React interface played inside the academy page
+  on one made-up business (`alternatives/world.ts`), in the browser, spending nothing and calling
+  nothing: "Just ask" (one conversation, answers as pressable cards), "Today" (the decisions that
+  wait on you, one at a time), "The street" (each division a building, each app a window, the
+  cascade shown as "what applies here") and "One step at a time" (a guided road from a name to a
+  public app). Each page carries the concept's idea, what it leaves out, what Endgame would need
+  that it does not do today, and questions to judge it by; the index compares them side by side.
+  They are **not the product and not flows**: they have no entry in `docs/flows/`, no step script
+  and no demo state, rule 14 does not bind them, and the console is unchanged by them. When one is
+  chosen it is built into the console properly — flows, scripts and all — and this section is
+  removed. They keep the academy's rules: tokens only, normal-mode copy (no infrastructure named —
+  `alternatives/alternatives.test.tsx` greps it), nothing wider than a phone
+  (`tests-e2e/alternatives.spec.ts`). "Alternatives" is the fifth place in the client header
+  (the nav pills tighten below `lg` so five fit beside "Resume" at 768 px).
 
 ## Interfaces
 
@@ -413,6 +429,7 @@ two places — `src/frontend/tests-demo/academy-scripts.spec.ts`.
 | The console is drawn at one fixed size per device — a laptop's 1280 × 800, a phone's 390 × 640 — and scaled to a frame whose size depends only on the window | Every lesson plays on the layout its script was written and checked against, at every window size; the console never reflows, rewraps or changes zoom between steps; a phone learner sees the phone's real console, bottom bar and all | Drawing the console at whatever width the frame had (774–982 px on a laptop: the conversation stacked, desktop controls missing; a 341 × 449 phone frame showed the rail layout no phone shows) |
 | One caption strip under the frame, and the step's number on the ring | A caption never covers what it explains, never jumps between inside and outside the frame, and never changes the frame's height | A bubble placed beside the ring inside the console (it covered neighbouring content, drifted from its ring, and resized the frame when it moved out) |
 | `svh` for the stage, `dvh` only for the full-screen demo | The stage must not resize as the address bar collapses mid-scroll (the frame would reflow under the learner) | `vh` (too tall with the bar shown on iOS); `dvh` (jumps) |
+| Alternative interfaces are tried in the academy, as working concepts on sample data, not built into the console behind a switch | The founder wants to browse them before the product changes; the academy is already published on every push, and a concept there cannot touch a tenant's data or the console's tests | Mock-up pictures (they cannot be tried); a feature flag in the console (it changes the product before a choice is made) |
 | Captured images are generated, not committed (`public/shots/*/` is git-ignored); the Pages workflow makes them | They are reproducible from the scripts and the demo, and committing hundreds of binaries would churn the repository on every screen change | Committing them (repository growth, stale pictures) |
 
 ## Not built yet

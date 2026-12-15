@@ -16,6 +16,7 @@ import { ProgressPage } from "./pages/ProgressPage.tsx";
 import { Finish } from "./pages/Finish.tsx";
 import { PrintPage } from "./pages/PrintPage.tsx";
 import { NotFound } from "./pages/NotFound.tsx";
+import { AlternativePage, Alternatives } from "./pages/Alternatives.tsx";
 
 const TITLE = "The Endgame Academy";
 
@@ -71,6 +72,10 @@ export function App() {
     title = `Your progress · ${TITLE}`;
   }
   else if (head === "finish") page = <Finish />;
+  else if (head === "alternatives") {
+    page = a ? <AlternativePage key={a} id={a} /> : <Alternatives />;
+    title = `Alternatives · ${TITLE}`;
+  }
 
   return (
     <Shell operator={operator} player={head === "flow"}>

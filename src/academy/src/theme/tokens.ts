@@ -138,6 +138,8 @@ export const academy = {
     ids: "repeat(auto-fill, minmax(5.5rem, 1fr))",
     /** A reading column beside a column that takes the rest (About). */
     about: "minmax(0, 42rem) minmax(0, 1fr)",
+    /** An alternative interface beside its notes (`#/alternatives/<id>`): the concept takes the width, the notes a reading column. */
+    "about-wide": "minmax(0, 1fr) 24rem",
     /** A contents line in the PDFs: the id, the title (hanging under itself when it wraps), the page. */
     contents: "4.5rem 1fr auto",
     /** A step in the PDFs beside its picture: the words take what the picture, at its print size, leaves. */
@@ -152,6 +154,8 @@ export const academy = {
    * is there, follows the dynamic height (`dvh`).
    */
   height: {
+    /** An alternative interface's window on `#/alternatives/<id>`: tall enough for a conversation or a brief, short of a laptop's fold. */
+    concept: "min(44rem, calc(100svh - 9rem))",
     /** The header, a fixed height so nothing below it shifts: desktop, phone, and a window on its side. */
     header: "4.5rem",
     "header-sm": "3.8125rem",

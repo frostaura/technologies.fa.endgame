@@ -508,7 +508,7 @@ test("on a phone, the menu opens as a sheet with search and every way in, and cl
   const sheet = page.getByRole("dialog", { name: "The Endgame Academy" });
   await expect(sheet).toBeVisible();
   // Named as the header names them (round eight, academy 28).
-  for (const name of ["Learn", "Browse", "Progress", "Live demo"]) await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
+  for (const name of ["Learn", "Browse", "Progress", "Live demo", "Alternatives"]) await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await page.getByRole("button", { name: "Search the academy" }).click();
