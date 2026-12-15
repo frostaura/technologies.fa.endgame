@@ -523,6 +523,9 @@ function paintedBounds(): { x: number; y: number; width: number; height: number 
   return Number.isFinite(l) ? { x: l, y: t, width: r - l, height: b - t } : null;
 }
 
+/** How many times a print copy whose edge cut a line is read and taken again before it is kept (and `print-check` refuses it). */
+const CUT_RETRIES = 3;
+
 /**
  * A print copy's pixels: the screen set aside for paper (`isolate`), the crop brought in to what it
  * paints (with the same padding), then pictured at the capture's full 2×, and how many lines of words
@@ -616,15 +619,21 @@ async function capture(browser: Browser, play: Play, base: string, index: ShotIn
       // (round seven, academy 34: 200 pictures fewer is what lets 674 print at 200 dpi or more).
       const branch = /\/v\d+$/.test(key);
       if (!print && !branch) {
-        const scene = await readScene(page);
-        const crop = cropFor(scene);
+        let scene = await readScene(page);
+        let crop = cropFor(scene);
         if (process.env.PRINT_DEBUG) writeFileSync(path.join(process.env.PRINT_DEBUG, `${key.replace("/", "_")}.json`), JSON.stringify({ scene, crop }));
         // With no ring and no dialog the step pictures nothing on paper: its words stand alone.
         if (crop) {
           let shot = await paperShot(page, crop.alone, crop.box);
-          // A line cut while the screen was still settling (a list drawing in under load) is taken again once settled.
-          if (shot.cuts) {
+          // A line cut because the screen changed between the crop's reading and its picture is taken again, read
+          // afresh: a list drawing in under load, or a run still posting its steps live (the run page's "Step by step"
+          // grew a row under VERD-07 step 3 and IDEA-02 step 5, and a retry with the old crop cut the same row again).
+          for (let tries = 0; shot.cuts && tries < CUT_RETRIES; tries++) {
             await settle(page);
+            scene = await readScene(page);
+            const again = cropFor(scene);
+            if (!again) break;
+            crop = again;
             shot = await paperShot(page, crop.alone, crop.box);
           }
           paper = shot.paper;
