@@ -1,8 +1,8 @@
 ---
 name: technologies-fa-endgame-state
-description: "Whole product on main; the conversation pane shows all live agent work (2026-12-09). Local stack holds FrostAura as tenant zero with Life OS researched and its build paused. Nothing deployed, no users."
+description: "Whole product on main; the conversation pane shows all live agent work (2026-12-09). Four alternative console concepts are in the academy for the founder to choose from (2026-12-15). Local stack holds FrostAura as tenant zero, Life OS paused. Nothing deployed, no users."
 type: state
-last_verified: 2026-12-09
+last_verified: 2026-12-15
 ---
 
 # Current state
@@ -47,6 +47,12 @@ last_verified: 2026-12-09
   its build, which is paused at about 1.25 credits waiting for the founder's call on scope.
 - **The conversation pane (2026-12-09, `180b60ad`):** agents post their work there live, run pages lead with "Now", a
   top-up resumes work waiting for budget. Seen in Chrome on the local stack at organisation and app level.
+
+- **Alternative interfaces (2026-12-15, branch `claude/ui-alternatives-academy`):** the academy has an
+  "Alternatives" place (`#/alternatives`) with four working concepts of a different console for non-technical owners —
+  Just ask, Today, The street, One step at a time — each played on a sample business in the browser, with what it
+  needs that Endgame does not do yet. The console itself is unchanged. Unit and browser tests pass; seen in Chromium
+  at 1440 and 390 wide. Waiting on the founder's choice (questions, item 10).
 
 **What the market research found** (2026-11-24, five researchers): most of Endgame's parts are already sold; nobody
 combines the inheriting cascade, a verdict that stops a build, uniform services under every app, and ideas from one's

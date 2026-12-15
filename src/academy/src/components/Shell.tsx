@@ -33,6 +33,8 @@ export function Shell({ children, operator = false, player = false }: { children
         { to: "/browse", label: "Browse", on: ["browse", "area", "who", "reach"].includes(here) },
         { to: "/progress", label: "Progress", on: here === "progress" },
         { to: "/demo", label: "Live demo", on: here === "demo" },
+        // Other ways the console could look, to be tried before one is chosen (`pages/Alternatives.tsx`).
+        { to: "/alternatives", label: "Alternatives", on: here === "alternatives" },
       ];
   // The handbook is the same light page as the academy: its name in the header says where you are, not a second colour.
   const pill = (on: boolean) => (on ? "bg-primary-tint text-primary-link" : "text-ink-body hover:bg-ground");
@@ -54,7 +56,7 @@ export function Shell({ children, operator = false, player = false }: { children
           </a>
           <nav aria-label="Academy" className="hidden items-center gap-1 md:flex">
             {nav.map((n) => (
-              <a key={n.to} href={href(n.to)} aria-current={n.on ? "page" : undefined} className={`whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${pill(n.on)}`}>
+              <a key={n.to} href={href(n.to)} aria-current={n.on ? "page" : undefined} className={`whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium transition-colors lg:px-3.5 ${pill(n.on)}`}>
                 {n.label}
               </a>
             ))}

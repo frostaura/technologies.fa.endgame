@@ -1,8 +1,8 @@
 ---
 name: technologies-fa-endgame-questions
-description: "Founder-owned: the Portainer stack and secrets for the first deploy; when the public repository goes private; who sends email; the first three organisations; margin and rates; operators; the OpenRouter key."
+description: "Founder-owned: which alternative interface to build; the Portainer stack and secrets for the first deploy; when the public repository goes private; who sends email; the first three organisations; margin and rates; operators; the OpenRouter key."
 type: question
-last_verified: 2026-12-06
+last_verified: 2026-12-15
 ---
 
 # Open questions — founder-owned
@@ -31,3 +31,6 @@ last_verified: 2026-12-06
    put it in the stack's secrets; only he can. The other eight backlog decisions were taken for him
    on 2026-12-05 under his "get them all done" and built (assumptions log, entry 67) — he may
    overrule any: no starter credits, no outbound MCP connectors, one engineer per project by default.
+10. **Which interface?** Four concepts are in the academy under Alternatives (2026-12-15): Just ask, Today, The
+    street, One step at a time. Pick one, a blend, or none; the chosen one is then built into the console with its
+    flows, scripts and the new capabilities its page lists.
